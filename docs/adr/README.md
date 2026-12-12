@@ -17,5 +17,8 @@ What we do.
 Size/perf impact, tests added, docs updated.
 ```
 
-Owner decisions on the PRD open questions (O1–O9 in `docs/PRD_ANALYSIS.md` §8) are also recorded here
-as ADRs (e.g. `0002-o2-signature-mechanic.md`) and then folded into `docs/PRD_v1.1.md`.
+Owner decisions on the PRD open questions (D1–D7 in `docs/PRD_v2.md` §17) are also recorded here as ADRs
+(e.g. `0002-d2-fetch-recovery-rate.md`) and then folded into `docs/PRD_v2.md`.
+
+## Index
+- [0001 — Pivot from SlingBot (v1) to Haulerang (v2)](0001-v2-boomerang-pivot.md) — accepted, 2026-12-12

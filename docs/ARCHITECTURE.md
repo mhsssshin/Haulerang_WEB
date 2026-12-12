@@ -1,212 +1,201 @@
-# Architecture
+# Architecture — Haulerang
 
-Interfaces and pseudocode only — no implementation lives in this repo yet. Types referenced here are
-defined in `docs/DATA_SCHEMAS.md`; numbers in `docs/BALANCE.md`.
+Interfaces and pseudocode only — no implementation lives in this repo yet. Types are in `docs/DATA_SCHEMAS.md`;
+numbers in `docs/BALANCE.md`; design in `docs/PRD_v2.md`.
 
 ## 1. Module layout (target)
 
 ```text
-index.html                      SDK v3 <script> first in <head>; #stage canvas; DOM layer for HUD buttons/modals
-vite.config.ts                  base './', outDir dist, assetsInlineLimit 0, target es2019
+index.html                      SDK v3 <script> first in <head>; #stage canvas; #ui DOM layer for buttons/modals
+vite.config.ts                  base './', outDir dist, assetsInlineLimit 0, target es2019, no sourcemaps
 src/
   main.ts                       boot: loadingStart → SDK.init → Save.load → Locale → Engine.start → loadingStop
-  config.ts                     GAME_ID, SAVE_KEY, FIXED_DT, MAX_FRAME_DT, HOLD_TICKS, PX_PER_M, feature flags (reSling, locales)
+  config.ts                     GAME_ID='haulerang', GAME_TITLE='Haulerang', SAVE_KEY='haulerang_save_v1',
+                                FIXED_DT, MAX_FRAME_DT, HOLD_TICKS, PX_PER_M, features {locales, banner:false}
   core/
-    Engine.ts                   RAF loop, fixed-step accumulator, tick-rate scale (slow-mo), interpolation alpha
-    Stage.ts                    16:9 letterbox, ResizeObserver + visualViewport + DPR checks, backing-store cap, safe area
-    InputManager.ts             pointer/keyboard/touch → InputEvent queue (tick-stamped at consumption)
-    AudioManager.ts             Web Audio synth SFX, master gain, mute sources (sdk, user, ad), iOS resume
+    Engine.ts                   RAF loop, fixed-step accumulator, render tick-rate scale (catch cam, relic slow-mo, hit-stop), alpha
+    Stage.ts                    16:9 letterbox, ResizeObserver + visualViewport + DPR, backing-store cap, safe area
+    InputManager.ts             pointer/keyboard/touch → event queue → TickInput at tick boundaries (KeyboardEvent.code)
+    AudioManager.ts             Web Audio synth, master gain, mute sources {sdk, user, ad}, iOS resume on touchend/click
     SaveManager.ts              load/migrate/sanitize/save via StorageBackend (SDK.data | localStorage | memory)
-    rng.ts                      mulberry32, hash32 (pure; also used by sim)
+    rng.ts                      mulberry32, hash32 (pure; used by sim)
+    dayKey.ts                   UTC 'YYYY-MM-DD' from an injected clock (pure function of a timestamp)
   sdk/
     CrazyGamesAdapter.ts        the only module touching window.CrazyGames (contract §6)
-    AdFlow.ts                   spinner/freeze/mute choreography around adapter.requestAd
+    AdFlow.ts                   spinner / freeze / mute choreography around adapter.requestAd
   game/
-    sim/                        PURE — runs in Node; no DOM/SDK/time/Math.random
-      types.ts                  SimState, BotState, WorldObject, FlightResult, TickInput
-      FlightPhysics.ts          integrate(), groundContact(), slam(), glide(), rocket(), caps
-      Launcher.ts               gauge phase from tick, launch velocity from upgrades + PERFECT
-      ChunkSpawner.ts           chunkContent(seed, chunkIndex, levels) → ObjectSpawn[]; pool bookkeeping
-      Collisions.ts             circle-vs-object tests, barrier check, combo window
-      Flight.ts                 createFlight(seed, loadout) / stepFlight(state, input) / isOver(state)
-      ReSling.ts                (only if owner picks O2 = Re-Sling) anchor latch/pendulum/release
+    sim/                        PURE — runs in Node; imports only data, config, core/rng
+      types.ts                  ThrowState, Phase, TickInput, SimEvent, ThrowResult
+      WindUp.ts                 power(tick), perfect?, v0(loadout, p), s0(p)
+      Flight.ts                 createThrow(seed, loadout) / stepThrow(state, input): SimEvent[] / isOver
+      Horizontal.ts             turnAcc, stretch, drag, wind; spin decay; stall
+      GlideLine.ts              arc, sag, yTarget, vertical tracking, gusts
+      Catch.ts                  ticksToHand, judgeCatch(state, levels) → perfect|good|whiff, assist
+      ChunkSpawner.ts           chunkContent(seed, chunkIndex, ctx) → ObjectSpawn[] ; pool bookkeeping
+      Pickup.ts                 circle vs object, haul add (mass × massMul), helper/hazard effects, relic
+      Predict.ts                predictArrival(state, levels, maxTicks) on a cloned state (used by render ghost + bots)
     meta/
-      Economy.ts                payout(result, levels), upgradeCost(id, lv), dynamic prices
-      Progress.ts               unlocks, skins, barrier firsts, completion %, milestones
-      Missions.ts               mission pool, progress from FlightResult/events, rotation (seeded by day)
-      Daily.ts                  daily crate (UTC day key), streak display
-      AdRules.ts                pure ad-gating rules (midgame allowed?, 2× frequency, SECOND WIND eligibility/cooldown)
+      Economy.ts                bank(result, ctx), upgradeCost(id, lv), dynamic prices
+      Run.ts                    streak, run totals, run end, PB
+      Progress.ts               relics, biome unlocks, models, completion %, best distance
+      Orders.ts                 order pool, daily selection (seeded by day key), progress reducers
+      Daily.ts                  basket, login streak, wind of the day (seeded by day key)
+      AdRules.ts                pure gating: midgame allowed?, Fetch eligible?, Double Run eligible?, cooldowns
     data/                       typed constants (DATA_SCHEMAS.md)
-      biomes.ts objects.ts upgrades.ts skins.ts missions.ts tuning.ts locales.ts
-    Game.ts                     app state machine (§3), wires sim ↔ render ↔ UI ↔ SDK ↔ save
+      tuning.ts biomes.ts objects.ts upgrades.ts models.ts trails.ts orders.ts windOfDay.ts economy.ts locales.ts
+    Game.ts                     app state machine (§3), wires sim ↔ render ↔ ui ↔ sdk ↔ save
   render/
-    SkyRenderer.ts              parallax per biome, ground, objects, barrier, PB flag, orbit curve
-    BotRenderer.ts              squash & stretch, skins, glider, rocket flame
-    Camera.ts                   follow + dynamic zoom 1.0→0.55, look-ahead, shake (render-only)
-    Fx.ts                       particles (pooled ≤300), speed lines, shockwave, debris
-    Hud.ts                      distance, next-barrier bar, speed km/h, slam slots, bolts, rockets, altitude arrow
+    WorldRenderer.ts            parallax per biome, ground, objects, relic post, PB flag, misty overlay
+    ThrowerRenderer.ts          Pip, glove (by Grip level), wind-up pose, catch/whiff/miss poses
+    BoomerangRenderer.ts        spinning V, spin blur by s, wobble by sag, haul stack (≤ 12 + "+N"), trail
+    Camera.ts                   follows boomerang out and back, zoom 1.0 → 0.35 by distance, keeps hand in frame on return, shake
+    Fx.ts                       pooled particles ≤ 300: snag pops, catch ring, coin burst, dropped-haul scatter
+    Hud.ts                      distance, haul (grey, locked) vs wallet (gold), spin ring, streak badge, relic bar, arrival ghost + reach band
   ui/
-    Overlay.ts                  DOM modal host, focus/keyboard nav, equal-size button rows
-    Settlement.ts Garage.ts Pause.ts DailyCrate.ts Missions.ts Toasts.ts Spinner.ts
+    Overlay.ts                  DOM modal host, focus/keyboard nav, equal-size button rows (shared CSS class)
+    RunSummary.ts Workshop.ts Pause.ts Settings.ts DailyBasket.ts Orders.ts Toasts.ts Spinner.ts
   testing/
-    hooks.ts                    window.__sb (only with ?test=1): state, step(n), setSeed, sdk.calls, forceAd…
+    hooks.ts                    window.__hr (only with ?test=1): state, step(n), setSeed, giveCoins, setLevels, teleportBiome, sdk.calls, forceAd…
 tests/
-  sim_entry.ts run_sim_tests.mjs      node suite (determinism, physics, spawner, economy, save, purity)
-  balance_entry.ts balance.mjs bots/  launch-sim bots + report
-  e2e.mjs serve.mjs                   Playwright vs dist/
+  sim_entry.ts run_sim_tests.mjs        node suite (determinism, physics, catch, spawner, economy, save, purity)
+  balance_entry.ts balance.mjs bots/    balance bots + report
+  e2e.mjs serve.mjs                     Playwright vs dist/
 scripts/
   zip_release.mjs make_covers.mjs cover_entry.ts record_preview.mjs encode_preview.sh
 ```
 
-Dependency direction (enforced by review + purity test):
-`data` ← `sim` ← `meta` ← `Game` → `render`, `ui`, `core`, `sdk`. `sim` imports only `data`, `config`, `core/rng`.
+Dependency direction: `data` ← `sim` ← `meta` ← `Game` → `render`, `ui`, `core`, `sdk`.
+`sim` imports only `data`, `config`, `core/rng`. `render` may call `sim/Predict` on a **clone** (read-only).
 
 ## 2. Frame / tick data flow
 
 ```text
 RAF(now)
   frameDt = min(now - last, MAX_FRAME_DT)
-  acc += frameDt * tickRateScale          // slow-mo: 0.25 during barrier break; 0 while paused/ad
+  acc += frameDt * renderTickScale     // 1.0; 0.6 catch cam; 0.3 relic slow-mo; 0 during hit-stop/pause/ad
   while acc >= FIXED_DT:
-      input = InputManager.drainForTick(tickIndex)   // events → TickInput (pressed, released, heldTicks, rocket)
-      events = Flight.step(simState, input)          // pure; returns SimEvent[] (bounce, pop, ring, barrierBreak…)
-      Game.onSimEvents(events)                       // audio, fx, missions progress, happytime rules
+      input  = InputManager.drainForTick(tickIndex)      // TickInput {pressed, released, down}
+      events = Game.step(input)                          // READY/WINDUP handled in sim too (power is tick-based)
+      Game.onSimEvents(events)                           // audio, fx, orders progress, bank, happytime rules
       acc -= FIXED_DT; tickIndex++
   alpha = acc / FIXED_DT
-  Render.draw(simState, prevSimState, alpha, camera)
+  Render.draw(simState, prevSimState, alpha, camera, ghost = Predict(clone(simState)) when RETURN)
 ```
-
-- `TickInput` is the only way the player affects the sim. A recorded `TickInput[]` + `flightSeed` +
-  `Loadout` reproduces a flight exactly (used by determinism tests, balance bots, preview recording).
-- `InputManager` attributes a press to the tick in which it is drained; tap/hold resolution:
-
-```text
-on press: pressTick = t; holdState = PENDING
-each tick while PENDING: if t - pressTick >= HOLD_TICKS → holdState = GLIDING (emit glideStart)
-on release: if PENDING → emit tap (slam) ; if GLIDING → emit glideEnd
-(Re-Sling, if enabled: at the moment PENDING→GLIDING, if an anchor is within range → LATCHED instead)
-```
+- A recorded `TickInput[]` + `throwSeed` + `Loadout` reproduces a throw exactly.
+- Hold/tap resolution at READY: press → WINDUP immediately (power counts from that tick); release → THROW with `p(tick)`. Released before `HOLD_TICKS` still throws (weak).
+- In OUT, `down` = stretch. Catch uses `pressed` only (new press edge) in RETURN.
 
 ## 3. State machines
 
 ### 3.1 App (Game.ts)
 ```text
-BOOT ──► LAUNCHER ──launch──► FLIGHT ──over──► SETTLEMENT ──launch again──► LAUNCHER
-            ▲  │                 │  ▲                │  ▲   └─garage──► GARAGE ──back/launch──► LAUNCHER
-            │  └─garage─► GARAGE  │  └─resume─ PAUSED  │  └ SECOND WIND (rewarded/bolts) ──► FLIGHT (continued)
-            └────────────────────┘                    └─ daily crate / missions panels (modal, no state change)
-Any state ──ad requested──► AD_BLOCKING (spinner) ──adFinished/adError──► previous state
+BOOT ─► READY ─press─► WINDUP ─release─► FLIGHT(OUT→RETURN) ─caught─► CAUGHT(36 ticks) ─► READY (streak+1)
+          │                                   └─ground/stall/passed/cap─► RUN_SUMMARY ─► READY | WORKSHOP
+          └─Workshop button─► WORKSHOP (ends run, streak 0) ─► READY
+Any ─pause (P, button, visibility hidden)─► PAUSED ─► previous
+Any ─ad requested─► AD_BLOCKING (spinner) ─adFinished/adError/timeout─► previous
+Modal panels (Orders, Daily Basket, Settings) open from READY/WORKSHOP without changing app state except gameplay stop.
 ```
 | State | gameplay event | Sim | Ads allowed |
 |---|---|---|---|
-| LAUNCHER | start | gauge ticking | none |
-| FLIGHT | start | running | none |
-| PAUSED | stop | frozen | none |
-| SETTLEMENT | stop | frozen | midgame on enter (rules), rewarded 2×, SECOND WIND |
-| GARAGE | stop | frozen | rewarded SUPER ROCKET, daily 2× |
-| AD_BLOCKING | stop | frozen | — |
+| READY / WINDUP | start | ticking (wind-up) | none |
+| FLIGHT / CAUGHT | start | running | **none** |
+| RUN_SUMMARY | stop | frozen | midgame on enter (AdRules), one rewarded (Fetch **or** Double Run) |
+| WORKSHOP | stop | frozen | rewarded Tailwind, Basket 2× |
+| PAUSED / AD_BLOCKING | stop | frozen | — |
+`adapter.setPlaying(bool)` is idempotent; `Game` calls it on every state entry.
 
-Rule: the adapter's `setPlaying(bool)` is idempotent; `Game` calls it on every state entry.
-
-### 3.2 Flight phases (sim)
+### 3.2 Throw phases (sim)
 ```text
-GAUGE ─(launch input)─► AIRBORNE ⇄ GROUND_ROLL
-AIRBORNE: sub-modes {free, slamming, gliding, rocketing, latched(ReSling)}
-  slamming: vy = max(vy, SLAM_DIVE_VY); ends on contact (bounce with slam restitution) or object hit
-  gliding:  gravity × glideMul; thermals apply; ends on release or contact
-  rocketing: 72 ticks of +ROCKET_VX; can overlap free/gliding
-BARRIER check at x crossing barrier.xPx: vx >= threshold → BREAK (event, slow-mo) else BOUNCED → OVER(reason='barrier')
-OVER when: ground contact && |vx| < 15 for 30 ticks | barrier fail | tick >= 7200 (120 s)
+WINDUP ─release─► OUT ─vx ≤ 0─► RETURN ─press & judge ok─► CAUGHT
+  OUT: stretch while down; s ≤ stallSpin → STALL ─y ≤ 0─► MISSED(stall)
+  OUT/RETURN: y ≤ 0 → MISSED(ground)
+  RETURN: x < −passMarginPx → MISSED(passed); press & judge fail → whiff lock 15 ticks
+  any: ticks ≥ throwCapTicks → MISSED(cap)
 ```
 
 ### 3.3 Ad flow (AdFlow.ts)
 ```text
 IDLE → REQUESTED (spinner on, input blocked, sim frozen, gameplayStop)
-REQUESTED → PLAYING on adStarted (audio muted by 'ad' source)
-REQUESTED|PLAYING → DONE(ok=true) on adFinished → grant reward (rewarded only), toast
-REQUESTED|PLAYING → DONE(ok=false, code) on adError | 60 s guard
-  code ∈ {adsDisabled, adblock} → adsUnavailableForSession = true (rewarded buttons disabled + note)
-  code ∈ {unfilled, other, timeout} → toast "Ad unavailable — try again later"
-  code = adCooldown (midgame) → silently continue
-DONE → IDLE (spinner off, unmute 'ad', restore previous state)
+REQUESTED → PLAYING on adStarted (mute source 'ad')
+REQUESTED|PLAYING → DONE(ok) on adFinished → grant reward (rewarded only) + toast
+REQUESTED|PLAYING → DONE(fail, code) on adError | 60 s guard
+  adsDisabled | adblock → adsUnavailableForSession = true (rewarded buttons disabled + note, no popup)
+  unfilled | other | timeout → toast "Ad unavailable — try again later"
+  adCooldown (midgame) → continue silently
+DONE → IDLE (spinner off, unmute 'ad', restore state)
 ```
 
-## 4. Save schema (key `SAVE_KEY` = `slingbot_save_v1`, JSON, schema `v: 1`)
+## 4. Save schema (key `haulerang_save_v1`, JSON, `v: 1`)
 ```ts
 interface SaveV1 {
   v: 1;
-  bolts: number;                       // integer ≥ 0
-  bestDistanceM: number;               // ≥ 0
-  bestBiome: 1|2|3|4|5;
-  barriersBroken: [boolean, boolean, boolean, boolean];   // first-break flags (drive happytime + completion %)
-  orbitReached: boolean;
-  upgrades: Record<UpgradeId, number>; // clamped 0..maxLevel
-  skins: { owned: SkinId[]; equipped: SkinId };
-  rockets: number;                     // consumable, 0..9
-  flights: number;                     // total flights (drives ad gating, hint gating)
+  coins: number;                              // integer ≥ 0
+  bestM: number;                              // ≥ 0
+  relics: RelicId[];                          // retrieved (drives biomes, models, completion %, happytime firsts)
+  upgrades: Record<UpgradeId, number>;        // clamped 0..max
+  models: { owned: ModelId[]; equipped: ModelId };
+  trails: { owned: TrailId[]; equipped: TrailId };
+  tailwindThrowsLeft: number;                 // 0..3
+  throwsTotal: number; runsTotal: number;     // assist gating, ad gating
   hintsSeen: HintId[];
-  missions: { active: MissionState[]; completedIds: MissionId[]; rerollDay?: string };
-  daily: { lastClaimDay: string | null; streak: number };   // 'YYYY-MM-DD' UTC
-  settings: { muted: boolean; locale: 'auto' | LocaleId };
-  stats: { perfectLaunches: number; slams: number; ringsTotal: number; glideMTotal: number };
+  orders: { day: string | null; active: OrderState[]; rerolledToday: boolean };
+  daily: { lastBasketDay: string | null; loginStreak: number; lastSeenDay: string | null };
+  settings: { muted: boolean; locale: 'auto' | LocaleId; catchCam: boolean; assist: boolean };
+  stats: { catches: number; perfects: number; misses: number; bestStreak: number; bestRunBank: number; stretchTicks: number };
 }
 ```
-- `load()`: read → `JSON.parse` in try → `migrate(raw)` (unknown/older `v` → current) → `sanitize()` (types, clamps, unknown ids dropped) → defaults for missing fields. Corrupt → defaults (never throw to the player).
-- `save()`: debounced 300 ms in-game (the SDK debounces 1 s itself), immediate on settlement confirm / purchase / unload-ish events (`visibilitychange` hidden).
-- Backend selection: adapter environment `crazygames` | `local` → `SDK.data`; else `localStorage`; if both fail → in-memory (game still playable).
-- Size guard: `JSON.stringify(save).length ≤ 16384` (assert in tests).
+- `load()`: read → `JSON.parse` in try → `migrate(raw)` → `sanitize()` (types, clamps, unknown ids dropped, equipped ∈ owned) → defaults. Corrupt → defaults, never throw to the player.
+- `save()`: debounced 300 ms; immediate on catch bank, run end, purchase, claim, `visibilitychange` hidden. The SDK debounces 1 s itself.
+- Backend: adapter env `crazygames` | `local` → `SDK.data`; else `localStorage`; both fail → memory.
+- Size guard: `JSON.stringify(save).length ≤ 16384` (test).
+- The in-flight haul is **never** saved (closing the tab mid-throw = the haul was not caught). Streak is not saved (a reload ends the run).
 
 ## 5. Rendering & layout
-- Logical canvas 1280×720; backing store = CSS size × min(DPR, cap) — cap so backing ≤ 2560×1440.
-- World→screen: camera center follows bot with look-ahead `vx × 0.25 s`, zoom `lerp(1.0, 0.55, clamp(speedNorm·0.6 + altNorm·0.4))` smoothed.
-- DOM overlay for modals/buttons (crisp text at DPR 1, equal-size button rows via shared CSS class). Canvas HUD for distance/speed bars (fonts ≥ 24 px for numbers *on screen*, measured at 821×462).
-- Offscreen caches (parallax layers, bot skins) rebuilt on `contextlost`/resize/visibility.
+- Logical canvas 1280×720; backing store = CSS size × min(DPR, cap) so backing ≤ 2560×1440.
+- Camera: OUT follows the boomerang with look-ahead; zoom `lerp(1.0, 0.35, clamp(maxX / 2500 px…))` smoothed; RETURN eases back so that the hand is on screen once `ticksToHand ≤ 90`.
+- The arrival ghost + reach band are drawn at the hand during RETURN (from `Predict` on a cloned state, ≤ 120 ticks, at most every 6 ticks to save CPU).
+- DOM overlay for modals and buttons (crisp text at DPR 1, equal-size button rows via one CSS class). Canvas HUD numbers ≥ 24 px on screen at 821×462.
+- Offscreen caches (parallax, Pip, boomerang models, item sprites) rebuilt on `contextlost`/resize/visibility. Every frame starts from a cleared opaque canvas.
 
 ## 6. CrazyGames SDK adapter contract
 ```ts
 type AdType = 'midgame' | 'rewarded';
 type AdErrorCode = 'adsDisabled' | 'unfilled' | 'adblock' | 'adCooldown' | 'other' | 'timeout' | 'busy';
 type SdkEnv = 'crazygames' | 'local' | 'disabled' | 'stub';
+type HappyReason = 'relic1' | 'relic2' | 'relic3' | 'relic4' | 'relic5';
 
 interface CrazyGamesAdapter {
-  init(): Promise<void>;                 // race SDK.init() vs 9 s; env crazygames|local → real, else stub; ?nosdk → stub
+  init(): Promise<void>;                 // race SDK.init() vs 9 s; ?nosdk → stub
   readonly env: SdkEnv;
-  readonly calls: readonly string[];     // call log for tests/QA (init:env, loadingStart, gameplayStart, requestAd:rewarded, adStarted…)
-
-  // game module
+  readonly calls: readonly string[];     // call log for tests/QA
   loadingStart(): void; loadingStop(): void;
-  setPlaying(on: boolean): void;         // idempotent wrapper over gameplayStart/Stop
-  happytime(reason: 'barrier1'|'barrier2'|'barrier3'|'barrier4'|'orbit'): void;  // adapter refuses other reasons
-  reportCompletion(pct: 20|40|60|80|100): void;   // reportGameCompletedPercentage, monotonic
-  setContext(ctx: Record<string, string|number>): void; clearContext(): void;
-  readonly muteAudio: boolean;           // SDK setting
+  setPlaying(on: boolean): void;         // idempotent gameplayStart/Stop
+  happytime(reason: HappyReason): void;  // refuses any other reason; each reason at most once per save
+  reportCompletion(pct: 20 | 40 | 60 | 80 | 100): void;  // monotonic
+  setContext(ctx: Record<string, string | number>): void; clearContext(): void;
+  readonly muteAudio: boolean;
   onSettingsChange(fn: (s: { muteAudio: boolean }) => void): void;
-
-  // user module
   readonly locale: string;               // systemInfo.locale || navigator.language || 'en'
-  readonly deviceType: 'desktop'|'tablet'|'mobile';
-
-  // ads
-  readonly adsUnavailable: boolean;      // true after adsDisabled/adblock or hasAdblock()
+  readonly deviceType: 'desktop' | 'tablet' | 'mobile';
+  readonly adsUnavailable: boolean;      // after adsDisabled/adblock or hasAdblock()
   requestAd(type: AdType, hooks: { onStart?(): void; done(ok: boolean, code?: AdErrorCode): void }): void;
-    // done() exactly once; ok=true only on adFinished; always passes adError to the SDK; 60 s guard
-
-  // data module (via SaveManager's StorageBackend)
-  storage(): { getItem(k: string): string|null; setItem(k: string, v: string): void; removeItem(k: string): void };
+  storage(): { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void };
 }
 ```
-Stub behaviour (dev/QA flags): `?nosdk=1` stub with working fake ads (1.4 s; `?adfast=1` 0.4 s);
-`?adfail=1` → `unfilled`; `?adblock=1` → `hasAdblock()` true + `adblock`; `?adsdisabled=1` → `adsDisabled`;
-`?muteAudio=true` → setting; `?device=mobile|tablet|desktop` → systemInfo.device.type (stub only). Real SDK on `localhost` runs in `local` mode (demo ads, Data module always on).
+Stub flags: `?nosdk=1` (fake ads 1.4 s; `?adfast=1` 0.4 s) · `?adfail=1` unfilled · `?adblock=1` · `?adsdisabled=1` · `?muteAudio=true` · `?device=mobile|tablet|desktop`. The real SDK on localhost runs in `local` mode (demo ads, Data module on).
 
 ## 7. Event → side-effect table (Game.onSimEvents)
 | SimEvent | Audio | FX | Meta |
 |---|---|---|---|
-| launch{perfect} | cannon (+shock) | shockwave | stats.perfectLaunches |
-| bounce{surface, slam} | boing pitch by speed | squash, dust | combo reset if plain ground |
-| pop / ring / pad / capsule | pop / chime / boing / crate | particles, +bolts text | combo++, mission progress |
-| barrierBreak{n} | shatter | slow-mo 0.35 s @0.25, debris | first? → happytime + completion |
-| barrierFail{need, had} | thud | camera shake | settlement feedback |
-| pbPassed | fanfare | NEW RECORD banner | (no happytime) |
-| orbit | choir sweep | slow-mo, stars | first? → happytime + 100% |
-| over{reason} | — | — | build FlightResult → settlement |
+| windTick{p} | rising hum | arm pull pose | — |
+| throw{perfect} | whoosh (+chime) | release burst | stats |
+| stretchStart/End | pitch drop / rise | trail flattens | stats.stretchTicks |
+| snag{kind} | thunk / pop | item flies onto blade, +coins (grey) | orders progress |
+| hazard{kind} | puff / twang | spin ring flash | — |
+| turn{distanceM} | doppler swap | distance stamp on world | PB flag check |
+| relicSnag{id} | bell | relic glow | — |
+| stall | sputter | wobble | — |
+| caught{quality, clutch} | slap (+chord) | ring, hit-stop 4 ticks, coin stream to wallet | bank, streak+1, save; relic? → unlock + happytime + completion |
+| whiff | swish | glove swipe | — |
+| missed{reason} | thud | dropped-haul scatter | run end → RUN_SUMMARY (cause line from `missDetail`) |

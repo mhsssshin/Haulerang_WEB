@@ -1,116 +1,194 @@
-# Balance
+# Balance — Haulerang
 
-Single source of truth for every number. Starting values below are **v1.1 initial guesses** derived from
-the PRD; they are expected to move once `npm run balance` exists (T17). When a bot run changes a value,
-update this file and `src/game/data/*` in the same commit and paste the before/after report lines.
+Single source of truth for every number. Design intent lives in `docs/PRD_v2.md`; types in `docs/DATA_SCHEMAS.md`.
+Values below are **v2.0 starting values**. The flight model was sanity-checked on 2026-12-12 with a throwaway
+prototype (not in this repo; reference results in §4.4), but the economy is untested until the balance bot
+exists (T17). When the bot changes a value, update this file and `src/game/data/*` in the same commit and
+paste the before/after report lines in the commit body.
 
-## 1. Units
-- 1 m = 10 px. Display speed km/h = px/s × 0.36. Gravity 980 px/s² (= 9.8 m/s² × 10 × 10 — a "cartoon" gravity, fine for feel).
-- 60 ticks/s. Flight hard cap 7,200 ticks (120 s).
+## 1. Units & global
+| Constant | Value | Note |
+|---|---|---|
+| `PX_PER_M` | 10 | 1 m = 10 px |
+| `FIXED_DT` | 1/60 s | 60 ticks/s |
+| `MAX_FRAME_DT` | 0.05 s | accumulator cap |
+| `HOLD_TICKS` | 9 | tap vs hold on READY |
+| Coordinate system | y up, ground y = 0 | |
+| `HAND` | (0, 120) px | thrower's catch point |
+| `throwCapTicks` | 5,400 (90 s) | reaching it = MISSED('cap'); bot asserts never reached |
+| `maxVx` | 3,000 px/s | |
+| `maxActiveObjects` | 120 | pooled |
+| `chunkLengthPx` | 1,000 (100 m) | spawner unit |
 
-## 2. Launch
+## 2. Throw (wind-up)
 | Param | Value |
 |---|---|
-| Base launch speed at full gauge | 520 px/s × (1 + 0.12 × SlingTension) → Lv12 = 1,269 px/s |
-| Gauge power at edge / centre | 0.55 / 1.00 (triangle wave over 54 ticks) |
-| PERFECT window | centre ±6 % → speed × 1.35 |
-| Launch angle | 42° |
-| Super Rocket | launch × 1.35 + 1 rocket |
+| `windPeriodTicks` | 72 (triangle wave, 0 → 1 in 36 ticks → 0) |
+| PERFECT band | `p ≥ 0.92` → speed × 1.15 |
+| Initial spin | `s0 = 0.90 + 0.10·p` |
+| Speed | `v0 = armSpeed × (0.45 + 0.55·p) × perfect × (1 + min(0.03·streak, 0.30)) × model.armMul × tailwind(1.25) × windOfDay.v0Mul` |
+| Tap (released before `HOLD_TICKS`) | treated as `p` at release (weak throw, allowed) |
 
-## 3. Flight physics
-| Param | Lv0 | Max | Upgrade |
-|---|---|---|---|
-| Restitution (plain ground) | 0.55 | 0.85 (Lv10) | Rubber Armor |
-| Ground keep (vx × on contact) | 0.80 | 0.92 (Lv10) | Rubber Armor |
-| Slam restitution | min(e × 1.45, 0.98) | 0.98 | — |
-| Slam slots | 2 | 6 (Lv8: table 2,2,3,3,4,4,5,5,6) | Slam Thruster |
-| Slam vx bonus | 140 | 260 (Lv8) | Slam Thruster |
-| Slam dive vy | 1,500 px/s | — | — |
-| Glide gravity × | 0.38 | 0.30 (Lv8) | Aero Glider |
-| Drag (per s) | 0.020 | 0.012 (Lv8) | Aero Glider |
-| Spring Pad | vy × 1.5 (cap 1,400 up) | — | — |
-| Speed Ring | vx + 220 (cap 2,600) | Turbo-Acorn × 1.25 | — |
-| Balloon (slam only) | +1 slam slot, vx + 120 | — | — |
-| Thermal (gliding) | −900 px/s² vertical | — | — |
-| Mud / Sticky | vx × 0.65; none before 300 m | — | — |
-| Rocket | vx + 600 for 72 ticks | — | consumable |
-| Biome 5 gravity | × 0.6 | — | — |
-| Astro-Plush gravity | × 0.93 | — | skin |
+## 3. Upgrade stat tables (value per level, index = level)
+| Stat | Upgrade | Table |
+|---|---|---|
+| `armSpeed` px/s | arm (max 12) | 300, 370, 450, 540, 640, 760, 900, 1060, 1240, 1450, 1700, 2000, 2350 |
+| `turnPull` px/s² | arm | linear 150 → 90 (lv 0 → 12) |
+| `spinDecay` /s | twist (max 10) | 0.040, 0.032, 0.025, 0.019, 0.0145, 0.011, 0.0085, 0.0066, 0.0052, 0.0042, 0.0035 |
+| `H` (hover) | aerofoil (max 8) | linear 1.10 → 1.55 |
+| `cdx` (horizontal drag /s) | aerofoil | linear 0.040 → 0.020 |
+| `goodTicks` | grip (max 8) | 6, 7, 7, 8, 9, 10, 10, 11, 12 |
+| `perfectTicks` | grip | 2, 2, 2, 3, 3, 3, 4, 4, 4 |
+| `reachPx` | grip | linear 90 → 140 |
+| `pickupRadiusPx` | snag (max 6) | 28, 34, 40, 46, 52, 58, 64 |
+| `massMul` | counterweight (max 8) | 1.00, 0.92, 0.85, 0.78, 0.71, 0.64, 0.57, 0.51, 0.45 |
 
-**Runaway guard:** with slam restitution capped at 0.98 and slots limited, energy can only grow through
-pads/rings/balloons/thermals. The bot asserts **no flight exceeds 7,200 ticks** for any profile at max
-upgrades, and that the 95th-percentile flight at max upgrades ends in ≤ 75 s.
+Boomerang models: Woodie (none) · Tri-Wing `decayMul 0.90, armMul 0.95` · Featherlight `massMul ×0.85, turnMul 1.05`.
 
-## 4. Barriers
-| # | at m | min vx px/s | km/h | completion |
+## 4. Flight model constants (PRD §5)
+| Constant | Value | Effect |
+|---|---|---|
+| `stretchTurnMul` | 0.35 | pull while stretching |
+| `stretchDecayMul` | 3.0 | spin burn while stretching |
+| `stallSpin` | 0.12 | OUT with s ≤ this → STALL |
+| `stallFallVy` | −300 px/s | |
+| `stallDragMul` | 3.0 | |
+| `arcK` | 0.18 | arc height = 0.18 × maxX … |
+| `arcCapPx` | 900 | … capped |
+| `returnArcMul` | 0.6 | arc on the way back |
+| `sagK` | 400 px | sag = sagK × max(0, m/(H·s) − 1) |
+| `outSagMul` | 0.3 | sag applied on the way out |
+| `kTrack` | 4.0 /s | vertical tracking gain |
+| `maxVy` | 900 px/s | clamp |
+| `passMarginPx` | 60 | beyond the hand → MISSED('passed') |
+| `passTicks` | 3 | late-catch tolerance |
+| `whiffLockTicks` | 15 | |
+| `catchCam` | render 0.6× when ticksToHand ≤ 24 | render only |
+| Assist | first 3 throws auto-catch at ticksToHand ≤ 2; first 10 throws goodTicks × 2 | |
+| Assist setting | goodTicks × 1.5, no PERFECT | |
+
+### 4.1 Objects
+| Kind | Coins | Mass | Effect | First appears |
 |---|---|---|---|---|
-| 1 | 1,500 | 420 | 151 | 20 % |
-| 2 | 3,500 | 580 | 209 | 40 % |
-| 3 | 6,000 | 740 | 266 | 60 % |
-| 4 | 9,000 | 920 | 331 | 80 % |
-| ORBIT | 10,000 | — | — | 100 % |
+| apple | 1 | 0.010 | — | biome 1 |
+| pear | 2 | 0.014 | — | biome 1 |
+| melon | 8 | 0.060 | — | biome 2 |
+| gem | 15 | 0.020 | — | biome 3 |
+| goldenAcorn | 40 | 0.030 | rare (≤ 1 per 2 chunks) | biome 5 |
+| whirlFeather | 0 | 0 | spin +0.15 (cap 1.0) | biome 1 |
+| updraftRing | 0 | 0 | sag × 0.4 for 90 ticks | biome 4 (rare from 2) |
+| dandelionCloud | 0 | 0 | spin −0.06 | ≥ 40 m |
+| kiteString | 0 | 0 | vx × 0.85 | biome 4 |
+| gustZone | 0 | 0 | vertical impulse ±180 px/s (seeded), decays 0.5 s | biome 2 |
+| relic | 0 | 0.25 | unlock on catch | one per biome |
+Mass is multiplied by `massMul × model.massMul` when picked up. `m = 1 + Σ effective mass`.
 
-## 5. Payout
-```
-distanceBolts = Σ_biomes (metres flown inside biome b) × 0.1 × rewardMul[b]     // 1, 2, 3.5, 5.5, 8
-altitudeBolts = maxAltitudeM × 0.02
-objectBolts   = Σ objects base bolts × comboMul        // balloon 2, ring 3, pad 1, capsule 10; comboMul = min(1 + 0.1·combo, 2)
-pbBonus       = max(0, distanceM − previousBestM) × 0.2
-payout        = round((distanceBolts + altitudeBolts + objectBolts + pbBonus) × (1 + 0.15 × BoltMagnet))
-first flight  = max(payout, 40)
-```
-Distance-only reference (PRD multipliers, 0.1 Bolt/m):
+### 4.2 Spawn densities (expected per 100 m chunk, before Snag)
+| Biome | apple | pear | melon | gem | acorn | feather | updraft | dandelion | kite | gust |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 Orchard | 6 | 2 | — | — | — | 0.5 | — | 0.5 (≥40 m) | — | — |
+| 2 Meadows | 5 | 3 | 1 | — | — | 0.6 | 0.2 | 0.8 | — | 1 |
+| 3 Cliffs | 4 | 3 | 1.2 | 0.8 | — | 0.6 | 0.3 | 1 | — | 1 |
+| 4 Canyon | 3 | 3 | 1.4 | 1 | — | 0.7 | 1 | 1 | 0.6 | 0.5 |
+| 5 Cloud Isles | 2 | 3 | 1.5 | 1.2 | 0.5 | 0.8 | 1 | 1.2 | 0.6 | 0.8 |
+| Jet Stream | 2 | 3 | 1.5 | 1.5 | 0.5 | 0.8 | 1 | 1.5 | 0.8 | 1 |
+Objects are placed at heights inside the band `[HAND.y − 60, HAND.y + arc]` of a typical throw for that distance (spawner uses the chunk's x to estimate arc), so both the outbound and return path cross some of them. Misty zone (biome b+1 before relic b): no coin objects, hazards only.
 
-| Distance m | 180 | 420 | 1,100 | 1,500 | 2,500 | 3,500 | 5,000 | 6,000 | 9,000 | 10,000 | 12,000 |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Bolts | 18 | 42 | 110 | 150 | 350 | 550 | 1,075 | 1,425 | 3,075 | 3,875 | 5,475 |
+### 4.3 Biomes
+| # | startM | endM | relicAtM | coinMul | sagMul | wind |
+|---|---|---|---|---|---|---|
+| 1 | 0 | 100 | 95 | 1.0 | 1.0 | none |
+| 2 | 100 | 300 | 290 | 1.8 | 1.0 | gusts |
+| 3 | 300 | 700 | 680 | 3.0 | 1.0 | sea wind ax ±40 px/s² in seeded 50 m bands |
+| 4 | 700 | 1400 | 1380 | 5.0 | 1.0 | updraft columns |
+| 5 | 1400 | 2500 | 2450 | 8.0 | 0.7 | gusts |
+| ∞ | 2500 | — | — | 8.0 | 0.7 | gusts |
+
+### 4.4 Prototype reference (2026-12-12, light haul, no stretch, PERFECT-free p = 1, H = 1.0)
+Arm speed paired with a plausible Twist level; results are *distance m / round-trip s / arrival offset from hand px*:
+
+| v0 px/s | turnPull | spinDecay | result |
+|---|---|---|---|
+| 300 | 150 | 0.040 | caught · 29 m · 4.1 s · −65 |
+| 450 | 140 | 0.030 | caught · 68 m · 6.6 s · −80 |
+| 900 | 120 | 0.016 | miss (sag) · 291 m · 14.8 s · −97 |
+| 1200 | 110 | 0.011 | caught · 524 m · 20.9 s · −87 |
+| 1900 | 95 | 0.0055 | caught · 1,283 m · 35.1 s · −54 |
+| 2400 | 90 | 0.0040 | caught · 1,945 m · 44.5 s · −40 |
+
+Load at v0 = 450: H 1.0 → misses from +0.03 mass; H 1.25 → catchable up to +0.15, drop at +0.20.
+Stretch at v0 = 450, H 1.0: +30 ticks → 83 m but sag miss; +60 ticks → ground drop.
+**Conclusion used for the starting values:** base `H` raised to 1.10 so an unloaded, unstretched throw is
+safely catchable at every Arm level when Twist keeps pace; risk then comes only from haul and stretch, as
+designed. The bot must confirm (§7 targets "safe throw").
+
+## 5. Economy
+```
+distanceCoins = Σ_b metresInside(b, maxX) × coinPerM(0.4) × coinMul[b] × (misty ? 0.25 : 1)
+itemCoins     = Σ haul coins
+pbBonus       = max(0, distanceM − bestM) × 0.2           // only when caught
+base          = distanceCoins + itemCoins + pbBonus
+bank          = round(base × catchMul × clutchMul × streakMul × windOfDay.coinMul)
+catchMul      = PERFECT 1.5 | GOOD 1.0      clutchMul = s < 0.25 ? 1.25 : 1
+streakMul     = min(1 + 0.2 × streak, 3.0)  // streak = consecutive catches before this one, this run
+first catch ever = max(bank, 20)
+miss          → bank 0, streak 0, run ends
+```
+Distance-only reference (no items, GOOD, streak 0, all relics retrieved):
+
+| Distance m | 30 | 60 | 100 | 200 | 300 | 500 | 700 | 1,000 | 1,400 | 2,000 | 2,500 | 3,000 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Coins | 12 | 24 | 40 | 112 | 184 | 424 | 664 | 1,264 | 2,064 | 3,984 | 5,584 | 7,184 |
+
+Dynamic prices: Tailwind `max(120, round(0.35 × cheapestNext))` · Fetch (coins) `max(80, round(0.6 × droppedHaul))` ·
+Daily basket `round(0.6 × cheapestNext × (1 + 0.1 × min(loginStreak, 6)))` · Orders reward `round(0.4 × cheapestNext)` or a trail.
 
 ## 6. Upgrade costs
-`cost(lv) = round(base × (lv + 1)^exp × geo^lv)`, `lv` = current level (cost to go lv → lv+1).
+`cost(lv) = round(base × (lv + 1)^exp × geo^lv)`, lv = current level (cost of lv → lv+1).
 
-| Upgrade | Max | base | exp | geo (v1.1) | Lv0→1 | last level | total (geo 1.18) | total (PRD, geo 1.0) |
-|---|---|---|---|---|---|---|---|---|
-| Sling Tension | 12 | 40 | 1.42 | 1.18 | 40 | 8,418 | 29,777 | 7,451 |
-| Rubber Armor | 10 | 45 | 1.40 | 1.18 | 45 | 5,014 | 16,254 | 5,285 |
-| Slam Thruster | 8 | 60 | 1.48 | 1.18 | 60 | 4,149 | 11,688 | 4,871 |
-| Aero Glider | 8 | 55 | 1.45 | 1.18 | 55 | 3,573 | 10,143 | 4,239 |
-| Sky Boosters | 8 | 70 | 1.50 | 1.18 | 70 | 5,046 | 14,147 | 5,884 |
-| Bolt Magnet | 6 | 80 | 1.50 | 1.18 | 80 | 2,690 | 6,402 | 3,432 |
-| **All** | | | | | | | **88,411** | **31,162** |
+| Upgrade | Max | base | exp | geo | Lv0→1 | last level | total |
+|---|---|---|---|---|---|---|---|
+| arm | 12 | 30 | 1.40 | 1.17 | 30 | 5,470 | 19,808 |
+| twist | 10 | 35 | 1.42 | 1.17 | 35 | 3,782 | 12,397 |
+| aerofoil | 8 | 45 | 1.45 | 1.17 | 45 | 2,754 | 7,920 |
+| grip | 8 | 40 | 1.40 | 1.17 | 40 | 2,206 | 6,425 |
+| snag | 6 | 50 | 1.45 | 1.17 | 50 | 1,473 | 3,585 |
+| counterweight | 8 | 55 | 1.48 | 1.17 | 55 | 3,583 | 10,225 |
+| **All** | | | | | | | **60,360** |
 
-Why `geo`: with PRD costs a single ORBIT flight (~3,900 Bolts) buys a big share of everything that is
-left, so the end game lasts ~8 flights. `geo = 1.18` stretches it; `1.12` (62k) and `1.22` (111k) are the
-bracket the bot may choose from. Alternative knob if bots show the mid game drags: lower `rewardMul` of
-biomes 4–5 instead of raising costs.
+Knobs, in the order the bot should try them: `geo` (1.12 – 1.22) for overall length; `coinMul` of biomes 4–5
+for the mid/late game; `streakMul` cap (2.5 – 3.5) if skilled players trivialise; `sagK` and base `H` for
+how punishing haul is; `goodTicks` table for catch difficulty.
 
-Dynamic prices: Super Rocket = `max(150, round(0.35 × cheapestNextUpgrade))`; SECOND WIND (bolts) =
-`max(100, round(0.5 × thisFlightPayout))`; Daily crate = `round(0.6 × cheapestNextUpgrade)` + 1 rocket.
-
-## 7. Targets (the bot must hit these; "reasonable" profile, no ads, unless stated)
+## 7. Targets (`reasonable` profile, no ads, unless stated)
 | Metric | Target |
 |---|---|
-| Flight 1 distance | 150–250 m; payout ≥ 40 |
-| Flight 3 distance | ≥ 400 m |
-| Barrier 1 first break | flight 8–12 (≈ 5–7 min incl. 15 s garage time per flight) |
-| Barrier 2 | 18–25 min |
-| Barrier 3 | 35–50 min |
-| ORBIT | 70–110 min |
-| All upgrades maxed | 120–180 min |
-| Gap between "next goals" (any upgrade affordable or barrier/PB) | ≤ 4 flights, 95th pct |
-| Median flight duration | 20–30 s early → 45–60 s at ORBIT; hard cap never hit |
-| `noAds` vs `reasonable` (watches every offered rewarded) | ads speed ORBIT up by 15–30 %, never > 40 % |
-| `casual` (no slams/glides except tutorial, imperfect timing) | still breaks Barrier 1 by flight 20 |
-| `skilled` | ORBIT ≥ 45 min (no trivialising) |
+| Throw 1 | ≥ 20 m, caught (assist), bank ≥ 20 |
+| "Safe throw" | for every Arm level 0–12 with Twist ≥ round(arm × 10/12) and no haul, a p = 1 unstretched throw is caught with GOOD timing (arrival inside reach) |
+| Relic 1 (95 m) | 6–10 min (incl. 6 s READY/summary overhead per throw, 15 s per Workshop visit) |
+| Relic 2 (290 m) | 18–28 min |
+| Relic 3 (680 m) | 35–55 min |
+| Relic 4 (1,380 m) | 60–85 min |
+| Relic 5 (2,450 m) = 100 % | 90–130 min |
+| All upgrades maxed | 140–190 min |
+| Catch rate | 65–85 % of throws (reasonable); 40–65 % casual; ≥ 88 % skilled |
+| Median run length | 3–8 throws |
+| Throw duration | p50 4–7 s at start → 25–45 s at 100 %; cap never hit |
+| Next-goal gap (an upgrade affordable, a relic, or a PB) | ≤ 4 runs, 95th pct |
+| `noAds` vs `ads` (accepts every allowed rewarded) | ads reach 100 % 10–30 % sooner, never > 40 % |
+| `casual` | still retrieves relic 1 by minute 15 |
+| `skilled` | 100 % no sooner than 60 min |
 | Determinism | each profile run twice with the same seeds → identical report hash |
 
-## 8. Launch-sim bot (T17) — how validation works
-- Bundles `src/game/sim` + `src/game/meta` with esbuild and runs in Node (no browser).
-- Loop: for each simulated flight: `seed = hash32(runSeed, flightIndex)` → `createFlight(seed, loadout)` → step until over, the bot producing `TickInput` each tick → `payout()` → shop policy buys upgrades → repeat. Wall-clock estimate per flight = flight seconds + 15 s (settlement/garage) + 2 s launch.
+## 8. Balance bot (T17) — how validation works
+- Bundles `src/game/sim` + `src/game/meta` with esbuild, runs in Node, no browser.
+- Loop per simulated throw: `seed = hash32(runSeed, throwIndex)` → `createThrow(seed, loadout)` → bot emits `TickInput` each tick until the throw ends → `bank()` → economy, streak, relic unlocks → shop policy at every run end (and optionally mid-run when an upgrade is affordable) → repeat. Wall clock per throw = sim seconds + 6 s overhead; + 15 s per Workshop visit; Run Summary + 5 s.
+- Bot decisions are made from the **same information the player sees** (state + the arrival-ghost prediction), except `skilled`, which may clone the state and simulate ahead (allowed because the sim is pure).
 - Profiles:
-  - `casual`: launch at a random gauge phase (uniform), slams only when the hint shows, never glides, buys the cheapest upgrade.
-  - `reasonable`: launches within ±10 % of centre (PERFECT ~50 %), slams when within 120 px of a pad/balloon or when vy > 0 and altitude < 200 px with slots left, glides when vx > 300 and altitude > 250 px or in a thermal, buys by value-per-bolt heuristic (ΔexpectedDistance / cost, estimated from the last 5 flights).
-  - `skilled`: PERFECT every launch, look-ahead planner (simulates 120 ticks ahead on a cloned state for slam/glide decisions — allowed because sim is pure).
-  - `noAds` = reasonable without any rewarded; `ads` = reasonable that accepts every rewarded offer the rules allow (2×, Super Rocket, SECOND WIND, daily 2×).
-- Output `tests/balance-report.json`: per profile — flights & minutes to each milestone, distance percentiles per flight index, payout curve, purchase log, flight duration p50/p95, max ticks, "next-goal gap" distribution, ad offers/accepts.
-- `npm run balance` exits non-zero if any §7 target is missed; `BALANCE_REPORT_ONLY=1` prints without asserting (for tuning).
-- Tuning loop: change one knob → run (fixed seeds 1..50 per profile) → compare → commit with the report diff in the message body.
+  - `casual`: releases the wind-up at a uniform-random tick in [24, 60]; never stretches; catches with a press at `ticksToHand` drawn from N(0, 4) ticks (clamped), 20 % chance of an early whiff; buys the cheapest upgrade.
+  - `reasonable`: releases within ±4 ticks of the peak (PERFECT ≈ 50 %); stretches while the arrival ghost stays ≥ 30 px inside reach (re-checked every 10 ticks); press at N(0, 2) ticks; prefers relic when within reach; buys by value-per-coin (Δ expected bank / cost, estimated from the last 10 throws), never lets catch rate fall under 65 % (buys Grip/Aerofoil/Counterweight first when it does).
+  - `skilled`: PERFECT every throw, look-ahead planner (clone + simulate 240 ticks) to pick the stretch release tick and the press tick; buys by planner value.
+  - `noAds` = reasonable without rewarded; `ads` = reasonable that accepts every rewarded the rules allow (Fetch, Double Run, Tailwind, Basket 2×).
+- Output `tests/balance-report.json`: per profile — minutes/throws to each relic and to all-max, catch rate by phase, run length distribution, throw duration p50/p95, max ticks, distance percentiles by throw index, bank curve, purchase log, next-goal gap distribution, ad offers/accepts, miss reasons (`ground`/`stall`/`passed`/`whiff→passed`).
+- `npm run balance` exits non-zero if any §7 target is missed; `BALANCE_REPORT_ONLY=1` prints without asserting.
+- Seeds 1..50 per profile. Tuning loop: change one knob → run → compare → commit with the report diff.

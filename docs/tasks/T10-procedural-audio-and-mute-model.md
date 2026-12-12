@@ -5,28 +5,29 @@
 - **Status:** todo
 
 ## Goal
-Web Audio SFX for every SimEvent, master gain, three mute sources (sdk setting, user toggle, ad) and iOS resume.
+Web Audio synth for every event and a mute model where the SDK setting always wins.
 
 ## Inputs (read first)
-- docs/PRD_v1.1.md §4(5), §6
-- AGENTS.md §6 (muteAudio, iOS)
-- docs/ARCHITECTURE.md §7
+- docs/PRD_v2.md §14 (audio), §13 (muteAudio)
+- docs/ARCHITECTURE.md §1 (AudioManager), §7
+- https://docs.crazygames.com/sdk/game/ (Game Settings)
 
 ## Deliverables
-- `core/AudioManager.ts`: tension, cannon punch, boing pitch sweep by speed, pop, chime (combo pitch steps), shatter, fanfare; limiter; voices capped
-- Mute = sdkMute OR userMute OR adMute; user toggle cannot unmute when sdkMute is true; `addSettingsChangeListener`
-- `AudioContext.resume()` on touchend/click when suspended/interrupted
+- `core/AudioManager.ts`: master gain; mute sources {sdk, user, ad}; muted if any source is active; iOS resume on touchend/click
+- Synth voices: wind-up hum (pitch by p), whoosh (pitch by spin), thunk/pop for snags, slap + chord on PERFECT, swish on whiff, thud on miss, relic fanfare, soft biome ambience loops
+- Settings toggle (persisted), `KeyM`
 
 ## Acceptance criteria
-- [ ] `?muteAudio=true` → no audio nodes produce output and the toggle shows muted-locked state
-- [ ] Ad mute only between adStarted and done
-- [ ] No audio is created before the first user gesture
+- [ ] `?muteAudio=true` keeps audio muted even when the in-game toggle is switched on (E12)
+- [ ] The `ad` source mutes only between `adStarted` and done (unit test with the stub adapter)
+- [ ] AudioContext resumes after a touchend on iOS-like user agents (e2e with a suspended context)
 
 ## Tests to add/update
-- e2e: E12 mute persistence + SDK mute precedence (gain read via test hook)
+- sim/unit: mute truth table
+- e2e: E12
 
 ## Definition of Done
-Per AGENTS.md §8: acceptance criteria shown by tests/screenshots, `npm run typecheck` + `npm test` green (plus e2e/balance where they exist), docs updated, Conventional Commit with `Task: T10`, this card's Status set to `done`.
+Per AGENTS.md §8: every acceptance criterion shown by a test or screenshot, `npm run typecheck` + `npm test` green (plus e2e/balance where they exist), docs updated, Conventional Commit with `Task: T10`, this card's Status set to `done`.
 
 ## Out of scope
 Anything not listed under Deliverables. Do not start the next card in the same commit.

@@ -1,55 +1,73 @@
-# Store assets plan
+# Store assets plan — Haulerang
 
 Requirements checked on 2026-12-12 against https://docs.crazygames.com/requirements/game-covers/ and
-https://docs.crazygames.com/resources/basic-launch-metrics/. Since **23 Nov 2026, click-through rate (CTR)
-is a Basic Launch metric** next to average playtime, Day-1 retention and conversion — the cover and the
-hover video now directly decide whether the game reaches Full Launch. Treat this as a product task, not
-an afterthought.
+https://docs.crazygames.com/resources/basic-launch-metrics/. Since **23 Nov 2026, click-through rate (CTR)** is a
+Basic Launch metric next to average playtime, Day-1 retention and conversion: the cover and the hover video decide
+whether the game reaches Full Launch. The docs' advice: one clear focal point (the main character), the title on the
+cover in a bold stylised font, genre readable at a glance, honest to the game, a 15–20 s video that starts with the
+cover image and shows the best moments.
 
 ## 1. Art direction (shared by game, covers, video)
-- One hero: the rubber test robot (working name Boing-Bot; rename with O1) — round body, big eyes, visible rubber band/sling straps, a single strong accent colour that survives at 120 px thumbnails.
-- Setting: "Boing Labs" proving ground → sky → orbit. Covers show the *peak moment*: the robot stretched mid-launch (squash & stretch exaggerated), Earth curve and a shattered Test Barrier behind.
-- Palette per biome from `data/biomes.ts`; covers use biome 3→5 colours (pastel sky to deep space) for contrast.
-- Font: one bold rounded display font, OFL-licensed, subset to the title glyphs (record licence file in the repo). Title is the only text.
-- Source: covers are rendered from real in-game scenes by a script, then composited (title, glow) — the same pipeline the owner used before (scene → PNG → Pillow polish). If O5 decides on an illustrated key art, the script still produces the gameplay frames for the video.
+- **Focal point:** Pip (goggled raccoon, working name) mid-catch, glove out, as an overloaded boomerang swings back
+  into frame — apples, a melon, a glittering gem and a relic skewered on the blade. Expression: wide-eyed "got it!".
+  This single image says *throw → haul → catch* and is unlike every boomerang cover found in ORIGINALITY_REPORT
+  (combat, targets, puzzles).
+- **Genre cues:** distance flags in the background (100 m / 300 m), a long dotted return arc, coins bursting from the catch.
+- **Palette:** warm orchard afternoon (biome 1–2) foreground against the Cloud Isles' cool blues behind for contrast; one
+  strong accent colour on the boomerang so it reads at 120 px.
+- **No outback / Aboriginal motifs** (PRD §14). No text except the title.
+- **Font:** one bold rounded display font, OFL-licensed, subset to the title glyphs; licence file committed.
+- **Source:** covers are composed from real in-game renders (scene → PNG → Pillow polish: title, glow, slight
+  depth-of-field), the pipeline used on the owner's earlier games. If D4 chooses illustrated key art, the script still
+  produces the gameplay frames for the videos.
 
 ## 2. Deliverables (`store_assets/`)
 | File | Spec | Notes |
 |---|---|---|
-| `cover_landscape_1920x1080.png` | 16:9, mandatory | Hero left-centre, title right; also used as video first frame (landscape) |
-| `cover_portrait_800x1200.png` | 2:3, mandatory | Hero top, title bottom third |
-| `cover_square_800x800.png` | 1:1, mandatory | Hero + short title lock-up |
+| `cover_landscape_1920x1080.png` | 16:9, mandatory | Pip + boomerang left-centre, title right; also the landscape video's first frame |
+| `cover_portrait_800x1200.png` | 2:3, mandatory | Boomerang arc top → Pip catching bottom-centre, title lower third |
+| `cover_square_800x800.png` | 1:1, mandatory | Tight on glove + loaded boomerang, short title lock-up |
 | `preview_landscape_1920x1080.mp4` | 1080p 16:9, 15–20 s, ≤ 50 MB, no sound | First frame = landscape cover |
 | `preview_portrait_1080x1620.mp4` | 1080p 2:3, 15–20 s, ≤ 50 MB, no sound | First frame = portrait cover (re-rendered at 1080×1620) |
-| `listing.md` | text | Title, ≤160-char short description, long description, controls, tags, category, submission settings |
+| `listing.md` | text | Title, ≤ 160-char short description, description, controls, tags, category, submission settings, name re-check log |
 
-Restrictions (docs): no borders; no text except the title (no "New", "Play", "Updated"); no icons or store logos; no copyrighted visuals; no blurry/pixelated images. Video: no black screen/logo transition, no black bars, no default mouse cursor, no "Play Now"/promo text, no app/social icons, no fast-forwarding (the platform speeds it up slightly), no sound.
+Restrictions (docs): no borders; no text except the title (no "New", "Play", "Updated"); no icons or store logos; no
+copyrighted visuals; no blurry images. Video: no black screen or logo intro, no black bars, no mouse cursor, no promo
+text, no app/social icons, no fast-forwarding (the platform speeds it up slightly), no sound.
 
 ## 3. Preview video storyboard (18 s, recorded deterministically)
 | t (s) | Shot | How |
 |---|---|---|
 | 0.0–0.5 | Static cover frame | cover PNG held 15 frames |
-| 0.5–2.5 | PERFECT LAUNCH: gauge hits gold, shockwave, robot stretches off the sling | scripted inputs, seed S1 |
-| 2.5–6.0 | Slam onto a spring pad → huge bounce, balloon pop, speed ring chain (combo 4) | same flight |
-| 6.0–9.0 | Glide into a thermal in Red Canyon, camera zooms out | same flight |
-| 9.0–11.5 | Barrier smash in slow motion, debris | teleport hook to 3,480 m with high upgrades |
-| 11.5–14.0 | (If O2 = Re-Sling) pendulum PERFECT RE-SLING; else rocket burst through Cloud Carnival | seed S2 |
-| 14.0–16.5 | Stratosphere → ORBIT: Earth curve, stars | seed S3 |
-| 16.5–18.0 | Garage: upgrade bar fills, NEW RECORD flag | UI capture without cursor |
+| 0.5–2.5 | Wind-up → PERFECT THROW: gold flash, boomerang whips off screen | scripted inputs, seed S1, Orchard |
+| 2.5–5.5 | Outbound: snag, snag, snag — apples and a melon stack on the blade; stretch held, spin ring draining | same throw |
+| 5.5–8.0 | Turn, return arc dipping under the weight; arrival ghost at Pip's glove creeps toward the edge of reach | same throw |
+| 8.0–9.5 | Catch cam → PERFECT CLUTCH catch, coins stream into the wallet, streak ×1.6 | same throw |
+| 9.5–12.0 | Hot Hand: two fast throws in Lighthouse Cliffs, streak climbing ×2.2 | seed S2, teleport hook, high upgrades |
+| 12.0–14.5 | A greedy throw drops short — haul scatters (shows the stakes, 1.5 s) → instant cut to a successful relic catch: "RELIC RETRIEVED" slow-mo with the Lighthouse Bell | seeds S3/S4 |
+| 14.5–16.5 | Cloud Isles: very long throw, camera zoomed out, golden acorns | seed S5 |
+| 16.5–18.0 | Workshop: Grip level bar fills, new model equipped | UI capture without cursor |
 
-Recording pipeline (T19): build with `?test=1&manual=1`, drive the game frame by frame at a virtual 30 fps through `window.__sb`, screenshot each frame with Playwright (`deviceScaleFactor` so the canvas is native 1920×1080 / 1080×1620), then `scripts/encode_preview.sh` (ffmpeg: prepend cover frames, H.264 yuv420p, CRF ≈ 20, `-an`, `+faststart`). Because the sim is deterministic the recording can be split into ranges and re-run identically (`FROM=0 TO=180`, …) — useful under a 2-minute command limit. Portrait video: render the same scenes with a portrait camera framing (the game itself stays landscape; this is a video-only framing via the test hook), never letterboxed.
+Pipeline (T19): build with `?test=1&manual=1`, drive frame by frame at a virtual 30 fps through `window.__hr`, screenshot
+each frame with Playwright (`deviceScaleFactor` so the canvas is native 1920×1080 / 1080×1620), then
+`scripts/encode_preview.sh` (ffmpeg: prepend cover frames, H.264 yuv420p, CRF ≈ 20, `-an`, `+faststart`). The sim is
+deterministic, so recording can be split into frame ranges and re-run identically (`FROM=0 TO=180`, …) under a 2-minute
+command limit. Portrait video uses a portrait camera framing via the test hook (video only; the game stays landscape),
+never letterboxed.
 
-Self-checks in the script: `ffprobe` duration 15–20 s, resolution exact, no audio stream, size ≤ 50 MB; first-frame SSIM vs cover ≥ 0.98.
+Self-checks: `ffprobe` duration 15–20 s, exact resolution, no audio stream, ≤ 50 MB; first-frame SSIM vs cover ≥ 0.98;
+covers downscaled to 120 px and checked for title legibility (👁).
 
-## 4. Listing (draft skeleton for `listing.md`)
-- **Title:** (O1) — must be checked against CrazyGames/Poki/app stores before use.
-- **Short description:** "Sling a rubber robot into the sky, slam and glide through five zones, smash the test barriers and bounce all the way to orbit!" (≤ 160 chars)
-- **Description:** what you do (launch timing, slam, glide, barriers), upgrades (6), biomes (5), skins (3), daily crate & missions, no violence line.
-- **Controls:** Desktop — Click/Space: launch; tap: slam; hold: glide; W/right-click: rocket; P: pause; M: mute. Touch — tap/hold; ROCKET button; top buttons.
-- **Tags (suggested):** Launch, Physics, Upgrade, Arcade, Casual, One Button, Flying, Robot, Mobile, Incremental.
+## 4. Listing (draft for `listing.md`)
+- **Title:** Haulerang
+- **Short description (≤ 160):** "Throw your boomerang far, snag fruit and treasure — but it only counts if you catch it on the way back. The more you haul, the harder it flies home!"
+- **Description:** how a throw works (hold to wind, hold to stretch, tap to catch), the risk (heavy haul sags, spin runs out), Hot Hand streaks, six upgrades, three boomerang models, five lands and their relics, daily basket, orders and wind of the day; no violence line.
+- **Controls:** Desktop — Space or left mouse: hold to wind up, release to throw, hold while it flies out to stretch, press as it returns to catch; P pause; M mute. Touch — the same with one finger anywhere; buttons for pause, mute and Workshop.
+- **Tags (suggested):** Skill, Arcade, Upgrade, Throwing, One Button, Physics, Casual, Mobile, Incremental, Animal.
 - **Category:** Arcade (secondary: Casual).
-- **Submission settings:** HTML5; SDK v3 yes; Progress save via Data module; ads: midgame (settlement) + rewarded (2× Bolts, Super Rocket, Second Wind, daily 2×), each with equal non-ad option; no IAP; no multiplayer; languages EN (+KO).
+- **Submission settings:** HTML5; SDK v3; progress save via Data module; ads: midgame (run summary after a miss) + rewarded (Fetch!, Double Run, Tailwind, Basket 2×), each with an equal non-ad option; no IAP; no multiplayer; languages EN (+ KO).
+- **Name re-check log:** date + result of searching "Haulerang" and "boomerang catch" on CrazyGames, Poki, app stores (ORIGINALITY_REPORT §5).
 
 ## 5. After Full Launch
-- A/B test a second cover (e.g. close-up face vs. wide orbit shot) via the portal's artwork experiments.
-- Refresh covers with any content update (docs: session spike after cover updates), not too often.
+- A/B test a second cover (close-up glove catch vs. wide arc with Cloud Isles) via the portal's artwork experiments.
+- Refresh covers with content updates (new land, new model), not too often.

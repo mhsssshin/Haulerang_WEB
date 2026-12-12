@@ -5,27 +5,30 @@
 - **Status:** todo
 
 ## Goal
-Ship-ready zip, performance numbers, QA checklist fully evidenced.
+Upload-ready zip, performance numbers and a fully evidenced QA checklist.
 
 ## Inputs (read first)
-- AGENTS.md §5
 - docs/QA_CHECKLIST.md
 - docs/TEST_PLAN.md §5
+- AGENTS.md §5
 
 ## Deliverables
-- `npm run release` → `release/<game-id>-web-v1.0.0.zip` with summary line
-- Perf soak report (60 s per biome, p50/p95 frame time, heap growth)
-- QA_CHECKLIST status/evidence columns filled
+- `npm run release` final; cold-load timing with 4× CPU throttle
+- E24 soak per biome (60 s each, teleport hook); bench numbers
+- QA_CHECKLIST every row ✅/👁/⏳ with evidence; section D filled
+- Manual phone notes (Android Chrome, iOS Safari: touch, audio resume, rotate prompt)
 
 ## Acceptance criteria
-- [ ] Budgets in AGENTS §5 met
-- [ ] All QA rows ✅ except those that can only be checked on CrazyGames (marked ⏳ with steps)
+- [ ] Zip ≤ 2 MB target (hard 20 MB), ≤ 30 files, index.html at root, no absolute paths
+- [ ] First gameplayStart ≤ 3 s cold (throttled run recorded)
+- [ ] p95 frame ≤ 16 ms and heap growth < 10 MB in every soak
 
 ## Tests to add/update
-- all suites
+- e2e: E24
+- release checks
 
 ## Definition of Done
-Per AGENTS.md §8: acceptance criteria shown by tests/screenshots, `npm run typecheck` + `npm test` green (plus e2e/balance where they exist), docs updated, Conventional Commit with `Task: T18`, this card's Status set to `done`.
+Per AGENTS.md §8: every acceptance criterion shown by a test or screenshot, `npm run typecheck` + `npm test` green (plus e2e/balance where they exist), docs updated, Conventional Commit with `Task: T18`, this card's Status set to `done`.
 
 ## Out of scope
 Anything not listed under Deliverables. Do not start the next card in the same commit.

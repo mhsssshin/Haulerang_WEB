@@ -5,27 +5,29 @@
 - **Status:** todo
 
 ## Goal
-Produce the submission package per STORE_ASSETS_PLAN.
+Covers and preview videos rendered from the real game, plus the listing text, per CrazyGames cover rules and the CTR-focused plan.
 
 ## Inputs (read first)
 - docs/STORE_ASSETS_PLAN.md
 - https://docs.crazygames.com/requirements/game-covers/ (re-check)
+- docs/ORIGINALITY_REPORT.md §4–§6
 
 ## Deliverables
 - `store_assets/cover_landscape_1920x1080.png`, `cover_portrait_800x1200.png`, `cover_square_800x800.png`
-- `store_assets/preview_landscape_1920x1080.mp4`, `preview_portrait_1080x1620.mp4` (15–20 s, no sound, first frame = cover)
-- `store_assets/listing.md` (title, short + long description, controls, tags, category, submission settings)
-- `scripts/make_covers.mjs`, `scripts/cover_entry.ts`, `scripts/record_preview.mjs`, `scripts/encode_preview.sh`
+- `store_assets/preview_landscape_1920x1080.mp4`, `preview_portrait_1080x1620.mp4` (15–20 s, no audio)
+- `store_assets/listing.md`
+- Name re-check log (CrazyGames/Poki/app stores) dated in the listing
 
 ## Acceptance criteria
-- [ ] Covers: only the title as text, no borders/icons/'Play' words, readable at 200 px wide
-- [ ] Videos ≤ 50 MB, 15–20 s, no cursor, no black bars, deterministic recording (re-run → identical frame hashes)
+- [ ] Covers: title only, no borders/icons/"Play", legible at 120 px thumbnail (downscale check)
+- [ ] Videos: 15–20 s, exact resolution, no audio stream, ≤ 50 MB, first-frame SSIM vs cover ≥ 0.98
+- [ ] Listing controls match the build
 
 ## Tests to add/update
-- script self-checks (ffprobe duration/size/resolution)
+- store: encoder self-checks
 
 ## Definition of Done
-Per AGENTS.md §8: acceptance criteria shown by tests/screenshots, `npm run typecheck` + `npm test` green (plus e2e/balance where they exist), docs updated, Conventional Commit with `Task: T19`, this card's Status set to `done`.
+Per AGENTS.md §8: every acceptance criterion shown by a test or screenshot, `npm run typecheck` + `npm test` green (plus e2e/balance where they exist), docs updated, Conventional Commit with `Task: T19`, this card's Status set to `done`.
 
 ## Out of scope
 Anything not listed under Deliverables. Do not start the next card in the same commit.

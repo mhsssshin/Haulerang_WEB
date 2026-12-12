@@ -1,192 +1,208 @@
-# Data schemas
+# Data schemas — Haulerang
 
-TypeScript interfaces for all content data under `src/game/data/`. Values shown are the v1.1 starting
-values from `docs/BALANCE.md`; the balance bot may retune them — when it does, update both files.
-All world units are px / px·s⁻¹ (1 m = 10 px). Durations are in **ticks** (60 per second) unless named `…Sec`.
+TypeScript interfaces for all content data under `src/game/data/`. Values in comments are the v2.0 starting
+values from `docs/BALANCE.md`; when the balance bot retunes them, update both files.
+World units: px and px/s (1 m = 10 px), **y up, ground at y = 0**. Durations are **ticks** (60/s) unless named `…Sec`.
 
 ```ts
 // ───────── ids ─────────
-export type BiomeId = 1 | 2 | 3 | 4 | 5;
+export type BiomeId = 1 | 2 | 3 | 4 | 5 | 6;            // 6 = Jet Stream (endless, no relic)
+export type RelicId = 'kite' | 'weathervane' | 'bell' | 'sunCompass' | 'starLantern';
 export type ObjectKind =
-  | 'springPad' | 'balloon' | 'speedRing' | 'thermal' | 'boltCapsule' | 'mud' | 'stickyCloud'
-  | 'anchor';                       // Re-Sling anchor, only when config.features.reSling (PRD O2)
-export type UpgradeId = 'slingTension' | 'rubberArmor' | 'slamThruster' | 'aeroGlider' | 'skyBoosters' | 'boltMagnet';
-export type SkinId = 'boingBot' | 'astroPlush' | 'turboAcorn';
+  | 'apple' | 'pear' | 'melon' | 'gem' | 'goldenAcorn'   // haul (coins + mass)
+  | 'whirlFeather' | 'updraftRing'                      // helpers
+  | 'dandelionCloud' | 'kiteString' | 'gustZone'        // hazards
+  | 'relic';
+export type UpgradeId = 'arm' | 'twist' | 'aerofoil' | 'grip' | 'snag' | 'counterweight';
+export type ModelId = 'woodie' | 'triWing' | 'featherlight';
+export type TrailId = 'none' | 'petals' | 'sparkle' | 'rainbow';
+export type WindOfDayId = 'calm' | 'tailwind' | 'gusty' | 'updraft' | 'dew';
 export type LocaleId = 'en' | 'ko';
-export type HintId = 'tapToSlam' | 'holdToGlide' | 'barrierNeed' | 'rocket' | 'reSling';
-export type MissionId = string;     // stable, e.g. 'pop5InOneFlight'
+export type HintId = 'holdToWind' | 'releaseToThrow' | 'holdToStretch' | 'tapToCatch' | 'heavyHaul' | 'relic' | 'misty';
+export type OrderId = string;                           // stable, e.g. 'pears5OneThrow'
+export type CatchQuality = 'perfect' | 'good';
+export type EndReason = 'caught' | 'ground' | 'stall' | 'passed' | 'cap';
 
-// ───────── tuning (global physics) ─────────
+// ───────── tuning (global flight model, PRD §5) ─────────
 export interface Tuning {
   pxPerM: 10;
-  gravity: number;                  // 980 px/s²
-  groundY: number;                  // world y of ground line (px), y grows downward
-  launchAngleDeg: number;           // 42
-  gaugePeriodTicks: number;         // 54 (0.9 s round trip)
-  perfectWindow: number;            // 0.12 (fraction of gauge centred on 0.5)
-  perfectMul: number;               // 1.35
-  gaugeMinPower: number;            // 0.55 (power at gauge edge, fraction of full)
-  holdTicks: number;                // 9
-  slamDiveVy: number;               // 1500 px/s (downward)
-  slamRestitutionMul: number;       // 1.45
-  restitutionCap: number;           // 0.98
-  maxVy: number;                    // 1400 px/s upward after pads
-  maxVx: number;                    // 2600 px/s
-  stopVx: number;                   // 15 px/s
-  stopTicks: number;                // 30
-  flightCapTicks: number;           // 7200 (120 s)
-  rocketVx: number;                 // +600 px/s
-  rocketTicks: number;              // 72
-  comboWindowTicks: number;         // 120
-  comboBoltStep: number;            // 0.10
-  comboBoltMax: number;             // 2.0
-  barrierBounceMul: number;         // -0.15
-  slowMo: { scale: number; realSec: number };  // 0.25, 0.35
-  orbitM: number;                   // 10000
-  maxActiveObjects: number;         // 160
+  hand: { x: 0; y: number };          // y 120
+  windPeriodTicks: number;            // 72
+  perfectThreshold: number;           // 0.92
+  perfectMul: number;                 // 1.15
+  s0Base: number; s0PerPower: number; // 0.90, 0.10
+  minPowerFrac: number;               // 0.45  (v0 = armSpeed × (0.45 + 0.55·p) …)
+  streakV0Step: number; streakV0Cap: number;   // 0.03, 0.30
+  stretchTurnMul: number;             // 0.35
+  stretchDecayMul: number;            // 3.0
+  stallSpin: number;                  // 0.12
+  stallFallVy: number;                // -300
+  stallDragMul: number;               // 3.0
+  arcK: number; arcCapPx: number; returnArcMul: number;   // 0.18, 900, 0.6
+  sagK: number; outSagMul: number;    // 400, 0.3
+  kTrack: number;                     // 4.0
+  maxVy: number; maxVx: number;       // 900, 3000
+  passMarginPx: number; passTicks: number; whiffLockTicks: number;  // 60, 3, 15
+  catchCamTicks: number; catchCamScale: number;                     // 24, 0.6 (render only)
+  assist: { autoCatchThrows: number; autoCatchTicks: number; wideThrows: number; wideMul: number; settingMul: number }; // 3, 2, 10, 2, 1.5
+  throwCapTicks: number;              // 5400
+  chunkLengthPx: number;              // 1000
+  maxActiveObjects: number;           // 120
+  noHazardBeforeM: number;            // 40
+  slowMo: { relicScale: number; relicRealSec: number };  // 0.3, 0.8 (render only)
 }
 
-// ───────── biomes ─────────
+// ───────── biomes & relics ─────────
 export interface Biome {
   id: BiomeId;
-  name: string;                     // locale key, e.g. 'biome.scrapyard'
-  startM: number;                   // 0, 1500, 3500, 6000, 9000
-  endM: number | null;              // null = endless
-  rewardMul: number;                // 1.0, 2.0, 3.5, 5.5, 8.0
-  gravityMul: number;               // 1.0 (biome 5: 0.6)
-  entryBarrier: Barrier | null;     // barrier at startM that leads INTO this biome (null for biome 1)
-  palette: { skyTop: string; skyBottom: string; ground: string; accent: string; far: string; near: string };
+  nameKey: string;                    // 'biome.orchard'
+  startM: number; endM: number | null;
+  coinMul: number;                    // 1, 1.8, 3, 5, 8, 8
+  sagMul: number;                     // 1 … 0.7 (Cloud Isles, Jet Stream)
+  relic: RelicDef | null;             // null for biome 6
+  wind: { kind: 'none' | 'gusts' | 'seaBands' | 'updraftColumns'; strength: number };
+  palette: { skyTop: string; skyBottom: string; far: string; mid: string; near: string; ground: string; accent: string };
   spawn: SpawnTable;
 }
-export interface Barrier {
-  index: 1 | 2 | 3 | 4;
-  atM: number;                      // equals the biome's startM
-  minVx: number;                    // px/s: 420, 580, 740, 920
-  completionPct: 20 | 40 | 60 | 80;
+export interface RelicDef {
+  id: RelicId;
+  atM: number;                        // 95, 290, 680, 1380, 2450 (inside its biome)
+  mass: number;                       // 0.25
+  completionPct: 20 | 40 | 60 | 80 | 100;
+  unlocksModel?: ModelId;             // relic 2 → triWing, relic 4 → featherlight
+  nameKey: string;
 }
 export interface SpawnTable {
-  chunkLengthPx: number;            // 2000
-  // expected count per chunk before Sky Boosters; spawner draws Poisson-ish counts from the seeded RNG
-  perChunk: Partial<Record<ObjectKind, number>>;
-  altitudeBandsPx: Partial<Record<ObjectKind, [minAboveGround: number, maxAboveGround: number]>>;
-  noHazardBeforeM?: number;         // 300 for biome 1 (mud/sticky)
+  perChunk: Partial<Record<ObjectKind, number>>;   // expected count per 100 m chunk (BALANCE §4.2)
+  bandAboveHandPx: [min: number, maxFracOfArc: number];  // [-60, 1.0]
+  rare?: Partial<Record<ObjectKind, { maxPerChunks: number }>>;  // goldenAcorn ≤ 1 per 2 chunks
 }
 
 // ───────── objects ─────────
 export interface ObjectDef {
   kind: ObjectKind;
   radiusPx: number;
+  coins: number;                      // apple 1, pear 2, melon 8, gem 15, goldenAcorn 40, others 0
+  mass: number;                       // apple 0.010, pear 0.014, melon 0.060, gem 0.020, acorn 0.030, relic 0.25
   effect:
-    | { type: 'verticalBoost'; mul: number }                 // springPad 1.5
-    | { type: 'popRefillSlam'; slots: number; vxAdd: number } // balloon 1, +120
-    | { type: 'vxAdd'; add: number }                         // speedRing +220
-    | { type: 'updraft'; accel: number; requiresGlide: true }// thermal -900 px/s² (upward)
-    | { type: 'bolts'; amount: number }                      // boltCapsule 10
-    | { type: 'vxMul'; mul: number }                         // mud/stickyCloud 0.65
-    | { type: 'anchor'; rangePx: number; releaseMul: number; perfectMul: number; maxLatchTicks: number };
-  bolts: number;                    // base bolts on interaction: balloon 2, ring 3, pad 1, capsule 10, others 0
-  countsForCombo: boolean;
-  requiresSlam?: boolean;           // balloon pops only from a slam
+    | { type: 'haul' }
+    | { type: 'spinAdd'; amount: number }                  // feather +0.15, dandelion -0.06
+    | { type: 'sagMul'; mul: number; ticks: number }       // updraft 0.4 for 90
+    | { type: 'vxMul'; mul: number }                       // kiteString 0.85
+    | { type: 'gust'; vyImpulse: number; decaySec: number }// ±180, 0.5 (sign from seed)
+    | { type: 'relic' };
+  stacksOnBlade: boolean;             // drawn in the haul stack (haul + relic)
 }
 
-// ───────── upgrades ─────────
+// ───────── upgrades & models ─────────
 export interface UpgradeDef {
   id: UpgradeId;
+  nameKey: string;
   maxLevel: number;
-  cost: { base: number; exp: number; geo: number };  // cost(lv) = round(base * (lv+1)^exp * geo^lv), lv = current level
-  // value(lv) for each stat this upgrade changes; linear unless 'table' given
+  cost: { base: number; exp: number; geo: number };  // cost(lv) = round(base × (lv+1)^exp × geo^lv)
   stats: Array<
-    | { stat: StatKey; from: number; to: number }                 // linear interpolation 0..maxLevel
-    | { stat: StatKey; table: number[] }                         // explicit per level (length maxLevel+1)
+    | { stat: StatKey; from: number; to: number }   // linear 0..maxLevel
+    | { stat: StatKey; table: number[] }           // explicit, length maxLevel + 1
   >;
-  icon: string;                     // sprite/atlas key or procedural icon id
+  icon: string;
 }
 export type StatKey =
-  | 'launchSpeed'        // px/s at full gauge: 520 × (1 + 0.12·lv)
-  | 'restitution'        // 0.55 → 0.85
-  | 'groundKeep'         // vx multiplier on plain ground contact: 0.80 → 0.92
-  | 'slamSlots'          // 2 → 6 (integer table)
-  | 'slamVxBonus'        // 140 → 260
-  | 'glideGravityMul'    // 0.38 → 0.30
-  | 'drag'               // 0.020 → 0.012 per second
-  | 'boosterDensity'     // 1.0 → 2.2 (×1.15 per level, compounding table)
-  | 'magnetRadius'       // 60px × (1 + 0.25·lv)
-  | 'boltGainMul';       // 1 + 0.15·lv
-
-// ───────── skins ─────────
-export interface SkinDef {
-  id: SkinId;
-  unlockAtM: number | null;         // null = default; 2500 Astro-Plush; 6000 Turbo-Acorn
-  modifiers: Partial<{ gravityMul: number; ringBoostMul: number }>; // astro 0.93; acorn 1.25
-  palette: { body: string; accent: string; eye: string };
+  | 'armSpeed' | 'turnPull'           // arm
+  | 'spinDecay'                       // twist
+  | 'hover' | 'cdx'                   // aerofoil (H, drag)
+  | 'goodTicks' | 'perfectTicks' | 'reachPx'   // grip
+  | 'pickupRadiusPx'                  // snag
+  | 'massMul';                        // counterweight
+export interface ModelDef {
+  id: ModelId;
+  nameKey: string;
+  unlock: { relic: RelicId } | null;  // null = default
+  mods: Partial<{ armMul: number; turnMul: number; decayMul: number; massMul: number }>;
+  palette: { body: string; edge: string };
 }
+export interface TrailDef { id: TrailId; nameKey: string; unlock: { order: OrderId } | null; colors: string[] }
 
-// ───────── missions ─────────
-export interface MissionDef {
-  id: MissionId;
-  textKey: string;                  // locale key with {n}
-  scope: 'flight' | 'lifetime';     // within one flight or cumulative
-  metric: 'popBalloons' | 'rings' | 'combo' | 'glideM' | 'distanceM' | 'altitudeM' | 'perfectLaunch'
-        | 'breakBarrierPerfect' | 'slams' | 'capsules' | 'flightsInRow';
+// ───────── daily ─────────
+export interface WindOfDayDef {
+  id: WindOfDayId;
+  nameKey: string;
+  mods: Partial<{ v0Mul: number; gustMul: number; coinMul: number; sagMul: number; fruitValueMul: number }>;
+  // calm {} · tailwind {v0Mul 1.08} · gusty {gustMul 2, coinMul 1.15} · updraft {sagMul 0.8} · dew {fruitValueMul 1.2}
+}
+export interface OrderDef {
+  id: OrderId;
+  textKey: string;                    // locale key with {n}
+  metric: 'haulKindOneThrow' | 'perfectStreak' | 'stretchDistanceCaught' | 'gemsOneThrow' | 'clutchCatches'
+        | 'catches' | 'distanceCaught' | 'relicRetrieved' | 'runBank';
+  kind?: ObjectKind;                  // for haulKindOneThrow
   target: number;
-  reward: { bolts: number } | { rockets: number };
-  minBestM?: number;                // only offered once the player has reached this distance
+  reward: { coinsFraction: number } | { trail: TrailId };   // coinsFraction × cheapestNext (0.4)
+  minBestM?: number;                  // offered only after reaching this distance
 }
-export interface MissionState { id: MissionId; progress: number; done: boolean; claimed: boolean }
+export interface OrderState { id: OrderId; progress: number; done: boolean; claimed: boolean }
 
-// ───────── economy / ads ─────────
+// ───────── economy & ads ─────────
 export interface EconomyDef {
-  boltsPerM: number;                // 0.1 (× biome rewardMul for the metres flown inside each biome)
-  boltsPerAltM: number;             // 0.02 (max altitude)
-  pbBonusPerM: number;              // 0.2 (only the metres beyond the previous best)
-  firstFlightMin: number;           // 40
-  dailyCrate: { costFraction: number; rockets: number };       // 0.6 of cheapest next upgrade, +1 rocket
-  superRocket: { launchMul: number; rockets: number; boltPriceFraction: number; boltPriceMin: number }; // 1.35, 1, 0.35, 150
-  secondWind: { withinFraction: number; cooldownSec: number; boltPriceFraction: number; boltPriceMin: number }; // 0.15, 300, 0.5, 100
-  doublePayout: { minBolts: number; skipFlights: number };     // 100, 2
-  midgame: { minSessionSec: number; minFlightsFirstSession: number }; // 180, 3
+  coinPerM: number;                   // 0.4
+  pbPerM: number;                     // 0.2
+  mistyMul: number;                   // 0.25
+  catchMul: Record<CatchQuality, number>;   // perfect 1.5, good 1.0
+  clutch: { spinBelow: number; mul: number }; // 0.25, 1.25
+  streak: { step: number; cap: number };      // 0.2, 3.0
+  firstCatchMin: number;              // 20
+  tailwind: { v0Mul: number; throws: number; priceFraction: number; priceMin: number };  // 1.25, 3, 0.35, 120
+  fetch: { recoverFraction: number; minDroppedAbs: number; minDroppedFraction: number;
+           priceFraction: number; priceMin: number; cooldownSec: number };   // 1.0, 60, 0.25, 0.6, 80, 300
+  doubleRun: { minRunBank: number; skipRuns: number };   // 100, 2
+  basket: { fraction: number; perStreakDay: number; maxStreakDays: number };  // 0.6, 0.1, 6
+  midgame: { minSessionSec: number; minRunsFirstSession: number };           // 180, 3
 }
 
 // ───────── locales ─────────
-export type LocaleTable = Record<string, string>;            // flat keys: 'hud.next', 'btn.claim1x', …
-export interface Locales { en: LocaleTable; ko?: LocaleTable } // en is the fallback and must have every key
+export type LocaleTable = Record<string, string>;            // flat keys: 'hud.haul', 'btn.leaveIt', …
+export interface Locales { en: LocaleTable; ko?: LocaleTable } // en must have every key
 
 // ───────── sim I/O ─────────
 export interface TickInput {
-  pressed: boolean;                 // a press began this tick
-  released: boolean;                // a press ended this tick
-  down: boolean;                    // currently held
-  rocket: boolean;                  // rocket requested this tick
+  pressed: boolean;                   // press began this tick (press edge)
+  released: boolean;                  // press ended this tick
+  down: boolean;                      // currently held
 }
 export interface Loadout {
   levels: Record<UpgradeId, number>;
-  skin: SkinId;
-  rockets: number;
-  superRocket: boolean;             // consumes on launch
-  continueFrom?: { xPx: number; distanceM: number; vx: number; vy: number }; // SECOND WIND
+  model: ModelId;
+  streak: number;                     // consecutive catches before this throw (this run)
+  tailwind: boolean;
+  windOfDay: WindOfDayId;
+  relics: RelicId[];                  // retrieved so far (decides misty zones, relic spawns)
+  bestM: number;
+  throwIndex: number;                 // lifetime, drives assist
+  assistSetting: boolean;
 }
-export interface FlightResult {
+export interface HaulItem { kind: ObjectKind; coins: number; effMass: number; atM: number; leg: 'out' | 'return' }
+export interface ThrowResult {
   seed: number;
-  distanceM: number;
-  maxAltitudeM: number;
+  endReason: EndReason;
+  caught: boolean;
+  quality?: CatchQuality;
+  clutch: boolean;
+  distanceM: number;                  // maxX / 10
   perBiomeM: Record<BiomeId, number>;
-  objects: Record<ObjectKind, number>;
-  maxCombo: number;
-  perfectLaunch: boolean;
-  barriersBroken: number[];         // indices broken this flight
-  endReason: 'stopped' | 'barrier' | 'cap';
-  barrierFail?: { index: 1|2|3|4; needVx: number; hadVx: number };
+  haul: HaulItem[];
+  relic?: RelicId;                    // carried this throw (retrieved only if caught)
+  perfectThrow: boolean;
+  stretchTicks: number;
+  spinAtEnd: number;
   ticks: number;
-  rocketsUsed: number;
-  glideM: number;
-  slams: number;
+  missDetail?: { sagPx: number; reachPx: number; ticksToHand?: number };  // for the summary's cause line
 }
 ```
 
 ## Validation rules (enforced by `npm test`)
-- Biome `startM` strictly increasing; `entryBarrier.atM === startM`; barriers 1–4 present once each.
-- Every `UpgradeDef.stats` table has length `maxLevel + 1`; linear stats have `from ≠ to`.
+- Biome `startM` strictly increasing, contiguous (`endM` of b = `startM` of b+1); `relic.atM` inside its biome; relic ids unique; completion 20/40/60/80/100 once each.
+- Every `UpgradeDef.stats` table has length `maxLevel + 1`; linear stats have `from ≠ to`; `goodTicks ≥ perfectTicks` at every level.
 - Cost strictly increasing per level for every upgrade.
+- `massMul` ∈ (0, 1]; `spinDecay` > 0 and non-increasing; `armSpeed` strictly increasing.
 - Every locale key used in data exists in `en`; `ko` (if enabled) has the same key set.
-- Mission ids unique; targets > 0; rewards > 0.
-- `JSON.stringify(defaultSave)` ≤ 16 KB.
+- Order ids unique; targets > 0; rewards > 0.
+- `JSON.stringify(defaultSave).length ≤ 16384`.
