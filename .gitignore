@@ -1,0 +1,25 @@
+# dependencies
+node_modules/
+# build output
+dist/
+release/
+*.zip
+# test / tooling output (reports that matter are committed explicitly)
+tests/*-report.json
+test-results/
+playwright-report/
+coverage/
+.tmp/
+tmp/
+# preview-video frame dumps
+frames/
+*.frames/
+# editors / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+.env
+.env.*

@@ -1,0 +1,133 @@
+# AGENTS.md — rules for every coding agent in this repo
+
+This file is the single source of truth for how code is written here. `CLAUDE.md` and
+`.github/copilot-instructions.md` point to it. If a task card, prompt or comment disagrees with this
+file, this file wins; if this file disagrees with `docs/PRD_v1.1.md` on *game design*, the PRD wins and
+you open a note in your PR. Numbers come from `docs/BALANCE.md` and `docs/DATA_SCHEMAS.md`.
+
+Project: **SlingBot — Bounce to Orbit** (working title, may be renamed — never hard-code the title
+outside `src/config.ts`). An HTML5 launch-and-upgrade physics game for **CrazyGames** (desktop + mobile web).
+Status: **pre-development**. Start with `docs/MILESTONES.md` → `docs/tasks/T01-*.md`.
+
+---
+
+## 1. Read before you write
+1. `docs/PRD_v1.1.md` (design, Korean) — `【가정·미결 Ox】` items are defaults until the owner decides; implement the default, keep it switchable in data/config.
+2. `docs/ARCHITECTURE.md` (modules, state machines, save schema, SDK contract)
+3. `docs/DATA_SCHEMAS.md` (types for all content data) and `docs/BALANCE.md` (every number)
+4. Your task card in `docs/tasks/` and `docs/TEST_PLAN.md`
+5. `docs/QA_CHECKLIST.md` before you call anything done
+
+`docs/PRD.md` is the original v1.0 PRD: **never edit it**.
+
+## 2. Stack (fixed — do not add to it without an ADR in `docs/adr/`)
+- TypeScript 5 (`strict: true`, `noUncheckedIndexedAccess: true`), ES2019 target.
+- Vite 6, `base: './'`, output `dist/`, `assetsInlineLimit: 0`, no sourcemaps in release.
+- Rendering: HTML5 **Canvas 2D** only. DOM is allowed for modals/HUD buttons (crisp text, accessibility). No WebGL, no game framework, no physics library.
+- Audio: Web Audio API, procedural synthesis (no audio files unless an ADR says so).
+- CrazyGames HTML5 SDK v3 via `<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js">` at the top of `<head>` — the **only** external request allowed.
+- Dev/test tooling: Node 20+, `esbuild` (bundle sim for node tests), Playwright + Chromium (headless e2e/screenshots), ffmpeg (preview video), Python 3 + Pillow (cover post-processing only).
+- Runtime dependencies: **zero**. Dev dependencies: only the tools above.
+
+## 3. Architecture rules (see ARCHITECTURE.md for the full map)
+- `src/game/sim/**` is a **pure, deterministic simulation**: no DOM, no `window`, no Canvas, no audio, no SDK, no `Math.random`, no `Date`, no `performance.now`, no `setTimeout`. It must run in Node. A grep test enforces this.
+- One fixed step: `FIXED_DT = 1/60`, accumulator capped at `MAX_FRAME_DT = 0.05`. Simulation state advances only in `step(state, inputsForThisTick)`.
+- Input is queued as events and consumed **at tick boundaries**. Tap vs hold is decided by **tick counts** (`HOLD_TICKS = 9`), never by milliseconds.
+- Randomness: `mulberry32(flightSeed)`; chunk content = pure function of `(flightSeed, chunkIndex, upgradeLevels)`. Spawning is keyed to the **bot's world X**, never the camera.
+- Slow-motion / hit-stop change how many ticks are consumed per real second (render time scale), never `FIXED_DT`.
+- Render reads sim state + interpolation alpha; it never writes sim state. Juice (squash/stretch, shake, particles) lives in render only.
+- Data (biomes, objects, upgrades, skins, missions, locales) lives in `src/game/data/*.ts` as typed constants matching `docs/DATA_SCHEMAS.md`. No magic numbers in systems — import from data/config.
+- All SDK calls go through `src/sdk/CrazyGamesAdapter.ts`. Nothing else touches `window.CrazyGames`.
+- All persistence goes through `src/core/SaveManager.ts` (schema-versioned, migrating, sanitizing).
+- Units: world 1 m = 10 px; display km/h = px/s × 0.36. Store and simulate in px and px/s.
+
+## 4. Coding standards
+- Small modules (< ~400 lines). Named exports. No default exports. No classes in `sim/` unless they hold no hidden state (prefer plain data + functions).
+- No `any` (use `unknown` + narrowing). No non-null `!` in sim code. No floating promises (`void` them explicitly).
+- Names: `camelCase` functions/vars, `PascalCase` types/classes, `SCREAMING_SNAKE` constants, files `PascalCase.ts` for modules that export one main thing, `camelCase.ts` for data.
+- Comments explain *why* (rule, PRD/QA reference like `// PRD §5.1, QA A1`), not what.
+- Strings shown to players live in `src/game/data/locales.ts` (EN required; KO per PRD default). No player-visible string literals elsewhere.
+- Keep `npm run typecheck` at zero errors and zero warnings.
+
+## 5. Performance & size budgets (fail the task if exceeded)
+| Budget | Limit |
+|---|---|
+| Initial download (everything before first `gameplayStart`) | ≤ 2 MB target, hard ≤ 20 MB (CrazyGames mobile homepage) |
+| Files in `dist/` | ≤ 30 (hard limit 1,500) |
+| First `gameplayStart` after load (local, cold) | ≤ 3 s |
+| Sim step | ≤ 0.5 ms avg on a mid laptop (Node bench in `npm run bench`) |
+| Frame (update + render) | ≤ 8 ms avg at 1920×1080, 60 FPS sustained; no GC spikes > 4 ms in a 60 s soak |
+| Active world objects | ≤ 160 (pooled); particles ≤ 300 |
+| Canvas backing store | ≤ 2560×1440 physical pixels (cap DPR scaling) |
+| Save JSON | ≤ 16 KB (Data module limit is 1 MB) |
+
+Rebuild offscreen caches after context loss / visibility change / resize (lesson from Chroma Frontier v1.1.1 on Android foldables). Every frame starts from a cleared opaque canvas.
+
+## 6. CrazyGames rules (verified against docs.crazygames.com on 2026-12-12 — re-check if in doubt)
+- Land in gameplay immediately (title = live launcher; ≤ 1 click to first flight).
+- `gameplayStart` when the launcher is interactive and on every resume; `gameplayStop` on settlement/garage/pause/ad. Idempotent: only on state change. Do **not** send them on tab blur (the platform does).
+- `loadingStart/Stop` around boot.
+- `happytime()` only on: first break of Barrier 1–4, first ORBIT. Nothing else.
+- `reportGameCompletedPercentage`: 20/40/60/80 on first Barrier 1–4, 100 on first ORBIT. `setGameContext` with best distance / biome / upgrade levels.
+- Ads only through the SDK. Midgame: request when a flight ends and the settlement screen opens (not in the first 3 minutes of a session, not before the 3rd flight of the first session, never on a navigational button, never when SECOND WIND is offered on that screen). Let the SDK pace frequency (`adCooldown` → continue).
+- Rewarded: never on an active gameplay screen; video icon + "Ad"; the non-ad option is the same size/font/colour and visible immediately; reward only on `adFinished`; always pass `adError`.
+- Ad lifecycle: block input with a spinner from request until `adFinished`/`adError`; freeze sim; mute **only** on `adStarted`; restore after; 60 s guard timeout.
+- `adsDisabled` (Basic Launch) or `adblock` or `hasAdblock()==true` → rewarded buttons become disabled with an "Ads unavailable" note for the session; no popups; no dead buttons; the game stays fully playable.
+- `muteAudio` setting wins over the in-game toggle; subscribe with `addSettingsChangeListener`.
+- Locale from `SDK.user.systemInfo.locale`, fallback English. Mobile UI from `systemInfo.device.type`, never touch detection.
+- Save via `SDK.data` on `crazygames`/`local` environments; localStorage only when the SDK is unavailable. Read before write.
+- No custom fullscreen button, no external links, no cross-promotion, no app-store links, no other ad networks, no analytics/trackers.
+- Keys: never bind `Escape` or `Ctrl/Cmd+W`. Use `KeyboardEvent.code` (layout-independent). `preventDefault` on Space/arrows. `user-select:none`, `touch-action:none`, block `contextmenu`.
+- iOS: resume `AudioContext` on `touchend`/`click`.
+- PEGI 12: cartoon, no blood, no realistic violence.
+- Relative paths only (`./`). `index.html` at the zip root.
+
+## 7. Testing requirements (details in `docs/TEST_PLAN.md`)
+Every task adds or updates tests. A task is not done if its tests are missing.
+- `npm test` — Node, sim bundled with esbuild: determinism across 30/60/144/165/240 Hz + jitter (identical tick state hashes), physics unit tests, spawner purity, economy/save tests, sim-purity grep. Must pass in < 60 s.
+- `npm run balance` — launch-sim bots (profiles: `casual`, `reasonable`, `skilled`, `noAds`) play the real sim through the economy; writes `tests/balance-report.json`; asserts BALANCE.md targets.
+- `npm run test:e2e` — Playwright against `dist/` with URL flags (`?nosdk=1`, `?test=1`, `?adfail=1`, `?adblock=1`, `?adsdisabled=1`, `?muteAudio=true`, `?manual=1`). Covers onboarding, input, ads matrix, equal-size buttons, 4+ QA resolutions, save/load, locale, mute, SDK call log. Writes screenshots to `docs/screens/`.
+- In sandboxes with a 2-minute command limit, run e2e in chunks (`ONLY='^E0[1-5]' npm run test:e2e`).
+- Test-only hooks are exposed as `window.__sb` **only** with `?test=1`; never set by the game.
+
+## 8. Definition of Done (per task)
+1. Acceptance criteria in the task card all met, and shown by a test or a screenshot.
+2. `npm run typecheck`, `npm test` pass; `npm run test:e2e` passes for affected areas once e2e exists (M4+); `npm run balance` passes once it exists (M5+).
+3. Budgets in §5 respected (`npm run release` prints size/file count once it exists).
+4. No new player-visible strings outside locales; EN complete.
+5. Docs updated if behaviour, numbers, data shape or SDK usage changed (`BALANCE.md`, `DATA_SCHEMAS.md`, `ARCHITECTURE.md`, `QA_CHECKLIST.md` status column).
+6. One commit per task (or a few logical ones) with the convention below; task card status set to `done`.
+
+## 9. Forbidden
+- Editing `docs/PRD.md`.
+- Any network request other than the SDK script. Any analytics, tracking, fonts from CDNs.
+- `Math.random`/time APIs in `src/game/sim/**`; variable-dt physics; physics in render code.
+- Showing a rewarded button during flight; requesting a midgame on garage/settings/upgrade/LAUNCH buttons or during the first 3 minutes.
+- Muting on ad *request*; giving rewards on `adError`; leaving clickable ad buttons that do nothing.
+- Binding Escape; custom fullscreen; external links; `<a href>` to anything.
+- Absolute asset paths; files outside `dist/` referenced at runtime.
+- Copying source code from other repos (including the owner's EchoHeist/ChromaFrontier) — re-implement from the docs; patterns are fine, code is not.
+- Committing `node_modules/`, `dist/`, `release/`, frame dumps or secrets.
+- Weakening a test to make it pass. If a target is wrong, change `BALANCE.md` with the evidence and say so in the commit.
+
+## 10. Commits & branches
+- Conventional Commits: `feat(sim): fixed-step ground bounce`, `fix(ads): disable rewarded after adsDisabled`, `test(e2e): equal-size claim buttons`, `docs(balance): retune barrier 2`, `chore(build): zip limits`.
+- Scopes: `sim`, `world`, `render`, `audio`, `input`, `meta`, `save`, `sdk`, `ads`, `ui`, `i18n`, `build`, `test`, `balance`, `docs`, `store`.
+- Reference the task ID in the body: `Task: T07`.
+- Work on `main` only if the owner asks; default is a branch `task/T07-short-name` and a draft PR.
+- Never force-push `main`.
+
+## 11. Handy commands (created in T01; until then they do not exist)
+```bash
+npm install
+npm run dev            # http://localhost:5173 (real SDK runs in "local" mode on localhost)
+npm run typecheck
+npm test               # node: determinism, physics, spawner, economy, save, purity
+npm run balance        # launch-sim bots → tests/balance-report.json
+npm run build          # tsc --noEmit + vite build → dist/
+npm run test:e2e       # Playwright vs dist/ (build first)
+npm run release        # build + scripts/zip_release.mjs → release/*.zip, checks CrazyGames limits
+npm run covers         # store covers from real in-game scenes
+npm run preview_video  # deterministic frame capture → ffmpeg → store_assets/*.mp4
+```
+URL flags (dev/QA only): `?nosdk=1` stub SDK · `?test=1` expose `window.__sb` · `?manual=1` frames advanced by tests · `?adfast=1` 0.4 s fake ads · `?adfail=1` every ad `unfilled` · `?adblock=1` adblock path · `?adsdisabled=1` Basic-Launch path · `?seed=N` fixed flight seed · `?muteAudio=true` SDK mute · `?device=mobile` stub device type.
