@@ -8,7 +8,7 @@
 
 ## 🐛 버그 / 품질 저하 (Bugs & Quality Issues)
 
-_아직 등록된 항목이 없습니다._
+- **[P1] 구현 착수 — 저장소에 게임 코드 0줄 (M0 미착수)** — 2026-12-13 검수 시점 `mhsssshin/Haulerang_WEB`의 추적 파일은 문서·에이전트 설정뿐이고 소스·`package.json`·`index.html`이 없어 소스·빌드·SDK·QA·스토어 에셋 검수를 할 대상이 없습니다. 기획·규칙은 PRD_v2(부메랑 던지기/회수), ORIGINALITY_REPORT, BALANCE, QA_CHECKLIST, STORE_ASSETS_PLAN(커버 3종·15–20초 영상), 태스크 카드 T01–T19와 ADR까지 갖춰져 있어 바로 착수 가능합니다. → `AGENTS.md`를 읽고 T01–T02(M0) 뒤 T03–T06(M1)으로 “한 번의 클릭 → 던지기·늘어나기·복귀·잡기”가 되고, 30–240Hz 판정 매트릭스가 초록이며, 첫 3회 던지기는 어시스트로 잡히고 힌트는 1회만 나오는(T06 수용 기준) 플레이 슬라이스를 먼저 확보. (발견 2026-12-13)
 
 ## ✨ 재미·트렌드 아이디어 (Fun & Benchmark Ideas)
 
