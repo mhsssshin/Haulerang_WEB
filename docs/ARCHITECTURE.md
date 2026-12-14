@@ -17,11 +17,13 @@ src/
     Stage.ts                    16:9 letterbox, ResizeObserver + visualViewport + DPR, backing-store cap, safe area
     InputManager.ts             pointer/keyboard/touch → event queue → TickInput at tick boundaries (KeyboardEvent.code)
     AudioManager.ts             Web Audio synth, master gain, mute sources {sdk, user, ad}, iOS resume on touchend/click
-    SaveManager.ts              load/migrate/sanitize/save via StorageBackend (SDK.data | localStorage | memory)
+    SaveManager.ts              load/save via StorageBackend (SDK.data | localStorage | memory), debounce, size guard
+    saveSchema.ts               SaveV1 defaults / migrate / sanitize (pure)
     rng.ts                      mulberry32, hash32 (pure; used by sim)
     dayKey.ts                   UTC 'YYYY-MM-DD' from an injected clock (pure function of a timestamp)
   sdk/
     CrazyGamesAdapter.ts        the only module touching window.CrazyGames (contract §6)
+    SdkStub.ts sdkTypes.ts      URL-flag stub (?nosdk …) and the SDK v3 subset both implement
     AdFlow.ts                   spinner / freeze / mute choreography around adapter.requestAd
   game/
     sim/                        PURE — runs in Node; imports only data, config, core/rng
@@ -180,9 +182,14 @@ interface CrazyGamesAdapter {
   readonly deviceType: 'desktop' | 'tablet' | 'mobile';
   readonly adsUnavailable: boolean;      // after adsDisabled/adblock or hasAdblock()
   requestAd(type: AdType, hooks: { onStart?(): void; done(ok: boolean, code?: AdErrorCode): void }): void;
+  restoreHappy(done: HappyReason[]): void;  // relics retrieved in earlier sessions (no second happytime)
+  restoreCompletion(pct): void;          // re-report the saved completion once on load
   storage(): { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void };
 }
 ```
+`loadingStart()` is logged at boot and forwarded to the SDK once `init()` has finished (the SDK accepts calls only
+after init). `pickBackend()` probes with the save read itself, so boot reads the Data module exactly once
+(`loadingStart, init:local, data.getItem, loadingStop, gameplayStart` — e2e E20).
 Stub flags: `?nosdk=1` (fake ads 1.4 s; `?adfast=1` 0.4 s) · `?adfail=1` unfilled · `?adblock=1` · `?adsdisabled=1` · `?muteAudio=true` · `?device=mobile|tablet|desktop`. The real SDK on localhost runs in `local` mode (demo ads, Data module on).
 
 ## 7. Event → side-effect table (Game.onSimEvents)

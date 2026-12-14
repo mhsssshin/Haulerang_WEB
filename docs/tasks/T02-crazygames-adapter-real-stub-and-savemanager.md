@@ -2,7 +2,7 @@
 
 - **Milestone:** M0
 - **Depends on:** T01
-- **Status:** todo
+- **Status:** done
 
 ## Goal
 All platform plumbing behind two modules: the SDK adapter (only module touching window.CrazyGames) and the schema-versioned save layer.
@@ -20,11 +20,11 @@ All platform plumbing behind two modules: the SDK adapter (only module touching 
 - `src/core/rng.ts` (mulberry32, hash32) and `src/core/dayKey.ts` (UTC day key from an injected timestamp; `?day=` override in test builds)
 
 ## Acceptance criteria
-- [ ] Adapter refuses `happytime` with any other reason and logs it; the same relic reason twice is ignored
-- [ ] `done()` fires exactly once for every ad path (finished, each error code, timeout) — unit-tested against a fake SDK
-- [ ] Sanitize table passes (≥ 12 cases: empty, `'{'`, `'null'`, array, negative coins, NaN, unknown upgrade, level 99, unknown relic, equipped model not owned, missing fields, old version)
-- [ ] Default save ≤ 16 KB; roundtrip equal
-- [ ] Backend picks SDK.data for env `crazygames`/`local`, localStorage for stub, memory when both throw
+- [x] Adapter refuses `happytime` with any other reason and logs it; the same relic reason twice is ignored (`npm test` adapter happytime; E20s, E20 log `happytime:refused:pb`)
+- [x] `done()` fires exactly once for every ad path (finished, each error code, timeout) — unit-tested against a fake SDK (13 paths incl. duplicate/late callbacks, throw, reject, busy; E20 real demo ad `adStarted, adFinished`)
+- [x] Sanitize table passes (≥ 12 cases: empty, `'{'`, `'null'`, array, negative coins, NaN, unknown upgrade, level 99, unknown relic, equipped model not owned, missing fields, old version) — 19 cases incl. haul/streak never kept
+- [x] Default save ≤ 16 KB; roundtrip equal (+ idempotent sanitize, oversize write refused)
+- [x] Backend picks SDK.data for env `crazygames`/`local`, localStorage for stub, memory when both throw (unit; E20 real local mode → `sdk`, one `data.getItem` before `loadingStop`)
 
 ## Tests to add/update
 - sim: save sanitize/migrate/roundtrip/size, adapter fake-SDK tests, dayKey boundaries (23:59/00:00 UTC, any local TZ)

@@ -49,6 +49,41 @@ export const cases = {
     const ok = canvas?.tag === 'CANVAS' && px.some((v) => v > 0) && p.errs.length === 0 && p.warns.length === 0;
     return [ok, `canvas=${JSON.stringify(canvas)} pixel=${px} errors=${p.errs.length} warnings=${p.warns.length} ${p.errs.concat(p.warns).join(' | ')}`];
   },
+  async E20s() { // stub SDK boot: call order, read-before-write save, flags reach the adapter (QA rows 9, 10, 17)
+    const p = await open({ query: DEFAULT_QUERY + '&muteAudio=true&device=mobile', init: () => localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 42, relics: ['kite', 'bell'] })) });
+    await hookReady(p);
+    const r = await p.evaluate(async () => {
+      const h = window.__hr;
+      const before = h.sdk.calls;
+      const ad = await h.sdk.requestAd('rewarded');
+      const happy = [h.sdk.happytime('pb'), h.sdk.happytime('relic1'), h.sdk.happytime('relic3'), h.sdk.happytime('relic3')];
+      h.save.setCoins(43); h.save.flush();
+      return { env: h.env, day: h.day, calls: before, ad, happy, mute: h.sdk.muteAudio, device: h.sdk.deviceType, kind: h.save.kind, coins: h.save.data.coins, stored: JSON.parse(localStorage.getItem('haulerang_save_v1')).coins };
+    });
+    await p.ctx.close();
+    const order = ['loadingStart', 'init:stub', 'completion:40', 'loadingStop', 'gameplayStart'];
+    const ok = JSON.stringify(r.calls) === JSON.stringify(order) && r.env === 'stub' && r.day === '2026-12-12' && r.ad[0] === true && JSON.stringify(r.happy) === '[false,false,true,false]'
+      && r.mute === true && r.device === 'mobile' && r.kind === 'localStorage' && r.coins === 43 && r.stored === 43 && p.errs.length === 0;
+    return [ok, `calls=${r.calls.join(',')} env=${r.env} day=${r.day} ad=${r.ad} happy=${r.happy} mute=${r.mute} device=${r.device} backend=${r.kind} coins=${r.stored} errors=${p.errs.join('|')}`];
+  },
+  async E20() { // real CrazyGames SDK v3 in 'local' mode (needs network to sdk.crazygames.com): call order, Data module, demo ad (QA 9, 18, 19)
+    const p = await open({ query: 'test=1', sdk: 'real' });
+    const loaded = await p.waitForFunction(() => window.__hr && window.__hr.ready, null, { timeout: 25000 }).then(() => true, () => false);
+    if (!loaded) { const env = await p.evaluate(() => typeof window.CrazyGames); await p.ctx.close(); return [false, `boot did not finish (CrazyGames=${env}) errors=${p.errs.join('|')}`]; }
+    const r = await p.evaluate(async () => {
+      const h = window.__hr;
+      const boot = h.sdk.calls;
+      const ad = await Promise.race([h.sdk.requestAd('rewarded'), new Promise((ok) => setTimeout(() => ok(['pending']), 40000))]);
+      h.sdk.happytime('pb');
+      return { env: h.env, boot, ad, kind: h.save.kind, all: h.sdk.calls };
+    });
+    await p.ctx.close();
+    if (r.env !== 'local') return [r.env === 'stub' && /init:stub/.test(r.boot.join()), `SKIPPED: real SDK unreachable or not local (env=${r.env}), boot fell back cleanly: ${r.boot.join(',')}`];
+    const order = ['loadingStart', 'init:local', 'data.getItem', 'loadingStop', 'gameplayStart'];
+    const adLog = r.all.slice(r.all.indexOf('requestAd:rewarded'));
+    const ok = JSON.stringify(r.boot) === JSON.stringify(order) && r.kind === 'sdk' && adLog[0] === 'requestAd:rewarded' && r.all.includes('happytime:refused:pb') && !r.all.includes('happytime') && p.errs.length === 0;
+    return [ok, `env=${r.env} boot=${r.boot.join(',')} backend=${r.kind} ad=${JSON.stringify(r.ad)} adLog=${adLog.join(',')} errors=${p.errs.join('|')}`];
+  },
 };
 export { open, hookReady };
 

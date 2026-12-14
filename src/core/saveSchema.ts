@@ -1,0 +1,141 @@
+// Save schema v1 (ARCHITECTURE §4, key from config.SAVE_KEY): defaults, migration and sanitizing. Pure — the
+// SaveManager does the I/O. Sanitize rebuilds the object field by field, so anything not in the schema (an in-flight
+// haul, a streak, junk) can never survive a load/save cycle (PRD §7.1).
+import {
+  RELIC_IDS, UPGRADE_IDS, UPGRADE_MAX, MODEL_IDS, DEFAULT_MODEL, TRAIL_IDS, DEFAULT_TRAIL, LOCALE_IDS, HINT_IDS,
+  TAILWIND_MAX_THROWS, type RelicId, type UpgradeId, type ModelId, type TrailId, type LocaleId, type HintId,
+} from '../game/data/ids';
+import { parseDayKey } from './dayKey';
+
+export const SAVE_VERSION = 1;
+export const SAVE_MAX_BYTES = 16384;
+
+export interface OrderState { id: string; progress: number; done: boolean; claimed: boolean }
+export interface SaveV1 {
+  v: 1;
+  coins: number;
+  bestM: number;
+  relics: RelicId[];
+  upgrades: Record<UpgradeId, number>;
+  models: { owned: ModelId[]; equipped: ModelId };
+  trails: { owned: TrailId[]; equipped: TrailId };
+  tailwindThrowsLeft: number;
+  throwsTotal: number;
+  runsTotal: number;
+  hintsSeen: HintId[];
+  orders: { day: string | null; active: OrderState[]; rerolledToday: boolean };
+  daily: { lastBasketDay: string | null; loginStreak: number; lastSeenDay: string | null };
+  settings: { muted: boolean; locale: 'auto' | LocaleId; catchCam: boolean; assist: boolean };
+  stats: { catches: number; perfects: number; misses: number; bestStreak: number; bestRunBank: number; stretchTicks: number };
+}
+
+export function defaultSave(): SaveV1 {
+  return {
+    v: 1, coins: 0, bestM: 0, relics: [],
+    upgrades: { arm: 0, twist: 0, aerofoil: 0, grip: 0, snag: 0, counterweight: 0 },
+    models: { owned: [DEFAULT_MODEL], equipped: DEFAULT_MODEL },
+    trails: { owned: [DEFAULT_TRAIL], equipped: DEFAULT_TRAIL },
+    tailwindThrowsLeft: 0, throwsTotal: 0, runsTotal: 0, hintsSeen: [],
+    orders: { day: null, active: [], rerolledToday: false },
+    daily: { lastBasketDay: null, loginStreak: 0, lastSeenDay: null },
+    settings: { muted: false, locale: 'auto', catchCam: true, assist: false },
+    stats: { catches: 0, perfects: 0, misses: 0, bestStreak: 0, bestRunBank: 0, stretchTicks: 0 },
+  };
+}
+
+type Obj = Record<string, unknown>;
+const isObj = (x: unknown): x is Obj => typeof x === 'object' && x !== null && !Array.isArray(x);
+const obj = (x: unknown): Obj => (isObj(x) ? x : {});
+/** finite number, clamped; integer when `int` */
+function num(x: unknown, def: number, min: number, max: number, int = true): number {
+  if (typeof x !== 'number' || !Number.isFinite(x)) return def;
+  const v = Math.min(max, Math.max(min, x));
+  return int ? Math.floor(v) : v;
+}
+const bool = (x: unknown, def: boolean): boolean => (typeof x === 'boolean' ? x : def);
+/** unique members of `allowed`, in first-seen order */
+function idList<T extends string>(x: unknown, allowed: readonly T[]): T[] {
+  if (!Array.isArray(x)) return [];
+  const out: T[] = [];
+  for (const v of x) if (typeof v === 'string' && (allowed as readonly string[]).includes(v) && !out.includes(v as T)) out.push(v as T);
+  return out;
+}
+const day = (x: unknown): string | null => (typeof x === 'string' ? parseDayKey(x) : null);
+const BIG = 1e15; // coins etc. stay exact integers in a double
+
+/** Bring an older (or version-less) save to the v1 shape. Unknown future versions keep only what v1 understands. */
+export function migrate(raw: unknown): unknown {
+  if (!isObj(raw)) return raw;
+  const v = raw['v'];
+  if (v === SAVE_VERSION) return raw;
+  // v0 / missing version: same field names, nothing to rename yet — sanitize keeps what is valid
+  return { ...raw, v: SAVE_VERSION };
+}
+
+/** Turn anything into a valid SaveV1 (types, clamps, unknown ids dropped, equipped ∈ owned). Never throws. */
+export function sanitize(input: unknown): SaveV1 {
+  const d = defaultSave();
+  const o = obj(input);
+  const up = obj(o['upgrades']);
+  const upgrades = { ...d.upgrades };
+  for (const id of UPGRADE_IDS) upgrades[id] = num(up[id], 0, 0, UPGRADE_MAX[id]);
+  const relics = idList(o['relics'], RELIC_IDS);
+
+  const m = obj(o['models']);
+  const modelsOwned = idList(m['owned'], MODEL_IDS);
+  if (!modelsOwned.includes(DEFAULT_MODEL)) modelsOwned.unshift(DEFAULT_MODEL);
+  const mEq = m['equipped'];
+  const modelEquipped = typeof mEq === 'string' && (modelsOwned as string[]).includes(mEq) ? (mEq as ModelId) : DEFAULT_MODEL;
+
+  const tr = obj(o['trails']);
+  const trailsOwned = idList(tr['owned'], TRAIL_IDS);
+  if (!trailsOwned.includes(DEFAULT_TRAIL)) trailsOwned.unshift(DEFAULT_TRAIL);
+  const tEq = tr['equipped'];
+  const trailEquipped = typeof tEq === 'string' && (trailsOwned as string[]).includes(tEq) ? (tEq as TrailId) : DEFAULT_TRAIL;
+
+  const ord = obj(o['orders']);
+  const active: OrderState[] = [];
+  if (Array.isArray(ord['active'])) {
+    for (const a of ord['active'].slice(0, 8)) {
+      if (!isObj(a) || typeof a['id'] !== 'string' || !a['id'] || a['id'].length > 64) continue;
+      active.push({ id: a['id'], progress: num(a['progress'], 0, 0, BIG, false), done: bool(a['done'], false), claimed: bool(a['claimed'], false) });
+    }
+  }
+  const da = obj(o['daily']);
+  const se = obj(o['settings']);
+  const loc = se['locale'];
+  const st = obj(o['stats']);
+  return {
+    v: 1,
+    coins: num(o['coins'], 0, 0, BIG),
+    bestM: num(o['bestM'], 0, 0, 1e7, false),
+    relics,
+    upgrades,
+    models: { owned: modelsOwned, equipped: modelEquipped },
+    trails: { owned: trailsOwned, equipped: trailEquipped },
+    tailwindThrowsLeft: num(o['tailwindThrowsLeft'], 0, 0, TAILWIND_MAX_THROWS),
+    throwsTotal: num(o['throwsTotal'], 0, 0, BIG),
+    runsTotal: num(o['runsTotal'], 0, 0, BIG),
+    hintsSeen: idList(o['hintsSeen'], HINT_IDS),
+    orders: { day: day(ord['day']), active, rerolledToday: bool(ord['rerolledToday'], false) },
+    daily: { lastBasketDay: day(da['lastBasketDay']), loginStreak: num(da['loginStreak'], 0, 0, 10000), lastSeenDay: day(da['lastSeenDay']) },
+    settings: {
+      muted: bool(se['muted'], d.settings.muted),
+      locale: loc === 'auto' || (typeof loc === 'string' && (LOCALE_IDS as readonly string[]).includes(loc)) ? (loc as 'auto' | LocaleId) : 'auto',
+      catchCam: bool(se['catchCam'], d.settings.catchCam),
+      assist: bool(se['assist'], d.settings.assist),
+    },
+    stats: {
+      catches: num(st['catches'], 0, 0, BIG), perfects: num(st['perfects'], 0, 0, BIG), misses: num(st['misses'], 0, 0, BIG),
+      bestStreak: num(st['bestStreak'], 0, 0, BIG), bestRunBank: num(st['bestRunBank'], 0, 0, BIG), stretchTicks: num(st['stretchTicks'], 0, 0, BIG),
+    },
+  };
+}
+
+/** Parse stored text into a SaveV1: corrupt or missing → defaults (never throws to the player). */
+export function parseSave(text: string | null | undefined): SaveV1 {
+  if (text == null || text === '') return defaultSave();
+  let raw: unknown;
+  try { raw = JSON.parse(text); } catch { return defaultSave(); }
+  return sanitize(migrate(raw));
+}
