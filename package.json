@@ -1,0 +1,26 @@
+{
+  "name": "haulerang-web",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "description": "Haulerang: boomerang launch-and-catch game for CrazyGames (HTML5, Canvas 2D, SDK v3).",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "test": "node tests/run_sim_tests.mjs",
+    "bench": "node tests/bench.mjs",
+    "test:e2e": "node tests/e2e.mjs",
+    "balance": "node scripts/not_implemented.mjs balance T17",
+    "release": "npm run build && node scripts/zip_release.mjs",
+    "covers": "node scripts/not_implemented.mjs covers T19",
+    "preview_video": "node scripts/not_implemented.mjs preview_video T19"
+  },
+  "devDependencies": {
+    "esbuild": "~0.25.12",
+    "playwright": "1.57.0",
+    "typescript": "~5.6.3",
+    "vite": "~6.0.0"
+  }
+}

@@ -2,7 +2,7 @@
 
 - **Milestone:** M0
 - **Depends on:** —
-- **Status:** todo
+- **Status:** done
 
 ## Goal
 Create the empty-but-runnable project: build, typecheck, node test runner, e2e runner skeleton, bench and zip/limits script. No gameplay.
@@ -25,10 +25,10 @@ Create the empty-but-runnable project: build, typecheck, node test runner, e2e r
 - `tests/bench.mjs` placeholder that times an empty step loop (filled in T05)
 
 ## Acceptance criteria
-- [ ] `npm install && npm run typecheck && npm test && npm run build && npm run release` succeed on a clean clone
-- [ ] dist/ has ≤ 5 files; the release zip has index.html at the root
-- [ ] The purity grep fails when a file under `src/game/sim/` contains `Math.random()` (prove once in a scratch commit, then remove)
-- [ ] `npm run test:e2e` opens dist/ in headless Chromium and passes E00 (page loads, canvas present, zero console errors)
+- [x] `npm install && npm run typecheck && npm test && npm run build && npm run release` succeed on a clean clone (fresh clone 2026-12-15: all green)
+- [x] dist/ has ≤ 5 files; the release zip has index.html at the root (2 files; zip entries `assets/index-*.js`, `index.html`)
+- [x] The purity grep fails when a file under `src/game/sim/` contains `Math.random()` (proved with a planted `src/game/sim/scratch.ts` → `FAIL sim purity … Math.random()`, then removed; kept as a permanent self-check on `tests/fixtures/impure_sim/bad.js` instead of a scratch commit)
+- [x] `npm run test:e2e` opens dist/ in headless Chromium and passes E00 (page loads, canvas present, zero console errors) — E00 PASS, `docs/screens/boot_1280x720.png`
 
 ## Tests to add/update
 - sim: smoke + purity

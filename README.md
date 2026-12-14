@@ -59,5 +59,16 @@ Stack: TypeScript, Vite, Canvas 2D, Web Audio, CrazyGames HTML5 SDK v3 — zero 
 ## Identifiers
 Game ID `haulerang` · title `Haulerang` (only in `src/config.ts`) · save key `haulerang_save_v1` · test hook `window.__hr` · suggested repo name `Haulerang_WEB`.
 
-## Planned commands (created by task T01 — they do not exist yet)
-`npm run dev` · `npm run typecheck` · `npm test` · `npm run bench` · `npm run balance` · `npm run build` · `npm run test:e2e` · `npm run release` · `npm run covers` · `npm run preview_video`
+## Commands (T01)
+Setup: Node ≥ 20, `npm install`, `npx playwright install chromium` (or `CHROME=<path to chrome.exe>`).
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Vite dev server, http://localhost:5173 (`?nosdk=1` stub SDK, `?test=1` test hooks) |
+| `npm run typecheck` | `tsc --noEmit` (strict, `noUncheckedIndexedAccess`) |
+| `npm test` | Node suite: sim-purity grep + `tests/**/*.test.ts` bundled with esbuild (`ONLY=<regex>`) → `tests/sim-report.json` |
+| `npm run build` | typecheck + `vite build` → `dist/` (relative paths) |
+| `npm run test:e2e` | Playwright Chromium against `dist/` (`ONLY=<regex>`, `REPORT=<path>`) → `tests/e2e-report.json`, `docs/screens/` |
+| `npm run release` | build + `scripts/zip_release.mjs` → `release/haulerang-web-v<version>.zip`; fails on absolute paths, external URLs other than the SDK, > 1,500 files, > 20 MB |
+| `npm run bench` | sim timing → `tests/bench-report.json` (placeholder loop until T05) |
+| `npm run balance` · `covers` · `preview_video` | placeholders until T17 / T19 |

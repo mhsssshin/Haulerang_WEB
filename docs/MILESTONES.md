@@ -10,7 +10,7 @@ Status values: `todo` · `doing` · `done`.
 
 | Task | Title | Depends on | Status |
 |---|---|---|---|
-| [T01](tasks/T01-project-scaffold-tooling-and-test-harness.md) | Project scaffold, tooling and test harness | — | todo |
+| [T01](tasks/T01-project-scaffold-tooling-and-test-harness.md) | Project scaffold, tooling and test harness | — | done |
 | [T02](tasks/T02-crazygames-adapter-real-stub-and-savemanager.md) | CrazyGames adapter (real + stub) and SaveManager | T01 | todo |
 
 ## M1 — Deterministic throw & catch core (playable slice)
