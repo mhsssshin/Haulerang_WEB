@@ -22,7 +22,7 @@ re-check before submission.
 | # | Item | Source | Status | Evidence |
 |---|---|---|---|---|
 | 10 | Progress saved with the Data module (read before write); corrupt saves recover; in-flight haul/streak never saved | sdk/data | ⬜ | E02b, E17, `npm test` save |
-| 11 | Restricted keys: no Escape / Ctrl+W; layout-independent keys; Space/arrows don't scroll; no context menu | [quality: Restricted Keys](https://docs.crazygames.com/requirements/quality/) | ⬜ | E03 |
+| 11 | Restricted keys: no Escape / Ctrl+W; layout-independent keys; Space/arrows don't scroll; no context menu | [quality: Restricted Keys](https://docs.crazygames.com/requirements/quality/) | ✅ input layer (T03) | E03 stub + `npm test` key map; "held from OUT does not catch" part with T05 |
 | 12 | Daily basket / orders / wind of the day correct across reloads and the UTC day change | — | ⬜ | E16, E23, `npm test` daily |
 | 13 | 60 FPS at 1920×1080 with a full haul stack; Chromebook-class smoothness; no GC spikes | technical | ⬜ | E24, `npm run bench` |
 | 14 | Midgame only when RUN_SUMMARY opens after a miss; not in the first 3 min / before run 3; never on navigation buttons; **never on a summary offering Fetch** ("midgame or rewarded-to-continue, not both") | ads: Video ads; [midgame pacing](https://docs.crazygames.com/resources/midgame-ads-pacing/) | ⬜ | E06, E07 |

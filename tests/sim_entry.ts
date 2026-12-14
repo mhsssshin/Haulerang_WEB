@@ -3,4 +3,5 @@ import './smoke.test';
 import './core.test';
 import './save.test';
 import './adapter.test';
+import './engine.test';
 export { cases } from './lib/t';

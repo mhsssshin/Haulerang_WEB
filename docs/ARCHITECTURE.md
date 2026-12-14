@@ -83,6 +83,9 @@ RAF(now)
   alpha = acc / FIXED_DT
   Render.draw(simState, prevSimState, alpha, camera, ghost = Predict(clone(simState)) when RETURN)
 ```
+- Tick assignment (T03): raw events keep their `timeStamp`; each tick gets the real-time instant where it ends
+  (`frameNow − acc / renderTickScale`) and drains every event before it — so the TickInput sequence depends only on
+  the input timeline, not on the refresh rate (unit-tested at 30/60/144/165/240 Hz + jitter with `tests/lib/fakeRaf.ts`).
 - A recorded `TickInput[]` + `throwSeed` + `Loadout` reproduces a throw exactly.
 - Hold/tap resolution at READY: press → WINDUP immediately (power counts from that tick); release → THROW with `p(tick)`. Released before `HOLD_TICKS` still throws (weak).
 - In OUT, `down` = stretch. Catch uses `pressed` only (new press edge) in RETURN.

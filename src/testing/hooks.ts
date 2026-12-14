@@ -1,8 +1,15 @@
 // window.__hr test hooks (ARCHITECTURE §1 testing/), installed only with ?test=1 (AGENTS §7). Grows with the game.
 import type { CrazyGamesAdapter } from '../sdk/CrazyGamesAdapter';
 import type { SaveManager } from '../core/SaveManager';
+import type { Engine } from '../core/Engine';
+import type { InputManager, TickInput, UiAction } from '../core/InputManager';
 
-export interface BootInfo { sdk: CrazyGamesAdapter; save: SaveManager; day: string }
+export interface BootInfo {
+  sdk: CrazyGamesAdapter; save: SaveManager; day: string;
+  engine: Engine; input: InputManager; tickLog: TickInput[]; actions: UiAction[];
+  /** ?manual=1: advance n frames of one tick each */
+  manualFrame(n: number): void;
+}
 
 export function installHooks(b: BootInfo): void {
   const api = {
@@ -18,6 +25,15 @@ export function installHooks(b: BootInfo): void {
       requestAd: (type: 'midgame' | 'rewarded'): Promise<[boolean, string | undefined]> =>
         new Promise((ok) => b.sdk.requestAd(type, { done: (r, code) => ok([r, code]) })),
       happytime: (reason: string): boolean => b.sdk.happytime(reason),
+    },
+    get ticks(): number { return b.engine.tickIndex; },
+    get paused(): boolean { return b.engine.isPaused; },
+    /** ?manual=1 only meaningful: n frames, one tick each */
+    step: (n = 1): number => { b.manualFrame(n); return b.engine.tickIndex; },
+    input: {
+      get log(): TickInput[] { return b.tickLog.slice(); },
+      get actions(): UiAction[] { return b.actions.slice(); },
+      get pendingEvents(): number { return b.input.queue.pending; },
     },
     save: {
       kind: b.save.kind,

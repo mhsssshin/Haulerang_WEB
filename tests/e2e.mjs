@@ -49,6 +49,37 @@ export const cases = {
     const ok = canvas?.tag === 'CANVAS' && px.some((v) => v > 0) && p.errs.length === 0 && p.warns.length === 0;
     return [ok, `canvas=${JSON.stringify(canvas)} pixel=${px} errors=${p.errs.length} warnings=${p.warns.length} ${p.errs.concat(p.warns).join(' | ')}`];
   },
+  async E03() { // keys / scroll / context menu (T03 stub of E03; QA row 11): Space/arrows never scroll, right-click shows no
+    // menu, Escape is not bound, AZERTY code mapping, the held button reaches the tick input, P pauses the loop
+    const p = await open({ init: () => { document.addEventListener('DOMContentLoaded', () => { const d = document.createElement('div'); d.style.height = '4000px'; document.body.appendChild(d); }); } });
+    await hookReady(p);
+    await p.mouse.move(640, 360);
+    const scroll0 = await p.evaluate(() => [window.scrollY, document.scrollingElement.scrollTop]);
+    for (const k of ['Space', 'ArrowDown', 'PageDown', 'ArrowUp']) { await p.keyboard.press(k); }
+    await p.mouse.wheel(0, 0);
+    const scroll1 = await p.evaluate(() => [window.scrollY, document.scrollingElement.scrollTop]);
+    const prevented = await p.evaluate(() => {
+      const fire = (type, init) => { const e = new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init }); window.dispatchEvent(e); return e.defaultPrevented; };
+      const cm = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 640, clientY: 360 });
+      document.getElementById('stage').dispatchEvent(cm);
+      return { space: fire('keydown', { code: 'Space', key: ' ' }), down: fire('keydown', { code: 'ArrowDown', key: 'ArrowDown' }), escape: fire('keydown', { code: 'Escape', key: 'Escape' }), ctxMenu: cm.defaultPrevented };
+    });
+    await p.evaluate(() => { const f = (code, key) => window.dispatchEvent(new KeyboardEvent('keydown', { code, key, bubbles: true })); f('Escape', 'Escape'); f('Semicolon', 'm'); f('KeyM', ','); f('KeyW', 'w'); });
+    const actions = await p.evaluate(() => window.__hr.input.actions);
+    // the one button: mouse down on the play area for 20 ticks, then up → tick log shows press, held, release
+    await p.mouse.down(); await p.evaluate(() => window.__hr.step(20)); await p.mouse.up(); await p.evaluate(() => window.__hr.step(3));
+    const log = await p.evaluate(() => window.__hr.input.log.map((x) => `${+x.pressed}${+x.released}${+x.down}`).join(''));
+    const t0 = await p.evaluate(() => window.__hr.ticks);
+    await p.keyboard.press('KeyP');
+    const pausedTicks = await p.evaluate(() => { window.__hr.step(10); return window.__hr.ticks; });
+    const calls = await p.evaluate(() => window.__hr.sdk.calls);
+    await p.screenshot({ path: `${SHOTS}/input_e03_1280x720.png` });
+    await p.ctx.close();
+    const pressedIdx = log.indexOf('101'), heldRun = (log.match(/001/g) || []).length, released = log.includes('010');
+    const ok = scroll1.every((v) => v === 0) && scroll0.every((v) => v === 0) && prevented.space && prevented.down && !prevented.escape && prevented.ctxMenu
+      && JSON.stringify(actions) === '["mute"]' && pressedIdx >= 0 && heldRun >= 15 && released && pausedTicks === t0 && calls.includes('gameplayStop') && p.errs.length === 0;
+    return [ok, `scroll=${scroll1} prevented=${JSON.stringify(prevented)} actions=${JSON.stringify(actions)} press@${pressedIdx} held=${heldRun} released=${released} pause: ticks ${t0}→${pausedTicks}, gameplayStop=${calls.includes('gameplayStop')} errors=${p.errs.join('|')}`];
+  },
   async E20s() { // stub SDK boot: call order, read-before-write save, flags reach the adapter (QA rows 9, 10, 17)
     const p = await open({ query: DEFAULT_QUERY + '&muteAudio=true&device=mobile', init: () => localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 42, relics: ['kite', 'bell'] })) });
     await hookReady(p);
