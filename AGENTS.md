@@ -8,7 +8,7 @@ you note it in your PR. Numbers come from `docs/BALANCE.md` and `docs/DATA_SCHEM
 Project: **Haulerang** — an HTML5 boomerang launch-and-upgrade game for **CrazyGames** (desktop + mobile web,
 landscape 16:9). Throw far, snag loot that weighs the boomerang down, and only what you **catch** on the
 return is banked. Never hard-code the title outside `src/config.ts`.
-Status: **pre-development**. Start with `docs/MILESTONES.md` → `docs/tasks/T01-*.md`.
+Status: **M0 done + T03** (2026-12-15). Next: `docs/MILESTONES.md` → T04.
 
 ---
 

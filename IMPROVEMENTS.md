@@ -8,7 +8,7 @@
 
 ## 🐛 버그 / 품질 저하 (Bugs & Quality Issues)
 
-- **[P1] 구현 착수 — 저장소에 게임 코드 0줄 (M0 미착수)** — 2026-12-13 검수 시점 `mhsssshin/Haulerang_WEB`의 추적 파일은 문서·에이전트 설정뿐이고 소스·`package.json`·`index.html`이 없어 소스·빌드·SDK·QA·스토어 에셋 검수를 할 대상이 없습니다. 기획·규칙은 PRD_v2(부메랑 던지기/회수), ORIGINALITY_REPORT, BALANCE, QA_CHECKLIST, STORE_ASSETS_PLAN(커버 3종·15–20초 영상), 태스크 카드 T01–T19와 ADR까지 갖춰져 있어 바로 착수 가능합니다. → `AGENTS.md`를 읽고 T01–T02(M0) 뒤 T03–T06(M1)으로 “한 번의 클릭 → 던지기·늘어나기·복귀·잡기”가 되고, 30–240Hz 판정 매트릭스가 초록이며, 첫 3회 던지기는 어시스트로 잡히고 힌트는 1회만 나오는(T06 수용 기준) 플레이 슬라이스를 먼저 확보. (발견 2026-12-13)
+- **[P1] M1 플레이 슬라이스 (T04–T06)** — M0 기초와 T03 엔진·입력은 반영됐지만(아래 완료 항목), 아직 던지기·비행·복귀·잡기 시뮬레이션과 화면이 없어 플레이할 수 있는 것이 없습니다. → T04(감아쥐기·발사·OUT 비행·Stretch·스핀·정지) → T05(복귀·활공선·처짐·틱 단위 캐치 판정·결정론 매트릭스) → T06(렌더러·HUD)로 “한 번의 클릭 → 던지기·늘어나기·복귀·잡기”, 30–240Hz 판정 매트릭스 초록, 첫 3회 어시스트 캐치와 1회성 힌트(T06 수용 기준)까지 확보. (발견 2026-12-13, 2026-12-15 M0 반영 후 갱신)
 
 ## ✨ 재미·트렌드 아이디어 (Fun & Benchmark Ideas)
 
@@ -20,4 +20,4 @@ _아직 등록된 항목이 없습니다._
 
 ## ✅ 반영 완료 (Done)
 
-_아직 등록된 항목이 없습니다._
+- **[P1] 구현 착수 — M0 기초 + 엔진 루프 (T01–T03)** — 게임 코드 0줄이던 저장소에 기초를 구현했습니다. T01: 스캐폴드(Vite·TS strict·런타임 의존성 0), Node 테스트 러너와 sim 순수성 검사, Playwright e2e 골격, 벤치, 릴리스 zip 스크립트(루트 index.html·상대 경로·SDK 외 외부 URL 거부·파일/용량 한도). T02: CrazyGames SDK v3 어댑터(실제/스텁, 9초 init 경쟁, 광고 `done()` 정확히 1회 + 60초 가드, happytime 유물 1–5 한정, 완료율 단조 증가, `?adfast/adfail/adblock/adsdisabled/muteAudio/device`)와 SaveManager(SDK.data → localStorage → 메모리, 19개 sanitize 케이스, 300ms 디바운스·즉시 저장·16KB 가드), rng·UTC dayKey. T03: 고정 스텝 엔진(틱 스케일 1/0.6/0.3/0), 16:9 스테이지(백킹 ≤ 2560×1440), 틱 경계 입력(30/60/144/165/240Hz + 지터에서 동일 TickInput, Escape 미사용, AZERTY code 매핑). 검증: `npm test` 29/29, e2e E00·E03·E20s·E20(실제 SDK local 모드: `loadingStart, init:local, data.getItem, loadingStop, gameplayStart`, 데모 보상형 광고 adStarted→adFinished) 통과, 깨끗한 클론에서 전 명령 통과, 릴리스 zip 2파일 7.7KB. (2026-12-15, `36e9aa9` `b58c450` `55b914b`)

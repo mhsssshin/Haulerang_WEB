@@ -1,7 +1,8 @@
 # Haulerang
 
-> **Status: pre-development.** This repo holds the design, rules and plan only — no game source yet.
-> 상태: **개발 전 단계.** 기획·규칙·작업 계획만 있고 게임 코드는 아직 없습니다.
+> **Status: M0 done (T01–T02) + T03 engine/input.** Scaffold, test harness, release script, CrazyGames SDK adapter,
+> save layer, fixed-step engine and tick-quantised input are in; the throw/catch sim (T04–T05) and renderer (T06) are next.
+> 상태: **M0 완료 + T03.** 기초·테스트·릴리스·SDK 어댑터·저장·엔진·입력 구현 완료, 다음은 던지기/잡기 시뮬레이션(T04–T05)과 화면(T06).
 >
 > **Canonical design: [`docs/PRD_v2.md`](docs/PRD_v2.md).** `docs/PRD.md` is the original v1 (SlingBot) PRD kept as history;
 > `docs/archive/PRD_v1.1.md` is archived. The concept changed on 2026-12-12 — see `docs/PRD_ANALYSIS.md` §0-A.
