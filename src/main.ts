@@ -19,6 +19,12 @@ import { MuteButton } from './ui/MuteButton';
 import { Panels } from './ui/Panels';
 import { Workshop } from './ui/Workshop';
 import { Pause } from './ui/Pause';
+import { AdUi } from './ui/AdUi';
+import { AdFlow } from './sdk/AdFlow';
+import { newAdSession, summaryOffer, midgameAllowed, onRunEnd, onOfferShown, onFetchAdPaid, fetchAdCooldownSec, type SummaryOffer } from './game/meta/AdRules';
+import { cheapestNext, fetchPrice } from './game/meta/Economy';
+import type { OfferView } from './ui/Panels';
+import { TAILWIND_MAX_THROWS } from './game/data/ids';
 import { Settings, type SettingKey } from './ui/Settings';
 import { buyUpgrade, equipModel, equipTrail, buyTailwind } from './game/meta/Shop';
 import type { UpgradeId } from './game/data/ids';
@@ -131,7 +137,68 @@ async function boot(): Promise<void> {
   const panels = uiRoot ? new Panels(uiRoot, renderer.locale, {
     throwAgain: () => game.throwAgain(),
     openWorkshop: (focus) => { wsFocus = focus ?? null; game.openWorkshop(); },
+    offer: (choice) => takeOffer(choice),
   }) : null;
+
+  // ── ads (T14, PRD §12): one rewarded offer per summary, midgame only on summary enter, spinner + frozen sim ──
+  const adUi = uiRoot ? new AdUi(uiRoot) : null;
+  const adFlow = new AdFlow(sdk, audio, {
+    busy: (on) => {
+      adUi?.setBusy(on);
+      input.enabled = !on;
+      if (on) input.queue.releaseAll(performance.now());
+      engine.setPaused(on || paused);
+      sdk.setPlaying(!on && !paused && !inMenu(game.state));
+    },
+    toast: (k) => adUi?.toast(t(renderer.locale, k)),
+  });
+  const adSession = newAdSession(performance.now(), data.runsTotal === 0);
+  let currentOffer: SummaryOffer = null;
+  const offerView = (o: SummaryOffer): OfferView | null => {
+    const s = game.summary;
+    if (!s || !o) return null;
+    if (o === 'fetch') {
+      const price = fetchPrice(s.dropped);
+      return { kind: 'fetch', dropped: s.dropped, price, canPay: game.save.coins >= price, adsOff: adFlow.unavailable,
+        cooldownEndMs: performance.now() + fetchAdCooldownSec(adSession, performance.now()) * 1000 };
+    }
+    return { kind: 'doubleRun', runBank: s.runBank, adsOff: adFlow.unavailable };
+  };
+  /** summary reward paid (Fetch / Double Run): wallet, run total, best run, toast; the offer row goes away */
+  const payOffer = (coins: number, toastKey: 'offer.fetched' | 'offer.doubled'): void => {
+    const s = game.summary;
+    game.save.coins += coins;
+    if (s) { s.runBank += coins; game.save.stats.bestRunBank = Math.max(game.save.stats.bestRunBank, s.runBank); }
+    save.flush();
+    adUi?.toast(t(renderer.locale, toastKey, { n: coins }));
+    currentOffer = null;
+    if (s) panels?.showSummary(s, game.save.upgrades, null);
+  };
+  function takeOffer(choice: 'ad' | 'coins' | 'decline'): void {
+    const s = game.summary, o = currentOffer;
+    if (!s || !o || game.state !== 'RUN_SUMMARY') return;
+    if (choice === 'decline') { currentOffer = null; panels?.clearOffer(); return; }
+    if (o === 'fetch' && choice === 'coins') {
+      const price = fetchPrice(s.dropped);
+      if (game.save.coins < price) return;
+      game.save.coins -= price;
+      payOffer(s.dropped, 'offer.fetched');
+      return;
+    }
+    if (choice !== 'ad' || adFlow.unavailable) return;
+    if (o === 'fetch' && fetchAdCooldownSec(adSession, performance.now()) > 0) return;
+    const reward = o === 'fetch' ? s.dropped : s.runBank;
+    adFlow.request('rewarded', (ok) => {
+      if (!ok) { if (s === game.summary && game.state === 'RUN_SUMMARY') panels?.showSummary(s, game.save.upgrades, offerView(currentOffer)); return; }
+      if (o === 'fetch') onFetchAdPaid(adSession, performance.now());
+      payOffer(reward, o === 'fetch' ? 'offer.fetched' : 'offer.doubled');
+    });
+  }
+  /** PRD §13 game context on RUN_SUMMARY / WORKSHOP */
+  const gameContext = (screen: string): Record<string, string | number> => {
+    const d = game.save;
+    return { screen, bestM: Math.round(d.bestM), biome: biomeAtM(d.bestM).id, relics: d.relics.length, ...d.upgrades, streakBest: d.stats.bestStreak };
+  };
   // Workshop: every purchase / equip is saved immediately (T12, E17)
   let wsFocus: UpgradeId | null = null;
   let workshop: Workshop | null = null;
@@ -141,8 +208,16 @@ async function boot(): Promise<void> {
     sdk.setPlaying(!paused && !inMenu(s));
     panels?.showReadyButton(s === 'READY' && game.save.throwsTotal > 0);
     if (pause) pause.button.style.display = inMenu(s) ? 'none' : '';
-    if (s === 'RUN_SUMMARY' && game.summary) { panels?.showSummary(game.summary, game.save.upgrades); sdk.setContext({ screen: 'summary', runBank: game.summary.runBank, distanceM: Math.round(game.summary.distanceM) }); }
-    else panels?.hideSummary();
+    if (s === 'RUN_SUMMARY' && game.summary) {
+      const sm = game.summary;
+      onRunEnd(adSession);
+      currentOffer = summaryOffer(adSession, { dropped: sm.dropped, runBank: sm.runBank, cheapestNext: cheapestNext(game.save.upgrades) });
+      onOfferShown(adSession, currentOffer);
+      panels?.showSummary(sm, game.save.upgrades, offerView(currentOffer));
+      sdk.setContext(gameContext('summary'));
+      // midgame: summary enter only, never with Fetch on screen; the SDK paces it (adCooldown → continue)
+      if (midgameAllowed(adSession, performance.now(), currentOffer)) adFlow.request('midgame', () => undefined);
+    } else { currentOffer = null; panels?.hideSummary(); }
     if (s === 'WORKSHOP' && uiRoot) {
       workshop?.remove();
       workshop = new Workshop(uiRoot, renderer.locale, game.save, {
@@ -150,10 +225,12 @@ async function boot(): Promise<void> {
         equipModel: (id) => shopDone(equipModel(game.save, id)),
         equipTrail: (id) => shopDone(equipTrail(game.save, id)),
         buyTailwind: () => shopDone(buyTailwind(game.save).ok),
+        tailwindAd: () => { if (game.save.tailwindThrowsLeft > 0 || adFlow.unavailable) return; adFlow.request('rewarded', (ok) => { if (ok) { game.save.tailwindThrowsLeft = TAILWIND_MAX_THROWS; adUi?.toast(t(renderer.locale, 'ws.tailwindOn', { n: TAILWIND_MAX_THROWS })); } shopDone(ok); }); },
+        adsOff: () => adFlow.unavailable,
         back: () => game.closeWorkshop(),
       }, wsFocus);
       wsFocus = null;
-      sdk.setContext({ screen: 'workshop', coins: game.save.coins });
+      sdk.setContext(gameContext('workshop'));
     } else { workshop?.remove(); workshop = null; }
     if (inMenu(s)) ctxSet = true;
     else if (ctxSet) { sdk.clearContext(); ctxSet = false; }
@@ -208,7 +285,7 @@ async function boot(): Promise<void> {
   sdk.setPlaying(true); // the title is the live READY screen (AGENTS §6)
   panels?.showReadyButton(game.save.throwsTotal > 0);
   const redraw = (): void => { engine.frame(vclock); };
-  if (test) installHooks({ audio, getSfx: () => sfx, sdk, save, day, engine, input, tickLog, actions, manualFrame, redraw, game, renderer, stage, perf });
+  if (test) installHooks({ adFlow, adSession, audio, getSfx: () => sfx, sdk, save, day, engine, input, tickLog, actions, manualFrame, redraw, game, renderer, stage, perf });
 }
 
 void boot();

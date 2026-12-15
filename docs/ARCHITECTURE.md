@@ -155,6 +155,12 @@ REQUESTED|PLAYING → DONE(fail, code) on adError | 60 s guard
   adCooldown (midgame) → continue silently
 DONE → IDLE (spinner off, unmute 'ad', restore state)
 ```
+Implemented (T14): `sdk/AdFlow.ts` (state machine above, `ui/AdUi.ts` spinner + toast) and `game/meta/AdRules.ts`
+(pure gating: `summaryOffer` = Fetch if dropped ≥ max(60, 0.25 × cheapest next), else Double Run if run bank ≥ 100 and
+no offer in the last 2 runs; `fetchAdCooldownSec` = first per session free, then 300 s; `midgameAllowed` = ≥ 180 s,
+≥ run 3 in a first session, never with Fetch). `main.ts` requests a midgame only from the RUN_SUMMARY entry. Midgame
+errors are always silent; rewarded `adCooldown` is silent too. `setGameContext` on RUN_SUMMARY/WORKSHOP sends
+`{screen, bestM, biome, relics, <upgrade levels>, streakBest}` (PRD §13).
 
 ## 4. Save schema (key `haulerang_save_v1`, JSON, `v: 1`)
 ```ts

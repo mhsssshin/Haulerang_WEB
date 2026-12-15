@@ -109,6 +109,19 @@ const en = {
   'set.langAuto': 'Auto',
   'set.langEn': 'English',
   'set.langKo': '한국어',
+  'ad.tag': 'Ad',
+  'ad.off': 'Ads unavailable',
+  'ad.failed': 'Ad unavailable — try again later',
+  'ad.readyIn': 'Ready in {t}',
+  'offer.fetchAd': 'Fetch +{n}',
+  'offer.fetchCoins': 'Fetch for {p}',
+  'offer.leave': 'Leave it',
+  'offer.fetched': 'Haul fetched: +{n}',
+  'offer.doubleAd': 'Double run +{n}',
+  'offer.continue': 'Continue',
+  'offer.doubled': 'Run doubled: +{n}',
+  'ws.tailwindAd': 'Tailwind',
+  'ws.tailwindOn': 'Tailwind on for {n} throws',
 } as const;
 export type LocaleKey = keyof typeof en;
 
@@ -220,6 +233,19 @@ const ko: Record<LocaleKey, string> = {
   'set.langAuto': '자동',
   'set.langEn': 'English',
   'set.langKo': '한국어',
+  'ad.tag': '광고',
+  'ad.off': '광고를 사용할 수 없어요',
+  'ad.failed': '광고 없음 — 나중에 다시',
+  'ad.readyIn': '{t} 후',
+  'offer.fetchAd': '회수 +{n}',
+  'offer.fetchCoins': '{p} 코인으로 회수',
+  'offer.leave': '놔두기',
+  'offer.fetched': '짐 회수: +{n}',
+  'offer.doubleAd': '런 2배 +{n}',
+  'offer.continue': '계속',
+  'offer.doubled': '런 2배: +{n}',
+  'ws.tailwindAd': '순풍',
+  'ws.tailwindOn': '순풍 {n}투척 동안 켜짐',
 };
 
 export const LOCALES: Readonly<Record<LocaleId, Readonly<Record<LocaleKey, string>>>> = { en, ko };

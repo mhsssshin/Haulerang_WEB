@@ -4,8 +4,17 @@ import { t, type LocaleKey } from '../game/data/locales';
 import type { LocaleId, UpgradeId } from '../game/data/ids';
 import type { Summary } from '../game/meta/Run';
 import { upgradeCost } from '../game/meta/Economy';
+import { adButton } from './AdUi';
 
-export interface PanelActions { throwAgain(): void; openWorkshop(focus?: UpgradeId): void }
+export interface PanelActions {
+  throwAgain(): void; openWorkshop(focus?: UpgradeId): void;
+  /** the summary's one rewarded offer (AGENTS §6): ad, coin alternative, or decline */
+  offer(choice: 'ad' | 'coins' | 'decline'): void;
+}
+/** what the offer row shows; cooldownEndMs is on performance.now()'s clock */
+export type OfferView =
+  | { kind: 'fetch'; dropped: number; price: number; canPay: boolean; cooldownEndMs: number; adsOff: boolean }
+  | { kind: 'doubleRun'; runBank: number; adsOff: boolean };
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -23,6 +32,7 @@ function button(cls: string, label: string, id: string, fn: () => void): HTMLBut
 
 export class Panels {
   private summaryEl: HTMLElement | null = null;
+  private timer: number | null = null;
   readonly workshopBtn: HTMLButtonElement;
 
   constructor(private readonly root: HTMLElement, public locale: LocaleId, private readonly act: PanelActions) {
@@ -38,7 +48,7 @@ export class Panels {
 
   showReadyButton(on: boolean): void { this.workshopBtn.style.display = on ? '' : 'none'; }
 
-  showSummary(s: Summary, levels: Readonly<Record<UpgradeId, number>>): void {
+  showSummary(s: Summary, levels: Readonly<Record<UpgradeId, number>>, offer: OfferView | null = null): void {
     this.hideSummary();
     const p = el('div', 'hr-panel'); p.id = 'summary';
     p.appendChild(el('h2', undefined, this.tr('summary.title')));
@@ -63,6 +73,7 @@ export class Panels {
       }
       p.appendChild(chips);
     }
+    if (offer) p.appendChild(this.offerRow(offer));
     const r = el('div', 'hr-btnrow');
     r.appendChild(button('hr-btn', this.tr('btn.throwAgain'), 'btnAgain', () => this.act.throwAgain()));
     r.appendChild(button('hr-btn alt', this.tr('btn.workshop'), 'btnWorkshop', () => this.act.openWorkshop()));
@@ -70,6 +81,42 @@ export class Panels {
     this.root.appendChild(p);
     this.summaryEl = p;
   }
-  hideSummary(): void { this.summaryEl?.remove(); this.summaryEl = null; }
+  hideSummary(): void { this.summaryEl?.remove(); this.summaryEl = null; this.stopTimer(); }
+
+  private stopTimer(): void { if (this.timer !== null) { window.clearInterval(this.timer); this.timer = null; } }
+
+  /** ad button + its non-ad alternatives: one class, so identical size, font and colour; shown at once */
+  private offerRow(o: OfferView): HTMLElement {
+    const wrap = el('div'); wrap.id = 'offer';
+    const row = el('div', 'hr-offer');
+    const tag = this.tr('ad.tag');
+    if (o.kind === 'fetch') {
+      const ad = adButton('hr-btn', tag, this.tr('offer.fetchAd', { n: o.dropped }), 'offerAd', () => this.act.offer('ad'), o.adsOff);
+      row.appendChild(ad);
+      row.appendChild(button('hr-btn', this.tr('offer.fetchCoins', { p: o.price }), 'offerCoins', () => this.act.offer('coins')));
+      (row.lastChild as HTMLButtonElement).disabled = !o.canPay;
+      row.appendChild(button('hr-btn', this.tr('offer.leave'), 'offerSkip', () => this.act.offer('decline')));
+      // Fetch cooldown: a visible timer on the ad button until it is ready again
+      const tick = (): void => {
+        const left = Math.max(0, Math.ceil((o.cooldownEndMs - performance.now()) / 1000));
+        if (o.adsOff) return;
+        if (left > 0) {
+          ad.disabled = true;
+          const m = Math.floor(left / 60), s = `${left % 60}`.padStart(2, '0');
+          ad.lastChild && (ad.lastChild.textContent = this.tr('ad.readyIn', { t: `${m}:${s}` }));
+        } else { ad.disabled = false; ad.lastChild && (ad.lastChild.textContent = this.tr('offer.fetchAd', { n: o.dropped })); this.stopTimer(); }
+      };
+      tick();
+      if (!o.adsOff && o.cooldownEndMs > performance.now()) this.timer = window.setInterval(tick, 250);
+    } else {
+      row.appendChild(adButton('hr-btn', tag, this.tr('offer.doubleAd', { n: o.runBank }), 'offerAd', () => this.act.offer('ad'), o.adsOff));
+      row.appendChild(button('hr-btn', this.tr('offer.continue'), 'offerSkip', () => this.act.offer('decline')));
+    }
+    wrap.appendChild(row);
+    if (o.adsOff) { const n = el('div', 'hr-note', this.tr('ad.off')); n.id = 'adNote'; wrap.appendChild(n); }
+    return wrap;
+  }
+  /** the offer was used or declined: drop the row, keep the summary */
+  clearOffer(): void { this.stopTimer(); document.getElementById('offer')?.remove(); }
 
 }

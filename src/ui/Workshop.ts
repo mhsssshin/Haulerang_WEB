@@ -10,9 +10,13 @@ import { upgradeCost, tailwindPrice } from '../game/meta/Economy';
 import { upgradePreview, modelUnlockIndex, trailLocked, TAILWIND_V0_MUL } from '../game/meta/Shop';
 import type { SaveV1 } from '../core/saveSchema';
 import type { StatKey } from '../game/data/types';
+import { adButton } from './AdUi';
 
 export interface WorkshopActions {
   buy(id: UpgradeId): void; equipModel(id: ModelId): void; equipTrail(id: TrailId): void; buyTailwind(): void; back(): void;
+  /** rewarded Tailwind (hidden while one is active) */
+  tailwindAd(): void;
+  adsOff(): boolean;
 }
 
 function fmt(stat: StatKey, v: number): string {
@@ -102,9 +106,15 @@ export class Workshop {
       tw.appendChild(b);
     } else {
       tw.appendChild(el('span', 'hr-glabel', this.tr('ws.tailwind', { mul: TAILWIND_V0_MUL, n: TAILWIND_MAX_THROWS })));
+      const pair = el('div', 'hr-twpair');
       const b = btn('hr-buy', '', 'buyTailwind', () => this.act.buyTailwind(), s.coins < price);
       b.appendChild(el('span', 'hr-coin')); b.appendChild(document.createTextNode(` ${price}`)); b.dataset['cost'] = `${price}`;
-      tw.appendChild(b);
+      pair.appendChild(b);
+      // rewarded twin: same class (size, font, colour), video icon + "Ad"; disabled with a note when ads are off
+      const off = this.act.adsOff();
+      pair.appendChild(adButton('hr-buy', this.tr('ad.tag'), this.tr('ws.tailwindAd'), 'tailwindAd', () => this.act.tailwindAd(), off));
+      tw.appendChild(pair);
+      if (off) { const n = el('span', 'hr-glabel hr-adoff', this.tr('ad.off')); n.id = 'adNote'; tw.appendChild(n); }
     }
     foot.appendChild(tw);
     e.appendChild(foot);

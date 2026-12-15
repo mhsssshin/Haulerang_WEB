@@ -8,6 +8,8 @@ import type { Renderer } from '../render/Renderer';
 import type { Stage } from '../core/Stage';
 import { adMuteHooks, type AudioManager } from '../core/AudioManager';
 import type { Sfx } from '../audio/Sfx';
+import type { AdFlow } from '../sdk/AdFlow';
+import type { AdSession } from '../game/meta/AdRules';
 import { ticksToHand } from '../game/sim/Catch';
 import { HUD_NUMBER_PX, HUD_BODY_PX } from '../render/Hud';
 import { LOGICAL_H } from '../config';
@@ -16,6 +18,7 @@ import { biomeAtM, RELIC_ORDER } from '../game/data/biomes';
 import type { ObjectKind } from '../game/data/types';
 
 export interface BootInfo {
+  adFlow: AdFlow; adSession: AdSession;
   audio: AudioManager<AudioContext>; getSfx(): Sfx | null;
   sdk: CrazyGamesAdapter; save: SaveManager; day: string;
   engine: Engine; input: InputManager; tickLog: TickInput[]; actions: UiAction[];
@@ -30,6 +33,16 @@ export interface BootInfo {
 export function installHooks(b: BootInfo): void {
   const api = {
     ready: true,
+    ads: {
+      get state(): string { return b.adFlow.state; },
+      get log(): unknown { return b.adFlow.log.slice(); },
+      get unavailable(): boolean { return b.adFlow.unavailable; },
+      get session(): unknown { return { ...b.adSession }; },
+      /** test-only: pretend the session started `sec` earlier (midgame 180 s rule) */
+      age(sec: number): void { b.adSession.startMs -= sec * 1000; },
+      /** test-only: move the Fetch ad cooldown forward by `sec` */
+      cool(sec: number): void { if (b.adSession.lastFetchAdMs !== null) b.adSession.lastFetchAdMs -= sec * 1000; },
+    },
     audio: {
       get muted(): boolean { return b.audio.muted; },
       get sources(): Record<string, boolean> { return { ...b.audio.sources }; },

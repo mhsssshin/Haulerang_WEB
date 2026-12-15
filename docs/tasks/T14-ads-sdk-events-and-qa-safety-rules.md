@@ -2,7 +2,7 @@
 
 - **Milestone:** M4
 - **Depends on:** T13
-- **Status:** todo
+- **Status:** done
 
 ## Goal
 Full ad matrix and SDK lifecycle per PRD §12–§13 with every QA safeguard.
@@ -21,12 +21,12 @@ Full ad matrix and SDK lifecycle per PRD §12–§13 with every QA safeguard.
 - happytime whitelist, completion %, setGameContext on RUN_SUMMARY/WORKSHOP
 
 ## Acceptance criteria
-- [ ] No rewarded button exists in READY/WINDUP/FLIGHT/CAUGHT (DOM query every 10 ticks of a throw)
-- [ ] Reward only on adFinished; adError grants nothing and shows the right note per code
-- [ ] Midgame is never requested on a summary that shows Fetch, nor on Workshop/settings/pause/orders/basket
-- [ ] `?adsdisabled=1`: after the first error no clickable ad button anywhere; Fetch-with-coins still works; full loop playable for 10 runs
-- [ ] Equal size: ad and non-ad buttons in each modal have identical bounding boxes (±1 px) and font
-- [ ] Real-SDK local run call order: loadingStart, init, data.getItem, loadingStop, gameplayStart … gameplayStop, requestAd:rewarded, adStarted, adFinished, gameplayStart
+- [x] No rewarded button exists in READY/WINDUP/FLIGHT/CAUGHT (DOM query every 10 ticks of a throw)
+- [x] Reward only on adFinished; adError grants nothing and shows the right note per code
+- [x] Midgame is never requested on a summary that shows Fetch, nor on Workshop/settings/pause/orders/basket
+- [x] `?adsdisabled=1`: after the first error no clickable ad button anywhere; Fetch-with-coins still works; full loop playable for 10 runs
+- [x] Equal size: ad and non-ad buttons in each modal have identical bounding boxes (±1 px) and font
+- [x] Real-SDK local run call order: loadingStart, init, data.getItem, loadingStop, gameplayStart … gameplayStop, requestAd:rewarded, adStarted, adFinished, gameplayStart
 
 ## Tests to add/update
 - sim: AdRules table
@@ -37,3 +37,7 @@ Per AGENTS.md §8: every acceptance criterion shown by a test or screenshot, `np
 
 ## Out of scope
 Anything not listed under Deliverables. Do not start the next card in the same commit.
+
+## Notes (T14)
+- Basket 2×: the basket UI arrives in T16; its rewarded twin is built there with the same `adButton` helper (no dead stub button on screen meanwhile).
+- Evidence: `npm test` ad rules + ad flow; e2e E04–E10, E17 (Tailwind twin equal size), E19, E20 (real SDK: gameplayStop → requestAd:rewarded → adStarted → adFinished → gameplayStart).

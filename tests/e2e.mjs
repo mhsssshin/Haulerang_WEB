@@ -44,6 +44,30 @@ async function holdSpace(p, ticks) { await p.keyboard.down('Space'); await step(
 /** a save that skips the tutorial assist (lifetime throws ≥ 10) */
 const seasonedSave = () => { localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 120, throwsTotal: 20, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] })); };
 
+
+// ── T14 ad helpers: a strong save so throws fly far; misses forced through the real finish path ──
+// (an init script string: Playwright serializes functions, so closures would be lost)
+const adSave = (extra = {}) => {
+  const save = JSON.stringify({ v: 1, coins: 300, throwsTotal: 20, runsTotal: 5, upgrades: { arm: 6, twist: 5, grip: 8, aerofoil: 8, counterweight: 8 }, relics: ['kite', 'weathervane'], hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'], stats: { catches: 20 }, ...extra });
+  return `if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', ${JSON.stringify(save)}); }`;
+};
+async function throwAnd(p, mode, metres = 150) { // mode: 'catch' | 'far' (ground at ≥ metres) | 'near' (stall at once)
+  await holdSpace(p, mode === 'catch' ? 14 : 36);   // a short wind-up for catches: a light haul that reaches the hand
+  let g = await G(p), n = 0;
+  while (g.state === 'FLIGHT' && n++ < 3000) {
+    if (mode === 'catch' && g.phase === 'RETURN' && g.ttH !== null && g.ttH <= 1.5) await p.keyboard.press('Space');
+    if (mode === 'far' && g.phase === 'OUT' && g.x >= metres * 10) await p.evaluate(() => window.__hr.game.forceEnd('ground'));
+    if (mode === 'near' && g.phase === 'OUT' && g.x > 60) await p.evaluate(() => window.__hr.game.forceEnd('stall'));
+    await step(p, mode === 'catch' ? 1 : 2); g = await G(p);
+  }
+  await step(p, mode === 'catch' ? 40 : 70);
+  return G(p);
+}
+const box = (p, id) => p.evaluate((i) => { const e = document.getElementById(i); if (!e) return null; const b = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { w: b.width, h: b.height, font: cs.fontSize + ' ' + cs.fontFamily + ' ' + cs.fontWeight, bg: cs.backgroundColor, color: cs.color, text: e.textContent, disabled: e.disabled, svg: !!e.querySelector('svg'), visible: b.width > 0 && getComputedStyle(e).visibility !== 'hidden' }; }, id);
+const same = (a, b) => a && b && Math.abs(a.w - b.w) <= 1 && Math.abs(a.h - b.h) <= 1 && a.font === b.font && a.bg === b.bg && a.color === b.color;
+const calls = (p) => p.evaluate(() => window.__hr.sdk.calls.slice());
+const sleep = (p, ms) => p.waitForTimeout(ms);
+
 export const cases = {
   async E00() { // smoke: loads, canvas present, zero console errors/warnings from our code (QA row 1)
     const p = await open();
@@ -177,7 +201,8 @@ export const cases = {
       await hookReady(p); await step(p, 2);
       await p.click('#workshopBtn'); await step(p, 1);
       const f = await fit(p);
-      sizes.push(`${vp.width}x${vp.height}:${f && f.scroll <= 1 && f.over.length === 0 && f.tiny === 0 && f.inside ? 'ok' : 'BAD ' + JSON.stringify(f)}`);
+      const twEq = same(await box(p, 'buyTailwind'), await box(p, 'tailwindAd'));   // T14: ad twin = coin button (±1 px, font, colour)
+      sizes.push(`${vp.width}x${vp.height}:${f && f.scroll <= 1 && f.over.length === 0 && f.tiny === 0 && f.inside && twEq ? 'ok' : 'BAD ' + JSON.stringify(f) + ' tailwindEqual=' + twEq}`);
       await p.screenshot({ path: `${SHOTS}/workshop_${vp.width}x${vp.height}.png` });
       errs.push(...p.errs); await p.ctx.close();
     }
@@ -286,6 +311,166 @@ export const cases = {
     const newCalls = hidden.calls.slice(t0.calls);
     const ok = t0.state === 'FLIGHT' && hidden.ticks === t0.ticks && !newCalls.includes('gameplayStop') && back.ticks - hidden.ticks === 4 && back.state === 'FLIGHT' && back.held.every((h) => h === false) && p.errs.length === 0;
     return [ok, `ticks ${t0.ticks} → hidden ${hidden.ticks} → visible+5 ${back.ticks}; calls while hidden=${JSON.stringify(newCalls)} audio=${hidden.audio} held after resume=${back.held} state=${back.state} errors=${p.errs.join('|')}`];
+  },
+  async E04() { // (T14) no ad/rewarded button anywhere during READY → WINDUP → FLIGHT → CAUGHT (DOM every 10 ticks)
+    const p = await open({ init: adSave() });
+    await hookReady(p); await step(p, 2);
+    const seen = []; const scan = async () => { const r = await p.evaluate(() => ({ s: window.__hr.game.state, ads: [...document.querySelectorAll('[data-ad], #offer, #offerAd')].filter((e) => e.getBoundingClientRect().width > 0).length })); seen.push(r); };
+    await scan();
+    await p.keyboard.down('Space'); for (let i = 0; i < 4; i++) { await step(p, 9); await scan(); } await p.keyboard.up('Space'); await step(p, 1);
+    let g = await G(p), n = 0;
+    while (g.state === 'FLIGHT' && n++ < 400) { if (g.phase === 'RETURN' && g.ttH !== null && g.ttH <= 10.5) { while ((await G(p)).ttH > 1.5) await step(p, 1); await p.keyboard.press('Space'); } await step(p, 10); await scan(); g = await G(p); }
+    for (let i = 0; i < 4; i++) { await step(p, 10); await scan(); }
+    await p.ctx.close();
+    const states = [...new Set(seen.map((x) => x.s))];
+    const ok = ['READY', 'WINDUP', 'FLIGHT', 'CAUGHT'].every((st) => states.includes(st)) && seen.every((x) => x.ads === 0) && p.errs.length === 0;
+    return [ok, `samples=${seen.length} states=${states.join('>')} adButtonsSeen=${seen.reduce((a, x) => a + x.ads, 0)} errors=${p.errs.join('|')}`];
+  },
+  async E05() { // (T14) Double Run: equal ad/"Continue" buttons, video icon + Ad, reward only after adFinished (+ toast), not again within 2 runs
+    const p = await open({ init: adSave() });
+    await hookReady(p); await step(p, 2);
+    const caught = await throwAnd(p, 'catch');
+    await throwAnd(p, 'near');
+    const run1 = await p.evaluate(() => window.__hr.game.summary);
+    const ad = await box(p, 'offerAd'), cont = await box(p, 'offerSkip');
+    await p.screenshot({ path: `${SHOTS}/offer_double_1280x720.png` });
+    const c0 = await p.evaluate(() => window.__hr.game.coins);
+    await p.click('#offerAd');
+    const during = await p.evaluate(() => ({ coins: window.__hr.game.coins, spinner: !!document.getElementById('adSpinner'), flow: window.__hr.ads.state }));
+    await sleep(p, 700);
+    const after = await p.evaluate(() => ({ coins: window.__hr.game.coins, spinner: !!document.getElementById('adSpinner'), toast: document.getElementById('toast')?.textContent, offer: !!document.getElementById('offer'), bank: document.getElementById('sumBank').textContent }));
+    const offers = [];
+    for (let k = 0; k < 3; k++) { await p.click('#btnAgain'); await step(p, 2); await throwAnd(p, 'catch'); await throwAnd(p, 'near'); offers.push(await p.evaluate(() => { const t = document.getElementById('offerAd')?.textContent ?? ''; return /Double run/.test(t) ? 'doubleRun' : /Fetch/.test(t) ? 'fetch' : '-'; })); }
+    await p.ctx.close();
+    const ok = caught.state === 'READY' && run1.runBank >= 100 && /Double run/.test(ad.text) && same(ad, cont) && ad.visible && cont.visible && ad.svg && /Ad/.test(ad.text) && /Double run \+\d+/.test(ad.text)
+      && during.coins === c0 && during.spinner && after.coins === c0 + run1.runBank && !after.spinner && /Run doubled/.test(after.toast) && !after.offer
+      && after.bank === `+${run1.runBank * 2}` && JSON.stringify(offers) === '["-","-","doubleRun"]' && p.errs.length === 0;
+    return [ok, `runBank=${run1.runBank} ad=${JSON.stringify(ad)} continue=${JSON.stringify(cont)} during=${JSON.stringify(during)} after=${JSON.stringify(after)} next offers=${offers} errors=${p.errs.join('|')}`];
+  },
+  async E06() { // (T14) Fetch!: shown when dropped ≥ threshold; ad / coins / "Leave it" equal; cooldown timer after use; no midgame on that summary
+    const p = await open({ init: adSave() });
+    await hookReady(p); await step(p, 2);
+    await p.evaluate(() => window.__hr.ads.age(400));                // past 180 s: a midgame would be allowed if not for Fetch
+    await throwAnd(p, 'far', 160);
+    const sm = await p.evaluate(() => window.__hr.game.summary);
+    const a = await box(p, 'offerAd'), c = await box(p, 'offerCoins'), l = await box(p, 'offerSkip');
+    await p.screenshot({ path: `${SHOTS}/offer_fetch_1280x720.png` });
+    const c0 = await p.evaluate(() => window.__hr.game.coins);
+    await p.click('#offerAd'); await sleep(p, 700);
+    const paid = await p.evaluate(() => ({ coins: window.__hr.game.coins, toast: document.getElementById('toast')?.textContent }));
+    const log1 = await calls(p);
+    await p.click('#btnAgain'); await step(p, 2);
+    await throwAnd(p, 'far', 160);
+    const sm2 = await p.evaluate(() => window.__hr.game.summary);
+    await sleep(p, 1100);
+    const timer = await box(p, 'offerAd');
+    await p.screenshot({ path: `${SHOTS}/offer_fetch_cooldown_1280x720.png` });
+    const c1 = await p.evaluate(() => window.__hr.game.coins);
+    const price = Number((await box(p, 'offerCoins')).text.match(/\d+/)[0]);
+    await p.click('#offerCoins');
+    const coinPaid = await p.evaluate(() => window.__hr.game.coins);
+    const log2 = await calls(p);
+    await p.ctx.close();
+    const ok = sm.dropped >= 60 && same(a, c) && same(c, l) && a.svg && /Ad/.test(a.text) && !a.disabled && paid.coins === c0 + sm.dropped && /Haul fetched/.test(paid.toast)
+      && !log1.includes('requestAd:midgame') && timer.disabled && /Ready in 4:5\d/.test(timer.text) && coinPaid === c1 - price + sm2.dropped && price === Math.max(80, Math.round(0.6 * sm2.dropped))
+      && !log2.includes('requestAd:midgame') && p.errs.length === 0;
+    return [ok, `dropped=${sm.dropped} ad=${a.text} coins=${c.text} leave=${l.text} equal=${same(a, c) && same(c, l)} paid ${c0}→${paid.coins} timer="${timer.text}" disabled=${timer.disabled} coinFetch ${c1}-${price}+${sm2.dropped}=${coinPaid} midgame=${log2.includes('requestAd:midgame')} errors=${p.errs.join('|')}`];
+  },
+  async E07() { // (T14) midgame: not before 180 s, not before run 3 of a first session; on RUN_SUMMARY enter afterwards; never on navigation buttons
+    const count = (l) => l.filter((x) => x === 'requestAd:midgame').length;
+    const p = await open({ init: adSave() });
+    await hookReady(p); await step(p, 2);
+    await throwAnd(p, 'near'); const early = count(await calls(p));          // < 180 s
+    await p.click('#btnAgain'); await step(p, 2);
+    await p.evaluate(() => window.__hr.ads.age(200));
+    await throwAnd(p, 'near'); const late = count(await calls(p));
+    await sleep(p, 700);
+    // navigation never requests one: Workshop, buy, back, pause, settings
+    await p.click('#btnWorkshop'); await step(p, 1);
+    await p.click('[id^=buy_]:not([disabled])'); await p.click('#btnBack'); await step(p, 1);
+    await p.click('#pauseBtn'); await p.click('#btnSettings'); await p.click('#btnSettingsBack'); await p.click('#btnResume');
+    const nav = count(await calls(p));
+    await p.ctx.close();
+    // first session ever (runsTotal 0): runs 1 and 2 never, run 3 yes — even past 180 s
+    const q = await open({ init: adSave({ runsTotal: 0 }) });
+    await hookReady(q); await step(q, 2);
+    await q.evaluate(() => window.__hr.ads.age(400));
+    const firstRuns = [];
+    for (let k = 0; k < 3; k++) { await throwAnd(q, 'near'); firstRuns.push(count(await calls(q))); await sleep(q, 600); await q.click('#btnAgain'); await step(q, 2); }
+    await q.ctx.close();
+    const ok = early === 0 && late === 1 && nav === 1 && JSON.stringify(firstRuns) === '[0,0,1]' && p.errs.length === 0 && q.errs.length === 0;
+    return [ok, `before 180 s=${early} after=${late} after navigation=${nav} first session runs 1..3=${firstRuns} errors=${p.errs.concat(q.errs).join('|')}`];
+  },
+  async E08() { // (T14) ?adfail=1: rewarded → "Ad unavailable — try again later", spinner hides, no reward, game continues
+    const p = await open({ query: DEFAULT_QUERY + '&adfail=1', init: adSave() });
+    await hookReady(p); await step(p, 2);
+    await throwAnd(p, 'far', 160);
+    const c0 = await p.evaluate(() => window.__hr.game.coins);
+    await p.click('#offerAd'); await sleep(p, 400);
+    const r = await p.evaluate(() => ({ coins: window.__hr.game.coins, spinner: !!document.getElementById('adSpinner'), toast: document.getElementById('toast')?.textContent, offer: !!document.getElementById('offerAd'), flow: window.__hr.ads.state }));
+    await p.click('#btnAgain'); await step(p, 2);
+    const again = await throwAnd(p, 'catch');
+    await p.ctx.close();
+    const ok = r.coins === c0 && !r.spinner && r.toast === 'Ad unavailable — try again later' && r.offer && r.flow === 'IDLE' && again.state === 'READY' && p.errs.length === 0;
+    return [ok, `${JSON.stringify(r)} next throw=${again.state} errors=${p.errs.join('|')}`];
+  },
+  async E09() { // (T14) ?adblock=1 and ?adsdisabled=1: after the first signal no clickable ad button anywhere, a note, coin options work, no popups, 10 runs
+    const out = [];
+    for (const flag of ['adblock', 'adsdisabled']) {
+      const p = await open({ query: DEFAULT_QUERY + `&${flag}=1`, init: adSave({ coins: 2000 }) });
+      let dialogs = 0; p.on('dialog', (d) => { dialogs++; void d.dismiss(); });
+      await hookReady(p); await step(p, 2);
+      await throwAnd(p, 'far', 160);
+      if (flag === 'adsdisabled') { await p.click('#offerAd'); await sleep(p, 400); await p.click('#btnAgain'); await step(p, 2); await throwAnd(p, 'far', 160); }
+      const ad = await box(p, 'offerAd'), note = await p.evaluate(() => document.getElementById('adNote')?.textContent);
+      const c0 = await p.evaluate(() => window.__hr.game.coins); await p.click('#offerCoins'); const c1 = await p.evaluate(() => window.__hr.game.coins);
+      await p.click('#btnWorkshop'); await step(p, 1);
+      const tw = await box(p, 'tailwindAd'), twNote = await p.evaluate(() => document.getElementById('adNote')?.textContent);
+      await p.click('#buyTailwind'); const twOn = await p.evaluate(() => window.__hr.save.data.tailwindThrowsLeft);
+      await p.screenshot({ path: `${SHOTS}/ads_off_workshop_${flag}.png` });
+      await p.click('#btnBack'); await step(p, 1);
+      let runs = 0, clickableAds = 0;
+      for (let k = 0; k < 10; k++) {
+        await throwAnd(p, k % 2 ? 'catch' : 'near');
+        if ((await G(p)).state === 'RUN_SUMMARY') {
+          clickableAds += await p.evaluate(() => [...document.querySelectorAll('[data-ad]')].filter((b) => !b.disabled).length);
+          await p.click('#btnAgain'); await step(p, 2);
+        }
+        runs++;
+      }
+      out.push({ flag, ad: ad && ad.disabled, note, coinFetch: c1 > c0 - 1 && c1 !== c0, tw: tw && tw.disabled, twNote, twOn, runs, clickableAds, dialogs, errs: p.errs.length });
+      await p.ctx.close();
+    }
+    const ok = out.every((o) => o.ad && o.note === 'Ads unavailable' && o.coinFetch && o.tw && o.twNote === 'Ads unavailable' && o.twOn === 3 && o.runs === 10 && o.clickableAds === 0 && o.dialogs === 0 && o.errs === 0);
+    return [ok, JSON.stringify(out)];
+  },
+  async E10() { // (T14) midgame adError → summary usable at once (spinner gone, buttons work)
+    const p = await open({ query: DEFAULT_QUERY + '&adfail=1', init: adSave() });
+    await hookReady(p); await step(p, 2);
+    await p.evaluate(() => window.__hr.ads.age(400));
+    await throwAnd(p, 'near');
+    const t0 = Date.now(); await p.waitForFunction(() => !document.getElementById('adSpinner'), null, { timeout: 3000 }); const waited = Date.now() - t0;
+    const log = await p.evaluate(() => ({ calls: window.__hr.sdk.calls.slice(-4), flow: window.__hr.ads.log, toast: document.getElementById('toast')?.textContent ?? null }));
+    await p.click('#btnAgain'); await step(p, 2);
+    const st = await p.evaluate(() => window.__hr.game.state);
+    await p.ctx.close();
+    const ok = log.calls.includes('requestAd:midgame') && log.flow.length === 1 && log.flow[0][0] === 'midgame' && log.flow[0][1] === false && waited < 1000 && log.toast === null && st === 'READY' && p.errs.length === 0;
+    return [ok, `midgame ${JSON.stringify(log.flow)} spinner gone after ${waited} ms, toast=${log.toast}, Throw again → ${st} errors=${p.errs.join('|')}`];
+  },
+  async E19() { // (T14, QA 5) no <a>, no fullscreen API, no external URL in the build except the SDK script
+    const { readdirSync, statSync } = await import('node:fs');
+    const files = []; const walk = (d) => { for (const f of readdirSync(d)) { const q = `${d}/${f}`; if (statSync(q).isDirectory()) walk(q); else files.push(q); } }; walk('dist');
+    const urls = [];
+    for (const f of files.filter((x) => /\.(html|js|css)$/.test(x))) { const txt = readFileSync(f, 'utf8'); for (const m of txt.matchAll(/https?:\/\/[^\s"'`)<>]+/g)) urls.push(m[0]); }
+    const external = [...new Set(urls)].filter((u) => !u.startsWith('https://sdk.crazygames.com/crazygames-sdk-v3.js') && !/^http:\/\/www\.w3\.org\/2000\/svg/.test(u));
+    const p = await open({ init: () => { window.__fs = 0; const f = () => { window.__fs++; return Promise.resolve(); }; Element.prototype.requestFullscreen = f; Element.prototype.webkitRequestFullscreen = f; } });
+    await hookReady(p); await step(p, 2);
+    await holdSpace(p, 36); await step(p, 200);
+    await p.click('#pauseBtn'); await p.click('#btnSettings');
+    const dom = await p.evaluate(() => ({ anchors: document.querySelectorAll('a').length, fs: window.__fs, iframes: document.querySelectorAll('iframe').length }));
+    await p.ctx.close();
+    const ok = external.length === 0 && dom.anchors === 0 && dom.fs === 0 && dom.iframes === 0 && p.errs.length === 0;
+    return [ok, `files=${files.length} external=${JSON.stringify(external)} ${JSON.stringify(dom)} errors=${p.errs.join('|')}`];
   },
   async E15() { // arrival ghost: visible in RETURN only, predicts the real arrival height within ±10 px (QA 3)
     const p = await open({ init: seasonedSave });
@@ -497,12 +682,28 @@ export const cases = {
       h.sdk.happytime('pb');
       return { env: h.env, boot, ad, kind: h.save.kind, all: h.sdk.calls };
     });
+    // T14: play → Workshop (gameplayStop) → rewarded Tailwind → back (gameplayStart), real RAF
+    let flow = [];
+    if (r.env === 'local') {
+      await p.keyboard.down('Space'); await p.waitForTimeout(600); await p.keyboard.up('Space');
+      // a fresh save's first throws are assist-caught: back on READY the Workshop button ends the run (gameplayStop)
+      await p.waitForFunction(() => window.__hr.game.state === 'READY' && window.__hr.save.data.throwsTotal > 0, null, { timeout: 20000 }).catch(() => undefined);
+      const mark = await p.evaluate(() => window.__hr.sdk.calls.length);
+      await p.click('#workshopBtn');
+      await p.click('#tailwindAd');
+      await p.waitForFunction(() => window.__hr.ads.state === 'IDLE' && window.__hr.ads.log.length > 0, null, { timeout: 40000 }).catch(() => undefined);
+      await p.click('#btnBack');
+      flow = await p.evaluate((m) => window.__hr.sdk.calls.slice(m), mark);
+    }
     await p.ctx.close();
     if (r.env !== 'local') return [r.env === 'stub' && /init:stub/.test(r.boot.join()), `SKIPPED: real SDK unreachable or not local (env=${r.env}), boot fell back cleanly: ${r.boot.join(',')}`];
     const order = ['loadingStart', 'init:local', 'data.getItem', 'loadingStop', 'gameplayStart'];
     const adLog = r.all.slice(r.all.indexOf('requestAd:rewarded'));
-    const ok = JSON.stringify(r.boot) === JSON.stringify(order) && r.kind === 'sdk' && adLog[0] === 'requestAd:rewarded' && r.all.includes('happytime:refused:pb') && !r.all.includes('happytime') && p.errs.length === 0;
-    return [ok, `env=${r.env} boot=${r.boot.join(',')} backend=${r.kind} ad=${JSON.stringify(r.ad)} adLog=${adLog.join(',')} errors=${p.errs.join('|')}`];
+    const idx = (k, from = 0) => flow.indexOf(k, from);
+    const iStop = flow.lastIndexOf('gameplayStop', idx('requestAd:rewarded')), iReq = idx('requestAd:rewarded'), iSt = idx('adStarted', iReq), iFin = idx('adFinished', iSt), iStart = idx('gameplayStart', iFin);
+    const flowOk = iStop >= 0 && iStop < iReq && iReq < iSt && iSt < iFin && iFin < iStart;
+    const ok = JSON.stringify(r.boot) === JSON.stringify(order) && r.kind === 'sdk' && adLog[0] === 'requestAd:rewarded' && r.all.includes('happytime:refused:pb') && !r.all.includes('happytime') && flowOk && p.errs.length === 0;
+    return [ok, `env=${r.env} boot=${r.boot.join(',')} backend=${r.kind} ad=${JSON.stringify(r.ad)} adLog=${adLog.join(',')} play→ad flow=${flow.join(',')} errors=${p.errs.join('|')}`];
   },
 };
 export { open, hookReady };

@@ -14,4 +14,6 @@ import './fx.test';
 import './audio.test';
 import './economy.test';
 import './shop.test';
+import './adrules.test';
+import './adflow.test';
 export { cases } from './lib/t';

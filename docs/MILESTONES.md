@@ -47,7 +47,7 @@ Status values: `todo` · `doing` · `done`.
 
 | Task | Title | Depends on | Status |
 |---|---|---|---|
-| [T14](tasks/T14-ads-sdk-events-and-qa-safety-rules.md) | Ads, SDK events and QA safety rules | T13 | todo |
+| [T14](tasks/T14-ads-sdk-events-and-qa-safety-rules.md) | Ads, SDK events and QA safety rules | T13 | done |
 | [T15](tasks/T15-e2e-suite-completion-and-responsive-screenshots.md) | E2E suite completion and responsive screenshots | T14 | todo |
 
 ## M5 — Retention & balance
