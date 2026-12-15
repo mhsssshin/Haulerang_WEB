@@ -44,6 +44,8 @@ export function browserHost(): AdapterHost {
 
 export class CrazyGamesAdapter {
   readonly calls: string[] = [];
+  /** ms since navigation at the first gameplayStart (AGENTS §5 budget ≤ 3 s; e2e E25) */
+  firstStartMs: number | null = null;
   private sdk: SdkLike;
   private envValue: SdkEnv = 'stub';
   private playing: boolean | null = null;
@@ -109,6 +111,7 @@ export class CrazyGamesAdapter {
     if (this.playing === on) return;
     this.playing = on;
     this.log(on ? 'gameplayStart' : 'gameplayStop');
+    if (on && this.firstStartMs === null && typeof performance !== 'undefined') this.firstStartMs = performance.now();
     this.guard('gameplay', () => (on ? this.sdk.game.gameplayStart() : this.sdk.game.gameplayStop()));
   }
   get isPlaying(): boolean { return this.playing === true; }

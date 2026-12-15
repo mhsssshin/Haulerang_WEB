@@ -27,6 +27,11 @@ if (!only || only.test('tooling')) {
   const bad = pathProblems('index.html', '<script src="/assets/a.js"></script><link href="/x.css"><img src="https://cdn.example.com/a.png">');
   const good = pathProblems('index.html', '<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script><script src="./assets/a.js"></script>');
   record('tooling: release rejects absolute paths and external URLs, allows the SDK', bad.length === 3 && good.length === 0, 0, JSON.stringify({ bad, good }));
+  const { inlineScripts } = await import('../scripts/zip_release.mjs');
+  const html = '<head><script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script><script type="module" crossorigin src="./assets/index-X.js"></script></head>';
+  const one = inlineScripts(html, (src) => (src === './assets/index-X.js' ? 'const a = "</script>"; go(a);' : 'WRONG'));
+  record('tooling: single-file release inlines the module script (escaping </script), keeps the SDK tag',
+    one.includes('<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>') && one.includes('<script type="module">const a = "<\\/script>"; go(a);</script>') && !one.includes('./assets/'), 0, one);
 }
 
 mkdirSync('tests/.tmp', { recursive: true });

@@ -8,12 +8,12 @@ re-check before submission.
 ## A. Platform basics
 | # | Item | Source | Status | Evidence |
 |---|---|---|---|---|
-| 1 | Initial download ≤ 20 MB (mobile homepage), total ≤ 250 MB, ≤ 1,500 files, relative paths only | [technical](https://docs.crazygames.com/requirements/technical/) | ⬜ | `npm run release`, E19 |
+| 1 | Initial download ≤ 20 MB (mobile homepage), total ≤ 250 MB, ≤ 1,500 files, relative paths only | [technical](https://docs.crazygames.com/requirements/technical/) | ✅ (T18) | `npm run release`: 2 files, 129 KB unpacked, 44 KB zipped, index.html at root, relative paths only; single-file variant (1 file) E26; E19 |
 | 2 | Same wind-up/stretch/catch inputs at 30/60/144/165/240 Hz (+ jitter) → identical distance, return arc, catch result and bank | [gameplay: Consistent Physics](https://docs.crazygames.com/requirements/gameplay/) | ✅ sim (T05) | `npm test` determinism matrix: 12 scripted throws × 30/60/144/165/240 Hz + 3 jitter → identical per-tick hashes and ThrowResults; catch cam/slow-mo/hit-stop on/off identical; bank joins with T07 |
 | 3 | At 821×462, 907×510, 1920×1080, 800×450, 1080×607, 1366×768, 1280×720, 1216×684: HUD (distance, haul/wallet, spin ring, streak, relic bar), arrival ghost and modals don't overlap or clip; text legible at DPR 1 | gameplay: Readable Content | ✅ (T15) | E14_<w>x<h> (8 sizes, `docs/screens/qa/`) |
-| 4 | ≤ 1 click to the first throw; first catch and first coins within 15 s | gameplay: full requirements | 🟡 throw + catch (T06) | E01 (one press-and-release throws), E02 (3 assisted catches); first coins with T11 |
+| 4 | ≤ 1 click to the first throw; first catch and first coins within 15 s | gameplay: full requirements | ✅ (T18) | E01 (one press-and-release throws from the READY title), E02 (first catch banks 22 coins on throw 1, ≈ 8 s), E25 (first gameplayStart 1.16 s under 4× CPU) |
 | 5 | No custom fullscreen button, external links, app-store links, cross-promotion | gameplay: Fullscreen, No Cross-Promotion | ✅ (T14) | E19 |
-| 6 | English by default (locale fallback); PEGI 12 cartoon content, nothing living is hit | gameplay: Language, Suited for minors | 🟡 locale fallback ✅ (T13 E11); art review at M6 | E11, 👁 screenshots |
+| 6 | English by default (locale fallback); PEGI 12 cartoon content, nothing living is hit | gameplay: Language, Suited for minors | ✅ locale · 👁 art | E11; 👁 2026-12-15 every docs/screens/ capture: cartoon raccoon, fruit and gems only, no creatures in the flight path |
 | 7 | AdBlock and Basic Launch (ads off): no freeze, no dead buttons, coin alternatives work | [ads: Basic Launch, Adblockers](https://docs.crazygames.com/requirements/ads/) | ✅ (T14) | E08, E09, E10 |
 | 8 | Rewarded offers (Fetch!, Double Run, Tailwind, Basket 2×): non-ad option same size/font/colour, shown immediately; video icon + "Ad"; never on READY/FLIGHT | ads: Reward UI, Placement | ✅ Fetch, Double Run, Tailwind (T14); Basket 2× (T16, E16) | E04, E05, E06, E16 |
 | 9 | Preview/QA tool logs `loadingStart/Stop`, `gameplayStart/Stop`, `requestAd`, `SDK.data` without errors | [sdk/game](https://docs.crazygames.com/sdk/game/), [sdk/data](https://docs.crazygames.com/sdk/data/) | ✅ local · ⏳ portal | E20 real SDK local mode: `loadingStart, init:local, data.getItem, loadingStop, gameplayStart`, demo rewarded `adStarted, adFinished` (T02); portal Preview/QA tool after upload |
@@ -24,18 +24,18 @@ re-check before submission.
 | 10 | Progress saved with the Data module (read before write); corrupt saves recover; in-flight haul/streak never saved | sdk/data | ✅ (T02, T11–T13) | E02b, E17, `npm test` save |
 | 11 | Restricted keys: no Escape / Ctrl+W; layout-independent keys; Space/arrows don't scroll; no context menu | [quality: Restricted Keys](https://docs.crazygames.com/requirements/quality/) | ✅ input layer (T03) | E03 stub + `npm test` key map; "held from OUT does not catch" part with T05 |
 | 12 | Daily basket / orders / wind of the day correct across reloads and the UTC day change | — | ✅ (T16) | E16, E23, `npm test` retention (23:59/00:00 UTC, strip gaps, orders purity/reroll/pay once) |
-| 13 | 60 FPS at 1920×1080 with a full haul stack; Chromebook-class smoothness; no GC spikes | technical | ✅ headless (T15); real Chromebook at M6 | E24_biome1…6 (60 s soak each), E21b, E24m1, `npm run bench` |
+| 13 | 60 FPS at 1920×1080 with a full haul stack; Chromebook-class smoothness; no GC spikes | technical | ✅ headless (T18) · ⏳ real Chromebook | E24_biome1…6 2026-12-15: p95 1.9–2.1 ms, max 11 ms, heap +0.36–0.39 MB per 60 s; `npm run bench` step 2.0 µs, Predict 230 µs avg |
 | 14 | Midgame only when RUN_SUMMARY opens after a miss; not in the first 3 min / before run 3; never on navigation buttons; **never on a summary offering Fetch** ("midgame or rewarded-to-continue, not both") | ads: Video ads; [midgame pacing](https://docs.crazygames.com/resources/midgame-ads-pacing/) | ✅ (T14) | E06, E07 |
 | 15 | Ad lifecycle: spinner blocks input until `adFinished`/`adError`; mute only on `adStarted`; reward only on `adFinished`; `adError` per code (`adsDisabled`, `unfilled`, `adblock`, `adCooldown`, `other`) | [sdk/video-ads](https://docs.crazygames.com/sdk/video-ads/) | ✅ (T14) | E05, E08–E10, E12 |
 | 16 | `muteAudio` respected and takes priority over the in-game toggle | sdk/game: Game Settings | ✅ (T10) | E12; `npm test` mute truth table |
-| 17 | Mobile layout from `systemInfo.device.type`, not touch detection; `user-select:none`; iOS audio resumes on touch | technical: Device & browser | ✅ emulated (T10 E12b, T13 E13); real phone at M6 | E13, 👁 phone |
+| 17 | Mobile layout from `systemInfo.device.type`, not touch detection; `user-select:none`; iOS audio resumes on touch | technical: Device & browser | ✅ emulated · ⏳ real phone (owner) | E13, E12b; real Android Chrome / iOS Safari pass pending (TEST_PLAN §5 manual, section D) |
 | 18 | `happytime()` only on first retrieval of relics 1–5 | sdk/game: Happy time ("use sparingly") | ✅ adapter + game (T02, T08) | `npm test` adapter happytime + Progress (first retrieval only); main calls `happytime('relicN')` only from `onProgress` with a relic; E20s/E20 `happytime:refused:pb` |
 | 19 | `reportGameCompletedPercentage` 20/40/60/80/100 monotonic, re-reported on load; `setGameContext` on summary/workshop | sdk/game | ✅ completion (T08), context (T14) | Progress 20→100 once each, adapter monotonic, E20s boot `completion:40`; `setGameContext` on RUN_SUMMARY/WORKSHOP, cleared on READY (T11, E22) |
-| 20 | Rewarded not required to progress (`noAds` bot reaches 100 % within target) | ads: Rewarded ("poorly designed levels…") | ⬜ | `npm run balance` noAds |
+| 20 | Rewarded not required to progress (`noAds` bot reaches 100 % within target) | ads: Rewarded ("poorly designed levels…") | ✅ (T17) | `npm run balance` 50 seeds: noAds reaches 100 % in all seeds, median 114.6 min (ads 115.2 min) |
 | 21 | Rewarded offers not too frequent: Double Run ≤ 1 per 3 runs; Fetch first per session then 300 s cooldown with visible timer; one rewarded per summary | ads: Placement and frequency; "out of lives" rule | ✅ (T14) | E05, E06, unit AdRules |
 | 22 | Name and look not easily confused with another game | [quality: Is your game unique?](https://docs.crazygames.com/requirements/quality/) | ⬜ | ORIGINALITY_REPORT.md + re-check log in listing |
 | 23 | Covers: 3 sizes, title only, no borders/icons/"Play"; 2 preview videos 15–20 s, ≤ 50 MB, no sound, first frame = cover | [game covers](https://docs.crazygames.com/requirements/game-covers/) | ⬜ | STORE_ASSETS_PLAN checks |
-| 24 | Catch fairness: judged in ticks to hand; arrival ghost shows the real outcome; catch assist setting available | PRD §6 | ⬜ | `npm test` catch judge, E15 |
+| 24 | Catch fairness: judged in ticks to hand; arrival ghost shows the real outcome; catch assist setting available | PRD §6 | ✅ | `npm test` catch judge (ticks to hand), E15 ghost within 0.00 px of the real arrival over 92 samples, catch-assist setting (T13) |
 
 ## C. Submission settings (developer portal)
 - Upload `release/*.zip` as **HTML5**, `index.html` at the zip root.
@@ -45,7 +45,15 @@ re-check before submission.
 - Use the Preview/QA tool before submitting; then Basic Launch (ads disabled, ≥ 7 days and ≥ 500 plays or 21 days; metrics since 2026-11-23: average playtime, D1 retention, conversion, **CTR**) → Full Launch.
 
 ## D. Other checks run
-(Fill in during T18: bot results, soak numbers, real-device notes.)
+Run 2026-12-15 (T18), Microsoft SQ3 laptop, Windows 11, headless Chromium 1200:
+- **Release:** `npm run release` → `haulerang-web-v0.0.1.zip` (2 files, 129.0 KB unpacked, 43.9 KB zipped) and `haulerang-web-v0.0.1-single.zip` (1 file, `index.html` 127.5 KB with the script inlined; E26 boots it alone with a single request).
+- **Cold load (E25):** 4× CPU throttle + 1.6 Mbps / 150 ms network, cache off: first `gameplayStart` at **1,164 ms** (budget 3 s), 129.6 KB transferred.
+- **Soaks (E24, 60 s per biome at 1920×1080, full haul stack):** p95 1.9–2.1 ms, avg 1.36–1.42 ms, max 6.4–11.0 ms, heap growth +0.36–0.39 MB, ≥ 1,351 frames each.
+- **Bench:** sim step 2.04 µs avg (budget 300 µs); Predict(120) 229.5 µs avg, p99 420.6 µs (budget 1,500 µs).
+- **Balance (T17):** 11/19 BALANCE §7 targets; open items in BALANCE §7a (owner decisions).
+- **Full e2e:** 44/44 in 1,027 s (one background run).
+- **Real devices ⏳ (owner / 로롱이):** 15 min on Android Chrome and iOS Safari: catch timing by touch, audio resume after an app switch, rotate prompt, no stuck input after an ad. Not runnable from this environment.
 
 ## E2E suite runtime
+- 2026-12-15 (T18): 44/44 cases green in one background run, 1,027 s wall.
 - 2026-12-15 (T15): 42/42 cases green in 10 `ONLY=` chunks, total 1,035 s wall (E24 soaks 6 × 63 s, E09 163 s).

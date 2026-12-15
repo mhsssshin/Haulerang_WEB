@@ -207,6 +207,42 @@ export const cases = {
       && out.state === 'FLIGHT' && out.phase === 'OUT' && out.x > 50 && !out.ghostDrawn && p.errs.length === 0;
     return [ok, `ready=${ready.state} hint="${ready.hint}" lastCall=${calls.at(-1)} windup=${wind.state} hint2="${wind.hint}" after release=${out.state}/${out.phase} x=${out.x?.toFixed(0)} ghostInOut=${out.ghostDrawn} errors=${p.errs.join('|')}`];
   },
+  async E25() { // (T18) cold load under 4× CPU throttle + "Fast 3G"-class network: first gameplayStart ≤ 3 s (AGENTS §5)
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+    await ctx.route('https://sdk.crazygames.com/**', (r) => r.abort());
+    const page = await ctx.newPage();
+    const cdp = await ctx.newCDPSession(page);
+    await cdp.send('Network.enable');
+    await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
+    await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: (1.6 * 1024 * 1024) / 8, uploadThroughput: (750 * 1024) / 8 });
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    const errs = []; page.on('pageerror', (e) => errs.push(e.message));
+    await page.goto(`${BASE}?nosdk=1&test=1&seed=7&day=2026-12-12`);
+    await page.waitForFunction(() => window.__hr && window.__hr.sdk.calls.includes('gameplayStart'), null, { timeout: 20000 });
+    const nav = await page.evaluate(() => { const n = performance.getEntriesByType('navigation')[0]; return { dcl: Math.round(n.domContentLoadedEventEnd), load: Math.round(n.loadEventEnd), bytes: performance.getEntriesByType('resource').reduce((a, r) => a + (r.transferSize || 0), 0) + (n.transferSize || 0) }; });
+    const startMs = await page.evaluate(() => Math.round(window.__hr.sdk.firstStartMs ?? -1));
+    await ctx.close();
+    const ok = startMs > 0 && startMs <= 3000 && errs.length === 0;
+    return [ok, `firstGameplayStart=${startMs} ms (4× CPU, 1.6 Mbps/150 ms) domContentLoaded=${nav.dcl} load=${nav.load} transferred=${(nav.bytes / 1024).toFixed(1)} KB errors=${errs.join('|')}`];
+  },
+  async E26() { // (T18) the single-file release/index.html (npm run release) boots alone, reaches READY and throws
+    if (!existsSync('release/index.html')) return [false, 'release/index.html missing: run npm run release'];
+    const rs = await serve('release', 0);
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+    await ctx.route('https://sdk.crazygames.com/**', (r) => r.abort());
+    const p = await ctx.newPage(); p.errs = []; p.ctx = ctx;
+    const reqs = []; p.on('request', (r) => reqs.push(r.url().replace(/\?.*$/, '')));
+    p.on('pageerror', (e) => p.errs.push(e.message));
+    await p.goto(`http://127.0.0.1:${rs.port}/index.html?${DEFAULT_QUERY}`);
+    await hookReady(p); await step(p, 2);
+    const ready = await G(p);
+    await holdSpace(p, 30); await step(p, 40);
+    const out = await G(p);
+    await ctx.close(); await rs.close();
+    const local = [...new Set(reqs.filter((u) => !u.startsWith('https://sdk.crazygames.com/')).map((u) => u.replace(/^http:\/\/127\.0\.0\.1:\d+\//, '')))];
+    const ok = ready.state === 'READY' && out.state === 'FLIGHT' && local.length === 1 && local[0] === 'index.html' && p.errs.length === 0;
+    return [ok, `ready=${ready.state} afterThrow=${out.state} x=${out.x?.toFixed(0)} requests=${JSON.stringify(local)} errors=${p.errs.join('|')}`];
+  },
   async E02() { // first 3 throws are caught by assist; "TAP TO CATCH!" on the first return only; first catch banks ≥ 20 (QA 4)
     const p = await open();
     await hookReady(p); await step(p, 2);

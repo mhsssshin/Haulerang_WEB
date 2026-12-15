@@ -30,6 +30,14 @@ export function pathProblems(name, text) {
   return errs;
 }
 
+/** replaces every local module <script src="./…"> with an inline <script type="module"> holding that file; the SDK tag stays */
+export function inlineScripts(html, read) {
+  return html.replace(/<script type="module"[^>]*\ssrc="(\.\/[^"]+)"[^>]*><\/script>/g, (_m, src) => {
+    const code = read(src).replace(/<\/script/gi, '<\\/script');
+    return `<script type="module">${code}</script>`;
+  });
+}
+
 function zip(entries) { // entries: [{ name, data }]
   const local = [], central = [];
   let offset = 0;
@@ -74,6 +82,14 @@ if (process.argv[1] && process.argv[1].endsWith('zip_release.mjs')) {
   const out = `release/haulerang-web-v${version}.zip`;
   const z = zip(entries);
   writeFileSync(out, z);
+  // single-file variant (IMPROVEMENTS M6: one index.html for the portal upload): the module script inlined, same checks
+  const single = inlineScripts(readFileSync(join(DIST, 'index.html'), 'utf8'), (src) => readFileSync(join(DIST, src.replace(/^\.\//, '')), 'utf8'));
+  const singleErrs = pathProblems('single index.html', single);
+  if (singleErrs.length || /src="\.\/assets\//.test(single)) { console.error('release FAILED (single file):\n  ' + singleErrs.join('\n  ')); process.exit(1); }
+  const singleZip = zip([{ name: 'index.html', data: Buffer.from(single, 'utf8') }]);
+  writeFileSync(`release/haulerang-web-v${version}-single.zip`, singleZip);
+  writeFileSync('release/index.html', single);
+  console.log(`release OK (single file): index.html ${(single.length / 1024).toFixed(1)} KB, ${(singleZip.length / 1024).toFixed(1)} KB zipped → release/haulerang-web-v${version}-single.zip, release/index.html`);
   const warn = [names.length > TARGETS.files ? `files ${names.length} > target ${TARGETS.files}` : '', bytes > TARGETS.bytes ? `size > target 2 MB` : ''].filter(Boolean);
   console.log(`release OK: ${names.length} files, ${(bytes / 1024).toFixed(1)} KB unpacked, ${(z.length / 1024).toFixed(1)} KB zipped, index.html at root → ${out}${warn.length ? ' (WARN ' + warn.join(', ') + ')' : ''}`);
 }

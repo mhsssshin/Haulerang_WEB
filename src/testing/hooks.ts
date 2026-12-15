@@ -62,6 +62,7 @@ export function installHooks(b: BootInfo): void {
     day: b.day,
     sdk: {
       get calls(): string[] { return b.sdk.calls.slice(); },
+      get firstStartMs(): number | null { return b.sdk.firstStartMs; },
       get adsUnavailable(): boolean { return b.sdk.adsUnavailable; },
       get muteAudio(): boolean { return b.sdk.muteAudio; },
       get deviceType(): string { return b.sdk.deviceType; },

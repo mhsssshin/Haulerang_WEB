@@ -63,7 +63,7 @@ Status values: `todo` · `doing` · `done`.
 
 | Task | Title | Depends on | Status |
 |---|---|---|---|
-| [T18](tasks/T18-release-build-performance-soak-qa-evidence.md) | Release build, performance soak, QA evidence | T15, T17 | todo |
+| [T18](tasks/T18-release-build-performance-soak-qa-evidence.md) | Release build, performance soak, QA evidence | T15, T17 | done |
 | [T19](tasks/T19-store-assets-covers-preview-videos-listing.md) | Store assets: covers, preview videos, listing | T18 | todo |
 
 ## Critical path
