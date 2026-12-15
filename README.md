@@ -1,8 +1,8 @@
 # Haulerang
 
-> **Status: M1 done (T01–T06).** Playable slice: one press-and-release throws, hold stretches, tap catches on the
-> return; deterministic sim, arrival ghost, catch cam, HUD. Next: M2 (objects/haul, biomes, art, audio — T07–T10).
-> 상태: **M1 완료.** 던지기·늘리기·잡기가 되는 플레이 슬라이스. 다음은 M2(물건·짐·바이옴·아트·오디오, T07–T10).
+> **Status: M2 done (T01–T10).** Throw, stretch, catch; snag loot that weighs the boomerang down across five biomes,
+> retrieve relics to lift the mist; haul stack, particles, procedural audio. Next: M3 (bank, Run Summary, Workshop — T11–T13).
+> 상태: **M2 완료.** 던지기·잡기 + 물건 낚기·짐 무게·5개 바이옴·유물·연출·사운드. 다음은 M3(입금·Run Summary·Workshop, T11–T13).
 >
 > **Canonical design: [`docs/PRD_v2.md`](docs/PRD_v2.md).** `docs/PRD.md` is the original v1 (SlingBot) PRD kept as history;
 > `docs/archive/PRD_v1.1.md` is archived. The concept changed on 2026-12-12 — see `docs/PRD_ANALYSIS.md` §0-A.
