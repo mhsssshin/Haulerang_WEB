@@ -38,13 +38,13 @@ test('glide line: arc grows with distance and caps at 900 px; RETURN arc × 0.6;
 });
 
 test('sag: sagK × max(0, m/(H·s) − 1) table; added haul mass lowers the arrival', () => {
-  // (m, H, s) → sag px, hand-computed: 220 × max(0, m/(H·s) − 1) (BALANCE §1, sagK retuned in T17)
+  // (m, H, s) → sag px, hand-computed: 180 × max(0, m/(H·s) − 1) (BALANCE §4, sagK retuned in T17: 400 → 220 → 180)
   const table: Array<[number, number, number, number]> = [
-    [1, 1.1, 1, 0], [1, 1.1, 0.91, 0], [1, 1.1, 0.9, 2.222222222222], [1, 1.1, 0.8, 30],
-    [1.1, 1.1, 1, 0], [1.2, 1.1, 1, 20], [1.3, 1.55, 0.9, 0], [1.5, 1.25, 0.8, 110], [2, 1.1, 0.5, 580],
+    [1, 1.1, 1, 0], [1, 1.1, 0.91, 0], [1, 1.1, 0.9, 1.818181818182], [1, 1.1, 0.8, 24.545454545455],
+    [1.1, 1.1, 1, 0], [1.2, 1.1, 1, 16.363636363636], [1.3, 1.55, 0.9, 0], [1.5, 1.25, 0.8, 90], [2, 1.1, 0.5, 474.545454545455],
   ];
   for (const [m, H, s, want] of table) near(sagPx(m, H, s), want, 1e-6, `m ${m} H ${H} s ${s}`);
-  near(sagPx(1.5, 1.25, 0.8, 0.7), 0.7 * 110, 1e-9, 'biome sagMul'); near(sagPx(1.5, 1.25, 0.8, 1, true), 0.4 * 110, 1e-9, 'updraft');
+  near(sagPx(1.5, 1.25, 0.8, 0.7), 0.7 * 90, 1e-9, 'biome sagMul'); near(sagPx(1.5, 1.25, 0.8, 1, true), 0.4 * 90, 1e-9, 'updraft');
   const arrive = (m: number): number => { const st = launched(loadout({ levels: { arm: 2, twist: 2 } }), 36, 1, false); st.m = m; const p = predictArrival(st, 4000); return p.arrivalY; };
   const ys = [1, 1.03, 1.08, 1.15].map(arrive);
   for (let i = 1; i < ys.length; i++) assert((ys[i] ?? 0) < (ys[i - 1] ?? 0), `heavier arrives lower ${ys.join(',')}`);
@@ -110,7 +110,7 @@ test('catch: a button held since OUT never catches (press edge only)', () => {
   assert(st.endReason !== 'caught', `ended ${st.endReason}`);
 });
 
-test('assist: throws 0–2 auto-catch at ticksToHand ≤ 2; throws 3–9 doubled goodTicks; setting ×1.5 and no PERFECT', () => {
+test('assist: throws 0–2 auto-catch at ticksToHand ≤ 2; throws 3–14 doubled goodTicks; setting ×1.5 and no PERFECT', () => {
   for (const throwIndex of [0, 1, 2]) {
     const st = launched(loadout({ throwIndex }));
     let ev: SimEvent[] = [];
@@ -123,10 +123,10 @@ test('assist: throws 0–2 auto-catch at ticksToHand ≤ 2; throws 3–9 doubled
   eq(s3.endReason, 'passed', 'throw 3 is not auto-caught');
   const g0 = statAt('grip', 'goodTicks', 0);
   eq(catchWindow(atTicks(loadout({ throwIndex: 3 }), 0)).goodTicks, g0 * 2);
-  eq(catchWindow(atTicks(loadout({ throwIndex: 9 }), 0)).goodTicks, g0 * 2);
-  eq(catchWindow(atTicks(loadout({ throwIndex: 10 }), 0)).goodTicks, g0);
+  eq(catchWindow(atTicks(loadout({ throwIndex: 14 }), 0)).goodTicks, g0 * 2);
+  eq(catchWindow(atTicks(loadout({ throwIndex: 15 }), 0)).goodTicks, g0);
   eq(judgeCatch(atTicks(loadout({ throwIndex: 5 }), 11)).result, 'good', 'wide window throw 5');
-  eq(judgeCatch(atTicks(loadout({ throwIndex: 10 }), 11)).result, 'whiff', 'normal window throw 10');
+  eq(judgeCatch(atTicks(loadout({ throwIndex: 15 }), 11)).result, 'whiff', 'normal window throw 15');
   const a = atTicks(loadout({ assistSetting: true }), 0);
   eq(catchWindow(a).goodTicks, g0 * 1.5); eq(judgeCatch(a).result, 'good', 'no PERFECT with the assist setting');
   eq(judgeCatch(atTicks(loadout({ assistSetting: true }), 9)).result, 'good', '×1.5 window');

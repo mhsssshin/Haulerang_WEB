@@ -17,31 +17,33 @@ function res(m: number, over: Partial<ThrowResult> = {}): ThrowResult {
 const inp = (r: ThrowResult, o: Partial<BankInput> = {}): BankInput => ({ r, bestM: 1e9, relicsRetrieved: ALL, streak: 0, windOfDay: 'calm', firstCatchEver: false, ...o });
 
 test('economy: BALANCE §5 distance-only reference table (GOOD, streak 0, all relics, no PB)', () => {
-  const table: Array<[number, number]> = [[30, 12], [60, 24], [100, 40], [200, 112], [300, 184], [500, 424], [700, 664], [1000, 1264], [1400, 2064], [2000, 3984], [2500, 5584], [3000, 7184]];
+  const table: Array<[number, number]> = [[30, 8], [60, 16], [100, 26], [200, 194], [300, 362], [500, 698], [700, 1034], [1000, 2054], [1400, 3414], [2000, 5454], [2500, 7154], [3000, 8854]];
   for (const [m, coins] of table) eq(bank(inp(res(m))).bank, coins, `${m} m`);
 });
 
-test('economy: PERFECT ×1.5, clutch ×1.25, streak ×(1 + 0.2·n) capped at 3, wind coinMul, items, misty ×0.25, first catch ≥ 20, PB only when caught', () => {
-  eq(bank(inp(res(100, { quality: 'perfect' }))).bank, 60);
-  eq(bank(inp(res(100, { clutch: true }))).bank, 50);
-  eq(bank(inp(res(100, { quality: 'perfect', clutch: true }), { streak: 2 })).bank, Math.round(40 * 1.5 * 1.25 * 1.4));
-  eq([0, 1, 5, 10, 11, 20].map(streakMul), [1, 1.2, 2, 3, 3, 3], 'cap 3.0 at 10');
-  eq(bank(inp(res(100), { streak: 25 })).bank, 120);
-  eq(bank(inp(res(100), { windOfDay: 'gusty' })).bank, 46, 'gusty coinMul 1.15');
-  eq(bank(inp(res(100, { haul: [{ kind: 'apple', coins: 3, effMass: 0.04, atM: 20, leg: 'out' }, { kind: 'gem', coins: 30, effMass: 0.1, atM: 60, leg: 'out' }] }))).bank, 73);
-  eq(bank(inp(res(200), { relicsRetrieved: 0 })).bank, Math.round(40 + 72 * 0.25), 'Meadows misty before the kite');
+test('economy: PERFECT ×1.2, clutch ×1.25, streak ×(1 + 0.08·n) capped at 2, wind coinMul, items, misty ×0.25, first catch ≥ 20, PB only when caught', () => {
+  // 100 m all in the Orchard: 100 × 0.4 × 0.65 = 26 (BALANCE §4.3/§5, T17 retune)
+  eq(bank(inp(res(100, { quality: 'perfect' }))).bank, 31);
+  eq(bank(inp(res(100, { clutch: true }))).bank, 33);
+  eq(bank(inp(res(100, { quality: 'perfect', clutch: true }), { streak: 2 })).bank, Math.round(26 * 1.2 * 1.25 * 1.16));
+  const sm = [0, 1, 5, 10, 12, 13, 20].map(streakMul), want = [1, 1.08, 1.4, 1.8, 1.96, 2, 2];
+  sm.forEach((x, i) => near(x, want[i] ?? NaN, 1e-12, `streak ${i}: cap 2.0 from 12.5`));
+  eq(bank(inp(res(100), { streak: 25 })).bank, 52);
+  eq(bank(inp(res(100), { windOfDay: 'gusty' })).bank, 30, 'gusty coinMul 1.15');
+  eq(bank(inp(res(100, { haul: [{ kind: 'apple', coins: 3, effMass: 0.04, atM: 20, leg: 'out' }, { kind: 'gem', coins: 30, effMass: 0.1, atM: 60, leg: 'out' }] }))).bank, 59);
+  eq(bank(inp(res(200), { relicsRetrieved: 0 })).bank, Math.round(26 + 168 * 0.25), 'Meadows misty before the kite');
   eq(bank(inp(res(10), { firstCatchEver: true })).bank, 20, 'first catch ever pays at least 20');
-  eq(bank(inp(res(10), { firstCatchEver: false })).bank, 4);
-  eq(bank(inp(res(100, { quality: 'perfect' }), { firstCatchEver: true })).bank, 60, 'the minimum never lowers a bank');
+  eq(bank(inp(res(10), { firstCatchEver: false })).bank, 3);
+  eq(bank(inp(res(100, { quality: 'perfect' }), { firstCatchEver: true })).bank, 31, 'the minimum never lowers a bank');
   const pb = bank(inp(res(150), { bestM: 100 }));
-  eq([pb.pb, pb.bank], [10, Math.round(40 + 50 * 0.4 * 1.8 + 10)]);
+  eq([pb.pb, pb.bank], [10, Math.round(26 + 50 * 0.4 * 4.2 + 10)]);
   const miss = bank(inp(res(150, { caught: false, endReason: 'ground', quality: undefined }), { bestM: 100, streak: 3, firstCatchEver: true }));
-  eq([miss.bank, miss.pb, miss.dropped], [0, 0, Math.round((40 + 36) * 1.6)], 'a miss banks 0 (no minimum, no PB) and drops the haul');
+  eq([miss.bank, miss.pb, miss.dropped], [0, 0, Math.round((26 + 84) * 1.24)], 'a miss banks 0 (no minimum, no PB) and drops the haul');
   eq(haulValue(perBiomeMetres(1500), 0, ALL, 3, 'calm'), miss.dropped, 'HUD locked value = what a miss would drop');
 });
 
-test('economy: upgrade costs follow BALANCE §6 (Lv0→1, last level, totals, all 225,940); prices and affordable list', () => {
-  const rows: Record<string, [number, number, number]> = { arm: [30, 30028, 90136], twist: [35, 17430, 47762], aerofoil: [45, 10441, 25388], grip: [40, 8365, 20538], snag: [50, 4448, 9278], counterweight: [55, 13583, 32838] };
+test('economy: upgrade costs follow BALANCE §6 (Lv0→1, last level, totals, all 696,074); prices and affordable list', () => {
+  const rows: Record<string, [number, number, number]> = { arm: [36, 189819, 401888], twist: [42, 65658, 134791], aerofoil: [54, 24215, 47439], grip: [48, 19399, 38269], snag: [60, 6688, 12229], counterweight: [66, 31502, 61458] };
   let all = 0;
   for (const id of UPGRADE_IDS) {
     const max = UPGRADES[id].maxLevel; let total = 0;
@@ -50,14 +52,14 @@ test('economy: upgrade costs follow BALANCE §6 (Lv0→1, last level, totals, al
     eq(upgradeCost(id, max), null, `${id} maxed`);
     all += total;
   }
-  eq(all, 225940);
+  eq(all, 696074);
   const lv0 = defaultSave().upgrades;
-  eq(cheapestNext(lv0), 30);
-  eq(affordable(lv0, 44), ['arm', 'twist', 'grip']);
-  eq(affordable(lv0, 29), []);
+  eq(cheapestNext(lv0), 36);
+  eq(affordable(lv0, 52), ['arm', 'twist', 'grip']);
+  eq(affordable(lv0, 35), []);
   eq([tailwindPrice(lv0), tailwindPrice({ ...lv0, arm: 8, twist: 8, aerofoil: 8, grip: 8, snag: 6, counterweight: 8 })], [120, Math.max(120, Math.round(0.35 * Math.min(upgradeCost('arm', 8) ?? 0, upgradeCost('twist', 8) ?? 0)))]);
   eq([fetchPrice(10), fetchPrice(1000)], [80, 600]);
-  eq([basketCoins(lv0, 0), basketCoins(lv0, 3), basketCoins(lv0, 40)], [18, 23, 29]);
+  eq([basketCoins(lv0, 0), basketCoins(lv0, 3), basketCoins(lv0, 40)], [22, 28, 35]);
   const maxed = Object.fromEntries(UPGRADE_IDS.map((id) => [id, UPGRADES[id].maxLevel])) as typeof lv0;
   eq([cheapestNext(maxed), tailwindPrice(maxed)], [null, 120]);
 });
@@ -91,7 +93,7 @@ test('run: catches bank into the wallet with the streak; a miss banks 0, resets 
   assert(first >= 20, `first catch pays ≥ 20 (${first})`); eq([g.save.coins, g.streak], [first, 1]);
   for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE);
   play(g, true); eq(g.state, 'CAUGHT');
-  const second = g.lastBank; eq(second?.streakMul, 1.2, 'streak 1 → ×1.2 on the second catch');
+  const second = g.lastBank; eq(second?.streakMul, 1.08, 'streak 1 → ×1.08 on the second catch');
   eq(g.save.coins, first + (second?.bank ?? 0)); eq(g.run.bank, g.save.coins);
   for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE);
   for (let k = 0; k < 2; k++) { play(g, true); for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE); }

@@ -66,10 +66,11 @@ test('relic: carrying it and missing unlocks nothing; catching unlocks exactly o
 
 test('misty zone: before relic b, biome b+1 pays distance × 0.25 and spawns no coins; after retrieval it is normal', () => {
   const per = perBiomeMetres(2000); // 100 m of Orchard, 100 m of Meadows
-  near(distanceCoins(per, 0), 100 * 0.4 + 100 * 0.4 * 1.8 * 0.25, 1e-9, 'relic 1 missing → Meadows misty');
-  near(distanceCoins(per, 1), 100 * 0.4 + 100 * 0.4 * 1.8, 1e-9, 'after the kite');
+  // coinMul per biome (BALANCE §4.3, T17 retune): Orchard 0.65, Meadows 4.2, Cliffs 4.2, Canyon 8.5
+  near(distanceCoins(per, 0), 100 * 0.4 * 0.65 + 100 * 0.4 * 4.2 * 0.25, 1e-9, 'relic 1 missing → Meadows misty');
+  near(distanceCoins(per, 1), 100 * 0.4 * 0.65 + 100 * 0.4 * 4.2, 1e-9, 'after the kite');
   // 1,000 m with 2 relics: Orchard 100, Meadows 200, Cliffs 400 normal; Canyon 300 m misty until the bell
-  near(distanceCoins(perBiomeMetres(10000), 2), 40 + 200 * 0.4 * 1.8 + 400 * 0.4 * 3 + 300 * 0.4 * 5 * 0.25, 1e-9, 'Canyon misty until the bell');
+  near(distanceCoins(perBiomeMetres(10000), 2), 26 + 200 * 0.4 * 4.2 + 400 * 0.4 * 4.2 + 300 * 0.4 * 8.5 * 0.25, 1e-9, 'Canyon misty until the bell');
   let misty = 0, clear = 0;
   for (let seed = 1; seed <= 30; seed++) for (const c of [1, 2]) {
     misty += chunkContent(seed, c, { relicsRetrieved: 0 }).filter((o) => HAUL_KINDS.includes(o.kind)).length;
@@ -78,7 +79,7 @@ test('misty zone: before relic b, biome b+1 pays distance × 0.25 and spawns no 
   eq(misty, 0); assert(clear > 100, `coins after retrieval: ${clear}`);
 });
 
-test('biome wind: sea bands ±40 px/s² only in the Cliffs; updraft columns in the Canyon; Cloud Isles sag × 0.7', () => {
+test('biome wind: sea bands ±40 px/s² only in the Cliffs; updraft columns in the Canyon; sag × 0.85 Canyon, × 0.6 Cloud Isles', () => {
   const seen = new Set<number>();
   for (let x = 3000; x < 7000; x += 250) { const a = windAxAt(5, x); seen.add(a); }
   eq([...seen].sort(), [-40, 40]);
@@ -87,7 +88,7 @@ test('biome wind: sea bands ±40 px/s² only in the Cliffs; updraft columns in t
   eq(updraftColumnX(5, 3), null); const cx = updraftColumnX(5, 8);
   assert(cx !== null && cx >= 8000 && cx < 9000, 'one column per Canyon chunk');
   const st = createThrow(5, loadout()); st.x = cx ?? 0; stepBiomeWind(st); eq(st.updraftTicks, 90);
-  st.x = 15000; eq(glideEnv(st).sagMul, 0.7); st.x = 5000; eq(glideEnv(st).sagMul, 1);
+  st.x = 15000; eq(glideEnv(st).sagMul, 0.6); st.x = 10000; eq(glideEnv(st).sagMul, 0.85); st.x = 5000; eq(glideEnv(st).sagMul, 1);
   const empty = createThrow(5, loadout(), { world: false }); empty.x = 3100; stepBiomeWind(empty); eq(empty.windAx, 0, 'empty world: no wind');
 });
 

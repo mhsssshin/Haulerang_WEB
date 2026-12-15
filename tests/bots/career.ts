@@ -3,15 +3,17 @@
 // + 5 s per Run Summary, + 15 s per Workshop visit that buys, + 30 s per rewarded ad watched.
 import { createThrow, stepThrow, isOver, throwResult } from '../../src/game/sim/Flight';
 import { ticksToHand } from '../../src/game/sim/Catch';
+import { cloneThrow } from '../../src/game/sim/Predict';
+import type { ThrowState } from '../../src/game/sim/types';
 import { sagPx } from '../../src/game/sim/GlideLine';
 import { defaultSave } from '../../src/core/saveSchema';
 import { hash32, mulberry32 } from '../../src/core/rng';
-import { bank, cheapestNext, fetchPrice, affordable } from '../../src/game/meta/Economy';
+import { bank, cheapestNext, fetchPrice, fetchAdReward, affordable, upgradeCost } from '../../src/game/meta/Economy';
 import { newRun, runCatch, runMiss, missCause } from '../../src/game/meta/Run';
 import { applyThrowProgress } from '../../src/game/meta/Progress';
 import { buyUpgrade, buyTailwind } from '../../src/game/meta/Shop';
 import { newAdSession, summaryOffer, onRunEnd, onOfferShown, onFetchAdPaid, fetchAdCooldownSec } from '../../src/game/meta/AdRules';
-import { UPGRADE_IDS, UPGRADE_MAX, TAILWIND_MAX_THROWS } from '../../src/game/data/ids';
+import { UPGRADE_IDS, UPGRADE_MAX, TAILWIND_MAX_THROWS, type UpgradeId } from '../../src/game/data/ids';
 import { TUNING } from '../../src/game/data/tuning';
 import { RELIC_ORDER } from '../../src/game/data/biomes';
 import type { Loadout, TickInput } from '../../src/game/data/types';
@@ -37,7 +39,29 @@ export interface Career {
   misses: Record<string, number>;
   /** distance per throw index (every 25th), for the report curves */
   distCurve: number[];
+  /** share of the all-max upgrade spend owned when each relic came home (what a relic really needs) */
+  spendAtRelic: number[];
+  /** levels owned when relic 5 came home */
+  levelsAtRelic5: Record<string, number> | null;
 }
+
+/** look-ahead (skilled): a clone stretches `more` ticks, then flies untouched to the hand x; safe = arrives inside reach − margin */
+function planSafe(st: ThrowState, more: number, marginPx: number): boolean {
+  const c = cloneThrow(st);
+  for (let i = 0; i < more && c.phase === 'OUT'; i++) stepThrow(c, HOLD);
+  for (let n = 0; n < CAP_TICKS && !isOver(c); n++) {
+    if (c.phase === 'RETURN' && ticksToHand(c) <= 0) return Math.abs(c.y - TUNING.hand.y) <= c.stats.reachPx - marginPx;
+    stepThrow(c, IDLE);
+  }
+  return false;
+}
+
+function spentOn(levels: Readonly<Record<UpgradeId, number>>): number {
+  let sum = 0;
+  for (const id of UPGRADE_IDS) for (let lv = 0; lv < levels[id]; lv++) sum += upgradeCost(id, lv) ?? 0;
+  return sum;
+}
+const ALL_SPEND = spentOn(UPGRADE_MAX);
 
 export function runCareer(p: Policy, seed: number, limitMin = 400): Career {
   const s = defaultSave();
@@ -49,7 +73,7 @@ export function runCareer(p: Policy, seed: number, limitMin = 400): Career {
   const c: Career = {
     profile: p.name, seed, relicMin: [], relicThrows: [], allMaxMin: null, endMin: 0, throws: 0,
     catchByPhase: [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]], runLengths: [], durStart: [], durEnd: [], maxTicks: 0,
-    goalGaps: [], first: { m: 0, caught: false, bank: 0 }, ads: { offers: 0, watched: 0, fetchCoins: 0 }, misses: {}, distCurve: [],
+    goalGaps: [], first: { m: 0, caught: false, bank: 0 }, ads: { offers: 0, watched: 0, fetchCoins: 0 }, misses: {}, distCurve: [], spendAtRelic: [], levelsAtRelic5: null,
   };
   const allMax = (): boolean => UPGRADE_IDS.every((id) => s.upgrades[id] >= UPGRADE_MAX[id]);
   // play until everything is maxed AND the last relic is home (or the limit): both medians stay unbiased
@@ -69,14 +93,15 @@ export function runCareer(p: Policy, seed: number, limitMin = 400): Career {
     let whiff = rnd() < p.whiffChance ? 8 + Math.floor(rnd() * 12) : null;
     let pressed = false, launchTick = st.tick;
     const stretchFor = p.stretch ? Math.min(p.stretch.max, Math.round(mem.stretch)) : 0;
-    let stretchOn = false, n = 0;
+    let stretchOn = false, planStop = false, n = 0;
     while (!isOver(st) && n++ < CAP_TICKS + 200) {
       let inp = IDLE;
       if (st.phase === 'OUT' && p.stretch && stretchFor > 0) {
         const k = st.tick - launchTick;
         // the arrival-ghost rule: keep stretching only while the expected arrival sag stays ≥ 30 px inside reach
         const safe = sagPx(st.m, st.stats.hover, st.s * ARRIVAL_SPIN) <= st.stats.reachPx - p.ghostMarginPx;
-        const want = safe && k >= p.stretch.delay && k < p.stretch.delay + stretchFor;
+        let want = safe && !planStop && k >= p.stretch.delay && k < p.stretch.delay + stretchFor;
+        if (want && p.planEvery && (k - p.stretch.delay) % p.planEvery === 0 && !planSafe(st, p.planEvery, p.ghostMarginPx)) { planStop = true; want = false; }
         inp = want ? (stretchOn ? HOLD : PRESS) : IDLE; stretchOn = want;
       } else if (st.phase === 'RETURN') {
         stretchOn = false;
@@ -113,7 +138,11 @@ export function runCareer(p: Policy, seed: number, limitMin = 400): Career {
     }
     const relicsBefore = s.relics.length;
     applyThrowProgress(s, r);
-    if (s.relics.length > relicsBefore) { c.relicMin.push(t / 60); c.relicThrows.push(c.throws); goalThisRun = true; }
+    if (s.relics.length > relicsBefore) {
+      c.relicMin.push(t / 60); c.relicThrows.push(c.throws); goalThisRun = true;
+      c.spendAtRelic.push(+(spentOn(s.upgrades) / ALL_SPEND).toFixed(3));
+      if (s.relics.length >= 5) c.levelsAtRelic5 = { ...s.upgrades };
+    }
     if (pb) goalThisRun = true;
     // a caught throw keeps the run going, unless the bot cashes out to the Workshop (READY → Workshop ends the run)
     if (r.caught && !(runThrows >= p.cashOutAt && affordable(s.upgrades, s.coins).length > 0)) continue;
@@ -126,7 +155,7 @@ export function runCareer(p: Policy, seed: number, limitMin = 400): Career {
       onOfferShown(ad, offer);
       if (offer) c.ads.offers++;
       if (offer === 'fetch') {
-        if (p.ads && fetchAdCooldownSec(ad, t * 1000) === 0) { t += AD_SEC; s.coins += b.dropped; onFetchAdPaid(ad, t * 1000); c.ads.watched++; }
+        if (p.ads && fetchAdCooldownSec(ad, t * 1000) === 0) { t += AD_SEC; s.coins += fetchAdReward(b.dropped); onFetchAdPaid(ad, t * 1000); c.ads.watched++; }
         else if (s.coins >= fetchPrice(b.dropped) && fetchPrice(b.dropped) < b.dropped) { s.coins += b.dropped - fetchPrice(b.dropped); c.ads.fetchCoins++; }
       } else if (offer === 'doubleRun' && p.ads) { t += AD_SEC; s.coins += run.bank; c.ads.watched++; }
     }

@@ -4,6 +4,7 @@ import { power, isPerfect, spinAtLaunch, launchSpeed } from '../src/game/sim/Win
 import { resolveStats, statAt } from '../src/game/sim/stats';
 import { createThrow, stepThrow, isOver } from '../src/game/sim/Flight';
 import { UPGRADES } from '../src/game/data/upgrades';
+import { TUNING } from '../src/game/data/tuning';
 import { UPGRADE_IDS, UPGRADE_MAX } from '../src/game/data/ids';
 import type { ThrowState, SimEvent } from '../src/game/sim/types';
 import type { Loadout } from '../src/game/data/types';
@@ -62,21 +63,21 @@ test('v0 matches the BALANCE §2 formula across loadouts (streak cap, tailwind, 
   const cases: Array<[Loadout, number, number]> = [
     [loadout(), 1, 300 * 1 * 1.15],
     [loadout(), 0.5, 300 * (0.45 + 0.275)],
-    [loadout({ levels: { arm: 6 }, streak: 4 }), 1, 900 * 1.15 * 1.12],
-    [loadout({ levels: { arm: 12 }, streak: 25 }), 1, 2350 * 1.15 * 1.30],
-    [loadout({ levels: { arm: 3 }, tailwind: true }), 0.8, 540 * (0.45 + 0.44) * 1.25],
-    [loadout({ levels: { arm: 3 }, windOfDay: 'tailwind' }), 1, 540 * 1.15 * 1.08],
-    [loadout({ levels: { arm: 8 }, model: 'triWing', tailwind: true, windOfDay: 'tailwind', streak: 2 }), 0.92, 1240 * (0.45 + 0.55 * 0.92) * 1.15 * 1.06 * 0.95 * 1.25 * 1.08],
+    [loadout({ levels: { arm: 6 }, streak: 4 }), 1, 950 * 1.15 * 1.12],
+    [loadout({ levels: { arm: 12 }, streak: 25 }), 1, 2350 * 1.15 * 1.15],   // streak v0 cap +15 % (T17 retune)
+    [loadout({ levels: { arm: 3 }, tailwind: true }), 0.8, 560 * (0.45 + 0.44) * 1.25],
+    [loadout({ levels: { arm: 3 }, windOfDay: 'tailwind' }), 1, 560 * 1.15 * 1.08],
+    [loadout({ levels: { arm: 8 }, model: 'triWing', tailwind: true, windOfDay: 'tailwind', streak: 2 }), 0.92, 1420 * (0.45 + 0.55 * 0.92) * 1.15 * 1.06 * 0.95 * 1.25 * 1.08],
     [loadout({ model: 'featherlight' }), 0, 300 * 0.45],
   ];
   for (const [l, p, want] of cases) near(launchSpeed(resolveStats(l), p), want, 1e-9, JSON.stringify({ lv: l.levels.arm, p }));
 });
 
-test('flight: no stretch, constant spin, drag 0 → turn distance = v0²/(2·turnAcc) within 1 %', () => {
+test('flight: no stretch, constant spin, drag 0 → turn distance = vx0²/(2·turnAcc) within 1 % (vx0 = min(v0, maxVx), turnAcc = pull·s/√m)', () => {
   for (const arm of [0, 3, 6, 9, 12]) {
     const { st } = launched(loadout({ levels: { arm } }), 36, 1, false); // empty world: no haul mass, no helpers
     st.stats.cdx = 0; st.stats.spinDecay = 0;
-    const a = st.stats.turnPull * st.s / st.m, want = (st.v0 * st.v0) / (2 * a);
+    const vx0 = Math.min(st.v0, TUNING.maxVx), a = st.stats.turnPull * st.s / Math.sqrt(st.m), want = (vx0 * vx0) / (2 * a);
     let turn: SimEvent | undefined;
     for (let i = 0; i < 6000 && !turn; i++) turn = stepThrow(st, IDLE).find((e) => e.type === 'turn');
     assert(turn && turn.type === 'turn', 'turned');

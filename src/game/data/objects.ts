@@ -12,7 +12,7 @@ export const OBJECTS: Readonly<Record<ObjectKind, ObjectDef>> = {
   dandelionCloud: { kind: 'dandelionCloud', shape: 'circle', radiusPx: 30, coins: 0, mass: 0, effect: { type: 'spinAdd', amount: -0.06 }, hazard: true, stacksOnBlade: false },
   kiteString: { kind: 'kiteString', shape: 'circle', radiusPx: 26, coins: 0, mass: 0, effect: { type: 'vxMul', mul: 0.85 }, hazard: true, stacksOnBlade: false },
   gustZone: { kind: 'gustZone', shape: 'band', radiusPx: 60, coins: 0, mass: 0, effect: { type: 'gust', vyImpulse: 180, decaySec: 0.5 }, hazard: true, stacksOnBlade: false },
-  relic: { kind: 'relic', shape: 'circle', radiusPx: 24, coins: 0, mass: 0.25, effect: { type: 'relic' }, hazard: false, stacksOnBlade: true },
+  relic: { kind: 'relic', shape: 'circle', radiusPx: 24, coins: 0, mass: 0.15, effect: { type: 'relic' }, hazard: false, stacksOnBlade: true },
 };
 
 /** fixed order the spawner rolls kinds in (changing it changes every golden snapshot) */

@@ -124,7 +124,7 @@ const SEGMENTS = {
     return [r.n, end.state];
   },
   async workshop(browser, srv) { // the Workshop: an upgrade bought (level bar fills, stat line updates)
-    const p = await open(browser, srv, { ...SAVES.cliffs, coins: 9800 }, { seed: 23 }); // Arm Lv7→8 costs 6,274
+    const p = await open(browser, srv, { ...SAVES.cliffs, coins: 18400 }, { seed: 23 }); // Arm Lv7→8 costs 14,549 (BALANCE §6)
     const r = await recorder(p, 'workshop');
     // store video: no ad button on screen (STORE_ASSETS_PLAN §2: no promo or ad UI in previews); the Tailwind row is hidden
     await p.addStyleTag({ content: '.hr-tw { visibility: hidden !important; }' });

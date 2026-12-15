@@ -85,6 +85,8 @@ export function affordable(levels: Readonly<Record<UpgradeId, number>>, coins: n
 export function tailwindPrice(levels: Readonly<Record<UpgradeId, number>>): number {
   return Math.max(ECONOMY.tailwind.priceMin, Math.round(ECONOMY.tailwind.priceFraction * (cheapestNext(levels) ?? 0)));
 }
+/** Fetch by rewarded ad pays the dropped haul × recoverFraction (BALANCE §5: 1.5 — Pip brings back a little extra) */
+export function fetchAdReward(dropped: number): number { return Math.round(ECONOMY.fetch.recoverFraction * dropped); }
 export function fetchPrice(dropped: number): number { return Math.max(ECONOMY.fetch.priceMin, Math.round(ECONOMY.fetch.priceFraction * dropped)); }
 export function basketCoins(levels: Readonly<Record<UpgradeId, number>>, loginStreak: number): number {
   const b = ECONOMY.basket;

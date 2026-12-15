@@ -32,19 +32,19 @@ export interface Tuning {
   perfectMul: number;                 // 1.15
   s0Base: number; s0PerPower: number; // 0.90, 0.10
   minPowerFrac: number;               // 0.45  (v0 = armSpeed × (0.45 + 0.55·p) …)
-  streakV0Step: number; streakV0Cap: number;   // 0.03, 0.30
+  streakV0Step: number; streakV0Cap: number;   // 0.03, 0.15
   stretchTurnMul: number;             // 0.35
   stretchDecayMul: number;            // 3.0
   stallSpin: number;                  // 0.12
   stallFallVy: number;                // -300
   stallDragMul: number;               // 3.0
-  arcK: number; arcCapPx: number; returnArcMul: number;   // 0.18, 900, 0.6
-  sagK: number; outSagMul: number;    // 400, 0.3
+  arcK: number; arcCapPx: number; returnArcMul: number; returnPullMul: number;   // 0.18, 900, 0.6, 2.0
+  sagK: number; outSagMul: number;    // 180, 0.3
   kTrack: number;                     // 4.0
-  maxVy: number; maxVx: number;       // 900, 3000
+  maxVy: number; maxVx: number;       // 900, 2550
   passMarginPx: number; passTicks: number; whiffLockTicks: number;  // 60, 3, 15
   catchCamTicks: number; catchCamScale: number;                     // 24, 0.6 (render only)
-  assist: { autoCatchThrows: number; autoCatchTicks: number; wideThrows: number; wideMul: number; settingMul: number }; // 3, 2, 10, 2, 1.5
+  assist: { autoCatchThrows: number; autoCatchTicks: number; wideThrows: number; wideMul: number; settingMul: number }; // 3, 2, 15, 2, 1.5
   throwCapTicks: number;              // 5400
   chunkLengthPx: number;              // 1000
   maxActiveObjects: number;           // 120
@@ -67,7 +67,7 @@ export interface Biome {
 export interface RelicDef {
   id: RelicId;
   atM: number;                        // 95, 290, 680, 1380, 2450 (inside its biome)
-                                      // mass: OBJECTS.relic.mass (0.25) — one place for it (T08)
+                                      // mass: OBJECTS.relic.mass (0.15) — one place for it (T08)
   completionPct: 20 | 40 | 60 | 80 | 100;
   unlocksModel?: ModelId;             // relic 2 → triWing, relic 4 → featherlight
   nameKey: string;
@@ -84,7 +84,7 @@ export interface ObjectDef {
   shape: 'circle' | 'band';           // band = vertical strip ±radiusPx (gust zone), any height (T07)
   radiusPx: number;
   coins: number;                      // apple 1, pear 2, melon 8, gem 15, goldenAcorn 40, others 0
-  mass: number;                       // apple 0.010, pear 0.014, melon 0.060, gem 0.020, acorn 0.030, relic 0.25
+  mass: number;                       // apple 0.010, pear 0.014, melon 0.060, gem 0.020, acorn 0.030, relic 0.15
   effect:
     | { type: 'haul' }
     | { type: 'spinAdd'; amount: number }                  // feather +0.15, dandelion -0.06
@@ -149,13 +149,13 @@ export interface EconomyDef {
   coinPerM: number;                   // 0.4
   pbPerM: number;                     // 0.2
   mistyMul: number;                   // 0.25
-  catchMul: Record<CatchQuality, number>;   // perfect 1.5, good 1.0
+  catchMul: Record<CatchQuality, number>;   // perfect 1.2, good 1.0
   clutch: { spinBelow: number; mul: number }; // 0.25, 1.25
-  streak: { step: number; cap: number };      // 0.2, 3.0
+  streak: { step: number; cap: number };      // 0.08, 2.0
   firstCatchMin: number;              // 20
   tailwind: { v0Mul: number; throws: number; priceFraction: number; priceMin: number };  // 1.25, 3, 0.35, 120
   fetch: { recoverFraction: number; minDroppedAbs: number; minDroppedFraction: number;
-           priceFraction: number; priceMin: number; cooldownSec: number };   // 1.0, 60, 0.25, 0.6, 80, 300
+           priceFraction: number; priceMin: number; cooldownSec: number };   // 2.0 (ad pays ×2), 60, 0.25, 0.6, 80, 300
   doubleRun: { minRunBank: number; skipRuns: number };   // 100, 2
   basket: { fraction: number; perStreakDay: number; maxStreakDays: number };  // 0.6, 0.1, 6
   midgame: { minSessionSec: number; minRunsFirstSession: number };           // 180, 3

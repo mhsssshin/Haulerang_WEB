@@ -93,23 +93,25 @@ READY(손에 부메랑) ─홀드─► WIND-UP(파워 게이지) ─떼기─�
 - `p ≥ 0.92` 구간에서 떼면 **PERFECT THROW**: 속도 ×1.15.
 - 초기 스핀 `s0 = 0.90 + 0.10·p`.
 - 발사 속도
-  `v0 = armSpeed(Arm) × (0.45 + 0.55·p) × (PERFECT ? 1.15 : 1) × (1 + min(0.03·streak, 0.30)) × model.armMul × (tailwind ? 1.25 : 1) × windOfDay.v0Mul`
+  `v0 = armSpeed(Arm) × (0.45 + 0.55·p) × (PERFECT ? 1.15 : 1) × (1 + min(0.03·streak, 0.15)) × model.armMul × (tailwind ? 1.25 : 1) × windOfDay.v0Mul`
 - 발사 방향: 수평(+x). 높이는 §5.5의 활공선이 만든다(부메랑이 떠오르는 모양을 단순화).
 
 ### 5.4 수평 운동: 회귀력과 Stretch (OUT → RETURN)
 매 틱:
 ```text
 stretch = (phase == OUT) && input.down && !stallen
-turnAcc = turnPull(Arm) × model.turnMul × s / m × (stretch ? 0.35 : 1)      // 손(−x) 방향으로 당김
+turnAcc = OUT:    turnPull(Arm) × model.turnMul × s / √m × (stretch ? 0.35 : 1)   // 손(−x) 방향으로 당김
+          RETURN: turnPull(Arm) × model.turnMul × s × returnPullMul(2.0)      // 귀환은 질량 무관, 2배 (T17)
 vx += (−turnAcc − cdx(Aerofoil)·vx + biomeWindAx)·dt
 x  += vx·dt;  maxX = max(maxX, x)
 s  −= spinDecay(Twist) × model.decayMul × (stretch ? 3 : 1) × m × dt         // 무거우면 더 빨리 닳음
 if phase == OUT && vx ≤ 0 → phase = RETURN      // 이 순간의 maxX가 이번 투척 거리
+if s ≤ stallSpin(0.12) (OUT 또는 RETURN) → STALL
 ```
-- 이상적 거리 ≈ `v0² / (2·turnAcc)`. Stretch는 당김을 35%로 줄여 거리를 늘리지만 스핀을 3배로 태운다.
-- 질량이 크면 당김이 약해져 **조금 더 멀리** 가지만(관성), §5.5에서 처짐이 커진다 → "무거운 건 멀리 가도 못 돌아온다".
-- **실속(STALL)**: OUT 중 `s ≤ 0.12`가 되면 회귀력·활공이 꺼지고 `vy = −300 px/s`, 수평 항력 ×3으로 떨어진다 → 지면에 닿으면 MISSED(이유 `stall`).
-- RETURN에서도 같은 당김이 계속되어 손 쪽으로 가속한다(Stretch는 무시).
+- 이상적 거리 ≈ `min(v0, maxVx)² / (2·turnAcc)`. Stretch는 당김을 35%로 줄여 거리를 늘리지만 스핀을 3배로 태운다.
+- 질량이 크면 나갈 때 당김이 약해져(√m) **조금 더 멀리** 가지만(관성), §5.5에서 처짐이 커진다 → "무거운 건 멀리 가도 못 돌아온다". 귀환 당김은 질량과 무관하고 2배라서(T17 밸런스: 후반 투척 25–45초, 90초 캡 미도달) 무게의 대가는 시간이 아니라 높이(처짐)다.
+- **실속(STALL)**: OUT 또는 RETURN 중 `s ≤ 0.12`가 되면 회귀력·활공이 꺼지고 `vy = −300 px/s`, 수평 항력 ×3으로 떨어진다 → 지면에 닿으면 MISSED(이유 `stall`).
+- RETURN에서는 위의 귀환 당김으로 손 쪽으로 가속한다(Stretch는 무시).
 
 ### 5.5 수직 운동: 활공선(glide line)과 처짐(sag)
 실제 부메랑 공기역학 대신, 읽기 쉽고 조정 가능한 카툰 모델을 쓴다.
@@ -138,12 +140,12 @@ if y ≤ 0 → MISSED(이유 'ground')
   | 민들레 구름(위험) | 스핀 −0.06 |
   | 연줄(위험) | vx × 0.85 |
   | 돌풍 지대(바이옴) | 수직 임펄스 ±(시드 고정) |
-  | 유물(Relic) | 질량 0.25, 바이옴당 1개, §9 |
+  | 유물(Relic) | 질량 0.15(T17, 원안 0.25), 바이옴당 1개, §9 |
 - 위험물은 40 m 이전에 나오지 않는다. 동물을 맞히는 오브젝트는 없다(PEGI·톤).
 - 한 투척의 활성 오브젝트 ≤ 120(풀링).
 
 ### 5.7 상한·종료
-- `maxVx = 3000 px/s`, 투척 하드캡 `5400 틱(90 s)` — 도달 시 MISSED(이유 `cap`). 밸런스 봇이 어떤 프로필도 캡에 닿지 않음을 증명해야 한다.
+- `maxVx = 2550 px/s`(T17, 원안 3000), 투척 하드캡 `5400 틱(90 s)` — 도달 시 MISSED(이유 `cap`). 밸런스 봇이 어떤 프로필도 캡에 닿지 않음을 증명해야 한다.
 - 종료 이유: `caught` · `ground` · `stall` · `passed`(손을 60 px 이상 지나침) · `cap`.
 
 ### 5.8 결정론 요구사항 (QA "Consistent Physics")
@@ -184,12 +186,12 @@ distanceCoins = Σ_바이옴 b (이번 투척이 b 안에서 지난 최대 거�
 itemCoins     = Σ 실린 물건의 코인
 pbBonus       = max(0, distanceM − bestDistanceM) × pbPerM          // 잡았을 때만
 base          = distanceCoins + itemCoins + pbBonus
-catchMul      = PERFECT 1.5 | GOOD 1.0 ;  clutchMul = s < 0.25 ? 1.25 : 1
-streakMul     = min(1 + 0.2 × streak, 3.0)                          // streak = 이번 런에서 직전까지의 연속 캐치 수
+catchMul      = PERFECT 1.2 | GOOD 1.0 ;  clutchMul = s < 0.25 ? 1.25 : 1      // T17 (원안 PERFECT 1.5)
+streakMul     = min(1 + 0.08 × streak, 2.0)                         // streak = 이번 런에서 직전까지의 연속 캐치 수 (T17, 원안 0.2·3.0)
 bank          = round(base × catchMul × clutchMul × streakMul × windOfDay.coinMul)
 생애 첫 캐치  = max(bank, 20)
 ```
-- 잡으면 `bank`가 즉시 지갑으로, `streak += 1`, 다음 투척 추진력 +3%(최대 +30%).
+- 잡으면 `bank`가 즉시 지갑으로, `streak += 1`, 다음 투척 추진력 +3%(최대 +15%, T17).
 - 놓치면 `bank = 0`(화면에 "떨어뜨린 짐: N 코인"), `streak = 0`, 런 종료 → RUN SUMMARY.
 - 시작값: `coinPerM = 0.4`, `coinMul = [1, 1.8, 3, 5, 8]`, `pbPerM = 0.2`.
 
@@ -272,7 +274,7 @@ docs.crazygames.com에서 2026-12-12 재확인: `requirements/ads`, `sdk/video-a
 ### 12.2 보상형 (모두 비행 화면 밖, 비디오 아이콘 + "Ad", 같은 크기·글꼴·색의 무광고 선택지를 즉시 표시)
 | 이름 | 위치 | 보상 | 무광고 대안 | 빈도 제한 |
 |---|---|---|---|---|
-| **Fetch!** | RUN_SUMMARY(놓친 뒤) | 떨어뜨린 짐 100% 입금(연쇄는 복구 안 됨) | 코인으로 회수(§7.2) / "놔두기" | 떨어뜨린 짐 ≥ max(60, 0.25×최저 업그레이드)일 때만, 세션 첫 1회 후 300초 쿨다운(타이머 표시) |
+| **Fetch!** | RUN_SUMMARY(놓친 뒤) | 떨어뜨린 짐 200% 입금(연쇄는 복구 안 됨, T17 — D2) | 코인으로 회수(§7.2) / "놔두기" | 떨어뜨린 짐 ≥ max(60, 0.25×최저 업그레이드)일 때만, 세션 첫 1회 후 300초 쿨다운(타이머 표시) |
 | Double Run | RUN_SUMMARY(Fetch가 없을 때만) | 이번 런 입금 총액만큼 추가 | "계속" | 런 총액 ≥ 100 그리고 최근 2런 내 미제안. 최대 3런에 1회 |
 | Tailwind | WORKSHOP | 다음 3투척 속도 ×1.25 | 코인 구매(§7.2) | 활성 중엔 숨김 |
 | Basket 2× | 일일 바구니 | 바구니 2배 | "1× 받기" | 하루 1회 |
@@ -325,7 +327,7 @@ docs.crazygames.com에서 2026-12-12 재확인: `requirements/ads`, `sdk/video-a
 | ID | 질문 | 기본값 |
 |---|---|---|
 | D1 | 이름 "Haulerang" 확정? 저장소 이름 `Haulerang_WEB`로 변경 | 확정으로 진행(이름은 `src/config.ts`에만) |
-| D2 | Fetch 보상형의 회수율: 100%(연쇄 제외) vs 50% | 100% |
+| D2 | Fetch 보상형의 회수율: 100%(연쇄 제외) vs 50% | 100% → **200%**(T17 밸런스: 100%면 광고 이득 ≈ 0, BALANCE §7a. 코인 회수는 100% 유지) |
 | D3 | 언어: EN+KO / EN만 / 추가 언어 | EN+KO |
 | D4 | 아트: 전부 절차적 Canvas vs 커버·캐릭터만 일러스트 | 절차적 + 커버 합성 |
 | D5 | 공방 화면 배너 광고 사용 여부 | 사용 안 함 |

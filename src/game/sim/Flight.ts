@@ -78,7 +78,8 @@ export function stepThrow(st: ThrowState, input: TickInput): SimEvent[] {
     const ax = st.x, ay = st.y;
     stepBiomeWind(st);
     stepHorizontal(st, stretch);
-    if (st.phase === 'OUT' && st.s <= TUNING.stallSpin) {
+    // out of spin on either leg → STALL (a RETURN with no spin left has no pull and would hang until the cap)
+    if (st.s <= TUNING.stallSpin) {
       st.phase = 'STALL';
       endStretch(st, ev);
       ev.push({ type: 'stall' });

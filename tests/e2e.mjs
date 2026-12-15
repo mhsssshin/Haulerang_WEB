@@ -357,13 +357,13 @@ export const cases = {
     await hookReady(p); await step(p, 2);
     await p.click('#workshopBtn'); await step(p, 1);
     const shown = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('[id^=buy_]')].map((b) => [b.id.slice(4), Number(b.dataset.cost)])));
-    const expected = { arm: cost(30, 1.9, 1.22, 0), twist: cost(35, 1.92, 1.22, 0), aerofoil: cost(45, 1.95, 1.22, 0), grip: cost(40, 1.9, 1.22, 0), snag: cost(50, 1.95, 1.22, 0), counterweight: cost(55, 1.98, 1.22, 0) };
+    const expected = { arm: cost(36, 1.10, 1.7, 0), twist: cost(42, 1.12, 1.7, 0), aerofoil: cost(54, 1.15, 1.7, 0), grip: cost(48, 1.10, 1.7, 0), snag: cost(60, 1.15, 1.7, 0), counterweight: cost(66, 1.18, 1.7, 0) };
     const buys = [];
     for (let i = 0; i < 3; i++) {
       const c = await p.evaluate(() => Number(document.getElementById('buy_arm').dataset.cost));
       await p.click('#buy_arm');
       const after = await p.evaluate(() => ({ coins: window.__hr.game.coins, stored: JSON.parse(localStorage.getItem('haulerang_save_v1')), text: document.getElementById('wsCoins').textContent, prev: document.getElementById('prev_arm').textContent }));
-      buys.push({ c, expect: cost(30, 1.9, 1.22, i), coins: after.coins, storedArm: after.stored.upgrades.arm, storedCoins: after.stored.coins, text: after.text, prev: after.prev });
+      buys.push({ c, expect: cost(36, 1.10, 1.7, i), coins: after.coins, storedArm: after.stored.upgrades.arm, storedCoins: after.stored.coins, text: after.text, prev: after.prev });
     }
     await p.click('#model_triWing');
     await p.click('#buyTailwind');
@@ -374,7 +374,7 @@ export const cases = {
     const re = await p.evaluate(() => ({ lv: document.querySelector('#card_arm .hr-lv').textContent, coins: window.__hr.game.coins, eq: window.__hr.save.data.models.equipped, tw: window.__hr.save.data.tailwindThrowsLeft }));
     errs.push(...p.errs); await p.ctx.close();
     let coins = 1000; const buyOk = buys.every((b, i) => { coins -= b.expect; return b.c === b.expect && b.coins === coins && b.storedArm === i + 1 && b.storedCoins === coins && b.text === String(coins); });
-    const ok = sizes.every((x) => x.endsWith(':ok')) && JSON.stringify(shown) === JSON.stringify(expected) && buyOk && /Speed 540 → 640 px\/s/.test(buys[2].prev)
+    const ok = sizes.every((x) => x.endsWith(':ok')) && JSON.stringify(shown) === JSON.stringify(expected) && buyOk && /Speed 560 → 650 px\/s/.test(buys[2].prev)
       && st.stored.models.equipped === 'triWing' && st.stored.tailwindThrowsLeft === 3 && /3 throws left/.test(st.tw) && st.lockedDisabled
       && re.lv === 'Lv 3/12' && re.eq === 'triWing' && re.tw === 3 && re.coins === st.stored.coins && errs.length === 0;
     return [ok, `fit ${sizes.join(' ')} costs=${JSON.stringify(shown)} buys=${JSON.stringify(buys.map((b) => [b.c, b.coins, b.storedArm, b.prev]))} equipped=${st.stored.models.equipped} tailwind="${st.tw}" reload=${JSON.stringify(re)} errors=${errs.join('|')}`];
@@ -517,7 +517,7 @@ export const cases = {
     const coinPaid = await p.evaluate(() => window.__hr.game.coins);
     const log2 = await calls(p);
     await p.ctx.close();
-    const ok = sm.dropped >= 60 && same(a, c) && same(c, l) && a.svg && /Ad/.test(a.text) && !a.disabled && paid.coins === c0 + sm.dropped && /Haul fetched/.test(paid.toast)
+    const ok = sm.dropped >= 60 && same(a, c) && same(c, l) && a.svg && /Ad/.test(a.text) && !a.disabled && paid.coins === c0 + Math.round(2 * sm.dropped) && a.text.includes(String(Math.round(2 * sm.dropped))) && /Haul fetched/.test(paid.toast)
       && !log1.includes('requestAd:midgame') && timer.disabled && /Ready in 4:5\d/.test(timer.text) && coinPaid === c1 - price + sm2.dropped && price === Math.max(80, Math.round(0.6 * sm2.dropped))
       && !log2.includes('requestAd:midgame') && p.errs.length === 0;
     return [ok, `dropped=${sm.dropped} ad=${a.text} coins=${c.text} leave=${l.text} equal=${same(a, c) && same(c, l)} paid ${c0}→${paid.coins} timer="${timer.text}" disabled=${timer.disabled} coinFetch ${c1}-${price}+${sm2.dropped}=${coinPaid} midgame=${log2.includes('requestAd:midgame')} errors=${p.errs.join('|')}`];

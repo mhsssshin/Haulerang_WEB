@@ -1,8 +1,8 @@
 # Haulerang
 
-> **Status: M6 done (T01–T19), balance tuning open.** Full game with ads/SDK, daily basket and orders, balance bots, release
-> zip + single-file build, covers, preview videos and listing (`store_assets/`). Open: 8/19 balance targets need design decisions (BALANCE §7a).
-> 상태: **M6 완료(T01–T19), 밸런스 마무리 대기.** 광고·SDK·데일리·주문·밸런스 봇·릴리스(단일 HTML 포함)·커버·프리뷰 영상·리스팅까지 완료. 남은 것: 밸런스 목표 8개(기획 결정, BALANCE §7a)·실기기 점검.
+> **Status: M6 done (T01–T19), balance 19/19.** Full game with ads/SDK, daily basket and orders, balance bots, release
+> zip + single-file build, covers, preview videos and listing (`store_assets/`). Open: real-device pass, owner review of the T17 design defaults (BALANCE §7a).
+> 상태: **M6 완료(T01–T19), 밸런스 19/19.** 광고·SDK·데일리·주문·밸런스 봇·릴리스(단일 HTML 포함)·커버·프리뷰 영상·리스팅까지 완료. 남은 것: 실기기 점검, T17에서 정한 기획 기본값 오너 검토(BALANCE §7a).
 
 ## 한국어
 CrazyGames용 HTML5 부메랑 런치 & 업그레이드 게임입니다. 부메랑을 멀리 던지면 과일과 보물이 날에 꽂혀 쌓입니다.
@@ -69,4 +69,5 @@ Setup: Node ≥ 20, `npm install`, `npx playwright install chromium` (or `CHROME
 | `npm run test:e2e` | Playwright Chromium against `dist/` (`ONLY=<regex>`, `REPORT=<path>`) → `tests/e2e-report.json`, `docs/screens/` |
 | `npm run release` | build + `scripts/zip_release.mjs` → `release/haulerang-web-v<version>.zip`; fails on absolute paths, external URLs other than the SDK, > 1,500 files, > 20 MB |
 | `npm run bench` | sim timing → `tests/bench-report.json` (placeholder loop until T05) |
-| `npm run balance` · `covers` · `preview_video` | placeholders until T17 / T19 |
+| `npm run balance` | 5 bots × 50 seeds on the real sim + economy → `tests/balance-report.json`, asserts BALANCE §7 (~70 s) |
+| `npm run covers` · `preview_video` · `store:check` | store covers and preview videos from the real game (T19, needs Python + Pillow, ffmpeg) |

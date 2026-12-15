@@ -24,6 +24,9 @@ export interface Policy {
   cashOutAt: number;
   /** stop stretching when the expected arrival sag gets this close to reach (BALANCE §8: 30 px) */
   ghostMarginPx: number;
+  /** skilled only (BALANCE §8): every this many stretch ticks, simulate a clone to the hand and stop stretching unless
+   *  stretching that much longer still arrives inside reach − ghostMarginPx */
+  planEvery?: number;
   /** accepts every rewarded offer the ad rules allow */
   ads: boolean;
 }

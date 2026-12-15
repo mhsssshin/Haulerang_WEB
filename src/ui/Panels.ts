@@ -15,7 +15,7 @@ export interface PanelActions {
 }
 /** what the offer row shows; cooldownEndMs is on performance.now()'s clock */
 export type OfferView =
-  | { kind: 'fetch'; dropped: number; price: number; canPay: boolean; cooldownEndMs: number; adsOff: boolean }
+  | { kind: 'fetch'; dropped: number; adReward: number; price: number; canPay: boolean; cooldownEndMs: number; adsOff: boolean }
   | { kind: 'doubleRun'; runBank: number; adsOff: boolean };
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
@@ -101,7 +101,7 @@ export class Panels {
     const row = el('div', 'hr-offer');
     const tag = this.tr('ad.tag');
     if (o.kind === 'fetch') {
-      const ad = adButton('hr-btn', tag, this.tr('offer.fetchAd', { n: o.dropped }), 'offerAd', () => this.act.offer('ad'), o.adsOff);
+      const ad = adButton('hr-btn', tag, this.tr('offer.fetchAd', { n: o.adReward }), 'offerAd', () => this.act.offer('ad'), o.adsOff);
       row.appendChild(ad);
       row.appendChild(button('hr-btn', this.tr('offer.fetchCoins', { p: o.price }), 'offerCoins', () => this.act.offer('coins')));
       (row.lastChild as HTMLButtonElement).disabled = !o.canPay;
@@ -114,7 +114,7 @@ export class Panels {
           ad.disabled = true;
           const m = Math.floor(left / 60), s = `${left % 60}`.padStart(2, '0');
           ad.lastChild && (ad.lastChild.textContent = this.tr('ad.readyIn', { t: `${m}:${s}` }));
-        } else { ad.disabled = false; ad.lastChild && (ad.lastChild.textContent = this.tr('offer.fetchAd', { n: o.dropped })); this.stopTimer(); }
+        } else { ad.disabled = false; ad.lastChild && (ad.lastChild.textContent = this.tr('offer.fetchAd', { n: o.adReward })); this.stopTimer(); }
       };
       tick();
       if (!o.adsOff && o.cooldownEndMs > performance.now()) this.timer = window.setInterval(tick, 250);

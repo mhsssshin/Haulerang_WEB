@@ -29,7 +29,7 @@ import { TRAILS } from './game/data/trails';
 import type { LocaleKey } from './game/data/locales';
 import { AdFlow } from './sdk/AdFlow';
 import { newAdSession, summaryOffer, midgameAllowed, onRunEnd, onOfferShown, onFetchAdPaid, fetchAdCooldownSec, type SummaryOffer } from './game/meta/AdRules';
-import { cheapestNext, fetchPrice } from './game/meta/Economy';
+import { cheapestNext, fetchPrice, fetchAdReward } from './game/meta/Economy';
 import type { OfferView } from './ui/Panels';
 import { TAILWIND_MAX_THROWS } from './game/data/ids';
 import { Settings, type SettingKey } from './ui/Settings';
@@ -185,7 +185,7 @@ async function boot(): Promise<void> {
     if (!s || !o) return null;
     if (o === 'fetch') {
       const price = fetchPrice(s.dropped);
-      return { kind: 'fetch', dropped: s.dropped, price, canPay: game.save.coins >= price, adsOff: adFlow.unavailable,
+      return { kind: 'fetch', dropped: s.dropped, adReward: fetchAdReward(s.dropped), price, canPay: game.save.coins >= price, adsOff: adFlow.unavailable,
         cooldownEndMs: performance.now() + fetchAdCooldownSec(adSession, performance.now()) * 1000 };
     }
     return { kind: 'doubleRun', runBank: s.runBank, adsOff: adFlow.unavailable };
@@ -213,7 +213,7 @@ async function boot(): Promise<void> {
     }
     if (choice !== 'ad' || adFlow.unavailable) return;
     if (o === 'fetch' && fetchAdCooldownSec(adSession, performance.now()) > 0) return;
-    const reward = o === 'fetch' ? s.dropped : s.runBank;
+    const reward = o === 'fetch' ? fetchAdReward(s.dropped) : s.runBank;
     adFlow.request('rewarded', (ok) => {
       if (!ok) { if (s === game.summary && game.state === 'RUN_SUMMARY') panels?.showSummary(s, game.save.upgrades, offerView(currentOffer)); return; }
       if (o === 'fetch') onFetchAdPaid(adSession, performance.now());

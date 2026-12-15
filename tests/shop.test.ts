@@ -12,19 +12,19 @@ import { loadout } from './lib/loadout';
 import type { ThrowResult } from '../src/game/data/types';
 
 test('shop: buying walks every level at the BALANCE §6 cost, deducts exactly, stops at max; no funds → unchanged', () => {
-  const totals: Record<string, number> = { arm: 90136, twist: 47762, aerofoil: 25388, grip: 20538, snag: 9278, counterweight: 32838 };
+  const totals: Record<string, number> = { arm: 401888, twist: 134791, aerofoil: 47439, grip: 38269, snag: 12229, counterweight: 61458 };
   for (const id of UPGRADE_IDS) {
-    const s = defaultSave(); s.coins = 100000; let spent = 0;
+    const s = defaultSave(); s.coins = 1000000; let spent = 0;
     for (let lv = 0; lv < UPGRADES[id].maxLevel; lv++) {
       const r = buyUpgrade(s, id);
       eq([r.ok, r.cost, s.upgrades[id]], [true, upgradeCost(id, lv), lv + 1], `${id} lv${lv}`);
       spent += r.cost;
     }
-    eq([spent, s.coins], [totals[id], 100000 - (totals[id] ?? 0)]);
+    eq([spent, s.coins], [totals[id], 1000000 - (totals[id] ?? 0)]);
     eq(buyUpgrade(s, id), { ok: false, reason: 'max', cost: 0 });
   }
-  const p = defaultSave(); p.coins = 29;
-  eq(buyUpgrade(p, 'arm'), { ok: false, reason: 'funds', cost: 30 }); eq([p.coins, p.upgrades.arm], [29, 0]);
+  const p = defaultSave(); p.coins = 35;
+  eq(buyUpgrade(p, 'arm'), { ok: false, reason: 'funds', cost: 36 }); eq([p.coins, p.upgrades.arm], [35, 0]);
 });
 
 test('shop: effect previews come from the sim stat resolver (same numbers the flight uses)', () => {

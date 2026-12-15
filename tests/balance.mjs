@@ -49,6 +49,8 @@ if (!isMainThread) {
       throwsMedian: med(cs.map((c) => c.throws)), first: cs[0].first, firstAll: cs.every((c) => c.first.caught && c.first.m >= 20 && c.first.bank >= 20),
       ads: { offers: cs.reduce((a, c) => a + c.ads.offers, 0), watched: cs.reduce((a, c) => a + c.ads.watched, 0), fetchCoins: cs.reduce((a, c) => a + c.ads.fetchCoins, 0) },
       misses, distCurve: cs[0].distCurve,
+      spendAtRelic: [0, 1, 2, 3, 4].map((i) => med(cs.map((c) => c.spendAtRelic[i] ?? null))),
+      levelsAtRelic5: cs[0].levelsAtRelic5,
     };
   }
   const safe = m.safeThrows();
@@ -81,7 +83,7 @@ if (!isMainThread) {
   report.hash = hash; report.ms = Date.now() - t0;
   writeFileSync('tests/balance-report.json', JSON.stringify(report, null, 1));
   const f = (x) => (x === null ? '—' : typeof x === 'number' ? (Number.isInteger(x) ? `${x}` : x.toFixed(2)) : `${x}`);
-  for (const p of profiles) { const s = summary[p]; console.log(`${p.padEnd(10)} relics ${s.relicMin.map(f).join('/')} (reached ${s.relicReached.map((x) => Math.round(x * 100)).join('/')}%) allMax ${f(s.allMaxMin)} catch ${f(s.catchRate)} [${s.catchByPhase.map(f).join(' ')}] run ${f(s.runLengthMedian)} dur ${f(s.durStartP50)}→${f(s.durEndP50)} maxT ${s.maxTicks} gap95 ${f(s.goalGapP95)} throws ${f(s.throwsMedian)} misses ${JSON.stringify(s.misses)}`); }
+  for (const p of profiles) { const s = summary[p]; console.log(`${p.padEnd(10)} relics ${s.relicMin.map(f).join('/')} (reached ${s.relicReached.map((x) => Math.round(x * 100)).join('/')}%) allMax ${f(s.allMaxMin)} catch ${f(s.catchRate)} [${s.catchByPhase.map(f).join(' ')}] run ${f(s.runLengthMedian)} dur ${f(s.durStartP50)}→${f(s.durEndP50)} maxT ${s.maxTicks} gap95 ${f(s.goalGapP95)} throws ${f(s.throwsMedian)} misses ${JSON.stringify(s.misses)} spend@relic ${s.spendAtRelic.map(f).join('/')} lv@5 ${JSON.stringify(s.levelsAtRelic5)}`); }
   console.log(`ads gain ${f(adsGain)}`);
   let failed = 0;
   for (const [name, pass] of checks) { if (!pass) failed++; console.log(`${pass ? 'PASS' : 'FAIL'} ${name}`); }

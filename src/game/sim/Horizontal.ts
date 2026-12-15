@@ -4,7 +4,11 @@ import { FIXED_DT } from '../../config';
 import type { ThrowState } from './types';
 
 export function turnAcc(st: ThrowState, stretch: boolean): number {
-  return (st.stats.turnPull * st.s / st.m) * (stretch ? TUNING.stretchTurnMul : 1);
+  // BALANCE §4 returnPullMul: the way home pulls harder and ignores the haul's mass (late throws ≤ 45 s, no 90 s cap);
+  // the out leg, so the distance, is unchanged. Haul still costs height (sag) on the way back.
+  if (st.phase === 'RETURN') return st.stats.turnPull * st.s * TUNING.returnPullMul;
+  // haul weakens the turn with diminishing effect (√m): a heavy haul goes a little further, not twice as far (no cap hits)
+  return (st.stats.turnPull * st.s / Math.sqrt(st.m)) * (stretch ? TUNING.stretchTurnMul : 1);
 }
 
 /** One tick of OUT/RETURN horizontal motion and spin burn. */

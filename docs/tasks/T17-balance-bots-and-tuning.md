@@ -2,7 +2,7 @@
 
 - **Milestone:** M5
 - **Depends on:** T16
-- **Status:** in progress — harness done, 11/19 targets; 4 open design questions in BALANCE §7a
+- **Status:** done — 19/19 targets (pass 2, BALANCE §7a; design defaults taken there are revertible data/sim values)
 
 ## Goal
 Implement the five bot profiles on the real sim + meta, assert every BALANCE §7 target, and tune until green.
@@ -17,9 +17,9 @@ Implement the five bot profiles on the real sim + meta, assert every BALANCE §7
 - Tuning commits that change `data/*` + BALANCE.md together with before/after lines
 
 ## Acceptance criteria
-- [ ] All §7 targets pass for seeds 1..50 (11/19 — BALANCE §7a); [x] report hash identical across two runs (`b629d593c8cc727f`)
-- [ ] No throw reaches 5,400 ticks in any profile (late throws still can — BALANCE §7a item 2)
-- [x] `npm run balance` < 90 s (23 s, 8 worker threads)
+- [x] All §7 targets pass for seeds 1..50 (19/19 — BALANCE §7a); [x] report hash identical across two runs (`8300bcfe66810622`)
+- [x] No throw reaches 5,400 ticks in any profile (max 5,086)
+- [x] `npm run balance` < 90 s (66 s, 8 worker threads; careers now run to all-max at ~166 min)
 
 ## Tests to add/update
 - balance: full suite
