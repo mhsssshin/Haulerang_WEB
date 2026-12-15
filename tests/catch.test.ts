@@ -9,8 +9,8 @@ import { hash32 } from '../src/core/rng';
 import type { ThrowState, SimEvent } from '../src/game/sim/types';
 import type { Loadout } from '../src/game/data/types';
 
-function launched(l: Loadout, held = 36, seed = 1): ThrowState {
-  const st = createThrow(seed, l);
+function launched(l: Loadout, held = 36, seed = 1, world = true): ThrowState {
+  const st = createThrow(seed, l, { world });
   stepThrow(st, PRESS);
   for (let i = 1; i < held; i++) stepThrow(st, HOLD);
   stepThrow(st, RELEASE);
@@ -53,7 +53,7 @@ test('sag: sagK × max(0, m/(H·s) − 1) table; added haul mass lowers the arri
 test('safe throw (BALANCE §7): Arm 0–12 with Twist round(arm×10/12), p = 1, no haul → arrival in reach, press at ticksToHand 0 is GOOD', () => {
   for (let arm = 0; arm <= 12; arm++) {
     const l = loadout({ levels: { arm, twist: Math.round(arm * 10 / 12) } });
-    const st = launched(l);
+    const st = launched(l, 36, 1, false); // BALANCE §7: no haul
     const pr = predictArrival(st, 6000);
     assert(pr.arrived && pr.willReach, `arm ${arm}: arrival ${(pr.arrivalY - 120).toFixed(0)} px, reach ${st.stats.reachPx}`);
     // the real throw: press on the first tick where ticksToHand ≤ 0

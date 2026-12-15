@@ -1,0 +1,75 @@
+// Seeded chunk spawner (PRD §5.6): the content of a 100 m chunk is a pure function of (throw seed, chunk index, ctx).
+// It is keyed to the boomerang's world x — there is deliberately no camera parameter.
+import { TUNING } from '../data/tuning';
+import { OBJECTS, SPAWN_ORDER, HAUL_KINDS } from '../data/objects';
+import { biomeAtM } from '../data/biomes';
+import { mulberry32, hash32 } from '../../core/rng';
+import { arcPx } from './GlideLine';
+import type { ObjectKind } from '../data/types';
+
+export interface ChunkCtx {
+  /** relics retrieved so far, in order: biome b + 1 is misty until relic b is retrieved */
+  relicsRetrieved: number;
+}
+export interface Spawn { id: number; kind: ObjectKind; x: number; y: number; r: number; band: boolean; gustSign: 1 | -1 }
+
+/** no objects this close to the thrower (they would be snagged on release) */
+export const SPAWN_MIN_X_PX = 150;
+/** ids are chunkIndex × ID_STRIDE + n */
+export const ID_STRIDE = 1000;
+
+/** Biome b (2..6) is misty while relic b−1 is not retrieved (PRD §9: hazards only, no coin objects). */
+export function isMistyBiome(biomeId: number, relicsRetrieved: number): boolean { return biomeId >= 2 && relicsRetrieved < biomeId - 1; }
+
+export function chunkContent(seed: number, chunkIndex: number, ctx: ChunkCtx): Spawn[] {
+  if (chunkIndex < 0) return [];
+  const L = TUNING.chunkLengthPx;
+  const x0 = chunkIndex * L;
+  const biome = biomeAtM(x0 / TUNING.pxPerM);
+  const misty = isMistyBiome(biome.id, ctx.relicsRetrieved);
+  const rnd = mulberry32(hash32(seed, chunkIndex, 'chunk'));
+  const table = biome.spawn;
+  const out: Spawn[] = [];
+  let n = 0;
+  for (const kind of SPAWN_ORDER) {
+    const expected = table.perChunk[kind] ?? 0;
+    // always draw the same number of randoms per kind, so a table change in one kind cannot shift the others
+    const roll = rnd();
+    if (expected <= 0) continue;
+    let count = Math.floor(expected) + (roll < expected - Math.floor(expected) ? 1 : 0);
+    const rare = table.rare?.[kind];
+    if (rare) {
+      // ≤ 1 per `maxPerChunks` chunks: only the chunk the pair's hash picks may hold one
+      const group = Math.floor(chunkIndex / rare.maxPerChunks);
+      const pick = hash32(seed, group, 'rare', kind) % rare.maxPerChunks;
+      count = chunkIndex % rare.maxPerChunks === pick ? Math.min(1, count) : 0;
+    }
+    const def = OBJECTS[kind];
+    const isCoin = HAUL_KINDS.includes(kind);
+    for (let i = 0; i < count; i++) {
+      const rx = rnd(), ry = rnd(), rs = rnd();
+      const x = x0 + rx * L;
+      if (misty && isCoin) continue;
+      if (x < SPAWN_MIN_X_PX) continue;
+      if (def.hazard && x < TUNING.noHazardBeforeM * TUNING.pxPerM) continue;
+      const lo = TUNING.hand.y + table.bandAboveHandPx[0];
+      const hi = TUNING.hand.y + table.bandAboveHandPx[1] * arcPx(x);
+      out.push({ id: chunkIndex * ID_STRIDE + n++, kind, x, y: lo + ry * Math.max(0, hi - lo), r: def.radiusPx, band: def.shape === 'band', gustSign: rs < 0.5 ? -1 : 1 });
+    }
+  }
+  return out;
+}
+
+// Memo of the pure function above (bounded): the sim calls it every tick for the 2–3 chunks around the boomerang.
+const MEMO = new Map<string, Spawn[]>();
+const MEMO_MAX = 256;
+export function chunkCached(seed: number, chunkIndex: number, ctx: ChunkCtx): readonly Spawn[] {
+  const key = `${seed}:${chunkIndex}:${ctx.relicsRetrieved}`;
+  let v = MEMO.get(key);
+  if (!v) {
+    v = chunkContent(seed, chunkIndex, ctx);
+    if (MEMO.size >= MEMO_MAX) { const first = MEMO.keys().next(); if (!first.done) MEMO.delete(first.value); }
+    MEMO.set(key, v);
+  }
+  return v;
+}

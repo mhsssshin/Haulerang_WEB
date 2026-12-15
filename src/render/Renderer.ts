@@ -10,6 +10,8 @@ import { WorldRenderer } from './WorldRenderer';
 import { drawThrower, gloveOffset, type Pose } from './ThrowerRenderer';
 import { drawBoomerang } from './BoomerangRenderer';
 import { drawHud, drawGhost } from './Hud';
+import { drawObjects } from './ObjectRenderer';
+import { activeObjects } from '../game/sim/Pickup';
 
 const HINT_KEYS: Partial<Record<HintId, LocaleKey>> = { holdToWind: 'hint.holdToThrow', releaseToThrow: 'hint.releaseToThrow', tapToCatch: 'hint.tapToCatch' };
 
@@ -27,7 +29,8 @@ export class Renderer {
 
   onEvents(ev: SimEvent[]): void {
     for (const e of ev) {
-      if (e.type === 'throw') { this.poseFlash = { pose: 'throw', age: 0 }; if (e.perfect) this.say('throw.perfect', '#ffd23f'); }
+      if (e.type === 'hazard') this.cam.shake = Math.max(this.cam.shake, 3);
+      else if (e.type === 'throw') { this.poseFlash = { pose: 'throw', age: 0 }; if (e.perfect) this.say('throw.perfect', '#ffd23f'); }
       else if (e.type === 'caught') {
         this.say(e.clutch ? 'catch.clutch' : e.quality === 'perfect' ? 'catch.perfect' : 'catch.good', e.quality === 'perfect' ? '#ffd23f' : '#ffffff');
         this.cam.shake = e.quality === 'perfect' ? 8 : 4;
@@ -46,6 +49,7 @@ export class Renderer {
     const tth = st && st.phase === 'RETURN' ? ticksToHand(st) : null;
     this.cam.update(cameraTarget({ flying, returning: st?.phase === 'RETURN', bx, by, maxX: st?.maxX ?? 0, ticksToHand: tth }), dtSec);
     this.world.draw(c, this.cam, g.save.bestM);
+    if (st && (g.state === 'FLIGHT' || g.state === 'MISSED')) drawObjects(c, this.cam, activeObjects(st, this.cam.x), this.time);
 
     // Pip
     let pose: Pose = 'idle';
@@ -78,7 +82,7 @@ export class Renderer {
     this.hintText = hk ? t(this.locale, hk) : null;
     drawHud(c, {
       distanceM: st ? Math.max(0, (flying ? st.x : st.maxX) / 10) : (g.lastResult?.distanceM ?? 0),
-      bestM: g.save.bestM, bestLabel: t(this.locale, 'hud.best'), coins: g.save.coins, haulCoins: 0,
+      bestM: g.save.bestM, bestLabel: t(this.locale, 'hud.best'), coins: g.save.coins, haulCoins: st ? st.haul.reduce((a, h) => a + h.coins, 0) : 0,
       spin: st && g.state !== 'WINDUP' ? st.s : null, streak: g.streak,
       hint: this.hintText, callout: this.callout, paused: paused ? t(this.locale, 'hud.paused') : null,
     });

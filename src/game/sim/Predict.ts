@@ -7,7 +7,7 @@ import type { ThrowState, TickInput, EndReason } from './types';
 const IDLE: TickInput = { pressed: false, released: false, down: false };
 
 export function cloneThrow(st: ThrowState): ThrowState {
-  return { ...st, stats: { ...st.stats }, relics: [...st.relics] };
+  return { ...st, stats: { ...st.stats }, relics: [...st.relics], snagged: [...st.snagged], haul: st.haul.map((h) => ({ ...h })) };
 }
 
 export interface Prediction {

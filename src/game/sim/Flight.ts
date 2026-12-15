@@ -9,13 +9,17 @@ import { power, isPerfect, spinAtLaunch, launchSpeed } from './WindUp';
 import { stepHorizontal, stepStall } from './Horizontal';
 import { stepVertical } from './GlideLine';
 import { judgeCatch, autoCatchDue, ticksToHand } from './Catch';
+import { stepPickup } from './Pickup';
 import type { ThrowState, TickInput, SimEvent, EndReason, CatchQuality } from './types';
 import type { ThrowResult } from '../data/types';
 
-export function createThrow(seed: number, loadout: Loadout): ThrowState {
+export interface ThrowOpts { world?: boolean }
+
+export function createThrow(seed: number, loadout: Loadout, opts: ThrowOpts = {}): ThrowState {
   return {
     seed: seed >>> 0, stats: resolveStats(loadout),
-    throwIndex: loadout.throwIndex, assistSetting: loadout.assistSetting, relics: [...loadout.relics],
+    throwIndex: loadout.throwIndex, assistSetting: loadout.assistSetting, relics: [...loadout.relics], windOfDay: loadout.windOfDay,
+    world: opts.world ?? true, snagged: [], haul: [], activeObjects: 0, maxActiveObjects: 0,
     phase: 'WINDUP', tick: 0, flightTicks: 0, windTicks: 0, p: 0, perfect: false, v0: 0,
     x: TUNING.hand.x, y: TUNING.hand.y, vx: 0, vy: 0, s: 1, m: 1, maxX: 0,
     stretching: false, stretchTicks: 0, windAx: 0,
@@ -70,6 +74,7 @@ export function stepThrow(st: ThrowState, input: TickInput): SimEvent[] {
     const stretch = st.phase === 'OUT' && input.down;
     if (stretch !== st.stretching) { st.stretching = stretch; ev.push({ type: stretch ? 'stretchStart' : 'stretchEnd' }); }
     if (stretch) st.stretchTicks++;
+    const ax = st.x, ay = st.y;
     stepHorizontal(st, stretch);
     if (st.phase === 'OUT' && st.s <= TUNING.stallSpin) {
       st.phase = 'STALL';
@@ -82,6 +87,7 @@ export function stepThrow(st: ThrowState, input: TickInput): SimEvent[] {
         ev.push({ type: 'turn', distanceM: st.maxX / 10 });
       }
       stepVertical(st);
+      stepPickup(st, ax, ay, ev);
       if (st.y <= 0) { st.y = 0; endMiss(st, 'ground', ev); return ev; }
     }
     if (st.phase === 'RETURN') {
@@ -96,7 +102,9 @@ export function stepThrow(st: ThrowState, input: TickInput): SimEvent[] {
       if (st.x < TUNING.hand.x - TUNING.passMarginPx) { endMiss(st, 'passed', ev); return ev; }
     }
   } else if (st.phase === 'STALL') {
+    const ax = st.x, ay = st.y;
     stepStall(st);
+    stepPickup(st, ax, ay, ev);
     if (st.y <= 0) { st.y = 0; endMiss(st, 'stall', ev); return ev; }
   }
   if (st.flightTicks >= TUNING.throwCapTicks) endMiss(st, 'cap', ev);
@@ -117,7 +125,7 @@ export function throwResult(st: ThrowState): ThrowResult {
   const r: ThrowResult = {
     seed: st.seed, endReason: reason, caught: reason === 'caught',
     clutch: reason === 'caught' && st.s < 0.25,
-    distanceM: st.maxX / TUNING.pxPerM, perBiomeM: perBiomeMetres(st.maxX), haul: [],
+    distanceM: st.maxX / TUNING.pxPerM, perBiomeM: perBiomeMetres(st.maxX), haul: st.haul.map((h) => ({ ...h })),
     perfectThrow: st.perfect, stretchTicks: st.stretchTicks, spinAtEnd: st.s, ticks: st.flightTicks,
   };
   if (st.quality) r.quality = st.quality;

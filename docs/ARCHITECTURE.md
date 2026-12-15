@@ -83,6 +83,10 @@ RAF(now)
   alpha = acc / FIXED_DT
   Render.draw(simState, prevSimState, alpha, camera, ghost = Predict(clone(simState)) when RETURN)
 ```
+- Pickup (T07): the boomerang is a circle of `pickupRadiusPx` swept along its path each tick (no tunnelling at
+  3,000 px/s). `ChunkSpawner.chunkCached` memoises the pure `chunkContent` (bounded map) — the state keeps only
+  `snagged` ids and the `haul`, so clones and hashes stay small. `createThrow(seed, loadout, { world: false })` gives an
+  empty world for physics unit tests and the BALANCE "no haul" sweep.
 - Tick assignment (T03): raw events keep their `timeStamp`; each tick gets the real-time instant where it ends
   (`frameNow − acc / renderTickScale`) and drains every event before it — so the TickInput sequence depends only on
   the input timeline, not on the refresh rate (unit-tested at 30/60/144/165/240 Hz + jitter with `tests/lib/fakeRaf.ts`).

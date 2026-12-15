@@ -56,8 +56,34 @@ export interface WindOfDayDef {
   nameKey: string;
   mods: Partial<{ v0Mul: number; gustMul: number; coinMul: number; sagMul: number; fruitValueMul: number }>;
 }
-/** biome fields the flight model needs now; T08 adds relics, wind, palette and spawn tables */
-export interface BiomeCore { id: BiomeId; nameKey: string; startM: number; endM: number | null; coinMul: number; sagMul: number }
+/** biome fields the sim needs now; T08 adds relics, wind and palette */
+export interface BiomeCore { id: BiomeId; nameKey: string; startM: number; endM: number | null; coinMul: number; sagMul: number; spawn: SpawnTable }
+export interface SpawnTable {
+  /** expected count per 100 m chunk (BALANCE §4.2) */
+  perChunk: Partial<Record<ObjectKind, number>>;
+  /** heights: [HAND.y + min, HAND.y + maxFrac × arc(x)] */
+  bandAboveHandPx: [number, number];
+  /** goldenAcorn ≤ 1 per 2 chunks */
+  rare?: Partial<Record<ObjectKind, { maxPerChunks: number }>>;
+}
+export type ObjectEffect =
+  | { type: 'haul' }
+  | { type: 'spinAdd'; amount: number }
+  | { type: 'sagMul'; mul: number; ticks: number }
+  | { type: 'vxMul'; mul: number }
+  | { type: 'gust'; vyImpulse: number; decaySec: number }
+  | { type: 'relic' };
+export interface ObjectDef {
+  kind: ObjectKind;
+  /** 'band' = a vertical strip (gust zone): any height inside ±radiusPx of x */
+  shape: 'circle' | 'band';
+  radiusPx: number;
+  coins: number;
+  mass: number;
+  effect: ObjectEffect;
+  hazard: boolean;
+  stacksOnBlade: boolean;
+}
 
 export interface EconomyDef {
   coinPerM: number; pbPerM: number; mistyMul: number;
@@ -84,6 +110,7 @@ export interface Loadout {
   assistSetting: boolean;
 }
 
+export type ObjectKindT = ObjectKind;
 export type ObjectKind = 'apple' | 'pear' | 'melon' | 'gem' | 'goldenAcorn' | 'whirlFeather' | 'updraftRing'
   | 'dandelionCloud' | 'kiteString' | 'gustZone' | 'relic';
 export interface HaulItem { kind: ObjectKind; coins: number; effMass: number; atM: number; leg: 'out' | 'return' }

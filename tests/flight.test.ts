@@ -9,8 +9,8 @@ import type { ThrowState, SimEvent } from '../src/game/sim/types';
 import type { Loadout } from '../src/game/data/types';
 
 /** press, hold so that `windTicks` ticks are counted, release → state right after launch */
-function launched(l: Loadout, windTicks: number, seed = 1): { st: ThrowState; ev: SimEvent[] } {
-  const st = createThrow(seed, l);
+function launched(l: Loadout, windTicks: number, seed = 1, world = true): { st: ThrowState; ev: SimEvent[] } {
+  const st = createThrow(seed, l, { world });
   const ev: SimEvent[] = [];
   ev.push(...stepThrow(st, PRESS));
   for (let i = 1; i < windTicks; i++) ev.push(...stepThrow(st, HOLD));
@@ -74,7 +74,7 @@ test('v0 matches the BALANCE §2 formula across loadouts (streak cap, tailwind, 
 
 test('flight: no stretch, constant spin, drag 0 → turn distance = v0²/(2·turnAcc) within 1 %', () => {
   for (const arm of [0, 3, 6, 9, 12]) {
-    const { st } = launched(loadout({ levels: { arm } }), 36);
+    const { st } = launched(loadout({ levels: { arm } }), 36, 1, false); // empty world: no haul mass, no helpers
     st.stats.cdx = 0; st.stats.spinDecay = 0;
     const a = st.stats.turnPull * st.s / st.m, want = (st.v0 * st.v0) / (2 * a);
     let turn: SimEvent | undefined;

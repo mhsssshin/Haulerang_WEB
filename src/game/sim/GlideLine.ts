@@ -2,12 +2,18 @@
 // height made of an arc that grows with distance, minus sag from overload or low spin.
 import { TUNING } from '../data/tuning';
 import { FIXED_DT } from '../../config';
+import { OBJECTS } from '../data/objects';
+import { biomeAtM } from '../data/biomes';
+import { WIND_OF_DAY } from '../data/windOfDay';
 import type { ThrowState } from './types';
 
-/** biome sag multiplier (Cloud Isles 0.7) — the biome table arrives with T08; 1 until then */
+/** sag multiplier from the biome under the boomerang (Cloud Isles 0.7) × wind of the day (updraft 0.8) */
 export interface GlideEnv { sagMul: number }
-export const DEFAULT_GLIDE_ENV: GlideEnv = { sagMul: 1 };
-const UPDRAFT_SAG_MUL = 0.4;
+export function glideEnv(st: ThrowState): GlideEnv {
+  return { sagMul: biomeAtM(st.x / TUNING.pxPerM).sagMul * (WIND_OF_DAY[st.windOfDay].mods.sagMul ?? 1) };
+}
+const UPDRAFT = OBJECTS.updraftRing.effect;
+const UPDRAFT_SAG_MUL = UPDRAFT.type === 'sagMul' ? UPDRAFT.mul : 1;
 /** gust impulse decays to ~0 in 0.5 s (BALANCE §4.1) */
 const GUST_DECAY_PER_TICK = Math.exp(-FIXED_DT / 0.1);
 
@@ -19,7 +25,7 @@ export function sagPx(m: number, hover: number, s: number, sagMul = 1, updraft =
   return TUNING.sagK * sagMul * Math.max(0, m / hs - 1) * (updraft ? UPDRAFT_SAG_MUL : 1);
 }
 
-export function yTarget(st: ThrowState, env: GlideEnv = DEFAULT_GLIDE_ENV): number {
+export function yTarget(st: ThrowState, env: GlideEnv = glideEnv(st)): number {
   const ret = st.phase === 'RETURN';
   const progress = st.maxX > 0 ? Math.max(0, Math.min(1, st.x / st.maxX)) : 0;
   const sag = sagPx(st.m, st.stats.hover, st.s, env.sagMul, st.updraftTicks > 0);
@@ -28,7 +34,7 @@ export function yTarget(st: ThrowState, env: GlideEnv = DEFAULT_GLIDE_ENV): numb
 }
 
 /** One tick of vertical tracking (OUT/RETURN). */
-export function stepVertical(st: ThrowState, env: GlideEnv = DEFAULT_GLIDE_ENV): void {
+export function stepVertical(st: ThrowState, env: GlideEnv = glideEnv(st)): void {
   st.sagPx = sagPx(st.m, st.stats.hover, st.s, env.sagMul, st.updraftTicks > 0);
   const track = Math.max(-TUNING.maxVy, Math.min(TUNING.maxVy, (yTarget(st, env) - st.y) * TUNING.kTrack));
   st.vy = track + st.gustVy;

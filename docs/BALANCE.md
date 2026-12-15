@@ -92,7 +92,11 @@ Mass is multiplied by `massMul × model.massMul` when picked up. `m = 1 + Σ eff
 | 4 Canyon | 3 | 3 | 1.4 | 1 | — | 0.7 | 1 | 1 | 0.6 | 0.5 |
 | 5 Cloud Isles | 2 | 3 | 1.5 | 1.2 | 0.5 | 0.8 | 1 | 1.2 | 0.6 | 0.8 |
 | Jet Stream | 2 | 3 | 1.5 | 1.5 | 0.5 | 0.8 | 1 | 1.5 | 0.8 | 1 |
-Objects are placed at heights inside the band `[HAND.y − 60, HAND.y + arc]` of a typical throw for that distance (spawner uses the chunk's x to estimate arc), so both the outbound and return path cross some of them. Misty zone (biome b+1 before relic b): no coin objects, hazards only.
+Objects are placed at heights inside the band `[HAND.y − 60, HAND.y + arc]` of a typical throw for that distance (spawner uses the chunk's x to estimate arc), so both the outbound and return path cross some of them. Misty zone (biome b+1 before relic b): no coin objects, hazards only. Nothing spawns within 15 m of the thrower
+(`SPAWN_MIN_X_PX` 150, it would be snagged on release). Each kind draws one roll per chunk even when its density is 0,
+so a table change in one kind does not shift the others (golden snapshots in `tests/fixtures/chunkGolden.ts`).
+Object radii (px): apple 14, pear 15, melon 22, gem 14, acorn 16, feather 18, updraft 34, dandelion 30, kite 26,
+gust zone = vertical band ±60, relic 24.
 
 ### 4.3 Biomes
 | # | startM | endM | relicAtM | coinMul | sagMul | wind |

@@ -81,6 +81,7 @@ export interface SpawnTable {
 // ───────── objects ─────────
 export interface ObjectDef {
   kind: ObjectKind;
+  shape: 'circle' | 'band';           // band = vertical strip ±radiusPx (gust zone), any height (T07)
   radiusPx: number;
   coins: number;                      // apple 1, pear 2, melon 8, gem 15, goldenAcorn 40, others 0
   mass: number;                       // apple 0.010, pear 0.014, melon 0.060, gem 0.020, acorn 0.030, relic 0.25
@@ -91,6 +92,7 @@ export interface ObjectDef {
     | { type: 'vxMul'; mul: number }                       // kiteString 0.85
     | { type: 'gust'; vyImpulse: number; decaySec: number }// ±180, 0.5 (sign from seed)
     | { type: 'relic' };
+  hazard: boolean;                    // dandelion, kite string, gust zone: `hazard` event, never before 40 m (T07)
   stacksOnBlade: boolean;             // drawn in the haul stack (haul + relic)
 }
 

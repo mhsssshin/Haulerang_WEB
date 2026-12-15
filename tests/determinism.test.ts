@@ -93,6 +93,8 @@ test('determinism: 12 scripted throws cover catches, whiffs, stretch, stall/grou
   assert(ev.some((e) => e.type === 'whiff'), 'whiff'); assert(ev.some((e) => e.type === 'stretchStart'), 'stretch');
   assert(ev.some((e) => e.type === 'caught' && e.assisted) && ev.some((e) => e.type === 'caught' && !e.assisted), 'assisted + manual catches');
   assert(ref.results.some((r) => r.perfectThrow) && ref.results.some((r) => !r.perfectThrow), 'PERFECT and weak throws');
+  const hauls = ref.results.map((r) => r.haul.length);
+  assert(hauls.some((n) => n === 0) && hauls.some((n) => n >= 3), `light and heavier hauls (T07): ${hauls.join(',')}`);
 });
 
 test('determinism: identical per-tick hashes and ThrowResults at 30/60/144/165/240 Hz and 3 jitter profiles', () => {

@@ -1,7 +1,7 @@
 // Sim state and I/O (DATA_SCHEMAS sim I/O, ARCHITECTURE §3.2). ThrowState is plain data: cloneable for Predict,
 // hashable for determinism tests, never holds functions or references into data tables.
-import type { Loadout, TickInput } from '../data/types';
-import type { RelicId } from '../data/ids';
+import type { Loadout, TickInput, HaulItem, ObjectKind } from '../data/types';
+import type { RelicId, WindOfDayIdT } from '../data/ids';
 
 export type { Loadout, TickInput };
 export type Phase = 'WINDUP' | 'OUT' | 'RETURN' | 'STALL' | 'CAUGHT' | 'MISSED';
@@ -24,7 +24,14 @@ export interface ResolvedStats {
 export interface ThrowState {
   seed: number;
   stats: ResolvedStats;
-  throwIndex: number; assistSetting: boolean; relics: RelicId[];
+  throwIndex: number; assistSetting: boolean; relics: RelicId[]; windOfDay: WindOfDayIdT;
+  /** false = empty world (physics unit tests, BALANCE "no haul" sweeps) */
+  world: boolean;
+  /** ids of objects already snagged this throw (they never come back) */
+  snagged: number[];
+  haul: HaulItem[];
+  /** objects in the pool around the boomerang this tick, and the max this throw (budget ≤ 120) */
+  activeObjects: number; maxActiveObjects: number;
   phase: Phase;
   /** ticks since createThrow (WINDUP included) */
   tick: number;
@@ -54,6 +61,8 @@ export type SimEvent =
   | { type: 'stretchStart' } | { type: 'stretchEnd' }
   | { type: 'turn'; distanceM: number }
   | { type: 'stall' }
+  | { type: 'snag'; kind: ObjectKind; coins: number; leg: 'out' | 'return' }
+  | { type: 'hazard'; kind: ObjectKind }
   | { type: 'caught'; quality: CatchQuality; clutch: boolean; assisted: boolean }
   | { type: 'whiff'; ticksToHand: number; inReach: boolean }
   | { type: 'missed'; reason: Exclude<EndReason, 'caught'> };

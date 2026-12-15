@@ -8,4 +8,5 @@ import './flight.test';
 import './catch.test';
 import './determinism.test';
 import './game.test';
+import './spawner.test';
 export { cases } from './lib/t';

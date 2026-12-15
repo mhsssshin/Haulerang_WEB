@@ -28,7 +28,7 @@ Status values: `todo` · `doing` · `done`.
 
 | Task | Title | Depends on | Status |
 |---|---|---|---|
-| [T07](tasks/T07-seeded-chunk-spawner-objects-pickup-and-haul-mass.md) | Seeded chunk spawner, objects, pickup and haul mass | T05 | todo |
+| [T07](tasks/T07-seeded-chunk-spawner-objects-pickup-and-haul-mass.md) | Seeded chunk spawner, objects, pickup and haul mass | T05 | done |
 | [T08](tasks/T08-biomes-relic-gates-misty-zones-pb-flag-and-wind-of-the-day.md) | Biomes, relic gates, misty zones, PB flag and wind of the day | T07 | todo |
 | [T09](tasks/T09-render-polish-haul-stack-biome-art-trails-fx-and-camera.md) | Render polish: haul stack, biome art, trails, FX and camera | T08 | todo |
 | [T10](tasks/T10-procedural-audio-and-mute-model.md) | Procedural audio and mute model | T06 | todo |
