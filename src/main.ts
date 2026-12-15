@@ -84,7 +84,8 @@ async function boot(): Promise<void> {
 
   const tickLog: TickInput[] = [];
   const actions: UiAction[] = [];
-  const perf = { frames: 0, renderMs: 0, maxRenderMs: 0 };
+  // frame timing for the QA hooks; the sample ring (fixed size, no allocation per frame) gives the soak's p95
+  const perf = { frames: 0, renderMs: 0, maxRenderMs: 0, samples: new Float32Array(8192) };
   let paused = false;
   /** hit-stop left, in rendered frame seconds (frame time, so ?manual=1 stepping sees it too) */
   let hitStopLeft = 0;
@@ -128,6 +129,7 @@ async function boot(): Promise<void> {
           sfx.frame(winding ? windP(st.windTicks) : null, flying && st ? st.s : null, flying && st ? Math.min(1, Math.hypot(st.vx, st.vy) / 1800) : 0, biomeAtM(Math.max(0, renderer.cam.x) / 10).id);
         }
         const ms = performance.now() - t0;
+        perf.samples[perf.frames % perf.samples.length] = ms;
         perf.frames++; perf.renderMs += ms; if (ms > perf.maxRenderMs) perf.maxRenderMs = ms;
       },
     },

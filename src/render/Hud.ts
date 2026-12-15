@@ -19,6 +19,11 @@ export interface HudData {
   footer: string | null;
 }
 
+/** logical-px boxes of the persistent HUD elements drawn last frame (T15 pairwise overlap check; transient callouts excluded) */
+export interface HudRect { id: string; x: number; y: number; w: number; h: number }
+export const hudRects: HudRect[] = [];
+const box = (id: string, x: number, y: number, w: number, h: number): void => { hudRects.push({ id, x, y, w, h }); };
+
 function pill(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, fill: string): void {
   c.fillStyle = fill; c.beginPath(); c.roundRect(x, y, w, h, h / 2); c.fill();
 }
@@ -55,8 +60,10 @@ export function drawGhost(c: CanvasRenderingContext2D, cam: Camera, handY: numbe
 
 export function drawHud(c: CanvasRenderingContext2D, d: HudData): void {
   c.textBaseline = 'middle';
+  hudRects.length = 0;
   // distance + best (top-left), spin ring
   const rx = 62, ry = 60;
+  box('spinRing', rx - 35, ry - 35, 70, 70);
   if (d.spin !== null) {
     c.lineWidth = 10; c.strokeStyle = 'rgba(47,35,56,0.35)';
     c.beginPath(); c.arc(rx, ry, 30, 0, Math.PI * 2); c.stroke();
@@ -67,13 +74,14 @@ export function drawHud(c: CanvasRenderingContext2D, d: HudData): void {
   }
   c.font = `800 ${HUD_NUMBER_PX}px system-ui, sans-serif`; c.textAlign = 'left';
   outlined(c, `${d.distanceM.toFixed(1)} m`, 108, ry, '#ffffff');
+  box('distance', 108, ry - HUD_NUMBER_PX / 2, c.measureText(`${d.distanceM.toFixed(1)} m`).width, HUD_NUMBER_PX);
   c.font = `700 ${HUD_BODY_PX}px system-ui, sans-serif`;
-  if (d.bestM > 0) outlined(c, `${d.bestLabel} ${d.bestM.toFixed(0)} m`, 108, ry + 46, '#fff3c4', 6);
+  if (d.bestM > 0) { const bt = `${d.bestLabel} ${d.bestM.toFixed(0)} m`; outlined(c, bt, 108, ry + 46, '#fff3c4', 6); box('best', 108, ry + 46 - HUD_BODY_PX / 2, c.measureText(bt).width, HUD_BODY_PX); }
   if (d.streak > 0) {
     const label = `×${(Math.min(1 + 0.2 * d.streak, 3)).toFixed(1)}`;
     c.font = `800 ${HUD_BODY_PX}px system-ui, sans-serif`;
     const w = c.measureText(label).width + 28;
-    pill(c, rx - w / 2, ry + 36, w, 40, '#ff8a3d'); c.textAlign = 'center';
+    pill(c, rx - w / 2, ry + 36, w, 40, '#ff8a3d'); c.textAlign = 'center'; box('streak', rx - w / 2, ry + 36, w, 40);
     c.fillStyle = '#fff'; c.fillText(label, rx, ry + 57);
   }
   // wallet (gold + check) and haul (grey + lock), top-right
@@ -82,21 +90,23 @@ export function drawHud(c: CanvasRenderingContext2D, d: HudData): void {
   outlined(c, `${d.coins}`, W - 40, ry, '#ffd23f');
   const cw = c.measureText(`${d.coins}`).width;
   coinIcon(c, W - 40 - cw - 30, ry, 18);
+  box('wallet', W - 40 - cw - 50, ry - HUD_NUMBER_PX / 2, cw + 50, HUD_NUMBER_PX);
   c.font = `800 ${HUD_BODY_PX + 8}px system-ui, sans-serif`;
   outlined(c, `${d.haulCoins}`, W - 40, ry + 52, '#d0cdd6', 6);
   const hw = c.measureText(`${d.haulCoins}`).width;
   lockIcon(c, W - 40 - hw - 26, ry + 50, 1);
+  box('haul', W - 40 - hw - 40, ry + 52 - (HUD_BODY_PX + 8) / 2, hw + 40, HUD_BODY_PX + 8);
   // hint
   if (d.hint) {
     c.font = `800 ${HUD_BODY_PX + 6}px system-ui, sans-serif`; c.textAlign = 'center';
     const w = c.measureText(d.hint).width + 60, y = H * 0.2; // top centre: never over the flight path near the hand
-    pill(c, W / 2 - w / 2, y - 30, w, 60, 'rgba(47,35,56,0.78)');
+    pill(c, W / 2 - w / 2, y - 30, w, 60, 'rgba(47,35,56,0.78)'); box('hint', W / 2 - w / 2, y - 30, w, 60);
     c.fillStyle = '#fff'; c.fillText(d.hint, W / 2, y + 2);
   }
   if (d.footer) {
     c.font = `700 ${HUD_BODY_PX}px system-ui, sans-serif`; c.textAlign = 'left';
     const w = c.measureText(d.footer).width + 40;
-    pill(c, 24, H - 66, w, 46, 'rgba(47,35,56,0.6)');
+    pill(c, 24, H - 66, w, 46, 'rgba(47,35,56,0.6)'); box('footer', 24, H - 66, w, 46);
     c.fillStyle = '#e8f6ff'; c.fillText(d.footer, 44, H - 42);
   }
   if (d.callout) {

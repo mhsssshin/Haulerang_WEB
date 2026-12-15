@@ -10,7 +10,7 @@ re-check before submission.
 |---|---|---|---|---|
 | 1 | Initial download ≤ 20 MB (mobile homepage), total ≤ 250 MB, ≤ 1,500 files, relative paths only | [technical](https://docs.crazygames.com/requirements/technical/) | ⬜ | `npm run release`, E19 |
 | 2 | Same wind-up/stretch/catch inputs at 30/60/144/165/240 Hz (+ jitter) → identical distance, return arc, catch result and bank | [gameplay: Consistent Physics](https://docs.crazygames.com/requirements/gameplay/) | ✅ sim (T05) | `npm test` determinism matrix: 12 scripted throws × 30/60/144/165/240 Hz + 3 jitter → identical per-tick hashes and ThrowResults; catch cam/slow-mo/hit-stop on/off identical; bank joins with T07 |
-| 3 | At 821×462, 907×510, 1920×1080, 800×450, 1080×607, 1366×768, 1280×720, 1216×684: HUD (distance, haul/wallet, spin ring, streak, relic bar), arrival ghost and modals don't overlap or clip; text legible at DPR 1 | gameplay: Readable Content | 🟡 M1 HUD + ghost (T06) | E14m1 (numbers 29.5 px / body 19.2 px at 821×462), E15 (ghost); full 8-size sweep E14, E21, E22 later |
+| 3 | At 821×462, 907×510, 1920×1080, 800×450, 1080×607, 1366×768, 1280×720, 1216×684: HUD (distance, haul/wallet, spin ring, streak, relic bar), arrival ghost and modals don't overlap or clip; text legible at DPR 1 | gameplay: Readable Content | ✅ (T15) | E14_<w>x<h> (8 sizes, `docs/screens/qa/`) |
 | 4 | ≤ 1 click to the first throw; first catch and first coins within 15 s | gameplay: full requirements | 🟡 throw + catch (T06) | E01 (one press-and-release throws), E02 (3 assisted catches); first coins with T11 |
 | 5 | No custom fullscreen button, external links, app-store links, cross-promotion | gameplay: Fullscreen, No Cross-Promotion | ✅ (T14) | E19 |
 | 6 | English by default (locale fallback); PEGI 12 cartoon content, nothing living is hit | gameplay: Language, Suited for minors | 🟡 locale fallback ✅ (T13 E11); art review at M6 | E11, 👁 screenshots |
@@ -24,7 +24,7 @@ re-check before submission.
 | 10 | Progress saved with the Data module (read before write); corrupt saves recover; in-flight haul/streak never saved | sdk/data | ✅ (T02, T11–T13) | E02b, E17, `npm test` save |
 | 11 | Restricted keys: no Escape / Ctrl+W; layout-independent keys; Space/arrows don't scroll; no context menu | [quality: Restricted Keys](https://docs.crazygames.com/requirements/quality/) | ✅ input layer (T03) | E03 stub + `npm test` key map; "held from OUT does not catch" part with T05 |
 | 12 | Daily basket / orders / wind of the day correct across reloads and the UTC day change | — | ⬜ | E16, E23, `npm test` daily |
-| 13 | 60 FPS at 1920×1080 with a full haul stack; Chromebook-class smoothness; no GC spikes | technical | ⬜ | E24, `npm run bench` |
+| 13 | 60 FPS at 1920×1080 with a full haul stack; Chromebook-class smoothness; no GC spikes | technical | ✅ headless (T15); real Chromebook at M6 | E24_biome1…6 (60 s soak each), E21b, E24m1, `npm run bench` |
 | 14 | Midgame only when RUN_SUMMARY opens after a miss; not in the first 3 min / before run 3; never on navigation buttons; **never on a summary offering Fetch** ("midgame or rewarded-to-continue, not both") | ads: Video ads; [midgame pacing](https://docs.crazygames.com/resources/midgame-ads-pacing/) | ✅ (T14) | E06, E07 |
 | 15 | Ad lifecycle: spinner blocks input until `adFinished`/`adError`; mute only on `adStarted`; reward only on `adFinished`; `adError` per code (`adsDisabled`, `unfilled`, `adblock`, `adCooldown`, `other`) | [sdk/video-ads](https://docs.crazygames.com/sdk/video-ads/) | ✅ (T14) | E05, E08–E10, E12 |
 | 16 | `muteAudio` respected and takes priority over the in-game toggle | sdk/game: Game Settings | ✅ (T10) | E12; `npm test` mute truth table |
@@ -46,3 +46,6 @@ re-check before submission.
 
 ## D. Other checks run
 (Fill in during T18: bot results, soak numbers, real-device notes.)
+
+## E2E suite runtime
+- 2026-12-15 (T15): 42/42 cases green in 10 `ONLY=` chunks, total 1,035 s wall (E24 soaks 6 × 63 s, E09 163 s).

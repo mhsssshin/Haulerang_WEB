@@ -11,7 +11,7 @@ import type { Sfx } from '../audio/Sfx';
 import type { AdFlow } from '../sdk/AdFlow';
 import type { AdSession } from '../game/meta/AdRules';
 import { ticksToHand } from '../game/sim/Catch';
-import { HUD_NUMBER_PX, HUD_BODY_PX } from '../render/Hud';
+import { HUD_NUMBER_PX, HUD_BODY_PX, hudRects } from '../render/Hud';
 import { LOGICAL_H } from '../config';
 import { createThrow, stepThrow, endMiss } from '../game/sim/Flight';
 import { biomeAtM, RELIC_ORDER } from '../game/data/biomes';
@@ -27,7 +27,7 @@ export interface BootInfo {
   /** draw a frame without advancing time (staged screenshots) */
   redraw(): void;
   game: Game; renderer: Renderer; stage: Stage;
-  perf: { frames: number; renderMs: number; maxRenderMs: number };
+  perf: { frames: number; renderMs: number; maxRenderMs: number; samples: Float32Array };
 }
 
 export function installHooks(b: BootInfo): void {
@@ -105,8 +105,22 @@ export function installHooks(b: BootInfo): void {
     },
     render: {
       get layout(): unknown { return { ...b.stage.layout }; },
-      get perf(): { frames: number; avgMs: number; maxMs: number } { const p = b.perf; return { frames: p.frames, avgMs: p.frames ? p.renderMs / p.frames : 0, maxMs: p.maxRenderMs }; },
+      get perf(): { frames: number; avgMs: number; maxMs: number; p95Ms: number } {
+        const p = b.perf, n = Math.min(p.frames, p.samples.length);
+        const sorted = Array.from(p.samples.subarray(0, n)).sort((x, y) => x - y);
+        return { frames: p.frames, avgMs: p.frames ? p.renderMs / p.frames : 0, maxMs: p.maxRenderMs, p95Ms: n ? sorted[Math.min(n - 1, Math.floor(n * 0.95))] ?? 0 : 0 };
+      },
       /** on-screen CSS px of the HUD number and body fonts at the current size */
+      /** persistent HUD boxes (canvas, CSS px) + the round DOM buttons, for the pairwise overlap check (T15) */
+      get hudBoxes(): Array<{ id: string; x: number; y: number; w: number; h: number }> {
+        const L = b.stage.layout, k = L.h / LOGICAL_H;
+        const out = hudRects.map((r) => ({ id: r.id, x: L.x + r.x * k, y: L.y + r.y * k, w: r.w * k, h: r.h * k }));
+        for (const el of Array.from(document.querySelectorAll<HTMLElement>('.hr-round'))) {
+          const r = el.getBoundingClientRect();
+          if (r.width > 0 && getComputedStyle(el).display !== 'none') out.push({ id: el.id || 'round', x: r.left, y: r.top, w: r.width, h: r.height });
+        }
+        return out;
+      },
       get hudPx(): { number: number; body: number } { const k = b.stage.layout.h / LOGICAL_H; return { number: HUD_NUMBER_PX * k, body: HUD_BODY_PX * k }; },
       get particles(): number { return b.renderer.fx.live; },
       get cacheRebuilds(): number { return b.renderer.world.rebuilds; },

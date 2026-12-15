@@ -57,9 +57,9 @@ Default URL: `/?nosdk=1&test=1&manual=1&adfast=1&seed=7&day=2026-12-12`. Each te
 | E12 | Mute: toggle persists; `?muteAudio=true` locks muted; `ad` mute only between adStarted and done (gain via hook) | 16 |
 | E12b | (T10) iOS user agent + touch: AudioContext created on the first touch, resumes after a suspend on touchend | 16 |
 | E13 | `?device=mobile`: top buttons inside 800×450, targets ≥ 48 px, Workshop button never overlaps hand/HUD; desktop with touch shows no mobile layout | 17 |
-| E14 | Layout at 821×462, 907×510, 1920×1080, 800×450, 1216×684, 1080×607, 1366×768, 1280×720: HUD inside viewport, pairwise no overlap, numbers ≥ 24 px, body ≥ 18 px, modals without scroll | 3 |
+| E14 (`E14_<w>x<h>`, one case per size) | Layout at 821×462, 907×510, 1920×1080, 800×450, 1216×684, 1080×607, 1366×768, 1280×720: HUD inside viewport, pairwise no overlap, numbers ≥ 24 px, body ≥ 18 px, modals without scroll; every state (READY, WINDUP, OUT, RETURN+ghost, CAUGHT, MISS, summary none/Double Run/Fetch, Workshop, Pause, Settings, ads-off) to `docs/screens/qa/<state>_<w>x<h>.jpg`; HUD boxes from `__hr.render.hudBoxes` (canvas HUD + round DOM buttons) | 3 |
 | E15 | Arrival ghost visible during RETURN and within ±10 px of the actual arrival (scripted seed); hidden in OUT | 3 |
-| E16 | Daily basket once per UTC day (`?day=`), 2× path, "Claim 1×" equal size; streak strip after a skipped day | 12 |
+| E16 | Daily basket once per UTC day (`?day=`), 2× path, "Claim 1×" equal size; streak strip after a skipped day (lands with T16: basket UI) | 12 |
 | E17 | Upgrade purchase persists; insufficient funds disabled; model unlock after relic 2 via hook | 10 |
 |  | T12: Lv0 costs shown = BALANCE §6, 3 Arm buys deduct 30/93/191 and are in localStorage right after the click, Tri-Wing equip + Tailwind persist across reload; no scroll at 800×450 / 821×462 / 1920×1080 | |
 | E18 | Visibility hidden → paused; resume clean; we send no gameplayStop for blur ourselves | 9 |
@@ -70,8 +70,8 @@ Default URL: `/?nosdk=1&test=1&manual=1&adfast=1&seed=7&day=2026-12-12`. Each te
 | E21b | (T09) staged throws in each biome with a 14-item stack at 1920×1080 and 821×462 → `docs/screens/biome*_*`; render ≤ 8 ms avg over 180 rAF-paced frames with the full stack | 3 |
 | E22 | Run Summary layout at 4 sizes; cause line present for ground/stall/passed/whiff misses | 3 |
 |  | T11: passed → "No catch", early tap → "Too early", stall → "Out of spin", ground with sag 140 → "Too heavy: sag 140 px > reach 90 px"; equal buttons, no scroll, text ≥ 12 px at 1280×720 / 821×462 / 1920×1080 / 800×450; READY Workshop button ends the run | |
-| E23 | Order completes mid-throw → toast after the catch + saved; order needing a catch does not complete on a miss | 12 |
-| E24 | 60 s soak at 1920×1080 per biome (teleport hook), full haul stack: p95 frame ≤ 16 ms, heap growth < 10 MB | 13 |
+| E23 | Order completes mid-throw → toast after the catch + saved; order needing a catch does not complete on a miss (lands with T16: orders UI) | 12 |
+| E24 (`E24_biome1…6`, 60 s each) | 60 s soak at 1920×1080 per biome (teleport hook), full haul stack: p95 frame ≤ 16 ms, heap growth < 10 MB (CDP heap after forced GC); avg ≤ 8 ms; ≥ 1,000 sampled frames (headless rAF ≈ 22 Hz) | 13 |
 
 Screenshots: `docs/screens/<state>_<w>x<h>.png` for READY, WINDUP, OUT per biome, RETURN with ghost, CAUGHT PERFECT, MISS scatter, RUN_SUMMARY (Fetch / Double Run / none), WORKSHOP, PAUSE, SETTINGS, ads-unavailable.
 Report: `tests/e2e-report.json`. Chunking: `ONLY='^E0' npm run test:e2e`, then `ONLY='^E1'`, `ONLY='^E2'`.

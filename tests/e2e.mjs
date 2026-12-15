@@ -68,6 +68,116 @@ const same = (a, b) => a && b && Math.abs(a.w - b.w) <= 1 && Math.abs(a.h - b.h)
 const calls = (p) => p.evaluate(() => window.__hr.sdk.calls.slice());
 const sleep = (p, ms) => p.waitForTimeout(ms);
 
+// ── T15: responsive QA pass (E14) — every state at one CrazyGames QA size; HUD boxes pairwise, modal fit, text sizes ──
+const QA_SIZES = [[821, 462], [907, 510], [1920, 1080], [800, 450], [1216, 684], [1080, 607], [1366, 768], [1280, 720]];
+const overlaps = (bs) => { const o = []; for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) { const a = bs[i], b = bs[j]; if (a.x < b.x + b.w - 0.5 && b.x < a.x + a.w - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5) o.push(`${a.id}×${b.id}`); } return o; };
+async function hudCheck(p, label, vw, vh) {
+  const bs = await p.evaluate(() => window.__hr.render.hudBoxes);
+  const out = bs.filter((b) => b.x < -0.5 || b.y < -0.5 || b.x + b.w > vw + 0.5 || b.y + b.h > vh + 0.5).map((b) => b.id);
+  const ov = overlaps(bs);
+  return out.length || ov.length ? [`${label}: out=${out} overlap=${ov}`] : [];
+}
+async function modalCheck(p, label, sel, vw, vh) {
+  const r = await p.evaluate(({ sel }) => {
+    const m = document.querySelector(sel); if (!m) return { missing: true };
+    const b = m.getBoundingClientRect();
+    let scroll = 0, tiny = 0;
+    for (const e of [m, ...m.querySelectorAll('*')]) {
+      if (e.scrollHeight > e.clientHeight + 1 && getComputedStyle(e).overflowY !== 'visible') scroll++;
+      const t = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+      if (t && e.getBoundingClientRect().width > 0 && parseFloat(getComputedStyle(e).fontSize) < 11.5) tiny++;
+    }
+    return { x: b.left, y: b.top, r: b.right, b: b.bottom, scroll, tiny };
+  }, { sel });
+  if (r.missing) return [`${label}: ${sel} missing`];
+  const bad = r.scroll > 0 || r.tiny > 0 || r.x < -0.5 || r.y < -0.5 || r.r > vw + 0.5 || r.b > vh + 0.5;
+  return bad ? [`${label}: ${JSON.stringify(r)}`] : [];
+}
+function e14(vw, vh) {
+  return async () => {
+    const tag = `${vw}x${vh}`, shot = async (p, st) => p.screenshot({ path: `${SHOTS}/qa/${st}_${tag}.jpg`, type: 'jpeg', quality: 72 });
+    const bad = [];
+    const p = await open({ viewport: { width: vw, height: vh }, init: adSave() });
+    await hookReady(p); await step(p, 2);
+    const px = await p.evaluate(() => window.__hr.render.hudPx);
+    if (px.number < 24 || px.body < 18) bad.push(`text number=${px.number.toFixed(1)} body=${px.body.toFixed(1)}`);
+    bad.push(...await hudCheck(p, 'READY', vw, vh)); await shot(p, 'ready');
+    // a run with no offer: a short stall first (bank 0, small drop)
+    await p.keyboard.down('Space'); await step(p, 24); bad.push(...await hudCheck(p, 'WINDUP', vw, vh)); await shot(p, 'windup');
+    await p.keyboard.up('Space'); await step(p, 40); bad.push(...await hudCheck(p, 'OUT', vw, vh)); await shot(p, 'out');
+    await p.evaluate(() => window.__hr.game.forceEnd('stall')); await step(p, 70);
+    bad.push(...await modalCheck(p, 'SUMMARY none', '#summary', vw, vh)); await shot(p, 'summary_none');
+    const none = await p.evaluate(() => !document.getElementById('offer'));
+    if (!none) bad.push('first summary has an offer');
+    await p.click('#btnAgain'); await step(p, 2);
+    // a caught throw: RETURN with ghost, CAUGHT callout; then a stall → Double Run summary
+    await holdSpace(p, 14);
+    let g = await G(p), n = 0;
+    while (!(g.phase === 'RETURN' && g.ttH !== null && g.ttH < 30) && g.state === 'FLIGHT' && n++ < 600) { await step(p, 1); g = await G(p); }
+    bad.push(...await hudCheck(p, 'RETURN', vw, vh)); await shot(p, 'return_ghost');
+    while (g.state === 'FLIGHT' && g.ttH > 1.5 && n++ < 900) { await step(p, 1); g = await G(p); }
+    await p.keyboard.press('Space'); await step(p, 3);
+    const caught = await p.evaluate(() => ({ s: window.__hr.game.state, grade: window.__hr.game.lastResult?.grade ?? window.__hr.game.lastResult?.reason ?? null }));
+    bad.push(...await hudCheck(p, 'CAUGHT', vw, vh)); await shot(p, 'caught');
+    await step(p, 40);
+    await holdSpace(p, 36); await step(p, 20); await p.evaluate(() => window.__hr.game.forceEnd('stall')); await step(p, 6);
+    bad.push(...await hudCheck(p, 'MISS', vw, vh)); await shot(p, 'miss');
+    await step(p, 64);
+    bad.push(...await modalCheck(p, 'SUMMARY double', '#summary', vw, vh)); await shot(p, 'summary_double');
+    const dbl = await p.evaluate(() => /Double run/.test(document.getElementById('offerAd')?.textContent ?? ''));
+    await p.click('#btnAgain'); await step(p, 2);
+    await throwAnd(p, 'far', 160);
+    bad.push(...await modalCheck(p, 'SUMMARY fetch', '#summary', vw, vh)); await shot(p, 'summary_fetch');
+    const fetch = await p.evaluate(() => /Fetch/.test(document.getElementById('offerAd')?.textContent ?? ''));
+    await p.click('#btnWorkshop'); await step(p, 1);
+    bad.push(...await modalCheck(p, 'WORKSHOP', '#workshop', vw, vh)); await shot(p, 'workshop');
+    await p.click('#btnBack'); await step(p, 1);
+    await p.click('#pauseBtn'); await step(p, 1);
+    bad.push(...await modalCheck(p, 'PAUSE', '#pausePanel', vw, vh)); await shot(p, 'pause');
+    await p.click('#btnSettings'); await step(p, 1);
+    bad.push(...await modalCheck(p, 'SETTINGS', '#settingsPanel', vw, vh)); await shot(p, 'settings');
+    await p.ctx.close();
+    // ads unavailable: Workshop with the disabled twin + note
+    const q = await open({ viewport: { width: vw, height: vh }, query: DEFAULT_QUERY + '&adblock=1', init: adSave() });
+    await hookReady(q); await step(q, 2); await q.click('#workshopBtn'); await step(q, 1);
+    bad.push(...await modalCheck(q, 'ADS OFF', '#workshop', vw, vh)); await shot(q, 'ads_off');
+    const note = await q.evaluate(() => document.getElementById('adNote')?.textContent ?? null);
+    await q.ctx.close();
+    const ok = bad.length === 0 && caught.s === 'CAUGHT' && dbl && fetch && note === 'Ads unavailable' && p.errs.length === 0 && q.errs.length === 0;
+    return [ok, `${tag}: text ${px.number.toFixed(1)}/${px.body.toFixed(1)} px catch=${caught.s} offers none/double/fetch=${none}/${dbl}/${fetch} adsOff="${note}" problems=${JSON.stringify(bad)} errors=${p.errs.concat(q.errs).join('|')}`];
+  };
+}
+
+// ── T15: 60 s soak per biome (E24) — real rAF at 1920×1080, a full 14-item haul re-staged whenever the throw ends ──
+function e24(name, m) {
+  return async () => {
+    const all = `localStorage.setItem('haulerang_save_v1', ${JSON.stringify(JSON.stringify({ v: 1, coins: 500, throwsTotal: 40, bestM: 2700, relics: ['kite', 'weathervane', 'bell', 'sunCompass', 'starLantern'], hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] }))});`;
+    const haul = ['apple', 'pear', 'apple', 'melon', 'gem', 'apple', 'relic', 'pear', 'goldenAcorn', 'apple', 'gem', 'melon', 'apple', 'pear'];
+    const p = await open({ viewport: { width: 1920, height: 1080 }, query: 'nosdk=1&test=1&seed=7&day=2026-12-12', init: all });
+    await hookReady(p);
+    const cdp = await p.ctx.newCDPSession(p);
+    const heap = async () => { await cdp.send('HeapProfiler.collectGarbage'); return (await cdp.send('Runtime.getHeapUsage')).usedSize; };
+    const stage = () => p.evaluate(([mm, h]) => window.__hr.render.stage({ m: mm, haul: h, trail: 'rainbow' }), [m, haul]);
+    await stage(); await p.waitForTimeout(1500);
+    const h0 = await heap();
+    await p.evaluate(() => window.__hr.render.resetPerf());
+    const t0 = Date.now(); let restages = 0;
+    while (Date.now() - t0 < 60000) {
+      const s = await p.evaluate(() => window.__hr.game.state);
+      if (s !== 'FLIGHT') { if (s === 'RUN_SUMMARY') await p.click('#btnAgain'); await stage(); restages++; }
+      await p.waitForTimeout(250);
+    }
+    const perf = await p.evaluate(() => window.__hr.render.perf);
+    const h1 = await heap();
+    const fx = await p.evaluate(() => window.__hr.render.particles);
+    await p.ctx.close();
+    const growMb = (h1 - h0) / 1048576;
+    // headless Chromium delivers ~22 rAF/s on this machine (E24m1 sees the same): the floor guarantees enough samples, the budget is per frame
+    const ok = perf.frames >= 1000 && perf.p95Ms <= 16 && perf.avgMs <= 8 && growMb < 10 && p.errs.length === 0;
+    return [ok, `${name} @${m} m: frames=${perf.frames} avg ${perf.avgMs.toFixed(2)} ms p95 ${perf.p95Ms.toFixed(2)} ms max ${perf.maxMs.toFixed(1)} ms heap ${(h0 / 1048576).toFixed(1)}→${(h1 / 1048576).toFixed(1)} MB (${growMb >= 0 ? '+' : ''}${growMb.toFixed(2)}) restages=${restages} particles=${JSON.stringify(fx)} errors=${p.errs.join('|')}`];
+  };
+}
+
 export const cases = {
   async E00() { // smoke: loads, canvas present, zero console errors/warnings from our code (QA row 1)
     const p = await open();
@@ -706,6 +816,8 @@ export const cases = {
     return [ok, `env=${r.env} boot=${r.boot.join(',')} backend=${r.kind} ad=${JSON.stringify(r.ad)} adLog=${adLog.join(',')} play→ad flow=${flow.join(',')} errors=${p.errs.join('|')}`];
   },
 };
+for (const [w, h] of QA_SIZES) cases[`E14_${w}x${h}`] = e14(w, h);
+for (const [name, m] of [['biome1', 60], ['biome2', 200], ['biome3', 500], ['biome4', 1000], ['biome5', 1800], ['biome6', 2700]]) cases[`E24_${name}`] = e24(name, m);
 export { open, hookReady };
 
 const t0 = Date.now();
