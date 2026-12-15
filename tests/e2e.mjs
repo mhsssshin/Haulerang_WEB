@@ -37,6 +37,13 @@ async function open({ query = DEFAULT_QUERY, viewport = { width: 1280, height: 7
 }
 const hookReady = (p) => p.waitForFunction(() => window.__hr && window.__hr.ready === true, null, { timeout: 15000 });
 
+// ── M1 helpers: drive the one button in ?manual=1 (each step = one frame of one tick) ──
+const step = (p, n) => p.evaluate((k) => window.__hr.step(k), n);
+const G = (p) => p.evaluate(() => { const g = window.__hr.game; return { state: g.state, phase: g.phase, x: g.x, y: g.y, ttH: g.ticksToHand, ghost: g.ghost, ghostDrawn: g.ghostDrawn, hint: g.hint, result: g.lastResult, streak: g.streak }; });
+async function holdSpace(p, ticks) { await p.keyboard.down('Space'); await step(p, ticks); await p.keyboard.up('Space'); await step(p, 1); }
+/** a save that skips the tutorial assist (lifetime throws ≥ 10) */
+const seasonedSave = () => { localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 120, throwsTotal: 20, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] })); };
+
 export const cases = {
   async E00() { // smoke: loads, canvas present, zero console errors/warnings from our code (QA row 1)
     const p = await open();
@@ -48,6 +55,89 @@ export const cases = {
     await p.ctx.close();
     const ok = canvas?.tag === 'CANVAS' && px.some((v) => v > 0) && p.errs.length === 0 && p.warns.length === 0;
     return [ok, `canvas=${JSON.stringify(canvas)} pixel=${px} errors=${p.errs.length} warnings=${p.warns.length} ${p.errs.concat(p.warns).join(' | ')}`];
+  },
+  async E01() { // cold load: title is the live READY screen, gameplayStart at READY, one press-and-release throws (QA 4)
+    const p = await open();
+    await hookReady(p); await step(p, 2);
+    const ready = await G(p);
+    const calls = await p.evaluate(() => window.__hr.sdk.calls);
+    await p.screenshot({ path: `${SHOTS}/m1_ready_1280x720.png` });
+    await p.keyboard.down('Space'); await step(p, 30);
+    const wind = await G(p);
+    await p.screenshot({ path: `${SHOTS}/m1_windup_1280x720.png` });
+    await p.keyboard.up('Space'); await step(p, 50);
+    const out = await G(p);
+    await p.screenshot({ path: `${SHOTS}/m1_out_1280x720.png` });
+    await p.ctx.close();
+    const ok = ready.state === 'READY' && ready.hint === 'HOLD TO THROW' && calls.at(-1) === 'gameplayStart' && wind.state === 'WINDUP'
+      && out.state === 'FLIGHT' && out.phase === 'OUT' && out.x > 50 && !out.ghostDrawn && p.errs.length === 0;
+    return [ok, `ready=${ready.state} hint="${ready.hint}" lastCall=${calls.at(-1)} windup=${wind.state} hint2="${wind.hint}" after release=${out.state}/${out.phase} x=${out.x?.toFixed(0)} ghostInOut=${out.ghostDrawn} errors=${p.errs.join('|')}`];
+  },
+  async E02() { // (partial, M1) first 3 throws are caught by assist; "TAP TO CATCH!" on the first return only (QA 4)
+    const p = await open();
+    await hookReady(p); await step(p, 2);
+    const per = [];
+    for (let i = 0; i < 3; i++) {
+      await holdSpace(p, 36);
+      const hints = new Set(); let g = await G(p), n = 0;
+      while (g.state === 'FLIGHT' && n++ < 400) { await step(p, 3); g = await G(p); if (g.phase === 'RETURN' && g.hint) hints.add(g.hint); if (i === 0 && g.phase === 'RETURN' && g.ttH !== null && g.ttH < 60 && !per.shot) { per.shot = true; await p.screenshot({ path: `${SHOTS}/m1_return_ghost_1280x720.png` }); } }
+      if (i === 0) await p.screenshot({ path: `${SHOTS}/m1_caught_1280x720.png` });
+      per.push({ state: g.state, reason: g.result?.endReason, hints: [...hints], streak: g.streak });
+      await step(p, 40);
+    }
+    const save = await p.evaluate(() => { window.__hr.save.flush(); return window.__hr.save.data; });
+    await p.ctx.close();
+    const ok = per.every((r) => r.state === 'CAUGHT' && r.reason === 'caught') && per[0].hints.join() === 'TAP TO CATCH!' && per[1].hints.length === 0 && per[2].hints.length === 0
+      && save.throwsTotal === 3 && save.hintsSeen.includes('tapToCatch') && save.stats.catches === 3 && p.errs.length === 0;
+    return [ok, `throws=${JSON.stringify(per)} saved throws=${save.throwsTotal} catches=${save.stats.catches} hints=${save.hintsSeen} errors=${p.errs.join('|')}`];
+  },
+  async E15() { // arrival ghost: visible in RETURN only, predicts the real arrival height within ±10 px (QA 3)
+    const p = await open({ init: seasonedSave });
+    await hookReady(p); await step(p, 2);
+    await holdSpace(p, 36);
+    let g = await G(p), n = 0, outGhost = false, maxErrTicks = 0;
+    const ghosts = [];
+    while (g.state === 'FLIGHT' && n++ < 2000) {
+      await step(p, 1); g = await G(p);
+      if (g.phase === 'OUT' && g.ghostDrawn) outGhost = true;
+      if (g.phase === 'RETURN' && g.ghost && g.ghost.arrived) ghosts.push(g.ghost.arrivalY);
+      if (g.phase === 'RETURN' && g.ttH !== null && g.ttH <= 0) break;
+    }
+    const arrival = g.y;
+    const errs = ghosts.map((y) => Math.abs(y - arrival)); maxErrTicks = Math.max(0, ...errs);
+    await p.ctx.close();
+    const ok = ghosts.length >= 5 && maxErrTicks <= 10 && !outGhost && p.errs.length === 0;
+    return [ok, `ghost samples=${ghosts.length} arrival y=${arrival?.toFixed(1)} max |ghost − arrival|=${maxErrTicks.toFixed(2)} px ghostInOut=${outGhost} errors=${p.errs.join('|')}`];
+  },
+  async E14m1() { // (M1 part of E14) HUD numbers ≥ 24 px and body ≥ 18 px on screen at 821×462; screenshots
+    const p = await open({ viewport: { width: 821, height: 462 } });
+    await hookReady(p); await step(p, 2);
+    const px = await p.evaluate(() => window.__hr.render.hudPx);
+    await p.screenshot({ path: `${SHOTS}/m1_ready_821x462.png` });
+    await holdSpace(p, 36); await step(p, 120);
+    await p.screenshot({ path: `${SHOTS}/m1_flight_821x462.png` });
+    const big = await open({ viewport: { width: 1920, height: 1080 } });
+    await hookReady(big); await step(big, 2); await holdSpace(big, 36); await step(big, 160);
+    await big.screenshot({ path: `${SHOTS}/m1_flight_1920x1080.png` });
+    await p.ctx.close(); await big.ctx.close();
+    const ok = px.number >= 24 && px.body >= 18 && p.errs.length === 0 && big.errs.length === 0;
+    return [ok, `821x462: number ${px.number.toFixed(1)} px, body ${px.body.toFixed(1)} px errors=${p.errs.concat(big.errs).join('|')}`];
+  },
+  async E24m1() { // (M1 frame budget) real RAF at 1920×1080, a 20 s scripted session: render ≤ 8 ms per frame on average
+    const p = await open({ viewport: { width: 1920, height: 1080 }, query: 'nosdk=1&test=1&seed=7&day=2026-12-12' });
+    await hookReady(p);
+    await p.evaluate(() => window.__hr.render.resetPerf());
+    const t0 = Date.now(); let throws = 0;
+    while (Date.now() - t0 < 20000) {
+      const s = await p.evaluate(() => window.__hr.game.state);
+      if (s === 'READY') { await p.keyboard.down('Space'); await p.waitForTimeout(600); await p.keyboard.up('Space'); throws++; }
+      else if (s === 'FLIGHT') { const t = await p.evaluate(() => window.__hr.game.ticksToHand); if (t !== null && t < 3) await p.keyboard.press('Space'); }
+      await p.waitForTimeout(50);
+    }
+    const perf = await p.evaluate(() => window.__hr.render.perf);
+    await p.ctx.close();
+    const ok = perf.frames > 300 && perf.avgMs <= 8 && p.errs.length === 0;
+    return [ok, `frames=${perf.frames} avg render ${perf.avgMs.toFixed(2)} ms max ${perf.maxMs.toFixed(1)} ms throws=${throws} errors=${p.errs.join('|')}`];
   },
   async E03() { // keys / scroll / context menu (T03 stub of E03; QA row 11): Space/arrows never scroll, right-click shows no
     // menu, Escape is not bound, AZERTY code mapping, the held button reaches the tick input, P pauses the loop

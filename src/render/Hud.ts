@@ -1,0 +1,105 @@
+// Canvas HUD (PRD §11): distance, haul (grey + lock, unbanked) vs wallet (gold + check), spin ring, streak badge,
+// the arrival ghost + reach band at the hand, one-shot hints and catch/miss callouts. Numbers ≥ 24 px on screen at
+// 821×462 (scale 0.64 → ≥ 38 logical px; we use 46), body text ≥ 18 px (→ 30 logical).
+import { LOGICAL_W as W, LOGICAL_H as H } from '../config';
+import type { Camera } from './Camera';
+
+export const HUD_NUMBER_PX = 46;
+export const HUD_BODY_PX = 30;
+const OUT = '#2f2338';
+
+export interface HudData {
+  distanceM: number; bestM: number; bestLabel: string; coins: number; haulCoins: number;
+  spin: number | null; streak: number;
+  hint: string | null; callout: { text: string; color: string; age: number } | null;
+  paused: string | null;
+}
+
+function pill(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, fill: string): void {
+  c.fillStyle = fill; c.beginPath(); c.roundRect(x, y, w, h, h / 2); c.fill();
+}
+/** padlock icon (haul not banked yet) — shape + colour, never colour alone */
+function lockIcon(c: CanvasRenderingContext2D, x: number, y: number, k: number): void {
+  c.lineWidth = 4 * k; c.strokeStyle = OUT;
+  c.beginPath(); c.arc(x, y - 6 * k, 8 * k, Math.PI, 0); c.stroke();
+  c.fillStyle = '#b9b5c2'; c.beginPath(); c.roundRect(x - 12 * k, y - 6 * k, 24 * k, 20 * k, 4 * k); c.fill(); c.stroke();
+}
+/** gold coin icon (banked) */
+function coinIcon(c: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+  c.lineWidth = 4; c.strokeStyle = OUT; c.fillStyle = '#ffd23f';
+  c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); c.stroke();
+  c.strokeStyle = '#c98a00'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, r * 0.6, 0, Math.PI * 2); c.stroke();
+}
+function outlined(c: CanvasRenderingContext2D, text: string, x: number, y: number, fill: string, lw = 7): void {
+  c.lineJoin = 'round'; c.lineWidth = lw; c.strokeStyle = OUT; c.strokeText(text, x, y); c.fillStyle = fill; c.fillText(text, x, y);
+}
+
+export function drawGhost(c: CanvasRenderingContext2D, cam: Camera, handY: number, reachPx: number, arrivalY: number, willReach: boolean): void {
+  const x = cam.sx(0) + 46;
+  const top = cam.sy(handY + reachPx), bot = cam.sy(handY - reachPx);
+  c.fillStyle = 'rgba(255,255,255,0.2)'; c.fillRect(x - 10, top, 20, bot - top);
+  c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineWidth = 3; c.setLineDash([8, 6]);
+  c.strokeRect(x - 10, top, 20, bot - top); c.setLineDash([]);
+  const gy = Math.max(-20, Math.min(H + 20, cam.sy(arrivalY)));
+  c.fillStyle = willReach ? '#ffe066' : '#ff6b5a';
+  c.strokeStyle = OUT; c.lineWidth = 4;
+  c.beginPath(); c.arc(x, gy, 11, 0, Math.PI * 2); c.fill(); c.stroke();
+  if (!willReach) { // not colour only: an X marks "out of reach"
+    c.beginPath(); c.moveTo(x - 6, gy - 6); c.lineTo(x + 6, gy + 6); c.moveTo(x + 6, gy - 6); c.lineTo(x - 6, gy + 6); c.stroke();
+  }
+}
+
+export function drawHud(c: CanvasRenderingContext2D, d: HudData): void {
+  c.textBaseline = 'middle';
+  // distance + best (top-left), spin ring
+  const rx = 62, ry = 60;
+  if (d.spin !== null) {
+    c.lineWidth = 10; c.strokeStyle = 'rgba(47,35,56,0.35)';
+    c.beginPath(); c.arc(rx, ry, 30, 0, Math.PI * 2); c.stroke();
+    c.strokeStyle = d.spin > 0.4 ? '#7ee0ff' : d.spin > 0.2 ? '#ffd166' : '#ff6b5a';
+    c.beginPath(); c.arc(rx, ry, 30, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, Math.min(1, d.spin))); c.stroke();
+  } else {
+    c.fillStyle = 'rgba(47,35,56,0.35)'; c.beginPath(); c.arc(rx, ry, 30, 0, Math.PI * 2); c.fill();
+  }
+  c.font = `800 ${HUD_NUMBER_PX}px system-ui, sans-serif`; c.textAlign = 'left';
+  outlined(c, `${d.distanceM.toFixed(1)} m`, 108, ry, '#ffffff');
+  c.font = `700 ${HUD_BODY_PX}px system-ui, sans-serif`;
+  if (d.bestM > 0) outlined(c, `${d.bestLabel} ${d.bestM.toFixed(0)} m`, 108, ry + 46, '#fff3c4', 6);
+  if (d.streak > 0) {
+    const label = `×${(Math.min(1 + 0.2 * d.streak, 3)).toFixed(1)}`;
+    c.font = `800 ${HUD_BODY_PX}px system-ui, sans-serif`;
+    const w = c.measureText(label).width + 28;
+    pill(c, rx - w / 2, ry + 36, w, 40, '#ff8a3d'); c.textAlign = 'center';
+    c.fillStyle = '#fff'; c.fillText(label, rx, ry + 57);
+  }
+  // wallet (gold + check) and haul (grey + lock), top-right
+  c.textAlign = 'right';
+  c.font = `800 ${HUD_NUMBER_PX}px system-ui, sans-serif`;
+  outlined(c, `${d.coins}`, W - 40, ry, '#ffd23f');
+  const cw = c.measureText(`${d.coins}`).width;
+  coinIcon(c, W - 40 - cw - 30, ry, 18);
+  c.font = `800 ${HUD_BODY_PX + 8}px system-ui, sans-serif`;
+  outlined(c, `${d.haulCoins}`, W - 40, ry + 52, '#d0cdd6', 6);
+  const hw = c.measureText(`${d.haulCoins}`).width;
+  lockIcon(c, W - 40 - hw - 26, ry + 50, 1);
+  // hint
+  if (d.hint) {
+    c.font = `800 ${HUD_BODY_PX + 6}px system-ui, sans-serif`; c.textAlign = 'center';
+    const w = c.measureText(d.hint).width + 60, y = H * 0.2; // top centre: never over the flight path near the hand
+    pill(c, W / 2 - w / 2, y - 30, w, 60, 'rgba(47,35,56,0.78)');
+    c.fillStyle = '#fff'; c.fillText(d.hint, W / 2, y + 2);
+  }
+  if (d.callout) {
+    const a = d.callout.age, s = 1 + Math.max(0, 0.25 - a) * 1.6;
+    c.save(); c.translate(W / 2, H * 0.36); c.scale(s, s);
+    c.globalAlpha = Math.max(0, Math.min(1, 2.2 - a));
+    c.font = '900 64px system-ui, sans-serif'; c.textAlign = 'center';
+    outlined(c, d.callout.text, 0, 0, d.callout.color, 10);
+    c.restore();
+  }
+  if (d.paused) {
+    c.fillStyle = 'rgba(20,14,28,0.5)'; c.fillRect(0, 0, W, H);
+    c.font = '900 72px system-ui, sans-serif'; c.textAlign = 'center';
+    outlined(c, d.paused, W / 2, H / 2, '#fff', 10);
+  }
+}

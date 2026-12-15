@@ -1,31 +1,18 @@
 // Boot (ARCHITECTURE §1): loadingStart → SDK.init → Save.load (read before write) → Engine.start → loadingStop.
-// Until the sim and READY screen exist (T04–T06) the frame is a placeholder: sky, ground, the title and a dot that
-// lights while the one button is held (tick-quantised input).
-import { GAME_TITLE, LOGICAL_W, LOGICAL_H, FIXED_DT } from './config';
+// The title is the live READY screen: one press-and-release throws (PRD §11).
+import { FIXED_DT } from './config';
 import { CrazyGamesAdapter, browserHost, type HappyReason } from './sdk/CrazyGamesAdapter';
 import { SaveManager, pickBackend } from './core/SaveManager';
 import { resolveDayKey } from './core/dayKey';
-import { Engine } from './core/Engine';
+import { hash32 } from './core/rng';
+import { Engine, type TickScale } from './core/Engine';
 import { Stage } from './core/Stage';
 import { InputManager, type TickInput, type UiAction } from './core/InputManager';
+import { Game } from './game/Game';
+import { pickLocale } from './game/data/locales';
+import { TUNING } from './game/data/tuning';
+import { Renderer } from './render/Renderer';
 import { installHooks } from './testing/hooks';
-
-function drawPlaceholder(ctx: CanvasRenderingContext2D, held: boolean): void {
-  const sky = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
-  sky.addColorStop(0, '#7cc6f2');
-  sky.addColorStop(1, '#dff3ff');
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
-  ctx.fillStyle = '#6fbf5a';
-  ctx.fillRect(0, LOGICAL_H - 120, LOGICAL_W, 120);
-  ctx.fillStyle = '#1d3b5c';
-  ctx.font = '700 96px system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(GAME_TITLE, LOGICAL_W / 2, LOGICAL_H / 2 - 40);
-  ctx.fillStyle = held ? '#ffb020' : 'rgba(29,59,92,0.25)';
-  ctx.beginPath(); ctx.arc(LOGICAL_W / 2, LOGICAL_H / 2 + 60, 16, 0, Math.PI * 2); ctx.fill();
-}
 
 async function boot(): Promise<void> {
   const host = browserHost();
@@ -41,29 +28,59 @@ async function boot(): Promise<void> {
   sdk.restoreHappy(data.relics.map((_, i) => `relic${i + 1}` as HappyReason));
   if (data.relics.length > 0) sdk.restoreCompletion(Math.min(5, data.relics.length) * 20);
   const day = resolveDayKey(Date.now(), host.query.get('day'), test);
+  // run seed: fixed with ?seed= in tests, otherwise from the boot time (the sim itself never reads a clock)
+  const seedQ = Number(host.query.get('seed'));
+  const runSeed = test && Number.isFinite(seedQ) && host.query.get('seed') !== null ? seedQ >>> 0 : hash32(Date.now() % 2147483647, Math.floor(performance.now()));
 
   const canvas = document.getElementById('stage');
   if (!(canvas instanceof HTMLCanvasElement)) throw new Error('#stage missing');
   const stage = new Stage(canvas, document.getElementById('ui'), window);
   const input = new InputManager();
   input.attach({ win: window, playArea: canvas });
+  const renderer = new Renderer();
+  renderer.locale = pickLocale(sdk.locale, data.settings.locale);
+  stage.onContextRestored = () => renderer.world.invalidate();
+  stage.onResize = () => renderer.world.invalidate();
 
-  let last: TickInput = { pressed: false, released: false, down: false };
   const tickLog: TickInput[] = [];
   const actions: UiAction[] = [];
+  const perf = { frames: 0, renderMs: 0, maxRenderMs: 0 };
   let paused = false;
+  /** hit-stop left, in rendered frame seconds (frame time, so ?manual=1 stepping sees it too) */
+  let hitStopLeft = 0;
+  const game = new Game(data, runSeed, {
+    onSaveDirty: () => save.save(),
+    onEvents: (ev) => {
+      renderer.onEvents(ev);
+      if (ev.some((e) => e.type === 'caught')) hitStopLeft = 4 * FIXED_DT; // hit-stop 4 ticks (render)
+    },
+  });
   const engine = new Engine(
     { raf: (cb) => window.requestAnimationFrame(cb), cancel: (h) => window.cancelAnimationFrame(h as number) },
     {
-      tick: (_i, boundary) => { last = input.queue.drainForTick(boundary); if (test) { tickLog.push(last); if (tickLog.length > 600) tickLog.shift(); } },
-      render: () => { if (!stage.contextLost) drawPlaceholder(stage.begin('#000'), last.down); },
+      tick: (_i, boundary) => {
+        const inp = input.queue.drainForTick(boundary);
+        game.step(inp);
+        if (test) { tickLog.push(inp); if (tickLog.length > 600) tickLog.shift(); }
+      },
+      render: (alpha, dt) => {
+        if (stage.contextLost) return;
+        const t0 = performance.now();
+        // render tick scale: hit-stop 0, catch cam 0.6, else 1 (sim results never depend on it — T05 tests)
+        let scale: TickScale = game.catchCamActive() ? (TUNING.catchCamScale as TickScale) : 1;
+        if (hitStopLeft > 0) { scale = 0; hitStopLeft -= dt; }
+        engine.renderTickScale = scale;
+        renderer.draw(stage.begin('#000'), game, alpha, dt, scale, paused);
+        const ms = performance.now() - t0;
+        perf.frames++; perf.renderMs += ms; if (ms > perf.maxRenderMs) perf.maxRenderMs = ms;
+      },
     },
   );
-  const setPaused = (p: boolean): void => { paused = p; engine.setPaused(p); sdk.setPlaying(!p); };
+  const setPaused = (p: boolean): void => { paused = p; engine.setPaused(p); sdk.setPlaying(!p); if (p) engine.frame(performance.now()); };
   input.onAction = (a) => {
     actions.push(a);
     if (a === 'pause') setPaused(!paused);
-    if (a === 'mute') { save.data.settings.muted = !save.data.settings.muted; save.save(); }
+    if (a === 'mute') { data.settings.muted = !data.settings.muted; save.save(); }
   };
   // hidden tab: freeze the loop (the platform reports the blur itself, so no gameplayStop here — AGENTS §6)
   document.addEventListener('visibilitychange', () => {
@@ -71,10 +88,16 @@ async function boot(): Promise<void> {
     else engine.setPaused(paused);
   });
 
-  if (!manual) engine.start(); else engine.frame(performance.now());
+  // ?manual=1: a virtual clock that only moves when the test steps it (input events are stamped in real time,
+  // so the virtual clock never runs behind the real one)
+  let vclock = performance.now();
+  const manualFrame = (n: number): void => {
+    for (let i = 0; i < n; i++) { vclock = Math.max(vclock, performance.now()) + FIXED_DT * 1000; engine.frame(vclock); }
+  };
+  if (!manual) engine.start(); else engine.frame(vclock);
   sdk.loadingStop();
   sdk.setPlaying(true); // the title is the live READY screen (AGENTS §6)
-  if (test) installHooks({ sdk, save, day, engine, input, tickLog, actions, manualFrame: (n) => { for (let i = 0; i < n; i++) engine.frame(performance.now() + (i + 1) * FIXED_DT * 1000); } });
+  if (test) installHooks({ sdk, save, day, engine, input, tickLog, actions, manualFrame, game, renderer, stage, perf });
 }
 
 void boot();

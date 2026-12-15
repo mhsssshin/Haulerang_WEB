@@ -7,4 +7,5 @@ import './engine.test';
 import './flight.test';
 import './catch.test';
 import './determinism.test';
+import './game.test';
 export { cases } from './lib/t';

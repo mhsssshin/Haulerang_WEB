@@ -3,12 +3,20 @@ import type { CrazyGamesAdapter } from '../sdk/CrazyGamesAdapter';
 import type { SaveManager } from '../core/SaveManager';
 import type { Engine } from '../core/Engine';
 import type { InputManager, TickInput, UiAction } from '../core/InputManager';
+import type { Game } from '../game/Game';
+import type { Renderer } from '../render/Renderer';
+import type { Stage } from '../core/Stage';
+import { ticksToHand } from '../game/sim/Catch';
+import { HUD_NUMBER_PX, HUD_BODY_PX } from '../render/Hud';
+import { LOGICAL_H } from '../config';
 
 export interface BootInfo {
   sdk: CrazyGamesAdapter; save: SaveManager; day: string;
   engine: Engine; input: InputManager; tickLog: TickInput[]; actions: UiAction[];
   /** ?manual=1: advance n frames of one tick each */
   manualFrame(n: number): void;
+  game: Game; renderer: Renderer; stage: Stage;
+  perf: { frames: number; renderMs: number; maxRenderMs: number };
 }
 
 export function installHooks(b: BootInfo): void {
@@ -34,6 +42,27 @@ export function installHooks(b: BootInfo): void {
       get log(): TickInput[] { return b.tickLog.slice(); },
       get actions(): UiAction[] { return b.actions.slice(); },
       get pendingEvents(): number { return b.input.queue.pending; },
+    },
+    game: {
+      get state(): string { return b.game.state; },
+      get phase(): string | null { return b.game.st?.phase ?? null; },
+      get x(): number | null { return b.game.st?.x ?? null; },
+      get y(): number | null { return b.game.st?.y ?? null; },
+      get ticksToHand(): number | null { const st = b.game.st; return st && st.phase === 'RETURN' ? ticksToHand(st) : null; },
+      get ghost(): unknown { return b.game.ghost ? { ...b.game.ghost } : null; },
+      get ghostDrawn(): boolean { return b.renderer.ghostDrawn; },
+      get hint(): string | null { return b.renderer.hintText; },
+      get lastResult(): unknown { return b.game.lastResult; },
+      get streak(): number { return b.game.streak; },
+      get catchCam(): boolean { return b.game.catchCamActive(); },
+      get scale(): number { return b.engine.renderTickScale; },
+    },
+    render: {
+      get layout(): unknown { return { ...b.stage.layout }; },
+      get perf(): { frames: number; avgMs: number; maxMs: number } { const p = b.perf; return { frames: p.frames, avgMs: p.frames ? p.renderMs / p.frames : 0, maxMs: p.maxRenderMs }; },
+      /** on-screen CSS px of the HUD number and body fonts at the current size */
+      get hudPx(): { number: number; body: number } { const k = b.stage.layout.h / LOGICAL_H; return { number: HUD_NUMBER_PX * k, body: HUD_BODY_PX * k }; },
+      resetPerf: (): void => { b.perf.frames = 0; b.perf.renderMs = 0; b.perf.maxRenderMs = 0; },
     },
     save: {
       kind: b.save.kind,

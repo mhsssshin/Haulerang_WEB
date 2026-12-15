@@ -113,6 +113,11 @@ Modal panels (Orders, Daily Basket, Settings) open from READY/WORKSHOP without c
 | PAUSED / AD_BLOCKING | stop | frozen | — |
 `adapter.setPlaying(bool)` is idempotent; `Game` calls it on every state entry.
 
+M1 slice (T06, `src/game/Game.ts`): READY → WINDUP → FLIGHT → CAUGHT (36 ticks) → READY, and MISSED (90 ticks,
+cause callout) → READY until the Run Summary exists (T11). Presses during CAUGHT/MISSED are ignored. Hit-stop is
+counted in rendered frame time (4 × FIXED_DT) so `?manual=1` stepping sees it too. One-shot hints (`hintsSeen`):
+`holdToWind` until the first press, `releaseToThrow` until the first launch, `tapToCatch` on the first return only.
+
 ### 3.2 Throw phases (sim)
 ```text
 WINDUP ─release─► OUT ─vx ≤ 0─► RETURN ─press & judge ok─► CAUGHT

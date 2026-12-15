@@ -111,7 +111,7 @@ export function perBiomeMetres(maxX: number): Record<BiomeId, number> {
   return out;
 }
 
-/** ThrowResult of an ended throw (haul and relic arrive with T08). */
+/** ThrowResult of an ended throw (haul arrives with T07, relics with T08). */
 export function throwResult(st: ThrowState): ThrowResult {
   const reason = st.endReason ?? 'cap';
   const r: ThrowResult = {

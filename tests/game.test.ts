@@ -1,0 +1,86 @@
+import { test, eq, assert } from './lib/t';
+import { Game, CAUGHT_TICKS, MISSED_TICKS } from '../src/game/Game';
+import { defaultSave } from '../src/core/saveSchema';
+import { cameraTarget, ZOOM_MIN } from '../src/render/Camera';
+import { LOCALES, pickLocale, t } from '../src/game/data/locales';
+import { IDLE, HOLD, PRESS, RELEASE, TAP } from './lib/loadout';
+import type { SimEvent } from '../src/game/sim/types';
+
+function newGame(over: Partial<ReturnType<typeof defaultSave>> = {}): { g: Game; dirty: { n: number }; ev: SimEvent[] } {
+  const dirty = { n: 0 }, ev: SimEvent[] = [];
+  const g = new Game({ ...defaultSave(), ...over }, 7, { onSaveDirty: () => { dirty.n++; }, onEvents: (e) => { ev.push(...e); } });
+  return { g, dirty, ev };
+}
+function throwOnce(g: Game, held = 36): void { g.step(PRESS); for (let i = 1; i < held; i++) g.step(HOLD); g.step(RELEASE); }
+
+test('game: READY → WINDUP on the press → FLIGHT on release → CAUGHT (assist) → READY after 36 ticks', () => {
+  const { g, ev } = newGame();
+  eq([g.state, g.hint], ['READY', 'holdToWind']);
+  g.step(PRESS); eq([g.state, g.hint], ['WINDUP', 'releaseToThrow']);
+  for (let i = 1; i < 36; i++) g.step(HOLD);
+  g.step(RELEASE); eq(g.state, 'FLIGHT'); eq(g.save.throwsTotal, 1);
+  let tapHint = 0, n = 0;
+  while (g.state === 'FLIGHT' && n++ < 2000) { g.step(IDLE); if (g.hint === 'tapToCatch') tapHint++; }
+  eq(g.state, 'CAUGHT'); assert(tapHint > 0, 'tap hint on the first return');
+  assert(ev.some((e) => e.type === 'caught' && e.assisted), 'assisted');
+  eq([g.streak, g.save.stats.catches], [1, 1]); assert(g.save.bestM > 0, 'best distance');
+  for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE);
+  eq([g.state, g.st, g.hint], ['READY', null, null], 'READY again, hints spent');
+});
+
+test('game: the TAP TO CATCH hint shows on the first return only; a miss resets the streak and returns to READY', () => {
+  const { g } = newGame();
+  const hintsPerThrow: number[] = [];
+  for (let k = 0; k < 3; k++) {
+    throwOnce(g); let h = 0, n = 0;
+    while (g.state === 'FLIGHT' && n++ < 2000) { g.step(IDLE); if (g.hint === 'tapToCatch') h++; }
+    hintsPerThrow.push(h);
+    for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE);
+  }
+  assert((hintsPerThrow[0] ?? 0) > 0 && hintsPerThrow[1] === 0 && hintsPerThrow[2] === 0, `hints ${hintsPerThrow}`);
+  eq(g.streak, 3);
+  throwOnce(g); let n = 0;                 // throw 4: no assist, no press → passes the hand
+  while (g.state === 'FLIGHT' && n++ < 4000) g.step(IDLE);
+  eq([g.state, g.streak, g.lastResult?.endReason], ['MISSED', 0, 'passed']);
+  for (let i = 0; i < MISSED_TICKS; i++) g.step(IDLE);
+  eq(g.state, 'READY');
+  eq(g.save.stats.misses, 1); eq(g.save.runsTotal, 1);
+  // presses during CAUGHT/MISSED never start a throw
+  const { g: g2 } = newGame(); throwOnce(g2); n = 0; while (g2.state === 'FLIGHT' && n++ < 2000) g2.step(IDLE);
+  g2.step(TAP); eq(g2.state, 'CAUGHT');
+});
+
+test('game: seeds come from (runSeed, lifetime throw index); ghost predicted only in RETURN; catch cam near the hand', () => {
+  const a = newGame().g, b = newGame().g;
+  throwOnce(a); throwOnce(b);
+  eq(a.st?.seed, b.st?.seed);
+  let sawOutGhost = false, sawReturnGhost = false, cam = false, n = 0;
+  while (a.state === 'FLIGHT' && n++ < 2000) {
+    a.step(IDLE);
+    if (a.st?.phase === 'OUT' && a.ghost) sawOutGhost = true;
+    if (a.st?.phase === 'RETURN' && a.ghost) sawReturnGhost = true;
+    if (a.catchCamActive()) cam = true;
+  }
+  assert(!sawOutGhost && sawReturnGhost && cam, `ghost out=${sawOutGhost} return=${sawReturnGhost} cam=${cam}`);
+  const off = newGame({ settings: { ...defaultSave().settings, catchCam: false } }).g;
+  throwOnce(off); n = 0; let cam2 = false;
+  while (off.state === 'FLIGHT' && n++ < 2000) { off.step(IDLE); if (off.catchCamActive()) cam2 = true; }
+  assert(!cam2, 'catch cam off in settings');
+  eq(off.lastResult?.distanceM, a.lastResult?.distanceM, 'same throw with the camera setting off');
+});
+
+test('camera: rests with the hand at 22 %; zooms out to 0.35 with distance; keeps the hand in frame near the end of RETURN', () => {
+  const rest = cameraTarget({ flying: false, returning: false, bx: 0, by: 120, maxX: 0, ticksToHand: null });
+  eq(rest.z, 1); eq(Math.round(640 - rest.x), 282, 'hand at 0.22 × 1280');
+  const far = cameraTarget({ flying: true, returning: false, bx: 5000, by: 400, maxX: 5000, ticksToHand: null });
+  eq(far.z, ZOOM_MIN);
+  const home = cameraTarget({ flying: true, returning: true, bx: 1500, by: 120, maxX: 4000, ticksToHand: 60 });
+  const handScreen = (0 - home.x) * home.z + 640, boomScreen = (1500 - home.x) * home.z + 640;
+  assert(handScreen >= 0 && handScreen <= 1280 && boomScreen >= 0 && boomScreen <= 1280, `hand ${handScreen.toFixed(0)} boom ${boomScreen.toFixed(0)}`);
+});
+
+test('locales: ko has exactly the en key set; ko-KR → ko, fr-FR → en; {n} substitution', () => {
+  eq(Object.keys(LOCALES.ko).sort(), Object.keys(LOCALES.en).sort());
+  eq([pickLocale('ko-KR'), pickLocale('fr-FR'), pickLocale('en-US', 'ko')], ['ko', 'en', 'ko']);
+  eq(t('en', 'hud.metres', { n: 12 }), '12 m');
+});

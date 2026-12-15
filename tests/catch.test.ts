@@ -137,7 +137,7 @@ test('predict: clone never mutates the original; agrees with the real outcome on
     const r = (k: number): number => (hash32(seed, k) % 1000) / 1000;
     const l = loadout({ levels: { arm: Math.floor(r(1) * 13), twist: Math.floor(r(2) * 11), aerofoil: Math.floor(r(3) * 9), grip: Math.floor(r(4) * 9) } });
     const st = launched(l, 10 + Math.floor(r(5) * 40), seed);
-    st.m = 1 + r(6) * 0.2;                // stand-in haul mass until T08
+    st.m = 1 + r(6) * 0.2;                // stand-in haul mass until T07
     for (let i = 0; i < 20 + Math.floor(r(7) * 40); i++) stepThrow(st, i < r(8) * 30 ? HOLD : IDLE);
     const before = JSON.stringify(st);
     const pr = predictArrival(st, 8000);

@@ -2,7 +2,7 @@
 
 - **Milestone:** M1
 - **Depends on:** T05
-- **Status:** todo
+- **Status:** done
 
 ## Goal
 Make M1 playable: Pip, the boomerang, a plain Orchard background, camera out-and-back, arrival ghost, catch cam and a minimal HUD — one click to the first throw.
@@ -20,11 +20,11 @@ Make M1 playable: Pip, the boomerang, a plain Orchard background, camera out-and
 - "HOLD TO THROW" / "TAP TO CATCH!" hints (locales)
 
 ## Acceptance criteria
-- [ ] From a cold load, one press-and-release starts a throw (e2e E01)
-- [ ] First 3 throws are caught by assist; the hint shows on the first return and then never again
-- [ ] Ghost dot predicts the arrival height within ±10 px of the real arrival in a scripted throw
-- [ ] HUD numbers ≥ 24 px on screen at 821×462 (screenshot)
-- [ ] Frame ≤ 8 ms avg at 1920×1080 in a 20 s scripted session (Playwright trace)
+- [x] From a cold load, one press-and-release starts a throw (e2e E01; `docs/screens/m1_ready|windup|out_1280x720.png`)
+- [x] First 3 throws are caught by assist; the hint shows on the first return and then never again (e2e E02 + `npm test` game; `hintsSeen` saved)
+- [x] Ghost dot predicts the arrival height within ±10 px of the real arrival in a scripted throw (e2e E15: 99 samples, max error 0.00 px; hidden in OUT; `m1_return_ghost_1280x720.png`)
+- [x] HUD numbers ≥ 24 px on screen at 821×462 (screenshot) (e2e E14m1: numbers 29.5 px, body 19.2 px; `m1_ready_821x462.png`, `m1_flight_821x462.png`)
+- [x] Frame ≤ 8 ms avg at 1920×1080 in a 20 s scripted session (Playwright trace) (e2e E24m1: real rAF, render timed in-page via the test hook instead of a trace file — avg ≈ 1 ms, max ≈ 11 ms)
 
 ## Tests to add/update
 - e2e: E01, E02 (partial), screenshots `docs/screens/m1_*`
