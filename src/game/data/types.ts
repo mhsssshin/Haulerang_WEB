@@ -144,5 +144,5 @@ export interface ThrowResult {
   stretchTicks: number;
   spinAtEnd: number;
   ticks: number;
-  missDetail?: { sagPx: number; reachPx: number; ticksToHand?: number };
+  missDetail?: { sagPx: number; reachPx: number; ticksToHand?: number; whiffTicksToHand?: number };
 }

@@ -2,7 +2,7 @@
 
 - **Milestone:** M3
 - **Depends on:** T08
-- **Status:** todo
+- **Status:** done
 
 ## Goal
 The money loop: bank formula on catch, streak and run lifecycle, dropped-haul accounting, PB bonus, and the Run Summary screen with its cause line.
@@ -19,10 +19,10 @@ The money loop: bank formula on catch, streak and run lifecycle, dropped-haul ac
 - Game states RUN_SUMMARY and the Workshop button on READY (ends the run)
 
 ## Acceptance criteria
-- [ ] Bank reference table (BALANCE §5) passes, incl. PERFECT, clutch, streak cap, misty ×0.25, first-catch minimum 20, PB bonus only when caught
-- [ ] A miss banks 0, resets streak and opens RUN_SUMMARY with the dropped haul amount
-- [ ] Going to the Workshop from READY ends the run (streak 0) without losing banked coins
-- [ ] Closing the page mid-throw and reloading: wallet = value before the throw (haul not saved)
+- [x] Bank reference table (BALANCE §5) passes, incl. PERFECT, clutch, streak cap, misty ×0.25, first-catch minimum 20, PB bonus only when caught (`npm test` economy)
+- [x] A miss banks 0, resets streak and opens RUN_SUMMARY with the dropped haul amount (`npm test` run lifecycle; E22)
+- [x] Going to the Workshop from READY ends the run (streak 0) without losing banked coins (`npm test`; E22: gameplayStop + context:set, back → gameplayStart)
+- [x] Closing the page mid-throw and reloading: wallet = value before the throw (haul not saved) (E02b)
 
 ## Tests to add/update
 - sim: economy table, run lifecycle

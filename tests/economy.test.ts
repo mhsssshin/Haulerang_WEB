@@ -1,0 +1,128 @@
+import { test, eq, assert, near } from './lib/t';
+import { bank, upgradeCost, cheapestNext, affordable, tailwindPrice, fetchPrice, basketCoins, streakMul, haulValue } from '../src/game/meta/Economy';
+import { missCause } from '../src/game/meta/Run';
+import { perBiomeMetres } from '../src/game/sim/Flight';
+import { UPGRADES } from '../src/game/data/upgrades';
+import { UPGRADE_IDS } from '../src/game/data/ids';
+import { Game, MISSED_TICKS, CAUGHT_TICKS } from '../src/game/Game';
+import { defaultSave } from '../src/core/saveSchema';
+import { IDLE, HOLD, PRESS, RELEASE } from './lib/loadout';
+import type { ThrowResult } from '../src/game/data/types';
+import type { BankInput } from '../src/game/meta/Economy';
+
+const ALL = 5;
+function res(m: number, over: Partial<ThrowResult> = {}): ThrowResult {
+  return { seed: 1, endReason: 'caught', caught: true, clutch: false, distanceM: m, perBiomeM: perBiomeMetres(m * 10), haul: [], perfectThrow: false, stretchTicks: 0, spinAtEnd: 0.8, ticks: 300, quality: 'good', ...over };
+}
+const inp = (r: ThrowResult, o: Partial<BankInput> = {}): BankInput => ({ r, bestM: 1e9, relicsRetrieved: ALL, streak: 0, windOfDay: 'calm', firstCatchEver: false, ...o });
+
+test('economy: BALANCE §5 distance-only reference table (GOOD, streak 0, all relics, no PB)', () => {
+  const table: Array<[number, number]> = [[30, 12], [60, 24], [100, 40], [200, 112], [300, 184], [500, 424], [700, 664], [1000, 1264], [1400, 2064], [2000, 3984], [2500, 5584], [3000, 7184]];
+  for (const [m, coins] of table) eq(bank(inp(res(m))).bank, coins, `${m} m`);
+});
+
+test('economy: PERFECT ×1.5, clutch ×1.25, streak ×(1 + 0.2·n) capped at 3, wind coinMul, items, misty ×0.25, first catch ≥ 20, PB only when caught', () => {
+  eq(bank(inp(res(100, { quality: 'perfect' }))).bank, 60);
+  eq(bank(inp(res(100, { clutch: true }))).bank, 50);
+  eq(bank(inp(res(100, { quality: 'perfect', clutch: true }), { streak: 2 })).bank, Math.round(40 * 1.5 * 1.25 * 1.4));
+  eq([0, 1, 5, 10, 11, 20].map(streakMul), [1, 1.2, 2, 3, 3, 3], 'cap 3.0 at 10');
+  eq(bank(inp(res(100), { streak: 25 })).bank, 120);
+  eq(bank(inp(res(100), { windOfDay: 'gusty' })).bank, 46, 'gusty coinMul 1.15');
+  eq(bank(inp(res(100, { haul: [{ kind: 'apple', coins: 3, effMass: 0.04, atM: 20, leg: 'out' }, { kind: 'gem', coins: 30, effMass: 0.1, atM: 60, leg: 'out' }] }))).bank, 73);
+  eq(bank(inp(res(200), { relicsRetrieved: 0 })).bank, Math.round(40 + 72 * 0.25), 'Meadows misty before the kite');
+  eq(bank(inp(res(10), { firstCatchEver: true })).bank, 20, 'first catch ever pays at least 20');
+  eq(bank(inp(res(10), { firstCatchEver: false })).bank, 4);
+  eq(bank(inp(res(100, { quality: 'perfect' }), { firstCatchEver: true })).bank, 60, 'the minimum never lowers a bank');
+  const pb = bank(inp(res(150), { bestM: 100 }));
+  eq([pb.pb, pb.bank], [10, Math.round(40 + 50 * 0.4 * 1.8 + 10)]);
+  const miss = bank(inp(res(150, { caught: false, endReason: 'ground', quality: undefined }), { bestM: 100, streak: 3, firstCatchEver: true }));
+  eq([miss.bank, miss.pb, miss.dropped], [0, 0, Math.round((40 + 36) * 1.6)], 'a miss banks 0 (no minimum, no PB) and drops the haul');
+  eq(haulValue(perBiomeMetres(1500), 0, ALL, 3, 'calm'), miss.dropped, 'HUD locked value = what a miss would drop');
+});
+
+test('economy: upgrade costs follow BALANCE §6 (Lv0→1, last level, totals, all 60,360); prices and affordable list', () => {
+  const rows: Record<string, [number, number, number]> = { arm: [30, 5470, 19808], twist: [35, 3782, 12397], aerofoil: [45, 2754, 7920], grip: [40, 2206, 6425], snag: [50, 1473, 3585], counterweight: [55, 3583, 10225] };
+  let all = 0;
+  for (const id of UPGRADE_IDS) {
+    const max = UPGRADES[id].maxLevel; let total = 0;
+    for (let lv = 0; lv < max; lv++) total += upgradeCost(id, lv) ?? NaN;
+    eq([upgradeCost(id, 0), upgradeCost(id, max - 1), total], rows[id], id);
+    eq(upgradeCost(id, max), null, `${id} maxed`);
+    all += total;
+  }
+  eq(all, 60360);
+  const lv0 = defaultSave().upgrades;
+  eq(cheapestNext(lv0), 30);
+  eq(affordable(lv0, 44), ['arm', 'twist', 'grip']);
+  eq(affordable(lv0, 29), []);
+  eq([tailwindPrice(lv0), tailwindPrice({ ...lv0, arm: 8, twist: 8, aerofoil: 8, grip: 8, snag: 6, counterweight: 8 })], [120, Math.max(120, Math.round(0.35 * Math.min(upgradeCost('arm', 8) ?? 0, upgradeCost('twist', 8) ?? 0)))]);
+  eq([fetchPrice(10), fetchPrice(1000)], [80, 600]);
+  eq([basketCoins(lv0, 0), basketCoins(lv0, 3), basketCoins(lv0, 40)], [18, 23, 29]);
+  const maxed = Object.fromEntries(UPGRADE_IDS.map((id) => [id, UPGRADES[id].maxLevel])) as typeof lv0;
+  eq([cheapestNext(maxed), tailwindPrice(maxed)], [null, 120]);
+});
+
+test('run: miss cause line from endReason + missDetail', () => {
+  const m = (o: Partial<ThrowResult>) => missCause(res(80, { caught: false, quality: undefined, ...o }));
+  eq(m({ endReason: 'ground', missDetail: { sagPx: 140.4, reachPx: 90 } }), { key: 'cause.heavy', params: { sag: 140, reach: 90 } });
+  eq(m({ endReason: 'ground', missDetail: { sagPx: 20, reachPx: 90 } }).key, 'cause.short');
+  eq(m({ endReason: 'stall' }), { key: 'cause.stall', params: { m: 80 } });
+  eq(m({ endReason: 'passed', missDetail: { sagPx: 0, reachPx: 90, ticksToHand: -3, whiffTicksToHand: 9.6 } }), { key: 'cause.early', params: { n: 10 } });
+  eq(m({ endReason: 'passed', missDetail: { sagPx: 0, reachPx: 90, ticksToHand: -3, whiffTicksToHand: -2 } }), { key: 'cause.late', params: { n: 2 } });
+  eq(m({ endReason: 'passed', missDetail: { sagPx: 0, reachPx: 90, ticksToHand: -3 } }).key, 'cause.noTap', 'the last tick ttH alone is not a tap');
+  eq(m({ endReason: 'cap' }).key, 'cause.cap');
+});
+
+function play(g: Game, catchIt: boolean): void {
+  g.step(PRESS); for (let i = 1; i < 36; i++) g.step(HOLD); g.step(RELEASE);
+  let n = 0;
+  while (g.state === 'FLIGHT' && n++ < 4000) {
+    const st = g.st;
+    // tap one tick before the hand to catch; never tap to miss (assist only covers lifetime throws 0–2)
+    if (catchIt && st && st.phase === 'RETURN' && st.x / (Math.abs(st.vx) / 60) <= 1.5 && st.x > 0) g.step(PRESS); else g.step(IDLE);
+  }
+}
+
+test('run: catches bank into the wallet with the streak; a miss banks 0, resets the streak and opens RUN_SUMMARY with the dropped haul', () => {
+  const states: string[] = [];
+  const g = new Game(defaultSave(), 7, { onSaveDirty: () => undefined, onEvents: () => undefined, onStateChange: (s) => states.push(s) });
+  play(g, true); eq(g.state, 'CAUGHT');
+  const first = g.lastBank?.bank ?? 0;
+  assert(first >= 20, `first catch pays ≥ 20 (${first})`); eq([g.save.coins, g.streak], [first, 1]);
+  for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE);
+  play(g, true); eq(g.state, 'CAUGHT');
+  const second = g.lastBank; eq(second?.streakMul, 1.2, 'streak 1 → ×1.2 on the second catch');
+  eq(g.save.coins, first + (second?.bank ?? 0)); eq(g.run.bank, g.save.coins);
+  for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE);
+  for (let k = 0; k < 2; k++) { play(g, true); for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE); }
+  const before = g.save.coins;
+  play(g, false);
+  eq([g.state, g.streak, g.save.coins, g.lastBank?.bank], ['MISSED', 0, before, 0]);
+  assert((g.lastBank?.dropped ?? 0) > 0, 'dropped haul > 0');
+  for (let i = 0; i < MISSED_TICKS; i++) g.step(IDLE);
+  eq(g.state, 'RUN_SUMMARY');
+  const s = g.summary;
+  eq([s?.runBank, s?.dropped, s?.bestStreak, g.save.runsTotal, g.save.stats.bestRunBank], [before, g.lastBank?.dropped, 4, 1, before]);
+  for (let i = 0; i < 30; i++) g.step(PRESS);
+  eq(g.state, 'RUN_SUMMARY', 'presses never leave the summary (buttons do)');
+  g.throwAgain(); eq([g.state, g.run.throws, g.streak], ['READY', 0, 0]);
+  eq(states.filter((x) => x === 'RUN_SUMMARY').length, 1);
+});
+
+test('run: the Workshop from READY ends the run (streak 0) and keeps banked coins; never from FLIGHT', () => {
+  const g = new Game({ ...defaultSave(), throwsTotal: 20, stats: { ...defaultSave().stats, catches: 20 } }, 7, { onSaveDirty: () => undefined, onEvents: () => undefined });
+  play(g, true); for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE);
+  play(g, true); for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE);
+  const coins = g.save.coins; eq([g.state, g.streak], ['READY', 2]);
+  g.step(PRESS); eq(g.openWorkshop(), false, 'not from WINDUP');
+  for (let i = 1; i < 36; i++) g.step(HOLD); g.step(RELEASE);
+  eq(g.openWorkshop(), false, 'not from FLIGHT');
+  let n = 0; while (g.state === 'FLIGHT' && n++ < 4000) { const st = g.st; if (st && st.phase === 'RETURN' && st.x / (Math.abs(st.vx) / 60) <= 1.5 && st.x > 0) g.step(PRESS); else g.step(IDLE); }
+  for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE);
+  const coins2 = g.save.coins; assert(coins2 > coins, 'third catch banked');
+  eq(g.openWorkshop(), true);
+  eq([g.state, g.streak, g.save.coins, g.save.runsTotal, g.save.stats.bestRunBank], ['WORKSHOP', 0, coins2, 1, coins2]);
+  g.closeWorkshop(); eq(g.state, 'READY');
+  eq(g.openWorkshop(), true, 'READY with no throws this run: opens without counting a run'); eq(g.save.runsTotal, 1);
+  near(g.loadout().streak, 0, 0);
+});

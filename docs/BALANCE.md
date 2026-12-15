@@ -141,6 +141,8 @@ catchMul      = PERFECT 1.5 | GOOD 1.0      clutchMul = s < 0.25 ? 1.25 : 1
 streakMul     = min(1 + 0.2 × streak, 3.0)  // streak = consecutive catches before this one, this run
 first catch ever = max(bank, 20)
 miss          → bank 0, streak 0, run ends
+droppedHaul   = round((distanceCoins + itemCoins) × streakMul × windOfDay.coinMul)   // T11: no PB, no catch bonuses;
+                the grey HUD value during flight; Fetch price base
 ```
 Distance-only reference (no items, GOOD, streak 0, all relics retrieved):
 

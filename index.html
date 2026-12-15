@@ -11,6 +11,21 @@
     #stage { position: absolute; display: block; background: #000; touch-action: none; }
     #ui { position: absolute; inset: 0; pointer-events: none; font-family: system-ui, "Segoe UI", Roboto, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: #fff; }
     #ui > * { pointer-events: auto; }
+    /* panels and buttons scale with the stage (#ui 1em = 16 logical px of 720; panels use 2/3 of that) */
+    .hr-panel { font-size: 0.6667em; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 46em; max-width: 92%; max-height: 92%; box-sizing: border-box; overflow: auto;
+      padding: 2.2em 3em; border-radius: 2em; background: #fff8e8; color: #2f2338; border: 0.35em solid #2f2338; box-shadow: 0 0.6em 0 rgba(47,35,56,0.35); text-align: center; }
+    .hr-panel h2 { margin: 0 0 0.4em; font-size: 3.6em; font-weight: 900; letter-spacing: 0.04em; }
+    .hr-big { font-size: 4.6em; font-weight: 900; color: #c98a00; margin: 0.05em 0 0.2em; }
+    .hr-rows { display: grid; grid-template-columns: 1fr auto; gap: 0.3em 2em; font-size: 2.1em; text-align: left; margin: 0.4em 0 0.6em; }
+    .hr-rows b { text-align: right; }
+    .hr-cause { font-size: 2.1em; font-weight: 800; color: #c0392b; margin: 0.5em 0; }
+    .hr-goal { font-size: 1.9em; margin: 0.4em 0; }
+    .hr-chips { display: flex; flex-wrap: wrap; gap: 0.6em; justify-content: center; align-items: center; font-size: 1.9em; margin: 0.5em 0 0.2em; }
+    .hr-chip { font: inherit; font-weight: 800; padding: 0.25em 0.8em; border-radius: 1em; border: 0.15em solid #2f2338; background: #ffe066; color: #2f2338; cursor: pointer; }
+    .hr-btnrow { display: flex; gap: 1.6em; justify-content: center; margin-top: 1.2em; }
+    .hr-btn { font: inherit; font-size: 2.4em; font-weight: 900; width: 8.5em; height: 2.4em; border-radius: 1.2em; border: 0.14em solid #2f2338; background: #7ed957; color: #2f2338; cursor: pointer; box-shadow: 0 0.18em 0 #2f2338; }
+    .hr-btn.alt { background: #ffd23f; }
+    .hr-float { position: absolute; font-size: 1.1em; width: auto; height: 2.4em; padding: 0 1em; }
   </style>
 </head>
 <body>

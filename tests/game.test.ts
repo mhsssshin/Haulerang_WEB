@@ -28,7 +28,7 @@ test('game: READY → WINDUP on the press → FLIGHT on release → CAUGHT (assi
   eq([g.state, g.st, g.hint], ['READY', null, null], 'READY again, hints spent');
 });
 
-test('game: the TAP TO CATCH hint shows on the first return only; a miss resets the streak and returns to READY', () => {
+test('game: the TAP TO CATCH hint shows on the first return only; a miss resets the streak, then RUN_SUMMARY → READY', () => {
   const { g } = newGame();
   const hintsPerThrow: number[] = [];
   for (let k = 0; k < 3; k++) {
@@ -43,6 +43,7 @@ test('game: the TAP TO CATCH hint shows on the first return only; a miss resets 
   while (g.state === 'FLIGHT' && n++ < 4000) g.step(IDLE);
   eq([g.state, g.streak, g.lastResult?.endReason], ['MISSED', 0, 'passed']);
   for (let i = 0; i < MISSED_TICKS; i++) g.step(IDLE);
+  eq(g.state, 'RUN_SUMMARY'); g.throwAgain();
   eq(g.state, 'READY');
   eq(g.save.stats.misses, 1); eq(g.save.runsTotal, 1);
   // presses during CAUGHT/MISSED never start a throw

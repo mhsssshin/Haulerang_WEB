@@ -12,4 +12,5 @@ import './spawner.test';
 import './progress.test';
 import './fx.test';
 import './audio.test';
+import './economy.test';
 export { cases } from './lib/t';

@@ -1,0 +1,63 @@
+// Runs (PRD §3.2, §7.1): a run is a chain of catches. A catch banks and grows the streak; a miss banks 0, resets
+// the streak and ends the run (→ RUN_SUMMARY); going to the Workshop from READY ends it too, banked coins safe.
+// Never persisted (the streak dies with the tab — AGENTS §3).
+import { RELIC_ORDER } from '../data/biomes';
+import type { ThrowResult } from '../data/types';
+import type { RelicId, UpgradeId } from '../data/ids';
+import type { LocaleKey } from '../data/locales';
+
+export interface RunState {
+  streak: number;
+  bestStreak: number;
+  bank: number;
+  throws: number;
+  catches: number;
+  bestM: number;
+}
+export function newRun(): RunState { return { streak: 0, bestStreak: 0, bank: 0, throws: 0, catches: 0, bestM: 0 }; }
+
+export function runCatch(run: RunState, banked: number, distanceM: number): void {
+  run.throws++; run.catches++; run.bank += banked; run.streak++;
+  run.bestStreak = Math.max(run.bestStreak, run.streak); run.bestM = Math.max(run.bestM, distanceM);
+}
+export function runMiss(run: RunState, distanceM: number): void {
+  run.throws++; run.streak = 0; run.bestM = Math.max(run.bestM, distanceM);
+}
+
+export interface Cause { key: LocaleKey; params: Record<string, string | number> }
+
+/** One-line reason for a miss (PRD §11), from endReason + missDetail. */
+export function missCause(r: ThrowResult): Cause {
+  const d = r.missDetail;
+  switch (r.endReason) {
+    case 'stall': return { key: 'cause.stall', params: { m: Math.round(r.distanceM) } };
+    case 'cap': return { key: 'cause.cap', params: {} };
+    case 'ground':
+      if (d && d.sagPx > d.reachPx) return { key: 'cause.heavy', params: { sag: Math.round(d.sagPx), reach: Math.round(d.reachPx) } };
+      return { key: 'cause.short', params: {} };
+    case 'passed':
+    default:
+      if (d?.whiffTicksToHand !== undefined) {
+        if (d.whiffTicksToHand > 0) return { key: 'cause.early', params: { n: Math.round(d.whiffTicksToHand) } };
+        return { key: 'cause.late', params: { n: Math.max(1, Math.round(-d.whiffTicksToHand)) } };
+      }
+      return { key: 'cause.noTap', params: {} };
+  }
+}
+
+export interface Summary {
+  runBank: number;
+  dropped: number;
+  bestStreak: number;
+  distanceM: number;
+  runBestM: number;
+  cause: Cause;
+  /** next relic and metres still to go past the best distance; null when all are home */
+  nextGoal: { relic: RelicId; nameKey: string; atM: number; toGoM: number } | null;
+  affordable: UpgradeId[];
+}
+
+export function nextGoal(relicsRetrieved: number, bestM: number): Summary['nextGoal'] {
+  const next = RELIC_ORDER[relicsRetrieved];
+  return next ? { relic: next.id, nameKey: next.nameKey, atM: next.atM, toGoM: Math.max(0, Math.ceil(next.atM - bestM)) } : null;
+}

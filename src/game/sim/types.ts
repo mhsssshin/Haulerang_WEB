@@ -55,6 +55,8 @@ export interface ThrowState {
   gustVy: number;
   updraftTicks: number;
   lastTicksToHand: number | null;
+  /** ticks to hand at the last whiffed catch press (> 0 early, < 0 late); null if no tap */
+  whiffTicksToHand: number | null;
 }
 
 export type SimEvent =

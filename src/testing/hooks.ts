@@ -11,7 +11,7 @@ import type { Sfx } from '../audio/Sfx';
 import { ticksToHand } from '../game/sim/Catch';
 import { HUD_NUMBER_PX, HUD_BODY_PX } from '../render/Hud';
 import { LOGICAL_H } from '../config';
-import { createThrow, stepThrow } from '../game/sim/Flight';
+import { createThrow, stepThrow, endMiss } from '../game/sim/Flight';
 import { biomeAtM, RELIC_ORDER } from '../game/data/biomes';
 import type { ObjectKind } from '../game/data/types';
 
@@ -79,6 +79,16 @@ export function installHooks(b: BootInfo): void {
       get streak(): number { return b.game.streak; },
       get catchCam(): boolean { return b.game.catchCamActive(); },
       get scale(): number { return b.engine.renderTickScale; },
+      get coins(): number { return b.game.save.coins; },
+      get summary(): unknown { return b.game.summary; },
+      get lastBank(): unknown { return b.game.lastBank; },
+      get run(): unknown { return { ...b.game.run }; },
+      /** test-only: end the current flight next tick with this reason (and sag), through the real finish path */
+      forceEnd(reason: 'ground' | 'stall', sagPx?: number): void {
+        const st = b.game.st; if (!st || b.game.state !== 'FLIGHT') return;
+        if (sagPx !== undefined) st.sagPx = sagPx;
+        endMiss(st, reason, []);
+      },
     },
     render: {
       get layout(): unknown { return { ...b.stage.layout }; },

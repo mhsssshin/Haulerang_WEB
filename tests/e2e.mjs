@@ -73,7 +73,7 @@ export const cases = {
       && out.state === 'FLIGHT' && out.phase === 'OUT' && out.x > 50 && !out.ghostDrawn && p.errs.length === 0;
     return [ok, `ready=${ready.state} hint="${ready.hint}" lastCall=${calls.at(-1)} windup=${wind.state} hint2="${wind.hint}" after release=${out.state}/${out.phase} x=${out.x?.toFixed(0)} ghostInOut=${out.ghostDrawn} errors=${p.errs.join('|')}`];
   },
-  async E02() { // (partial, M1) first 3 throws are caught by assist; "TAP TO CATCH!" on the first return only (QA 4)
+  async E02() { // first 3 throws are caught by assist; "TAP TO CATCH!" on the first return only; first catch banks ≥ 20 (QA 4)
     const p = await open();
     await hookReady(p); await step(p, 2);
     const per = [];
@@ -82,14 +82,87 @@ export const cases = {
       const hints = new Set(); let g = await G(p), n = 0;
       while (g.state === 'FLIGHT' && n++ < 400) { await step(p, 3); g = await G(p); if (g.phase === 'RETURN' && g.hint) hints.add(g.hint); if (i === 0 && g.phase === 'RETURN' && g.ttH !== null && g.ttH < 60 && !per.shot) { per.shot = true; await p.screenshot({ path: `${SHOTS}/m1_return_ghost_1280x720.png` }); } }
       if (i === 0) await p.screenshot({ path: `${SHOTS}/m1_caught_1280x720.png` });
-      per.push({ state: g.state, reason: g.result?.endReason, hints: [...hints], streak: g.streak });
+      const coins = await p.evaluate(() => window.__hr.game.coins);
+      per.push({ state: g.state, reason: g.result?.endReason, hints: [...hints], streak: g.streak, coins });
       await step(p, 40);
     }
     const save = await p.evaluate(() => { window.__hr.save.flush(); return window.__hr.save.data; });
     await p.ctx.close();
-    const ok = per.every((r) => r.state === 'CAUGHT' && r.reason === 'caught') && per[0].hints.join() === 'TAP TO CATCH!' && per[1].hints.length === 0 && per[2].hints.length === 0
+    const ok = per.every((r) => r.state === 'CAUGHT' && r.reason === 'caught') && per[0].coins >= 20 && per[1].coins > per[0].coins && per[0].hints.join() === 'TAP TO CATCH!' && per[1].hints.length === 0 && per[2].hints.length === 0
       && save.throwsTotal === 3 && save.hintsSeen.includes('tapToCatch') && save.stats.catches === 3 && p.errs.length === 0;
     return [ok, `throws=${JSON.stringify(per)} saved throws=${save.throwsTotal} catches=${save.stats.catches} hints=${save.hintsSeen} errors=${p.errs.join('|')}`];
+  },
+  async E02b() { // (T11 part) closing the page mid-throw: the haul is never saved, the wallet is the value before the throw
+    const p = await open({ init: () => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 120, throwsTotal: 20, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] })); } } });
+    await hookReady(p); await step(p, 2);
+    const before = await p.evaluate(() => window.__hr.game.coins);
+    await holdSpace(p, 36);
+    let g = await G(p), n = 0; while (g.phase !== 'RETURN' && n++ < 400) { await step(p, 4); g = await G(p); }
+    const midHaul = await p.evaluate(() => window.__hr.game.run);
+    await step(p, 20);
+    await p.reload(); await hookReady(p);
+    const after = await p.evaluate(() => ({ coins: window.__hr.game.coins, state: window.__hr.game.state, streak: window.__hr.game.streak, save: window.__hr.save.data }));
+    await p.ctx.close();
+    const ok = before === 120 && after.coins === 120 && after.state === 'READY' && after.streak === 0 && !('haul' in after.save) && after.save.throwsTotal === 21 && p.errs.length === 0;
+    return [ok, `wallet before=${before} after reload=${after.coins} state=${after.state} streak=${after.streak} throwsTotal=${after.save.throwsTotal} run mid-throw=${JSON.stringify(midHaul)} errors=${p.errs.join('|')}`];
+  },
+  async E22() { // (T11) Run Summary: cause line for passed / early tap / stall / too heavy; layout at 4 sizes; Workshop ends the run
+    const seasoned = () => { localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 50, throwsTotal: 20, relics: [], hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'], stats: { catches: 20 } })); };
+    const toSummary = async (p, mode) => {
+      await holdSpace(p, 36);
+      let g = await G(p), n = 0, tapped = false;
+      while (g.state === 'FLIGHT' && n++ < 2000) {
+        if (mode === 'early' && !tapped && g.phase === 'RETURN' && g.ttH !== null && g.ttH < 20) { tapped = true; await p.keyboard.press('Space'); }
+        if ((mode === 'stall' || mode === 'heavy') && g.phase === 'OUT' && g.x > 300) await p.evaluate((m) => window.__hr.game.forceEnd(m === 'stall' ? 'stall' : 'ground', m === 'heavy' ? 140 : undefined), mode);
+        await step(p, 2); g = await G(p);
+      }
+      await step(p, 70);
+      return p.evaluate(() => ({ state: window.__hr.game.state, cause: document.getElementById('sumCause')?.textContent, summary: window.__hr.game.summary }));
+    };
+    const layout = (p) => p.evaluate(() => {
+      const r = (id) => { const e = document.getElementById(id); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height, fs: parseFloat(getComputedStyle(e).fontSize) }; };
+      const panel = document.getElementById('summary');
+      return { panel: r('summary'), again: r('btnAgain'), ws: r('btnWorkshop'), cause: r('sumCause'), scroll: panel ? panel.scrollHeight - panel.clientHeight : -1, vw: innerWidth, vh: innerHeight };
+    });
+    const out = []; const causes = {}; const errs = []; let wsCheck = null;
+    for (const vp of [{ width: 1280, height: 720 }, { width: 821, height: 462 }, { width: 1920, height: 1080 }, { width: 800, height: 450 }]) {
+      const p = await open({ viewport: vp, init: seasoned });
+      await hookReady(p); await step(p, 2);
+      const modes = vp.width === 1280 ? ['passed', 'early', 'stall', 'heavy'] : ['passed'];
+      for (const m of modes) {
+        const s = await toSummary(p, m);
+        causes[m] = s.cause;
+        if (m === 'passed') {
+          const L = await layout(p);
+          const inside = (b) => b && b.x >= 0 && b.y >= 0 && b.x + b.w <= L.vw + 0.5 && b.y + b.h <= L.vh + 0.5;
+          const ok = s.state === 'RUN_SUMMARY' && inside(L.panel) && inside(L.again) && inside(L.ws) && Math.abs(L.again.w - L.ws.w) < 0.5 && Math.abs(L.again.h - L.ws.h) < 0.5
+            && L.again.x + L.again.w <= L.ws.x && L.cause.fs >= 12 && L.again.fs >= 12 && L.scroll <= 1;
+          out.push(`${vp.width}x${vp.height}:${ok ? 'ok' : 'BAD ' + JSON.stringify(L)}`);
+          await p.screenshot({ path: `${SHOTS}/summary_${vp.width}x${vp.height}.png` });
+        }
+        await p.click('#btnAgain'); await step(p, 2);
+      }
+      if (vp.width === 1280) {
+        // a catch (tap on time), then the READY Workshop button ends the run; banked coins stay
+        await holdSpace(p, 36);
+        let g = await G(p), n = 0; while (g.state === 'FLIGHT' && n++ < 2000) { if (g.phase === 'RETURN' && g.ttH !== null && g.ttH <= 1.5) await p.keyboard.press('Space'); await step(p, 1); g = await G(p); }
+        const caught = g.state; await step(p, 40);
+        const c0 = await p.evaluate(() => ({ coins: window.__hr.game.coins, streak: window.__hr.game.streak }));
+        await p.click('#workshopBtn'); await step(p, 2);
+        const inWs = await p.evaluate(() => ({ state: window.__hr.game.state, coins: window.__hr.game.coins, streak: window.__hr.game.streak, calls: window.__hr.sdk.calls.slice(-3) }));
+        await p.screenshot({ path: `${SHOTS}/workshop_shell_1280x720.png` });
+        await p.click('#btnBack'); await step(p, 2);
+        const back = await p.evaluate(() => ({ state: window.__hr.game.state, calls: window.__hr.sdk.calls.slice(-2) }));
+        wsCheck = { caught, c0, inWs, back };
+      }
+      errs.push(...p.errs); await p.ctx.close();
+    }
+    const causeOk = /^No catch/.test(causes.passed) && /^Too early/.test(causes.early) && /^Out of spin/.test(causes.stall) && /^Too heavy: sag 140 px > reach/.test(causes.heavy);
+    const w = wsCheck;
+    const wsOk = w && w.caught === 'CAUGHT' && w.c0.streak === 1 && w.inWs.state === 'WORKSHOP' && w.inWs.streak === 0 && w.inWs.coins === w.c0.coins
+      && w.inWs.calls.includes('gameplayStop') && w.inWs.calls.includes('context:set') && w.back.state === 'READY' && w.back.calls.includes('gameplayStart');
+    const ok = out.every((x) => x.endsWith(':ok')) && causeOk && wsOk && errs.length === 0;
+    return [ok, `layout ${out.join(' ')} causes=${JSON.stringify(causes)} workshop=${JSON.stringify(w)} errors=${errs.join('|')}`];
   },
   async E15() { // arrival ghost: visible in RETURN only, predicts the real arrival height within ±10 px (QA 3)
     const p = await open({ init: seasonedSave });
@@ -132,6 +205,7 @@ export const cases = {
       const s = await p.evaluate(() => window.__hr.game.state);
       if (s === 'READY') { await p.keyboard.down('Space'); await p.waitForTimeout(600); await p.keyboard.up('Space'); throws++; }
       else if (s === 'FLIGHT') { const t = await p.evaluate(() => window.__hr.game.ticksToHand); if (t !== null && t < 3) await p.keyboard.press('Space'); }
+      else if (s === 'RUN_SUMMARY') await p.click('#btnAgain');
       await p.waitForTimeout(50);
     }
     const perf = await p.evaluate(() => window.__hr.render.perf);

@@ -11,6 +11,8 @@ import { RELIC_ORDER } from '../game/data/biomes';
 import { MODELS } from '../game/data/models';
 import { Camera, cameraTarget, type CamTarget } from './Camera';
 import { Fx } from './Fx';
+import { haulValue } from '../game/meta/Economy';
+import { perBiomeMetres } from '../game/sim/Flight';
 import { LOGICAL_W } from '../config';
 import { WorldRenderer } from './WorldRenderer';
 import { drawThrower, gloveOffset, type Pose } from './ThrowerRenderer';
@@ -33,6 +35,9 @@ export class Renderer {
   /** recent boomerang world positions for the rainbow trail */
   private trailPts: Array<[number, number]> = [];
   private trailTick = 0;
+  /** wallet as drawn: counts up once the coin stream lands (render only) */
+  private shownCoins: number | null = null;
+  private walletDelay = 0;
   readonly world = new WorldRenderer();
   locale: LocaleId = 'en';
   private angle = 0;
@@ -53,6 +58,7 @@ export class Renderer {
         if (e.quality === 'perfect') this.fx.ring(hx, hy, '#ffd23f'); else this.fx.ring(hx, hy, '#ffffff');
         const coins = st.haul.reduce((a, h) => a + h.coins, 0) + Math.round(st.maxX / 100);
         this.fx.coinStream(hx, hy, WALLET_XY[0], WALLET_XY[1], Math.max(4, Math.min(40, coins)));
+        this.walletDelay = 0.55;
       }
       if (st && e.type === 'missed') { const n = st.haul.reduce((a, h) => a + h.coins, 0); if (n > 0) this.fx.scatter(st.x, Math.max(10, st.y), n); }
       if (e.type === 'hazard') this.cam.shake = Math.max(this.cam.shake, 3);
@@ -124,12 +130,22 @@ export class Renderer {
     this.hintText = hk ? t(this.locale, hk) : null;
     drawHud(c, {
       distanceM: st ? Math.max(0, (flying ? st.x : st.maxX) / 10) : (g.lastResult?.distanceM ?? 0),
-      bestM: g.save.bestM, bestLabel: t(this.locale, 'hud.best'), coins: g.save.coins, haulCoins: st ? st.haul.reduce((a, h) => a + h.coins, 0) : 0,
+      bestM: g.save.bestM, bestLabel: t(this.locale, 'hud.best'), coins: this.wallet(g.save.coins, dtSec),
+      haulCoins: st && (g.state === 'FLIGHT' || g.state === 'WINDUP') ? haulValue(perBiomeMetres(st.maxX), st.haul.reduce((a, h) => a + h.coins, 0), g.save.relics.length, g.streak, g.windOfDay) : 0,
       spin: st && g.state !== 'WINDUP' ? st.s : null, streak: g.streak,
       hint: this.hintText ?? (this.toast ? this.toast.text : null), callout: this.callout,
       banner: this.banner,
       footer: g.state === 'READY' ? t(this.locale, 'hud.wind', { name: t(this.locale, WIND_OF_DAY[g.windOfDay].nameKey as LocaleKey) }) : null, paused: paused ? t(this.locale, 'hud.paused') : null,
     });
+  }
+
+  /** the drawn wallet trails the real one while coins fly in; spending snaps it down */
+  private wallet(coins: number, dt: number): number {
+    if (this.shownCoins === null || coins < this.shownCoins) this.shownCoins = coins;
+    if (this.walletDelay > 0) { this.walletDelay -= dt; return Math.round(this.shownCoins); }
+    this.shownCoins += (coins - this.shownCoins) * Math.min(1, dt * 6);
+    if (coins - this.shownCoins < 0.5) this.shownCoins = coins;
+    return Math.round(this.shownCoins);
   }
 
   private camTarget(g: Game, alpha: number): CamTarget {

@@ -1,5 +1,5 @@
-// App state machine for the M1 slice (ARCHITECTURE §3.1): READY → WINDUP → FLIGHT → CAUGHT / MISSED → READY.
-// Banking and the Run Summary arrive with T11, the Workshop with T12. Pure of the DOM and the clock: the shell feeds it
+// App state machine (ARCHITECTURE §3.1): READY → WINDUP → FLIGHT → CAUGHT → READY (streak kept), or MISSED →
+// RUN_SUMMARY → READY | WORKSHOP; READY → WORKSHOP ends the run. A catch banks (meta/Economy), a miss drops the haul. Pure of the DOM and the clock: the shell feeds it
 // one TickInput per tick and reads `view` to draw.
 import { createThrow, stepThrow, isOver, throwResult } from './sim/Flight';
 import { predictArrival, type Prediction } from './sim/Predict';
@@ -11,12 +11,14 @@ import type { ThrowState, TickInput, SimEvent } from './sim/types';
 import type { Loadout, ThrowResult } from './data/types';
 import type { HintId, WindOfDayIdT } from './data/ids';
 import { applyThrowProgress, type ProgressEvents } from './meta/Progress';
+import { bank, affordable, type Bank } from './meta/Economy';
+import { newRun, runCatch, runMiss, missCause, nextGoal, type RunState, type Summary } from './meta/Run';
 
-export type AppState = 'READY' | 'WINDUP' | 'FLIGHT' | 'CAUGHT' | 'MISSED';
+export type AppState = 'READY' | 'WINDUP' | 'FLIGHT' | 'CAUGHT' | 'MISSED' | 'RUN_SUMMARY' | 'WORKSHOP';
 /** ticks the CAUGHT pose holds before READY (ARCHITECTURE §3.1) */
 export const CAUGHT_TICKS = 36;
-/** until the Run Summary exists (T11) a miss shows its cause this long, then READY */
-export const MISSED_TICKS = 90;
+/** a miss shows the dropped haul scattering this long, then the Run Summary */
+export const MISSED_TICKS = 60;
 /** Predict cadence for the arrival ghost (ARCHITECTURE §5) */
 export const GHOST_EVERY_TICKS = 6;
 
@@ -26,6 +28,8 @@ export interface GameHooks {
   onEvents(ev: SimEvent[], game: Game): void;
   /** a throw finished: relic retrieval, model unlocks, completion, PB (side effects: SDK, FX) */
   onProgress?(p: ProgressEvents, game: Game): void;
+  /** app state changed (SDK gameplay events, DOM panels) */
+  onStateChange?(state: AppState, game: Game): void;
 }
 
 export class Game {
@@ -33,7 +37,12 @@ export class Game {
   st: ThrowState | null = null;
   /** previous tick's boomerang position, for render interpolation */
   prevX: number = TUNING.hand.x; prevY: number = TUNING.hand.y;
-  streak = 0;
+  run: RunState = newRun();
+  get streak(): number { return this.run.streak; }
+  /** the last throw's bank breakdown (catch or miss) */
+  lastBank: Bank | null = null;
+  /** the Run Summary of the run that just ended */
+  summary: Summary | null = null;
   stateTicks = 0;
   ghost: Prediction | null = null;
   lastResult: ThrowResult | null = null;
@@ -102,8 +111,11 @@ export class Game {
         if (this.stateTicks >= CAUGHT_TICKS) this.toReady();
         break;
       case 'MISSED':
-        if (this.stateTicks >= MISSED_TICKS) this.toReady();
+        if (this.stateTicks >= MISSED_TICKS) { this.st = null; this.setState('RUN_SUMMARY'); }
         break;
+      case 'RUN_SUMMARY':
+      case 'WORKSHOP':
+        break;  // frozen: the DOM panels drive these (throwAgain / openWorkshop / closeWorkshop)
     }
     this.refreshHint();
     if (ev.length) this.hooks.onEvents(ev, this);
@@ -135,25 +147,59 @@ export class Game {
     this.lastResult = r;
     const s = this.save;
     s.stats.stretchTicks += r.stretchTicks;
+    // bank before progress: the PB bonus and misty zones use the state the throw was flown in (BALANCE §5)
+    const b = bank({ r, bestM: s.bestM, relicsRetrieved: s.relics.length, streak: this.run.streak, windOfDay: this.windOfDay, firstCatchEver: s.stats.catches === 0 });
+    this.lastBank = b;
     if (r.caught) {
-      this.streak++;
+      s.coins += b.bank;
+      runCatch(this.run, b.bank, r.distanceM);
       s.stats.catches++;
       if (r.quality === 'perfect') s.stats.perfects++;
-      s.stats.bestStreak = Math.max(s.stats.bestStreak, this.streak);
+      s.stats.bestStreak = Math.max(s.stats.bestStreak, this.run.streak);
       this.setState('CAUGHT');
     } else {
-      this.streak = 0;
+      runMiss(this.run, r.distanceM);
       s.stats.misses++;
-      s.runsTotal++;
       this.setState('MISSED');
     }
     const prog = applyThrowProgress(s, r);
+    if (!r.caught) {
+      this.summary = {
+        runBank: this.run.bank, dropped: b.dropped, bestStreak: this.run.bestStreak, distanceM: r.distanceM, runBestM: this.run.bestM,
+        cause: missCause(r), nextGoal: nextGoal(s.relics.length, s.bestM), affordable: affordable(s.upgrades, s.coins),
+      };
+      this.endRun();
+    }
     this.lastProgress = prog;
     this.ghost = null;
     this.hooks.onSaveDirty();
     this.hooks.onProgress?.(prog, this);
   }
 
+  /** RUN_SUMMARY → READY: a new run */
+  throwAgain(): void { if (this.state === 'RUN_SUMMARY') this.toReady(); }
+  /** READY or RUN_SUMMARY → WORKSHOP; from READY it ends the run (streak 0), banked coins stay (PRD §3.2) */
+  openWorkshop(): boolean {
+    if (this.state === 'READY') { if (this.run.throws > 0) this.endRun(); }
+    else if (this.state !== 'RUN_SUMMARY') return false;
+    this.st = null; this.setState('WORKSHOP');
+    return true;
+  }
+  closeWorkshop(): void { if (this.state === 'WORKSHOP') this.toReady(); }
+
+  /** run over: lifetime run count and best run bank; the next throw starts a fresh run */
+  private endRun(): void {
+    const s = this.save;
+    s.runsTotal++;
+    s.stats.bestRunBank = Math.max(s.stats.bestRunBank, this.run.bank);
+    this.run = newRun();
+    this.hooks.onSaveDirty();
+  }
+
   private toReady(): void { this.st = null; this.setState('READY'); }
-  private setState(s: AppState): void { this.state = s; this.stateTicks = 0; }
+  private setState(s: AppState): void {
+    const changed = s !== this.state;
+    this.state = s; this.stateTicks = 0;
+    if (changed) this.hooks.onStateChange?.(s, this);
+  }
 }

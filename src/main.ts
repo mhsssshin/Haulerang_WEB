@@ -16,6 +16,8 @@ import { Renderer, windP } from './render/Renderer';
 import { AudioManager } from './core/AudioManager';
 import { Sfx } from './audio/Sfx';
 import { MuteButton } from './ui/MuteButton';
+import { Panels } from './ui/Panels';
+import type { AppState } from './game/Game';
 import { t } from './game/data/locales';
 import { biomeAtM } from './game/data/biomes';
 import { installHooks } from './testing/hooks';
@@ -83,6 +85,7 @@ async function boot(): Promise<void> {
       if (p.relic && p.relicIndex) { relicSlowLeft = TUNING.slowMo.relicRealSec; sdk.happytime(`relic${p.relicIndex}`); if (p.completionPct) sdk.reportCompletion(p.completionPct); save.flush(); }
       renderer.onProgress(p);
     },
+    onStateChange: (s) => onState(s),
     onEvents: (ev, g) => {
       renderer.onEvents(ev, g);
       sfx?.onEvents(ev);
@@ -116,7 +119,26 @@ async function boot(): Promise<void> {
       },
     },
   );
-  const setPaused = (p: boolean): void => { paused = p; engine.setPaused(p); audio.setSuspended(p); sdk.setPlaying(!p); if (p) engine.frame(performance.now()); };
+  // gameplayStart on READY/FLIGHT (+ resume), gameplayStop on RUN_SUMMARY / WORKSHOP / PAUSED (AGENTS §6)
+  const inMenu = (s: AppState): boolean => s === 'RUN_SUMMARY' || s === 'WORKSHOP';
+  const panels = uiRoot ? new Panels(uiRoot, renderer.locale, {
+    throwAgain: () => game.throwAgain(),
+    openWorkshop: () => { game.openWorkshop(); },
+    closeWorkshop: () => game.closeWorkshop(),
+  }) : null;
+  let ctxSet = false;
+  function onState(s: AppState): void {
+    sdk.setPlaying(!paused && !inMenu(s));
+    panels?.showReadyButton(s === 'READY' && game.save.throwsTotal > 0);
+    if (s === 'RUN_SUMMARY' && game.summary) { panels?.showSummary(game.summary, game.save.upgrades); sdk.setContext({ screen: 'summary', runBank: game.summary.runBank, distanceM: Math.round(game.summary.distanceM) }); }
+    else panels?.hideSummary();
+    if (s === 'WORKSHOP') { panels?.showWorkshop(game.save.coins); sdk.setContext({ screen: 'workshop', coins: game.save.coins }); }
+    else panels?.hideWorkshop();
+    if (inMenu(s)) ctxSet = true;
+    else if (ctxSet) { sdk.clearContext(); ctxSet = false; }
+    save.save();
+  }
+  const setPaused = (p: boolean): void => { paused = p; engine.setPaused(p); audio.setSuspended(p); sdk.setPlaying(!p && !inMenu(game.state)); if (p) engine.frame(performance.now()); };
   input.onAction = (a) => {
     actions.push(a);
     if (a === 'pause') setPaused(!paused);
@@ -137,6 +159,7 @@ async function boot(): Promise<void> {
   if (!manual) engine.start(); else engine.frame(vclock);
   sdk.loadingStop();
   sdk.setPlaying(true); // the title is the live READY screen (AGENTS §6)
+  panels?.showReadyButton(game.save.throwsTotal > 0);
   const redraw = (): void => { engine.frame(vclock); };
   if (test) installHooks({ audio, getSfx: () => sfx, sdk, save, day, engine, input, tickLog, actions, manualFrame, redraw, game, renderer, stage, perf });
 }

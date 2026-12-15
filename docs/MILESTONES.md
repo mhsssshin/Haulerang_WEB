@@ -38,7 +38,7 @@ Status values: `todo` · `doing` · `done`.
 
 | Task | Title | Depends on | Status |
 |---|---|---|---|
-| [T11](tasks/T11-economy-bank-on-catch-streak-runs-and-the-run-summary.md) | Economy: bank-on-catch, streak, runs and the Run Summary | T08 | todo |
+| [T11](tasks/T11-economy-bank-on-catch-streak-runs-and-the-run-summary.md) | Economy: bank-on-catch, streak, runs and the Run Summary | T08 | done |
 | [T12](tasks/T12-workshop-upgrades-boomerang-models-and-trails.md) | Workshop: upgrades, boomerang models and trails | T11 | todo |
 | [T13](tasks/T13-save-integration-locales-pause-settings-mobile-layout.md) | Save integration, locales, pause/settings, mobile layout | T12 | todo |
 

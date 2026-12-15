@@ -25,7 +25,7 @@ export function createThrow(seed: number, loadout: Loadout, opts: ThrowOpts = {}
     x: TUNING.hand.x, y: TUNING.hand.y, vx: 0, vy: 0, s: 1, m: 1, maxX: 0,
     stretching: false, stretchTicks: 0, windAx: 0,
     endReason: null, quality: null, turned: false,
-    whiffLock: 0, sagPx: 0, gustVy: 0, updraftTicks: 0, lastTicksToHand: null,
+    whiffLock: 0, sagPx: 0, gustVy: 0, updraftTicks: 0, lastTicksToHand: null, whiffTicksToHand: null,
   };
 }
 
@@ -97,6 +97,7 @@ export function stepThrow(st: ThrowState, input: TickInput): SimEvent[] {
       if (input.pressed && st.whiffLock === 0) {
         const j = judgeCatch(st);
         if (j.result !== 'whiff') { endCatch(st, j.result, false, ev); return ev; }
+        st.whiffTicksToHand = j.ticksToHand;   // the whiffed tap → "too early / too late" (PRD §11 cause line)
         st.whiffLock = TUNING.whiffLockTicks;
         ev.push({ type: 'whiff', ticksToHand: j.ticksToHand, inReach: j.inReach });
       }
@@ -136,6 +137,7 @@ export function throwResult(st: ThrowState): ThrowResult {
   if (reason !== 'caught') {
     r.missDetail = { sagPx: st.sagPx, reachPx: st.stats.reachPx };
     if (st.lastTicksToHand !== null) r.missDetail.ticksToHand = st.lastTicksToHand;
+    if (st.whiffTicksToHand !== null) r.missDetail.whiffTicksToHand = st.whiffTicksToHand;
   }
   return r;
 }

@@ -129,6 +129,12 @@ cause callout) → READY until the Run Summary exists (T11). Presses during CAUG
 counted in rendered frame time (4 × FIXED_DT) so `?manual=1` stepping sees it too. One-shot hints (`hintsSeen`):
 `holdToWind` until the first press, `releaseToThrow` until the first launch, `tapToCatch` on the first return only.
 
+T11 implementation: `Game` banks in `finish()` before `applyThrowProgress` (PB bonus and misty zones use the state the
+throw was flown in); `meta/Run.ts` holds the run (streak, bank, best streak; never saved); a miss → MISSED (60 ticks of
+scatter) → RUN_SUMMARY with `Game.summary` (cause line from `missDetail`, next relic, affordable upgrades). The DOM
+panels (`ui/Panels.ts`) call `throwAgain()` / `openWorkshop()` / `closeWorkshop()`; `onStateChange` drives
+`gameplayStart/Stop` and `setGameContext` / `clearGameContext` in `main.ts`.
+
 ### 3.2 Throw phases (sim)
 ```text
 WINDUP ─release─► OUT ─vx ≤ 0─► RETURN ─press & judge ok─► CAUGHT

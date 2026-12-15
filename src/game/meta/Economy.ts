@@ -1,6 +1,10 @@
-// Economy (PRD §7.1, BALANCE §5). T08: distance coins with biome multipliers and misty zones; T11 adds the bank.
+// Economy (PRD §7, BALANCE §5–6): distance coins with biome multipliers and misty zones, the bank on a catch, the
+// dropped haul on a miss, upgrade costs and the dynamic prices. Pure functions over plain data.
 import { BIOMES } from '../data/biomes';
 import { ECONOMY } from '../data/economy';
+import { UPGRADES } from '../data/upgrades';
+import { UPGRADE_IDS, type UpgradeId, type WindOfDayIdT } from '../data/ids';
+import { WIND_OF_DAY } from '../data/windOfDay';
 import { isMistyBiome } from '../sim/ChunkSpawner';
 import type { ThrowResult } from '../data/types';
 
@@ -9,4 +13,80 @@ export function distanceCoins(perBiomeM: ThrowResult['perBiomeM'], relicsRetriev
   let sum = 0;
   for (const b of BIOMES) sum += (perBiomeM[b.id] ?? 0) * ECONOMY.coinPerM * b.coinMul * (isMistyBiome(b.id, relicsRetrieved) ? ECONOMY.mistyMul : 1);
   return sum;
+}
+
+/** min(1 + 0.2 × streak, 3.0); streak = catches before this one in the run */
+export function streakMul(streak: number): number { return Math.min(1 + ECONOMY.streak.step * Math.max(0, streak), ECONOMY.streak.cap); }
+
+export interface BankInput {
+  r: ThrowResult;
+  /** best distance before this throw (PB bonus) */
+  bestM: number;
+  /** relics retrieved before this throw (the zone was misty while flying it) */
+  relicsRetrieved: number;
+  streak: number;
+  windOfDay: WindOfDayIdT;
+  /** no catch ever before this one */
+  firstCatchEver: boolean;
+}
+export interface Bank {
+  distance: number; items: number; pb: number; base: number;
+  catchMul: number; clutchMul: number; streakMul: number; windMul: number;
+  /** coins banked (0 on a miss) */
+  bank: number;
+  /** what a miss drops: round((distance + items) × streakMul × windMul) — no PB, no catch bonuses (Fetch price base) */
+  dropped: number;
+}
+
+/** the haul a throw carries right now (grey, locked): round((distance + items) × streakMul × windMul) */
+export function haulValue(perBiomeM: ThrowResult['perBiomeM'], itemCoins: number, relicsRetrieved: number, streak: number, windOfDay: WindOfDayIdT): number {
+  return Math.round((distanceCoins(perBiomeM, relicsRetrieved) + itemCoins) * streakMul(streak) * (WIND_OF_DAY[windOfDay].mods.coinMul ?? 1));
+}
+
+export function bank(i: BankInput): Bank {
+  const { r } = i;
+  const distance = distanceCoins(r.perBiomeM, i.relicsRetrieved);
+  const items = r.haul.reduce((a, h) => a + h.coins, 0);
+  const pb = r.caught ? Math.max(0, r.distanceM - i.bestM) * ECONOMY.pbPerM : 0;
+  const base = distance + items + pb;
+  const cm = r.caught ? ECONOMY.catchMul[r.quality ?? 'good'] : 0;
+  const clutch = r.caught && r.clutch ? ECONOMY.clutch.mul : 1;
+  const sm = streakMul(i.streak);
+  const wm = WIND_OF_DAY[i.windOfDay].mods.coinMul ?? 1;
+  let b = r.caught ? Math.round(base * cm * clutch * sm * wm) : 0;
+  if (r.caught && i.firstCatchEver) b = Math.max(b, ECONOMY.firstCatchMin);
+  const dropped = r.caught ? 0 : haulValue(r.perBiomeM, items, i.relicsRetrieved, i.streak, i.windOfDay);
+  return { distance, items, pb, base, catchMul: cm, clutchMul: clutch, streakMul: sm, windMul: wm, bank: b, dropped };
+}
+
+/** cost of lv → lv + 1: round(base × (lv + 1)^exp × geo^lv); null at max level */
+export function upgradeCost(id: UpgradeId, lv: number): number | null {
+  const u = UPGRADES[id];
+  if (lv >= u.maxLevel) return null;
+  return Math.round(u.cost.base * Math.pow(lv + 1, u.cost.exp) * Math.pow(u.cost.geo, lv));
+}
+
+/** the cheapest next upgrade over all tracks (null when everything is maxed) */
+export function cheapestNext(levels: Readonly<Record<UpgradeId, number>>): number | null {
+  let best: number | null = null;
+  for (const id of UPGRADE_IDS) { const c = upgradeCost(id, levels[id]); if (c !== null && (best === null || c < best)) best = c; }
+  return best;
+}
+
+/** upgrades affordable now, cheapest first */
+export function affordable(levels: Readonly<Record<UpgradeId, number>>, coins: number): UpgradeId[] {
+  return UPGRADE_IDS
+    .map((id) => [id, upgradeCost(id, levels[id])] as const)
+    .filter((x): x is readonly [UpgradeId, number] => x[1] !== null && x[1] <= coins)
+    .sort((a, b) => a[1] - b[1]).map((x) => x[0]);
+}
+
+/** BALANCE §5 dynamic prices (all upgrades maxed → the floor) */
+export function tailwindPrice(levels: Readonly<Record<UpgradeId, number>>): number {
+  return Math.max(ECONOMY.tailwind.priceMin, Math.round(ECONOMY.tailwind.priceFraction * (cheapestNext(levels) ?? 0)));
+}
+export function fetchPrice(dropped: number): number { return Math.max(ECONOMY.fetch.priceMin, Math.round(ECONOMY.fetch.priceFraction * dropped)); }
+export function basketCoins(levels: Readonly<Record<UpgradeId, number>>, loginStreak: number): number {
+  const b = ECONOMY.basket;
+  return Math.round(b.fraction * (cheapestNext(levels) ?? 0) * (1 + b.perStreakDay * Math.min(Math.max(0, loginStreak), b.maxStreakDays)));
 }

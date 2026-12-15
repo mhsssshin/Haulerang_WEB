@@ -196,7 +196,8 @@ export interface ThrowResult {
   stretchTicks: number;
   spinAtEnd: number;
   ticks: number;
-  missDetail?: { sagPx: number; reachPx: number; ticksToHand?: number };  // for the summary's cause line
+  missDetail?: { sagPx: number; reachPx: number; ticksToHand?: number;   // for the summary's cause line
+                whiffTicksToHand?: number };   // T11: ttH at the last whiffed tap (> 0 early, < 0 late)
 }
 ```
 
