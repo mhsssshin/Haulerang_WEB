@@ -10,4 +10,5 @@ import './determinism.test';
 import './game.test';
 import './spawner.test';
 import './progress.test';
+import './fx.test';
 export { cases } from './lib/t';

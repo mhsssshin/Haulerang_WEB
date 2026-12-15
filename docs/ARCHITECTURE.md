@@ -179,6 +179,15 @@ interface SaveV1 {
 - The arrival ghost + reach band are drawn at the hand during RETURN (from `Predict` on a cloned state, ≤ 120 ticks, at most every 6 ticks to save CPU).
 - DOM overlay for modals and buttons (crisp text at DPR 1, equal-size button rows via one CSS class). Canvas HUD numbers ≥ 24 px on screen at 821×462.
 - Offscreen caches (parallax, Pip, boomerang models, item sprites) rebuilt on `contextlost`/resize/visibility. Every frame starts from a cleared opaque canvas.
+  T09: `WorldRenderer` caches one far-silhouette tile per biome (`invalidate()` on contextrestored / resize / tab
+  visible; `rebuilds` counter for E21); sky gradient per biome under the camera; mid layer and near props (each prop
+  takes the biome at its own x) with parallax; boundary signs, PB flag, misty fog.
+- `render/Items.ts` draws every item kind (world objects and the stack); `BoomerangRenderer` skewers up to 12 items
+  (3 per arm, two layers, upright) and a "+N" tag; a loaded blade is drawn ≥ 34 px.
+- `render/Fx.ts`: one pool of 300 particles (oldest reused when full) — snag pop, hazard puff, PERFECT/catch ring,
+  coin stream to the wallet, dropped-haul scatter on a miss, stall sputter, petal/sparkle trails; the rainbow trail
+  is a ribbon of recent positions. Fed from sim events in `Renderer.onEvents`; never writes sim state.
+- Relic retrieval: render 0.3× for 0.8 s real (`TUNING.slowMo`, main loop) + ribbon banner. Hit-stop still wins.
 
 ## 6. CrazyGames SDK adapter contract
 ```ts

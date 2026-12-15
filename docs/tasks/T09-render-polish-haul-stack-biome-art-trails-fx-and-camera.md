@@ -2,7 +2,7 @@
 
 - **Milestone:** M2
 - **Depends on:** T08
-- **Status:** todo
+- **Status:** done
 
 ## Goal
 Make it look like the cover: the visible haul stack, five biome palettes with parallax, snag/catch/miss FX, trails, relic slow-mo and camera polish.
@@ -20,10 +20,10 @@ Make it look like the cover: the visible haul stack, five biome palettes with pa
 - Relic slow-mo (render 0.3× for 0.8 s real) and a "RELIC RETRIEVED" banner
 
 ## Acceptance criteria
-- [ ] Items on the stack are recognisable at 821×462 (screenshot review)
-- [ ] Forced canvas context loss → caches rebuilt, pixel samples match the palette (E21)
-- [ ] Particles never exceed 300; frame ≤ 8 ms avg at 1920×1080 with a full haul stack
-- [ ] Screenshots for each biome at 1920×1080 and 821×462
+- [x] Items on the stack are recognisable at 821×462 (screenshot review: `docs/screens/biome*_821x462.png`, 14-item stack + "+2")
+- [x] Forced canvas context loss → caches rebuilt, pixel samples match the palette (E21; visibility round trip too)
+- [x] Particles never exceed 300 (`npm test` fx flood); frame ≤ 8 ms avg at 1920×1080 with a full haul stack (E21b: 1.46 ms)
+- [x] Screenshots for each biome at 1920×1080 and 821×462 (E21b → `docs/screens/biome1..6_*`)
 
 ## Tests to add/update
 - e2e: E21, screenshots `docs/screens/biome*_*`

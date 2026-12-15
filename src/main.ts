@@ -40,6 +40,7 @@ async function boot(): Promise<void> {
   input.attach({ win: window, playArea: canvas });
   const renderer = new Renderer();
   renderer.locale = pickLocale(sdk.locale, data.settings.locale);
+  // offscreen caches are rebuilt after context loss, resize and a return to the tab (AGENTS §5)
   stage.onContextRestored = () => renderer.world.invalidate();
   stage.onResize = () => renderer.world.invalidate();
 
@@ -49,15 +50,17 @@ async function boot(): Promise<void> {
   let paused = false;
   /** hit-stop left, in rendered frame seconds (frame time, so ?manual=1 stepping sees it too) */
   let hitStopLeft = 0;
+  /** relic slow-mo left (real seconds): render 0.3× for 0.8 s (BALANCE Tuning.slowMo) */
+  let relicSlowLeft = 0;
   const game = new Game(data, runSeed, {
     onSaveDirty: () => save.save(),
     onProgress: (p) => {
       // first retrieval of relic 1–5 only (AGENTS §6): happytime + completion; saved immediately
-      if (p.relic && p.relicIndex) { sdk.happytime(`relic${p.relicIndex}`); if (p.completionPct) sdk.reportCompletion(p.completionPct); save.flush(); }
+      if (p.relic && p.relicIndex) { relicSlowLeft = TUNING.slowMo.relicRealSec; sdk.happytime(`relic${p.relicIndex}`); if (p.completionPct) sdk.reportCompletion(p.completionPct); save.flush(); }
       renderer.onProgress(p);
     },
-    onEvents: (ev) => {
-      renderer.onEvents(ev);
+    onEvents: (ev, g) => {
+      renderer.onEvents(ev, g);
       if (ev.some((e) => e.type === 'caught')) hitStopLeft = 4 * FIXED_DT; // hit-stop 4 ticks (render)
     },
   }, windOfDayFor(day));
@@ -74,6 +77,7 @@ async function boot(): Promise<void> {
         const t0 = performance.now();
         // render tick scale: hit-stop 0, catch cam 0.6, else 1 (sim results never depend on it — T05 tests)
         let scale: TickScale = game.catchCamActive() ? (TUNING.catchCamScale as TickScale) : 1;
+        if (relicSlowLeft > 0) { scale = TUNING.slowMo.relicScale as TickScale; relicSlowLeft -= dt; }
         if (hitStopLeft > 0) { scale = 0; hitStopLeft -= dt; }
         engine.renderTickScale = scale;
         renderer.draw(stage.begin('#000'), game, alpha, dt, scale, paused);
@@ -91,7 +95,7 @@ async function boot(): Promise<void> {
   // hidden tab: freeze the loop (the platform reports the blur itself, so no gameplayStop here — AGENTS §6)
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') { save.flush(); engine.setPaused(true); }
-    else engine.setPaused(paused);
+    else { renderer.world.invalidate(); engine.setPaused(paused); }
   });
 
   // ?manual=1: a virtual clock that only moves when the test steps it (input events are stamped in real time,
@@ -103,7 +107,8 @@ async function boot(): Promise<void> {
   if (!manual) engine.start(); else engine.frame(vclock);
   sdk.loadingStop();
   sdk.setPlaying(true); // the title is the live READY screen (AGENTS §6)
-  if (test) installHooks({ sdk, save, day, engine, input, tickLog, actions, manualFrame, game, renderer, stage, perf });
+  const redraw = (): void => { engine.frame(vclock); };
+  if (test) installHooks({ sdk, save, day, engine, input, tickLog, actions, manualFrame, redraw, game, renderer, stage, perf });
 }
 
 void boot();

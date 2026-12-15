@@ -9,12 +9,17 @@ import type { Stage } from '../core/Stage';
 import { ticksToHand } from '../game/sim/Catch';
 import { HUD_NUMBER_PX, HUD_BODY_PX } from '../render/Hud';
 import { LOGICAL_H } from '../config';
+import { createThrow, stepThrow } from '../game/sim/Flight';
+import { biomeAtM, RELIC_ORDER } from '../game/data/biomes';
+import type { ObjectKind } from '../game/data/types';
 
 export interface BootInfo {
   sdk: CrazyGamesAdapter; save: SaveManager; day: string;
   engine: Engine; input: InputManager; tickLog: TickInput[]; actions: UiAction[];
   /** ?manual=1: advance n frames of one tick each */
   manualFrame(n: number): void;
+  /** draw a frame without advancing time (staged screenshots) */
+  redraw(): void;
   game: Game; renderer: Renderer; stage: Stage;
   perf: { frames: number; renderMs: number; maxRenderMs: number };
 }
@@ -62,6 +67,25 @@ export function installHooks(b: BootInfo): void {
       get perf(): { frames: number; avgMs: number; maxMs: number } { const p = b.perf; return { frames: p.frames, avgMs: p.frames ? p.renderMs / p.frames : 0, maxMs: p.maxRenderMs }; },
       /** on-screen CSS px of the HUD number and body fonts at the current size */
       get hudPx(): { number: number; body: number } { const k = b.stage.layout.h / LOGICAL_H; return { number: HUD_NUMBER_PX * k, body: HUD_BODY_PX * k }; },
+      get particles(): number { return b.renderer.fx.live; },
+      get cacheRebuilds(): number { return b.renderer.world.rebuilds; },
+      /** test-only staged scene: a throw in flight at `m` metres carrying `haul` (no input, no ticks) */
+      stage: (o: { m: number; haul?: ObjectKind[]; returning?: boolean; trail?: string }): void => {
+        const g = b.game;
+        const st = createThrow(1234, { ...g.loadout(), relics: RELIC_ORDER.map((r) => r.id) });
+        stepThrow(st, { pressed: true, released: false, down: true });
+        stepThrow(st, { pressed: false, released: true, down: false });
+        st.x = st.maxX = o.m * 10; st.maxX = o.returning ? st.x * 1.25 : st.x; st.vx = o.returning ? -900 : 900;
+        st.y = 120 + Math.min(900, 0.18 * st.maxX) * (o.returning ? 0.5 : 1);
+        for (const k of o.haul ?? []) st.haul.push({ kind: k, coins: 1, effMass: 0.01, atM: o.m, leg: 'out' });
+        if (o.returning) st.phase = 'RETURN';
+        if (o.trail) (g.save.trails as { equipped: string }).equipped = o.trail;
+        g.st = st; g.prevX = st.x; g.prevY = st.y; (g as unknown as { state: string }).state = 'FLIGHT';
+        b.renderer.snapCamera(g);
+        b.redraw();
+        void biomeAtM;
+      },
+      redraw: (): void => { b.renderer.snapCamera(b.game); b.redraw(); },
       resetPerf: (): void => { b.perf.frames = 0; b.perf.renderMs = 0; b.perf.maxRenderMs = 0; },
     },
     save: {

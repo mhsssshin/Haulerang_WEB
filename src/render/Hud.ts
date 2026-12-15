@@ -13,6 +13,8 @@ export interface HudData {
   spin: number | null; streak: number;
   hint: string | null; callout: { text: string; color: string; age: number } | null;
   paused: string | null;
+  /** ribbon banner across the top third (relic retrieved) */
+  banner?: { text: string; age: number } | null;
   /** small line bottom-left (wind of the day on READY) */
   footer: string | null;
 }
@@ -103,6 +105,16 @@ export function drawHud(c: CanvasRenderingContext2D, d: HudData): void {
     c.globalAlpha = Math.max(0, Math.min(1, 2.2 - a));
     c.font = '900 64px system-ui, sans-serif'; c.textAlign = 'center';
     outlined(c, d.callout.text, 0, 0, d.callout.color, 10);
+    c.restore();
+  }
+  if (d.banner) {
+    const a = d.banner.age, k = Math.min(1, a * 4), fade = Math.max(0, Math.min(1, (2.6 - a) * 2));
+    c.save(); c.globalAlpha = fade;
+    c.font = '900 56px system-ui, sans-serif'; c.textAlign = 'center';
+    const w = Math.min(W - 80, c.measureText(d.banner.text).width + 120) * k, y = H * 0.36;
+    c.fillStyle = '#e85d4a'; c.beginPath(); c.moveTo(W / 2 - w / 2 - 30, y - 44); c.lineTo(W / 2 + w / 2 + 30, y - 44); c.lineTo(W / 2 + w / 2, y); c.lineTo(W / 2 + w / 2 + 30, y + 44); c.lineTo(W / 2 - w / 2 - 30, y + 44); c.lineTo(W / 2 - w / 2, y); c.closePath(); c.fill();
+    c.strokeStyle = OUT; c.lineWidth = 6; c.stroke();
+    if (k >= 1) outlined(c, d.banner.text, W / 2, y + 2, '#ffe066', 8);
     c.restore();
   }
   if (d.paused) {

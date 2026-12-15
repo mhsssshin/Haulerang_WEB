@@ -139,6 +139,54 @@ export const cases = {
     const ok = perf.frames > 300 && perf.avgMs <= 8 && p.errs.length === 0;
     return [ok, `frames=${perf.frames} avg render ${perf.avgMs.toFixed(2)} ms max ${perf.maxMs.toFixed(1)} ms throws=${throws} errors=${p.errs.join('|')}`];
   },
+  async E21() { // (T09) canvas context loss → offscreen caches rebuilt, pixel samples match the biome palette
+    const p = await open();
+    await hookReady(p); await step(p, 2);
+    const sample = () => p.evaluate(() => { const c = document.getElementById('stage'); const d = c.getContext('2d').getImageData(Math.floor(c.width / 2), 1, 1, 1).data; return [d[0], d[1], d[2]]; });
+    const before = await sample(); const r0 = await p.evaluate(() => window.__hr.render.cacheRebuilds);
+    await p.evaluate(() => { const c = document.getElementById('stage'); c.dispatchEvent(new Event('contextlost', { cancelable: true })); });
+    await step(p, 3);
+    await p.evaluate(() => { const c = document.getElementById('stage'); c.dispatchEvent(new Event('contextrestored')); });
+    await step(p, 3);
+    const after = await sample(); const r1 = await p.evaluate(() => window.__hr.render.cacheRebuilds);
+    // a visibility round trip rebuilds them again
+    await p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); document.dispatchEvent(new Event('visibilitychange')); });
+    await step(p, 3);
+    const r2 = await p.evaluate(() => window.__hr.render.cacheRebuilds);
+    await p.screenshot({ path: `${SHOTS}/e21_after_restore_1280x720.png` });
+    await p.ctx.close();
+    const orchardTop = [0x6e, 0xc3, 0xf0];
+    const close = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 6);
+    const ok = close(after, before) && close(after, orchardTop) && r1 > r0 && r2 > r1 && p.errs.length === 0;
+    return [ok, `sky before=${before} after=${after} palette=${orchardTop} rebuilds ${r0}→${r1}→${r2} errors=${p.errs.join('|')}`];
+  },
+  async E21b() { // (T09) biome screenshots at 1920×1080 and 821×462 with a full haul stack; render ≤ 8 ms avg with it
+    const all = () => { localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 500, throwsTotal: 40, bestM: 2700, relics: ['kite', 'weathervane', 'bell', 'sunCompass', 'starLantern'], hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] })); };
+    const haul = ['apple', 'pear', 'apple', 'melon', 'gem', 'apple', 'relic', 'pear', 'goldenAcorn', 'apple', 'gem', 'melon', 'apple', 'pear'];
+    const scenes = [['biome1', 60], ['biome2', 200], ['biome3', 500], ['biome4', 1000], ['biome5', 1800], ['biome6', 2700]];
+    const out = []; let perf = null; const errs = [];
+    for (const vp of [{ width: 1920, height: 1080 }, { width: 821, height: 462 }]) {
+      const p = await open({ viewport: vp, init: all });
+      await hookReady(p); await step(p, 2);
+      for (const [name, m] of scenes) {
+        await p.evaluate(([mm, h]) => window.__hr.render.stage({ m: mm, haul: h, trail: 'rainbow' }), [m, haul]);
+        await p.screenshot({ path: `${SHOTS}/${name}_${vp.width}x${vp.height}.png` });
+        out.push(`${name}@${vp.width}`);
+      }
+      if (vp.width === 1920) {
+        // one redraw per animation frame (a synchronous burst of hundreds of draws never flushes the canvas and is not
+        // what a player's browser does); 30 warm-up frames, then 180 measured
+        const frames = async (n) => p.evaluate(async (k) => { for (let i = 0; i < k; i++) { window.__hr.render.redraw(); await new Promise((r) => requestAnimationFrame(r)); } }, n);
+        await frames(30);
+        await p.evaluate(() => window.__hr.render.resetPerf());
+        await frames(180);
+        perf = await p.evaluate(() => window.__hr.render.perf);
+      }
+      errs.push(...p.errs); await p.ctx.close();
+    }
+    const ok = perf && perf.frames >= 180 && perf.avgMs <= 8 && errs.length === 0;
+    return [ok, `shots=${out.length} full-stack render avg ${perf?.avgMs.toFixed(2)} ms max ${perf?.maxMs.toFixed(1)} ms over ${perf?.frames} frames errors=${errs.join('|')}`];
+  },
   async E03() { // keys / scroll / context menu (T03 stub of E03; QA row 11): Space/arrows never scroll, right-click shows no
     // menu, Escape is not bound, AZERTY code mapping, the held button reaches the tick input, P pauses the loop
     const p = await open({ init: () => { document.addEventListener('DOMContentLoaded', () => { const d = document.createElement('div'); d.style.height = '4000px'; document.body.appendChild(d); }); } });

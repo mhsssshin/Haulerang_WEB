@@ -63,6 +63,7 @@ Default URL: `/?nosdk=1&test=1&manual=1&adfast=1&seed=7&day=2026-12-12`. Each te
 | E19 | No `<a>` elements, no fullscreen API calls, no external URLs in HTML/CSS/JS except the SDK script | 5 |
 | E20 | **Real SDK local mode** (no `nosdk`): call order `loadingStart, init:local, data.getItem, loadingStop, gameplayStart …`, rewarded demo ad `requestAd:rewarded, adStarted, adFinished`; `happytime` only with relic reasons; zero page errors | 9, 18, 19 |
 | E21 | Forced canvas context loss / resize / visibility: caches rebuilt, pixel samples match the biome palette | 3 |
+| E21b | (T09) staged throws in each biome with a 14-item stack at 1920×1080 and 821×462 → `docs/screens/biome*_*`; render ≤ 8 ms avg over 180 rAF-paced frames with the full stack | 3 |
 | E22 | Run Summary layout at 4 sizes; cause line present for ground/stall/passed/whiff misses | 3 |
 | E23 | Order completes mid-throw → toast after the catch + saved; order needing a catch does not complete on a miss | 12 |
 | E24 | 60 s soak at 1920×1080 per biome (teleport hook), full haul stack: p95 frame ≤ 16 ms, heap growth < 10 MB | 13 |
