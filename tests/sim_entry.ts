@@ -11,4 +11,5 @@ import './game.test';
 import './spawner.test';
 import './progress.test';
 import './fx.test';
+import './audio.test';
 export { cases } from './lib/t';

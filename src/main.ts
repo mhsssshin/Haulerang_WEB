@@ -12,7 +12,12 @@ import { Game } from './game/Game';
 import { pickLocale } from './game/data/locales';
 import { windOfDayFor } from './game/data/windOfDay';
 import { TUNING } from './game/data/tuning';
-import { Renderer } from './render/Renderer';
+import { Renderer, windP } from './render/Renderer';
+import { AudioManager } from './core/AudioManager';
+import { Sfx } from './audio/Sfx';
+import { MuteButton } from './ui/MuteButton';
+import { t } from './game/data/locales';
+import { biomeAtM } from './game/data/biomes';
 import { installHooks } from './testing/hooks';
 
 async function boot(): Promise<void> {
@@ -44,6 +49,24 @@ async function boot(): Promise<void> {
   stage.onContextRestored = () => renderer.world.invalidate();
   stage.onResize = () => renderer.world.invalidate();
 
+  // audio (T10): mute sources {sdk, user, ad}; the SDK setting always wins (AGENTS §6)
+  const audio = new AudioManager<AudioContext>(() => {
+    const W = window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext };
+    const C = W.AudioContext ?? W.webkitAudioContext;
+    return C ? new C() : null;
+  });
+  let sfx: Sfx | null = null;
+  audio.onContext = (ctx) => { sfx = new Sfx(ctx); };
+  const uiRoot = document.getElementById('ui');
+  const muteBtn = uiRoot ? new MuteButton(uiRoot, { mute: t(renderer.locale, 'ui.mute'), unmute: t(renderer.locale, 'ui.unmute') }, () => toggleMute()) : null;
+  audio.onMuteChange = (m) => { sfx?.setMuted(m); muteBtn?.show(m); };
+  audio.setSource('sdk', sdk.muteAudio);
+  audio.setSource('user', data.settings.muted);
+  muteBtn?.show(audio.muted);
+  sdk.onSettingsChange((s) => audio.setSource('sdk', s.muteAudio));
+  audio.attach(window);
+  const toggleMute = (): void => { data.settings.muted = !data.settings.muted; audio.setSource('user', data.settings.muted); save.save(); };
+
   const tickLog: TickInput[] = [];
   const actions: UiAction[] = [];
   const perf = { frames: 0, renderMs: 0, maxRenderMs: 0 };
@@ -56,11 +79,13 @@ async function boot(): Promise<void> {
     onSaveDirty: () => save.save(),
     onProgress: (p) => {
       // first retrieval of relic 1–5 only (AGENTS §6): happytime + completion; saved immediately
+      if (p.relic) sfx?.fanfare();
       if (p.relic && p.relicIndex) { relicSlowLeft = TUNING.slowMo.relicRealSec; sdk.happytime(`relic${p.relicIndex}`); if (p.completionPct) sdk.reportCompletion(p.completionPct); save.flush(); }
       renderer.onProgress(p);
     },
     onEvents: (ev, g) => {
       renderer.onEvents(ev, g);
+      sfx?.onEvents(ev);
       if (ev.some((e) => e.type === 'caught')) hitStopLeft = 4 * FIXED_DT; // hit-stop 4 ticks (render)
     },
   }, windOfDayFor(day));
@@ -81,21 +106,26 @@ async function boot(): Promise<void> {
         if (hitStopLeft > 0) { scale = 0; hitStopLeft -= dt; }
         engine.renderTickScale = scale;
         renderer.draw(stage.begin('#000'), game, alpha, dt, scale, paused);
+        if (sfx) {
+          const st = game.st, flying = game.state === 'FLIGHT' && st && st.phase !== 'WINDUP';
+          const winding = game.state === 'WINDUP' && st;
+          sfx.frame(winding ? windP(st.windTicks) : null, flying && st ? st.s : null, flying && st ? Math.min(1, Math.hypot(st.vx, st.vy) / 1800) : 0, biomeAtM(Math.max(0, renderer.cam.x) / 10).id);
+        }
         const ms = performance.now() - t0;
         perf.frames++; perf.renderMs += ms; if (ms > perf.maxRenderMs) perf.maxRenderMs = ms;
       },
     },
   );
-  const setPaused = (p: boolean): void => { paused = p; engine.setPaused(p); sdk.setPlaying(!p); if (p) engine.frame(performance.now()); };
+  const setPaused = (p: boolean): void => { paused = p; engine.setPaused(p); audio.setSuspended(p); sdk.setPlaying(!p); if (p) engine.frame(performance.now()); };
   input.onAction = (a) => {
     actions.push(a);
     if (a === 'pause') setPaused(!paused);
-    if (a === 'mute') { data.settings.muted = !data.settings.muted; save.save(); }
+    if (a === 'mute') toggleMute();
   };
   // hidden tab: freeze the loop (the platform reports the blur itself, so no gameplayStop here — AGENTS §6)
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') { save.flush(); engine.setPaused(true); }
-    else { renderer.world.invalidate(); engine.setPaused(paused); }
+    if (document.visibilityState === 'hidden') { save.flush(); engine.setPaused(true); audio.setSuspended(true); }
+    else { renderer.world.invalidate(); engine.setPaused(paused); audio.setSuspended(paused); }
   });
 
   // ?manual=1: a virtual clock that only moves when the test steps it (input events are stamped in real time,
@@ -108,7 +138,7 @@ async function boot(): Promise<void> {
   sdk.loadingStop();
   sdk.setPlaying(true); // the title is the live READY screen (AGENTS §6)
   const redraw = (): void => { engine.frame(vclock); };
-  if (test) installHooks({ sdk, save, day, engine, input, tickLog, actions, manualFrame, redraw, game, renderer, stage, perf });
+  if (test) installHooks({ audio, getSfx: () => sfx, sdk, save, day, engine, input, tickLog, actions, manualFrame, redraw, game, renderer, stage, perf });
 }
 
 void boot();

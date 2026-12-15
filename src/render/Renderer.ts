@@ -164,4 +164,4 @@ export class Renderer {
 }
 
 
-function windP(k: number): number { const half = TUNING.windPeriodTicks / 2, m = k % TUNING.windPeriodTicks; return m <= half ? m / half : (TUNING.windPeriodTicks - m) / half; }
+export function windP(k: number): number { const half = TUNING.windPeriodTicks / 2, m = k % TUNING.windPeriodTicks; return m <= half ? m / half : (TUNING.windPeriodTicks - m) / half; }

@@ -17,6 +17,8 @@ src/
     Stage.ts                    16:9 letterbox, ResizeObserver + visualViewport + DPR, backing-store cap, safe area
     InputManager.ts             pointer/keyboard/touch → event queue → TickInput at tick boundaries (KeyboardEvent.code)
     AudioManager.ts             Web Audio synth, master gain, mute sources {sdk, user, ad}, iOS resume on touchend/click
+                                (T10: context created on the first gesture — no autoplay warning; `adMuteHooks` wraps ad
+                                hooks so `ad` is on only adStarted→done; voices in `audio/Sfx.ts`; toggle `ui/MuteButton.ts` + KeyM)
     SaveManager.ts              load/save via StorageBackend (SDK.data | localStorage | memory), debounce, size guard
     saveSchema.ts               SaveV1 defaults / migrate / sanitize (pure)
     rng.ts                      mulberry32, hash32 (pure; used by sim)

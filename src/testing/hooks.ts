@@ -6,6 +6,8 @@ import type { InputManager, TickInput, UiAction } from '../core/InputManager';
 import type { Game } from '../game/Game';
 import type { Renderer } from '../render/Renderer';
 import type { Stage } from '../core/Stage';
+import { adMuteHooks, type AudioManager } from '../core/AudioManager';
+import type { Sfx } from '../audio/Sfx';
 import { ticksToHand } from '../game/sim/Catch';
 import { HUD_NUMBER_PX, HUD_BODY_PX } from '../render/Hud';
 import { LOGICAL_H } from '../config';
@@ -14,6 +16,7 @@ import { biomeAtM, RELIC_ORDER } from '../game/data/biomes';
 import type { ObjectKind } from '../game/data/types';
 
 export interface BootInfo {
+  audio: AudioManager<AudioContext>; getSfx(): Sfx | null;
   sdk: CrazyGamesAdapter; save: SaveManager; day: string;
   engine: Engine; input: InputManager; tickLog: TickInput[]; actions: UiAction[];
   /** ?manual=1: advance n frames of one tick each */
@@ -27,6 +30,21 @@ export interface BootInfo {
 export function installHooks(b: BootInfo): void {
   const api = {
     ready: true,
+    audio: {
+      get muted(): boolean { return b.audio.muted; },
+      get sources(): Record<string, boolean> { return { ...b.audio.sources }; },
+      get state(): string { return b.audio.state; },
+      /** master gain target: 0 muted, 0.8 on (null before the first gesture) */
+      get gain(): number | null { const s = b.getSfx(); return s ? s.gain : null; },
+      suspend: (): Promise<void> | undefined => b.audio.ctx?.suspend(),
+      /** test-only ad: logs [event, muted] at request, adStarted and the end */
+      adLog: [] as Array<[string, boolean]>,
+      testAd(type: 'midgame' | 'rewarded' = 'rewarded'): void {
+        const log = this.adLog; log.length = 0;
+        b.sdk.requestAd(type, adMuteHooks(b.audio, { onStart: () => log.push(['started', b.audio.muted]), done: (ok) => log.push([ok ? 'finished' : 'error', b.audio.muted]) }));
+        log.push(['requested', b.audio.muted]);
+      },
+    },
     env: b.sdk.env,
     day: b.day,
     sdk: {

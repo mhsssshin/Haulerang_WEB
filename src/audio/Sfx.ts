@@ -1,0 +1,108 @@
+// Procedural voices (PRD §14): wind-up hum (pitch by p), whoosh (pitch by spin), thunk/pop snags, slap + chord on
+// PERFECT, swish on a whiff, thud on a miss, relic fanfare, soft biome ambience. No audio files (AGENTS §2).
+import type { SimEvent } from '../game/sim/types';
+
+const AMBIENCE: Record<number, { freq: number; q: number; vol: number; lfo: number }> = {
+  1: { freq: 900, q: 0.7, vol: 0.05, lfo: 0.15 },   // orchard breeze
+  2: { freq: 700, q: 0.6, vol: 0.06, lfo: 0.2 },    // meadow wind
+  3: { freq: 420, q: 0.9, vol: 0.09, lfo: 0.09 },   // surf
+  4: { freq: 1300, q: 1.2, vol: 0.04, lfo: 0.25 },  // dry canyon air
+  5: { freq: 1800, q: 0.5, vol: 0.035, lfo: 0.1 },  // high clouds
+  6: { freq: 2400, q: 0.4, vol: 0.05, lfo: 0.3 },   // jet stream
+};
+
+export class Sfx {
+  readonly master: GainNode;
+  private readonly noise: AudioBuffer;
+  private hum: { osc: OscillatorNode; g: GainNode } | null = null;
+  private whoosh: { src: AudioBufferSourceNode; f: BiquadFilterNode; g: GainNode } | null = null;
+  private amb: { src: AudioBufferSourceNode; f: BiquadFilterNode; g: GainNode; lfo: OscillatorNode; biome: number } | null = null;
+
+  constructor(private readonly ctx: AudioContext) {
+    this.master = ctx.createGain(); this.master.gain.value = 0; this.master.connect(ctx.destination);
+    const n = ctx.sampleRate;
+    this.noise = ctx.createBuffer(1, n, n);
+    const d = this.noise.getChannelData(0);
+    let s = 22222; for (let i = 0; i < n; i++) { s = (s * 1103515245 + 12345) & 0x7fffffff; d[i] = s / 0x3fffffff - 1; }
+  }
+
+  setMuted(m: boolean): void { this.master.gain.setTargetAtTime(m ? 0 : 0.8, this.ctx.currentTime, 0.03); }
+  get gain(): number { return this.master.gain.value; }
+
+  private tone(f0: number, f1: number, dur: number, type: OscillatorType, vol: number, at = 0): void {
+    const t = this.ctx.currentTime + at, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(this.master); o.start(t); o.stop(t + dur + 0.02);
+  }
+  private burst(dur: number, type: BiquadFilterType, f0: number, f1: number, vol: number, at = 0): void {
+    const t = this.ctx.currentTime + at, s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+    s.buffer = this.noise; f.type = type; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f).connect(g).connect(this.master); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
+  }
+
+  onEvents(ev: readonly SimEvent[]): void {
+    for (const e of ev) {
+      switch (e.type) {
+        case 'throw': this.humStop(); this.burst(0.18, 'bandpass', 900, 2600, 0.5); if (e.perfect) this.tone(880, 1320, 0.14, 'triangle', 0.18); break;
+        case 'snag': this.tone(190, 90, 0.09, 'sine', 0.45); this.tone(620, 940, 0.06, 'triangle', 0.18, 0.02); break;
+        case 'hazard': this.burst(0.22, 'lowpass', 600, 150, 0.5); this.tone(140, 70, 0.2, 'sine', 0.3); break;
+        case 'relicSnag': this.tone(660, 990, 0.18, 'triangle', 0.25); this.tone(990, 1320, 0.2, 'triangle', 0.2, 0.1); break;
+        case 'stall': this.tone(420, 160, 0.4, 'sawtooth', 0.08); break;
+        case 'whiff': this.burst(0.16, 'bandpass', 2400, 500, 0.45); break;
+        case 'caught':
+          this.whooshStop();
+          this.burst(0.06, 'highpass', 1800, 2400, 0.7); this.tone(320, 200, 0.1, 'sine', 0.4);
+          if (e.quality === 'perfect') for (const [i, f] of [523.25, 659.25, 783.99].entries()) this.tone(f, f, 0.45, 'triangle', 0.16, 0.03 + i * 0.015);
+          break;
+        case 'missed': this.whooshStop(); this.tone(120, 48, 0.3, 'sine', 0.55); this.burst(0.2, 'lowpass', 400, 80, 0.35); break;
+        default: break;
+      }
+    }
+  }
+
+  fanfare(): void { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, f, 0.38, 'triangle', 0.2, i * 0.11)); this.tone(1046.5, 1046.5, 0.8, 'sine', 0.12, 0.44); }
+
+  /** per frame: wind-up hum (p 0..1 or null), whoosh (spin 0..1 and speed 0..1, or null), ambience biome */
+  frame(windP: number | null, spin: number | null, speed: number, biome: number): void {
+    const t = this.ctx.currentTime;
+    if (windP !== null) {
+      if (!this.hum) {
+        const osc = this.ctx.createOscillator(), g = this.ctx.createGain();
+        osc.type = 'sawtooth'; g.gain.value = 0.0001; osc.connect(g).connect(this.master); osc.start();
+        this.hum = { osc, g };
+      }
+      this.hum.osc.frequency.setTargetAtTime(90 + windP * 260, t, 0.03); this.hum.g.gain.setTargetAtTime(0.03 + windP * 0.05, t, 0.05);
+    } else this.humStop();
+    if (spin !== null) {
+      if (!this.whoosh) {
+        const src = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+        src.buffer = this.noise; src.loop = true; f.type = 'bandpass'; f.Q.value = 3; g.gain.value = 0.0001;
+        src.connect(f).connect(g).connect(this.master); src.start();
+        this.whoosh = { src, f, g };
+      }
+      // the "whup" of the blade: amplitude pulses at the spin rate
+      const pulse = 0.55 + 0.45 * Math.sin(t * (8 + spin * 26) * Math.PI);
+      this.whoosh.f.frequency.setTargetAtTime(350 + spin * 1700, t, 0.04);
+      this.whoosh.g.gain.setTargetAtTime((0.04 + 0.12 * speed) * pulse, t, 0.02);
+    } else this.whooshStop();
+    if (!this.amb || this.amb.biome !== biome) this.ambience(biome);
+  }
+
+  private ambience(biome: number): void {
+    const a = AMBIENCE[biome] ?? AMBIENCE[1];
+    if (!a) return;
+    const t = this.ctx.currentTime;
+    if (this.amb) { const old = this.amb; old.g.gain.setTargetAtTime(0.0001, t, 0.4); old.src.stop(t + 2); old.lfo.stop(t + 2); }
+    const src = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain(), lfo = this.ctx.createOscillator(), lg = this.ctx.createGain();
+    src.buffer = this.noise; src.loop = true; f.type = 'lowpass'; f.frequency.value = a.freq; f.Q.value = a.q;
+    g.gain.value = 0.0001; g.gain.setTargetAtTime(a.vol, t, 0.6);
+    lfo.frequency.value = a.lfo; lg.gain.value = a.vol * 0.6; lfo.connect(lg).connect(g.gain);
+    src.connect(f).connect(g).connect(this.master); src.start(); lfo.start();
+    this.amb = { src, f, g, lfo, biome };
+  }
+
+  private humStop(): void { if (!this.hum) return; const h = this.hum; this.hum = null; h.g.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.03); h.osc.stop(this.ctx.currentTime + 0.2); }
+  private whooshStop(): void { if (!this.whoosh) return; const w = this.whoosh; this.whoosh = null; w.g.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.05); w.src.stop(this.ctx.currentTime + 0.3); }
+}

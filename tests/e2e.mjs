@@ -187,6 +187,60 @@ export const cases = {
     const ok = perf && perf.frames >= 180 && perf.avgMs <= 8 && errs.length === 0;
     return [ok, `shots=${out.length} full-stack render avg ${perf?.avgMs.toFixed(2)} ms max ${perf?.maxMs.toFixed(1)} ms over ${perf?.frames} frames errors=${errs.join('|')}`];
   },
+  async E12() { // (T10, QA 15/16) mute: SDK muteAudio wins over the toggle; toggle persists; ad mute only adStarted→done
+    const A = (p) => p.evaluate(() => { const a = window.__hr.audio; return { muted: a.muted, src: a.sources, state: a.state, gain: a.gain, btn: document.getElementById('muteBtn')?.dataset.muted }; });
+    const settle = (p) => p.waitForTimeout(250);
+    // 1) ?muteAudio=true: toggling the in-game sound on (key and button) never unmutes
+    const p = await open({ query: DEFAULT_QUERY + '&muteAudio=true' });
+    await hookReady(p);
+    await p.keyboard.press('KeyM'); await p.keyboard.press('KeyM'); await settle(p);
+    const sdk1 = await A(p);
+    await p.click('#muteBtn'); await p.click('#muteBtn'); await settle(p);
+    const sdk2 = await A(p);
+    const st = await p.evaluate(() => window.__hr.game.state);
+    await p.ctx.close();
+    // 2) no SDK mute: the toggle mutes/unmutes (gain), persists across a reload
+    const q = await open({ query: DEFAULT_QUERY });
+    await hookReady(q);
+    await q.keyboard.press('KeyM'); await settle(q);
+    const off = await A(q);
+    await q.click('#muteBtn'); await settle(q);
+    const on = await A(q);
+    // ad: muted only between adStarted and the end (stub, ?adfast=1), gain back afterwards
+    await q.evaluate(() => window.__hr.audio.testAd());
+    const mid = []; for (let i = 0; i < 8; i++) { await q.waitForTimeout(70); mid.push((await A(q)).src.ad); }
+    await q.waitForTimeout(600); await settle(q);
+    const adLog = await q.evaluate(() => window.__hr.audio.adLog);
+    const after = await A(q);
+    await q.click('#muteBtn'); await settle(q);
+    await q.reload(); await hookReady(q);
+    const reloaded = await A(q);
+    await q.screenshot({ path: `${SHOTS}/e12_muted_1280x720.png` });
+    await q.ctx.close();
+    const ok = sdk1.muted && sdk1.src.sdk && !sdk1.src.user && sdk1.gain !== null && sdk1.gain < 0.01 && sdk1.btn === '1'
+      && sdk2.muted && sdk2.gain < 0.01 && sdk2.btn === '1' && st === 'READY'
+      && off.muted && off.src.user && off.gain < 0.01 && !on.muted && on.gain > 0.7 && on.btn === '0'
+      && JSON.stringify(adLog) === '[["requested",false],["started",true],["finished",false]]' && mid.includes(true) && !after.muted && after.gain > 0.7
+      && reloaded.src.user && reloaded.muted && reloaded.btn === '1' && p.errs.length === 0 && q.errs.length === 0;
+    return [ok, `sdk-muted: ${JSON.stringify(sdk1)} → after button ${JSON.stringify(sdk2)} state=${st} · toggle: off gain=${off.gain?.toFixed(3)} on gain=${on.gain?.toFixed(3)} · ad=${JSON.stringify(adLog)} mid=${mid.map(Number).join('')} after gain=${after.gain?.toFixed(3)} · reload user=${reloaded.src.user} errors=${p.errs.concat(q.errs).join('|')}`];
+  },
+  async E12b() { // (T10) iOS-like user agent: a suspended AudioContext resumes on touchend
+    const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' });
+    await ctx.route('https://sdk.crazygames.com/**', (r) => r.abort());
+    const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+    await p.goto(`${BASE}?${DEFAULT_QUERY}&device=mobile`);
+    await hookReady(p);
+    const s0 = await p.evaluate(() => window.__hr.audio.state);
+    await p.touchscreen.tap(420, 200); await p.waitForTimeout(150);
+    const s1 = await p.evaluate(() => window.__hr.audio.state);
+    await p.evaluate(() => window.__hr.audio.suspend()); await p.waitForTimeout(100);
+    const s2 = await p.evaluate(() => window.__hr.audio.state);
+    await p.touchscreen.tap(420, 200); await p.waitForTimeout(150);
+    const s3 = await p.evaluate(() => window.__hr.audio.state);
+    await ctx.close();
+    const ok = s0 === 'none' && s1 === 'running' && s2 === 'suspended' && s3 === 'running' && errs.length === 0;
+    return [ok, `before=${s0} first touch=${s1} suspended=${s2} touchend=${s3} errors=${errs.join('|')}`];
+  },
   async E03() { // keys / scroll / context menu (T03 stub of E03; QA row 11): Space/arrows never scroll, right-click shows no
     // menu, Escape is not bound, AZERTY code mapping, the held button reaches the tick input, P pauses the loop
     const p = await open({ init: () => { document.addEventListener('DOMContentLoaded', () => { const d = document.createElement('div'); d.style.height = '4000px'; document.body.appendChild(d); }); } });

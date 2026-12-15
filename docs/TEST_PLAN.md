@@ -54,6 +54,7 @@ Default URL: `/?nosdk=1&test=1&manual=1&adfast=1&seed=7&day=2026-12-12`. Each te
 | E10 | Midgame `adError`/`adCooldown` → summary usable without delay | 7 |
 | E11 | Locale: `en`, `fr-FR` → EN; `ko-KR` → KO; no missing keys | 6 |
 | E12 | Mute: toggle persists; `?muteAudio=true` locks muted; `ad` mute only between adStarted and done (gain via hook) | 16 |
+| E12b | (T10) iOS user agent + touch: AudioContext created on the first touch, resumes after a suspend on touchend | 16 |
 | E13 | `?device=mobile`: top buttons inside 800×450, targets ≥ 48 px, Workshop button never overlaps hand/HUD; desktop with touch shows no mobile layout | 17 |
 | E14 | Layout at 821×462, 907×510, 1920×1080, 800×450, 1216×684, 1080×607, 1366×768, 1280×720: HUD inside viewport, pairwise no overlap, numbers ≥ 24 px, body ≥ 18 px, modals without scroll | 3 |
 | E15 | Arrival ghost visible during RETURN and within ±10 px of the actual arrival (scripted seed); hidden in OUT | 3 |

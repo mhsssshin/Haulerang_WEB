@@ -2,7 +2,7 @@
 
 - **Milestone:** M2
 - **Depends on:** T06
-- **Status:** todo
+- **Status:** done
 
 ## Goal
 Web Audio synth for every event and a mute model where the SDK setting always wins.
@@ -18,9 +18,9 @@ Web Audio synth for every event and a mute model where the SDK setting always wi
 - Settings toggle (persisted), `KeyM`
 
 ## Acceptance criteria
-- [ ] `?muteAudio=true` keeps audio muted even when the in-game toggle is switched on (E12)
-- [ ] The `ad` source mutes only between `adStarted` and done (unit test with the stub adapter)
-- [ ] AudioContext resumes after a touchend on iOS-like user agents (e2e with a suspended context)
+- [x] `?muteAudio=true` keeps audio muted even when the in-game toggle is switched on (E12: KeyM and the button, gain 0)
+- [x] The `ad` source mutes only between `adStarted` and done (unit test with the stub adapter; adError never mutes; E12 ad log)
+- [x] AudioContext resumes after a touchend on iOS-like user agents (e2e with a suspended context: E12b)
 
 ## Tests to add/update
 - sim/unit: mute truth table
