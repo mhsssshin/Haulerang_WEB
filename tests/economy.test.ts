@@ -40,8 +40,8 @@ test('economy: PERFECT ×1.5, clutch ×1.25, streak ×(1 + 0.2·n) capped at 3, 
   eq(haulValue(perBiomeMetres(1500), 0, ALL, 3, 'calm'), miss.dropped, 'HUD locked value = what a miss would drop');
 });
 
-test('economy: upgrade costs follow BALANCE §6 (Lv0→1, last level, totals, all 60,360); prices and affordable list', () => {
-  const rows: Record<string, [number, number, number]> = { arm: [30, 5470, 19808], twist: [35, 3782, 12397], aerofoil: [45, 2754, 7920], grip: [40, 2206, 6425], snag: [50, 1473, 3585], counterweight: [55, 3583, 10225] };
+test('economy: upgrade costs follow BALANCE §6 (Lv0→1, last level, totals, all 225,940); prices and affordable list', () => {
+  const rows: Record<string, [number, number, number]> = { arm: [30, 30028, 90136], twist: [35, 17430, 47762], aerofoil: [45, 10441, 25388], grip: [40, 8365, 20538], snag: [50, 4448, 9278], counterweight: [55, 13583, 32838] };
   let all = 0;
   for (const id of UPGRADE_IDS) {
     const max = UPGRADES[id].maxLevel; let total = 0;
@@ -50,7 +50,7 @@ test('economy: upgrade costs follow BALANCE §6 (Lv0→1, last level, totals, al
     eq(upgradeCost(id, max), null, `${id} maxed`);
     all += total;
   }
-  eq(all, 60360);
+  eq(all, 225940);
   const lv0 = defaultSave().upgrades;
   eq(cheapestNext(lv0), 30);
   eq(affordable(lv0, 44), ['arm', 'twist', 'grip']);

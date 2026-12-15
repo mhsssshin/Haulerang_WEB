@@ -1,0 +1,149 @@
+// One simulated career (BALANCE §8): the real sim + meta, one TickInput per tick from a bot policy, the same banking
+// and progress path as Game.finish, a shop visit at every run end. Wall clock = sim seconds + 6 s per throw,
+// + 5 s per Run Summary, + 15 s per Workshop visit that buys, + 30 s per rewarded ad watched.
+import { createThrow, stepThrow, isOver, throwResult } from '../../src/game/sim/Flight';
+import { ticksToHand } from '../../src/game/sim/Catch';
+import { sagPx } from '../../src/game/sim/GlideLine';
+import { defaultSave } from '../../src/core/saveSchema';
+import { hash32, mulberry32 } from '../../src/core/rng';
+import { bank, cheapestNext, fetchPrice, affordable } from '../../src/game/meta/Economy';
+import { newRun, runCatch, runMiss, missCause } from '../../src/game/meta/Run';
+import { applyThrowProgress } from '../../src/game/meta/Progress';
+import { buyUpgrade, buyTailwind } from '../../src/game/meta/Shop';
+import { newAdSession, summaryOffer, onRunEnd, onOfferShown, onFetchAdPaid, fetchAdCooldownSec } from '../../src/game/meta/AdRules';
+import { UPGRADE_IDS, UPGRADE_MAX, TAILWIND_MAX_THROWS } from '../../src/game/data/ids';
+import { TUNING } from '../../src/game/data/tuning';
+import { RELIC_ORDER } from '../../src/game/data/biomes';
+import type { Loadout, TickInput } from '../../src/game/data/types';
+import type { Policy, BotMemory } from './policy';
+
+const IDLE: TickInput = { pressed: false, released: false, down: false };
+const HOLD: TickInput = { pressed: false, released: false, down: true };
+const PRESS: TickInput = { pressed: true, released: false, down: true };
+const RELEASE: TickInput = { pressed: false, released: true, down: false };
+const TAP: TickInput = { pressed: true, released: true, down: false };
+export const CAP_TICKS = 5400;
+const AD_SEC = 30;
+/** the bot's read of the ghost: spin left at arrival ≈ 60 % of now; stop 30 px inside reach (BALANCE §8) */
+const ARRIVAL_SPIN = 0.6;
+
+export interface Career {
+  profile: string; seed: number;
+  relicMin: number[]; relicThrows: number[]; allMaxMin: number | null; endMin: number; throws: number;
+  catchByPhase: Array<[number, number]>;      // [caught, thrown] per relics-retrieved phase 0..5
+  runLengths: number[]; durStart: number[]; durEnd: number[]; maxTicks: number;
+  goalGaps: number[]; first: { m: number; caught: boolean; bank: number };
+  ads: { offers: number; watched: number; fetchCoins: number };
+  misses: Record<string, number>;
+  /** distance per throw index (every 25th), for the report curves */
+  distCurve: number[];
+}
+
+export function runCareer(p: Policy, seed: number, limitMin = 400): Career {
+  const s = defaultSave();
+  const rnd = mulberry32(hash32('bot', p.name, seed));
+  const runSeed = hash32('career', seed);
+  const mem: BotMemory = { stretch: 0, recent: [] };
+  const ad = newAdSession(0, true);
+  let run = newRun(), t = 0, runThrows = 0, sinceGoal = 0, goalThisRun = false, maxTicks = 0;
+  const c: Career = {
+    profile: p.name, seed, relicMin: [], relicThrows: [], allMaxMin: null, endMin: 0, throws: 0,
+    catchByPhase: [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]], runLengths: [], durStart: [], durEnd: [], maxTicks: 0,
+    goalGaps: [], first: { m: 0, caught: false, bank: 0 }, ads: { offers: 0, watched: 0, fetchCoins: 0 }, misses: {}, distCurve: [],
+  };
+  const allMax = (): boolean => UPGRADE_IDS.every((id) => s.upgrades[id] >= UPGRADE_MAX[id]);
+  // play until everything is maxed AND the last relic is home (or the limit): both medians stay unbiased
+  while (t / 60 < limitMin && !(allMax() && s.relics.length >= 5) && c.throws < 6000) {
+    const lo: Loadout = {
+      levels: { ...s.upgrades }, model: s.models.equipped, streak: run.streak, tailwind: s.tailwindThrowsLeft > 0,
+      windOfDay: 'calm', relics: [...s.relics], bestM: s.bestM, throwIndex: s.throwsTotal, assistSetting: s.settings.assist,
+    };
+    const st = createThrow(hash32(runSeed, s.throwsTotal), lo);
+    const hold = p.releaseTick(rnd);
+    stepThrow(st, PRESS);
+    for (let i = 1; i < hold; i++) stepThrow(st, HOLD);
+    stepThrow(st, RELEASE);
+    s.throwsTotal++; if (s.tailwindThrowsLeft > 0) s.tailwindThrowsLeft--;
+    // flight: adaptive stretch in OUT, one catch press in RETURN (an optional early whiff first)
+    const press = p.pressOffset(rnd);
+    let whiff = rnd() < p.whiffChance ? 8 + Math.floor(rnd() * 12) : null;
+    let pressed = false, launchTick = st.tick;
+    const stretchFor = p.stretch ? Math.min(p.stretch.max, Math.round(mem.stretch)) : 0;
+    let stretchOn = false, n = 0;
+    while (!isOver(st) && n++ < CAP_TICKS + 200) {
+      let inp = IDLE;
+      if (st.phase === 'OUT' && p.stretch && stretchFor > 0) {
+        const k = st.tick - launchTick;
+        // the arrival-ghost rule: keep stretching only while the expected arrival sag stays ≥ 30 px inside reach
+        const safe = sagPx(st.m, st.stats.hover, st.s * ARRIVAL_SPIN) <= st.stats.reachPx - p.ghostMarginPx;
+        const want = safe && k >= p.stretch.delay && k < p.stretch.delay + stretchFor;
+        inp = want ? (stretchOn ? HOLD : PRESS) : IDLE; stretchOn = want;
+      } else if (st.phase === 'RETURN') {
+        stretchOn = false;
+        const tth = ticksToHand(st);
+        if (whiff !== null && tth <= whiff) { inp = TAP; whiff = null; }
+        // + 0.5: the press lands on the tick nearest the intended offset (ticks to hand moves ~1 per tick)
+        else if (!pressed && st.whiffLock === 0 && tth <= press + 0.5) { inp = TAP; pressed = true; }
+      }
+      stepThrow(st, inp);
+    }
+    void launchTick;
+    const r = throwResult(st);
+    maxTicks = Math.max(maxTicks, r.ticks);
+    const sec = st.tick / 60;
+    t += sec + 6;
+    if (c.throws < 20) c.durStart.push(sec);
+    if (s.relics.length >= 5 && c.durEnd.length < 20) c.durEnd.push(sec);
+    if (c.throws % 25 === 0) c.distCurve.push(Math.round(r.distanceM));
+    const phase = Math.min(5, s.relics.length);
+    const pb = r.distanceM > s.bestM;
+    const b = bank({ r, bestM: s.bestM, relicsRetrieved: s.relics.length, streak: run.streak, windOfDay: 'calm', firstCatchEver: s.stats.catches === 0 });
+    if (c.throws === 0) c.first = { m: r.distanceM, caught: r.caught, bank: b.bank };
+    c.throws++; runThrows++;
+    (c.catchByPhase[phase] as [number, number])[1]++;
+    mem.recent.push(r.caught); if (mem.recent.length > 10) mem.recent.shift();
+    if (r.caught) {
+      (c.catchByPhase[phase] as [number, number])[0]++;
+      s.coins += b.bank; runCatch(run, b.bank, r.distanceM); s.stats.catches++;
+      if (p.stretch) mem.stretch = Math.min(p.stretch.max, mem.stretch + p.stretch.up);
+    } else {
+      runMiss(run, r.distanceM); s.stats.misses++;
+      const k = missCause(r).key; c.misses[k] = (c.misses[k] ?? 0) + 1;
+      if (p.stretch) mem.stretch = Math.max(0, mem.stretch - p.stretch.down);
+    }
+    const relicsBefore = s.relics.length;
+    applyThrowProgress(s, r);
+    if (s.relics.length > relicsBefore) { c.relicMin.push(t / 60); c.relicThrows.push(c.throws); goalThisRun = true; }
+    if (pb) goalThisRun = true;
+    // a caught throw keeps the run going, unless the bot cashes out to the Workshop (READY → Workshop ends the run)
+    if (r.caught && !(runThrows >= p.cashOutAt && affordable(s.upgrades, s.coins).length > 0)) continue;
+    c.runLengths.push(runThrows); runThrows = 0;
+    if (!r.caught) {
+      // run over by a miss: summary (+ the one rewarded offer)
+      t += 5;
+      onRunEnd(ad);
+      const offer = summaryOffer(ad, { dropped: b.dropped, runBank: run.bank, cheapestNext: cheapestNext(s.upgrades) });
+      onOfferShown(ad, offer);
+      if (offer) c.ads.offers++;
+      if (offer === 'fetch') {
+        if (p.ads && fetchAdCooldownSec(ad, t * 1000) === 0) { t += AD_SEC; s.coins += b.dropped; onFetchAdPaid(ad, t * 1000); c.ads.watched++; }
+        else if (s.coins >= fetchPrice(b.dropped) && fetchPrice(b.dropped) < b.dropped) { s.coins += b.dropped - fetchPrice(b.dropped); c.ads.fetchCoins++; }
+      } else if (offer === 'doubleRun' && p.ads) { t += AD_SEC; s.coins += run.bank; c.ads.watched++; }
+    }
+    s.runsTotal++; run = newRun();
+    let bought = 0;
+    for (let id = p.shop(s.upgrades, s.coins, mem); id; id = p.shop(s.upgrades, s.coins, mem)) { if (!buyUpgrade(s, id).ok) break; bought++; }
+    if (bought) { t += 15; goalThisRun = true; }
+    // Tailwind ad when it matters: the next relic is within 20 % of the bot's best distance
+    const next = RELIC_ORDER[s.relics.length];
+    if (p.ads && next && s.bestM >= 0.8 * next.atM && s.tailwindThrowsLeft === 0) { t += AD_SEC; s.tailwindThrowsLeft = TAILWIND_MAX_THROWS; c.ads.watched++; }
+    void buyTailwind;
+    if (goalThisRun) { c.goalGaps.push(sinceGoal + 1); sinceGoal = 0; } else sinceGoal++;
+    goalThisRun = false;
+    if (allMax() && c.allMaxMin === null) c.allMaxMin = t / 60;
+  }
+  if (allMax() && c.allMaxMin === null) c.allMaxMin = t / 60;
+  c.endMin = t / 60; c.maxTicks = maxTicks;
+  void TUNING;
+  return c;
+}

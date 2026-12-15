@@ -321,13 +321,13 @@ export const cases = {
     await hookReady(p); await step(p, 2);
     await p.click('#workshopBtn'); await step(p, 1);
     const shown = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('[id^=buy_]')].map((b) => [b.id.slice(4), Number(b.dataset.cost)])));
-    const expected = { arm: cost(30, 1.4, 1.17, 0), twist: cost(35, 1.42, 1.17, 0), aerofoil: cost(45, 1.45, 1.17, 0), grip: cost(40, 1.4, 1.17, 0), snag: cost(50, 1.45, 1.17, 0), counterweight: cost(55, 1.48, 1.17, 0) };
+    const expected = { arm: cost(30, 1.9, 1.22, 0), twist: cost(35, 1.92, 1.22, 0), aerofoil: cost(45, 1.95, 1.22, 0), grip: cost(40, 1.9, 1.22, 0), snag: cost(50, 1.95, 1.22, 0), counterweight: cost(55, 1.98, 1.22, 0) };
     const buys = [];
     for (let i = 0; i < 3; i++) {
       const c = await p.evaluate(() => Number(document.getElementById('buy_arm').dataset.cost));
       await p.click('#buy_arm');
       const after = await p.evaluate(() => ({ coins: window.__hr.game.coins, stored: JSON.parse(localStorage.getItem('haulerang_save_v1')), text: document.getElementById('wsCoins').textContent, prev: document.getElementById('prev_arm').textContent }));
-      buys.push({ c, expect: cost(30, 1.4, 1.17, i), coins: after.coins, storedArm: after.stored.upgrades.arm, storedCoins: after.stored.coins, text: after.text, prev: after.prev });
+      buys.push({ c, expect: cost(30, 1.9, 1.22, i), coins: after.coins, storedArm: after.stored.upgrades.arm, storedCoins: after.stored.coins, text: after.text, prev: after.prev });
     }
     await p.click('#model_triWing');
     await p.click('#buyTailwind');

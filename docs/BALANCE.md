@@ -56,7 +56,7 @@ Boomerang models: Woodie (none) · Tri-Wing `decayMul 0.90, armMul 0.95` · Feat
 | `arcK` | 0.18 | arc height = 0.18 × maxX … |
 | `arcCapPx` | 900 | … capped |
 | `returnArcMul` | 0.6 | arc on the way back |
-| `sagK` | 400 px | sag = sagK × max(0, m/(H·s) − 1) |
+| `sagK` | 220 px (T17; was 400) | sag = sagK × max(0, m/(H·s) − 1) |
 | `outSagMul` | 0.3 | sag applied on the way out |
 | `kTrack` | 4.0 /s | vertical tracking gain |
 | `maxVy` | 900 px/s | clamp |
@@ -158,13 +158,18 @@ Daily basket `round(0.6 × cheapestNext × (1 + 0.1 × min(loginStreak, 6)))` ·
 
 | Upgrade | Max | base | exp | geo | Lv0→1 | last level | total |
 |---|---|---|---|---|---|---|---|
-| arm | 12 | 30 | 1.40 | 1.17 | 30 | 5,470 | 19,808 |
-| twist | 10 | 35 | 1.42 | 1.17 | 35 | 3,782 | 12,397 |
-| aerofoil | 8 | 45 | 1.45 | 1.17 | 45 | 2,754 | 7,920 |
-| grip | 8 | 40 | 1.40 | 1.17 | 40 | 2,206 | 6,425 |
-| snag | 6 | 50 | 1.45 | 1.17 | 50 | 1,473 | 3,585 |
-| counterweight | 8 | 55 | 1.48 | 1.17 | 55 | 3,583 | 10,225 |
-| **All** | | | | | | | **60,360** |
+| arm | 12 | 30 | 1.90 | 1.22 | 30 | 30,028 | 90,136 |
+| twist | 10 | 35 | 1.92 | 1.22 | 35 | 17,430 | 47,762 |
+| aerofoil | 8 | 45 | 1.95 | 1.22 | 45 | 10,441 | 25,388 |
+| grip | 8 | 40 | 1.90 | 1.22 | 40 | 8,365 | 20,538 |
+| snag | 6 | 50 | 1.95 | 1.22 | 50 | 4,448 | 9,278 |
+| counterweight | 8 | 55 | 1.98 | 1.22 | 55 | 13,583 | 32,838 |
+| **All** | | | | | | | **225,940** |
+
+T17 retune (bot evidence, `npm run balance`, 50 seeds): `exp` +0.5 and `geo` 1.17 → 1.22 on every upgrade (Lv0→1 unchanged, so the
+first upgrade is still affordable after the first catch); with the v1 curve the `reasonable` bot maxed everything at 65 min and reached
+relic 2–4 at 27 / 42 / 58 min. `sagK` 400 → 220: at 400 the haul made 35–40 % of all throws "too heavy" even for the skilled bot
+(catch rate 0.58, median run 2 throws).
 
 Knobs, in the order the bot should try them: `geo` (1.12 – 1.22) for overall length; `coinMul` of biomes 4–5
 for the mid/late game; `streakMul` cap (2.5 – 3.5) if skilled players trivialise; `sagK` and base `H` for
@@ -189,6 +194,32 @@ how punishing haul is; `goodTicks` table for catch difficulty.
 | `casual` | still retrieves relic 1 by minute 15 |
 | `skilled` | 100 % no sooner than 60 min |
 | Determinism | each profile run twice with the same seeds → identical report hash |
+
+## 7a. T17 status (2026-12-15, `npm run balance`, seeds 1..50, report hash `b629d593c8cc727f`, 23 s)
+| Target | Measured | |
+|---|---|---|
+| Throw 1 / safe throw | every seed / arm 0–12 | ✅ |
+| Relic 1 / 2 / 3 / 5 | 6.1 / 26.1 / 49.4 / 115.4 min | ✅ |
+| Relic 4 (60–85) | 87.5 min | ❌ near |
+| All maxed (140–190) | 115.5 min | ❌ structural, see below |
+| Catch rate reasonable / casual / skilled | 0.77 / 0.66 / 0.81 | ✅ / ❌ near / ❌ |
+| Median run, next-goal gap p95, duration at start | 3 throws, 3 runs, 6.7 s | ✅ |
+| Duration p50 at 100 % (25–45 s) | 57.5 s | ❌ |
+| Cap never hit | some throws reach 5,400 ticks | ❌ |
+| `ads` vs `noAds` 100 % (10–30 % sooner) | −1 % | ❌ |
+| Casual relic 1 by 15 min / skilled 100 % ≥ 60 min | 15.9 / 74.3 min | ❌ near / ✅ |
+
+Open design questions for the owner (they need PRD-level changes, not knob turns):
+1. **Relic 5 ≈ all maxed.** Relic 5 (2,450 m) needs almost every upgrade, so the bot maxes out within ~2 min of 100 %; no cost
+   curve can put 50 min between them (biome 6 `coinMul` 8 → 1.5 changed nothing). Options: reach 2,450 m at ~70 % of the
+   upgrade spend (stronger mid-level `armSpeed`/`twist`, or a Cloud Isles tailwind), move relic 5 closer, or drop the
+   all-max target to "≈ 100 %".
+2. **Late throws are long (55–60 s p50, some hit the 90 s cap).** At max level the out leg alone is ~30 s (armSpeed 2,350 px/s
+   against turnPull 90 px/s²). 25–45 s needs a stronger late `turnPull` or a jet-stream speed-up — a flight-model change.
+3. **Rewarded ads barely pay.** At 30 s per ad, Fetch/Double Run/Tailwind net ≈ 0 time; the 10–30 % target needs larger
+   rewards (e.g. Double Run ×2 of the whole run incl. multipliers, Fetch +25 %) or shorter ads.
+4. **Skilled catch rate** is limited by haul sag (heavy misses 75 % of its misses); a look-ahead planner bot or a
+   lower late-biome `sagMul` would lift it.
 
 ## 8. Balance bot (T17) — how validation works
 - Bundles `src/game/sim` + `src/game/meta` with esbuild, runs in Node, no browser.

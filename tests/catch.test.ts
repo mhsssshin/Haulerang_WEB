@@ -38,13 +38,13 @@ test('glide line: arc grows with distance and caps at 900 px; RETURN arc × 0.6;
 });
 
 test('sag: sagK × max(0, m/(H·s) − 1) table; added haul mass lowers the arrival', () => {
-  // (m, H, s) → sag px, hand-computed: 400 × max(0, m/(H·s) − 1)
+  // (m, H, s) → sag px, hand-computed: 220 × max(0, m/(H·s) − 1) (BALANCE §1, sagK retuned in T17)
   const table: Array<[number, number, number, number]> = [
-    [1, 1.1, 1, 0], [1, 1.1, 0.91, 0], [1, 1.1, 0.9, 4.040404040404], [1, 1.1, 0.8, 54.545454545455],
-    [1.1, 1.1, 1, 0], [1.2, 1.1, 1, 36.363636363636], [1.3, 1.55, 0.9, 0], [1.5, 1.25, 0.8, 200], [2, 1.1, 0.5, 1054.545454545455],
+    [1, 1.1, 1, 0], [1, 1.1, 0.91, 0], [1, 1.1, 0.9, 2.222222222222], [1, 1.1, 0.8, 30],
+    [1.1, 1.1, 1, 0], [1.2, 1.1, 1, 20], [1.3, 1.55, 0.9, 0], [1.5, 1.25, 0.8, 110], [2, 1.1, 0.5, 580],
   ];
   for (const [m, H, s, want] of table) near(sagPx(m, H, s), want, 1e-6, `m ${m} H ${H} s ${s}`);
-  near(sagPx(1.5, 1.25, 0.8, 0.7), 0.7 * 200, 1e-9, 'biome sagMul'); near(sagPx(1.5, 1.25, 0.8, 1, true), 0.4 * 200, 1e-9, 'updraft');
+  near(sagPx(1.5, 1.25, 0.8, 0.7), 0.7 * 110, 1e-9, 'biome sagMul'); near(sagPx(1.5, 1.25, 0.8, 1, true), 0.4 * 110, 1e-9, 'updraft');
   const arrive = (m: number): number => { const st = launched(loadout({ levels: { arm: 2, twist: 2 } }), 36, 1, false); st.m = m; const p = predictArrival(st, 4000); return p.arrivalY; };
   const ys = [1, 1.03, 1.08, 1.15].map(arrive);
   for (let i = 1; i < ys.length; i++) assert((ys[i] ?? 0) < (ys[i - 1] ?? 0), `heavier arrives lower ${ys.join(',')}`);

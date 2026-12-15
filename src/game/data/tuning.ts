@@ -12,7 +12,7 @@ export const TUNING: Tuning = {
   stretchTurnMul: 0.35, stretchDecayMul: 3.0,
   stallSpin: 0.12, stallFallVy: -300, stallDragMul: 3.0,
   arcK: 0.18, arcCapPx: 900, returnArcMul: 0.6,
-  sagK: 400, outSagMul: 0.3,
+  sagK: 220, outSagMul: 0.3,
   kTrack: 4.0,
   maxVy: 900, maxVx: 3000,
   passMarginPx: 60, passTicks: 3, whiffLockTicks: 15,

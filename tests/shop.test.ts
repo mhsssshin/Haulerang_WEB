@@ -12,7 +12,7 @@ import { loadout } from './lib/loadout';
 import type { ThrowResult } from '../src/game/data/types';
 
 test('shop: buying walks every level at the BALANCE §6 cost, deducts exactly, stops at max; no funds → unchanged', () => {
-  const totals: Record<string, number> = { arm: 19808, twist: 12397, aerofoil: 7920, grip: 6425, snag: 3585, counterweight: 10225 };
+  const totals: Record<string, number> = { arm: 90136, twist: 47762, aerofoil: 25388, grip: 20538, snag: 9278, counterweight: 32838 };
   for (const id of UPGRADE_IDS) {
     const s = defaultSave(); s.coins = 100000; let spent = 0;
     for (let lv = 0; lv < UPGRADES[id].maxLevel; lv++) {
