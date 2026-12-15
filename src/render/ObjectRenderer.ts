@@ -14,6 +14,15 @@ export function drawObjects(c: CanvasRenderingContext2D, cam: Camera, objs: read
   for (const o of objs) {
     const x = cam.sx(o.x);
     if (x < -120 || x > W + 120) continue;
+    if (o.kind === 'relic') {
+      // a post with the relic on top, glowing so it reads at any zoom
+      const gy = cam.sy(0), y = cam.sy(o.y), r = Math.max(18, o.r * cam.z * 1.2);
+      c.strokeStyle = '#5a3d2b'; c.lineWidth = 6; c.beginPath(); c.moveTo(x, gy); c.lineTo(x, y); c.stroke();
+      c.fillStyle = `rgba(255,225,120,${0.35 + 0.15 * Math.sin(t * 4)})`; c.beginPath(); c.arc(x, y, r * 1.9, 0, Math.PI * 2); c.fill();
+      c.fillStyle = FILL.relic; c.strokeStyle = OUT; c.lineWidth = 4;
+      c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); c.fill(); c.stroke();
+      continue;
+    }
     if (o.band) {
       c.fillStyle = FILL.gustZone; c.fillRect(x - o.r * cam.z, 0, o.r * 2 * cam.z, H);
       c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = 3;

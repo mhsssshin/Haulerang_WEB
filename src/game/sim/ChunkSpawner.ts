@@ -2,7 +2,7 @@
 // It is keyed to the boomerang's world x — there is deliberately no camera parameter.
 import { TUNING } from '../data/tuning';
 import { OBJECTS, SPAWN_ORDER, HAUL_KINDS } from '../data/objects';
-import { biomeAtM } from '../data/biomes';
+import { biomeAtM, RELIC_ORDER } from '../data/biomes';
 import { mulberry32, hash32 } from '../../core/rng';
 import { arcPx } from './GlideLine';
 import type { ObjectKind } from '../data/types';
@@ -17,6 +17,8 @@ export interface Spawn { id: number; kind: ObjectKind; x: number; y: number; r: 
 export const SPAWN_MIN_X_PX = 150;
 /** ids are chunkIndex × ID_STRIDE + n */
 export const ID_STRIDE = 1000;
+/** the relic's id inside its chunk */
+export const RELIC_SLOT = 999;
 
 /** Biome b (2..6) is misty while relic b−1 is not retrieved (PRD §9: hazards only, no coin objects). */
 export function isMistyBiome(biomeId: number, relicsRetrieved: number): boolean { return biomeId >= 2 && relicsRetrieved < biomeId - 1; }
@@ -56,6 +58,12 @@ export function chunkContent(seed: number, chunkIndex: number, ctx: ChunkCtx): S
       const hi = TUNING.hand.y + table.bandAboveHandPx[1] * arcPx(x);
       out.push({ id: chunkIndex * ID_STRIDE + n++, kind, x, y: lo + ry * Math.max(0, hi - lo), r: def.radiusPx, band: def.shape === 'band', gustSign: rs < 0.5 ? -1 : 1 });
     }
+  }
+  // the next relic (and only that one) stands at its distance; it is snagged by passing it at any height (PRD §9)
+  const next = RELIC_ORDER[ctx.relicsRetrieved];
+  if (next) {
+    const rx = next.atM * TUNING.pxPerM;
+    if (rx >= x0 && rx < x0 + L) out.push({ id: chunkIndex * ID_STRIDE + RELIC_SLOT, kind: 'relic', x: rx, y: TUNING.hand.y + arcPx(rx) * 0.5, r: OBJECTS.relic.radiusPx, band: true, gustSign: 1 });
   }
   return out;
 }

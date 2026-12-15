@@ -4,6 +4,7 @@ import { TUNING } from '../data/tuning';
 import { OBJECTS } from '../data/objects';
 import { WIND_OF_DAY } from '../data/windOfDay';
 import { chunkCached, ID_STRIDE, type Spawn } from './ChunkSpawner';
+import { RELIC_ORDER } from '../data/biomes';
 import type { ThrowState, SimEvent } from './types';
 
 /** squared distance from point p to segment a→b */
@@ -48,7 +49,16 @@ export function applyObject(st: ThrowState, o: Spawn, ev: SimEvent[]): void {
     case 'sagMul': st.updraftTicks = e.ticks; break;
     case 'vxMul': st.vx *= e.mul; break;
     case 'gust': st.gustVy = o.gustSign * e.vyImpulse * (WIND_OF_DAY[st.windOfDay].mods.gustMul ?? 1); break;
-    case 'relic': break; // T08
+    case 'relic': {
+      const r = RELIC_ORDER[st.relics.length];
+      if (!r) break;
+      const m = effMass('relic', st.stats.massMul);
+      st.relic = r.id;
+      st.haul.push({ kind: 'relic', coins: 0, effMass: m, atM: o.x / TUNING.pxPerM, leg });
+      st.m += m;
+      ev.push({ type: 'relicSnag', id: r.id });
+      return;
+    }
   }
   ev.push(def.hazard ? { type: 'hazard', kind: o.kind } : { type: 'snag', kind: o.kind, coins: def.coins, leg });
 }

@@ -9,4 +9,5 @@ import './catch.test';
 import './determinism.test';
 import './game.test';
 import './spawner.test';
+import './progress.test';
 export { cases } from './lib/t';

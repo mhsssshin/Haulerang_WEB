@@ -30,6 +30,8 @@ export interface ThrowState {
   /** ids of objects already snagged this throw (they never come back) */
   snagged: number[];
   haul: HaulItem[];
+  /** relic carried this throw (retrieved only if caught) */
+  relic: RelicId | null;
   /** objects in the pool around the boomerang this tick, and the max this throw (budget ≤ 120) */
   activeObjects: number; maxActiveObjects: number;
   phase: Phase;
@@ -63,6 +65,7 @@ export type SimEvent =
   | { type: 'stall' }
   | { type: 'snag'; kind: ObjectKind; coins: number; leg: 'out' | 'return' }
   | { type: 'hazard'; kind: ObjectKind }
+  | { type: 'relicSnag'; id: RelicId }
   | { type: 'caught'; quality: CatchQuality; clutch: boolean; assisted: boolean }
   | { type: 'whiff'; ticksToHand: number; inReach: boolean }
   | { type: 'missed'; reason: Exclude<EndReason, 'caught'> };

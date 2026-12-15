@@ -5,6 +5,10 @@ import { t, type LocaleKey } from '../game/data/locales';
 import type { LocaleId, HintId } from '../game/data/ids';
 import type { Game } from '../game/Game';
 import type { SimEvent } from '../game/sim/types';
+import type { ProgressEvents } from '../game/meta/Progress';
+import { WIND_OF_DAY } from '../game/data/windOfDay';
+import { RELIC_ORDER } from '../game/data/biomes';
+import { MODELS } from '../game/data/models';
 import { Camera, cameraTarget } from './Camera';
 import { WorldRenderer } from './WorldRenderer';
 import { drawThrower, gloveOffset, type Pose } from './ThrowerRenderer';
@@ -35,10 +39,20 @@ export class Renderer {
         this.say(e.clutch ? 'catch.clutch' : e.quality === 'perfect' ? 'catch.perfect' : 'catch.good', e.quality === 'perfect' ? '#ffd23f' : '#ffffff');
         this.cam.shake = e.quality === 'perfect' ? 8 : 4;
       } else if (e.type === 'whiff') { this.say('catch.whiff', '#ffb3a7'); this.poseFlash = { pose: 'whiff', age: 0 }; }
+      else if (e.type === 'relicSnag') this.say('hud.relicCarried', '#ffd23f');
       else if (e.type === 'missed') this.say(`miss.${e.reason}` as LocaleKey, '#ff7a6b');
     }
   }
-  private say(key: LocaleKey, color: string): void { this.callout = { text: t(this.locale, key), color, age: 0 }; }
+  private say(key: LocaleKey, color: string, vars?: Record<string, string>): void { this.callout = { text: t(this.locale, key, vars), color, age: 0 }; }
+
+  onProgress(p: ProgressEvents): void {
+    if (p.relic) {
+      const def = RELIC_ORDER.find((r) => r.id === p.relic);
+      if (def) this.say('relic.retrieved', '#ffd23f', { name: t(this.locale, def.nameKey as LocaleKey) });
+      for (const m of p.models) this.toast = { text: t(this.locale, 'model.unlocked', { name: t(this.locale, MODELS[m].nameKey as LocaleKey) }), age: 0 };
+    } else if (p.pb) this.say('hud.pb', '#ffe066');
+  }
+  private toast: { text: string; age: number } | null = null;
 
   draw(c: CanvasRenderingContext2D, g: Game, alpha: number, dtSec: number, timeScale: number, paused: boolean): void {
     this.time += dtSec;
@@ -48,7 +62,7 @@ export class Renderer {
     const by = st ? g.prevY + (st.y - g.prevY) * alpha : TUNING.hand.y;
     const tth = st && st.phase === 'RETURN' ? ticksToHand(st) : null;
     this.cam.update(cameraTarget({ flying, returning: st?.phase === 'RETURN', bx, by, maxX: st?.maxX ?? 0, ticksToHand: tth }), dtSec);
-    this.world.draw(c, this.cam, g.save.bestM);
+    this.world.draw(c, this.cam, g.save.bestM, g.save.relics.length);
     if (st && (g.state === 'FLIGHT' || g.state === 'MISSED')) drawObjects(c, this.cam, activeObjects(st, this.cam.x), this.time);
 
     // Pip
@@ -78,13 +92,15 @@ export class Renderer {
     }
 
     if (this.callout) { this.callout.age += dtSec; if (this.callout.age > 2.2) this.callout = null; }
+    if (this.toast) { this.toast.age += dtSec; if (this.toast.age > 3) this.toast = null; }
     const hk = g.hint ? HINT_KEYS[g.hint] : undefined;
     this.hintText = hk ? t(this.locale, hk) : null;
     drawHud(c, {
       distanceM: st ? Math.max(0, (flying ? st.x : st.maxX) / 10) : (g.lastResult?.distanceM ?? 0),
       bestM: g.save.bestM, bestLabel: t(this.locale, 'hud.best'), coins: g.save.coins, haulCoins: st ? st.haul.reduce((a, h) => a + h.coins, 0) : 0,
       spin: st && g.state !== 'WINDUP' ? st.s : null, streak: g.streak,
-      hint: this.hintText, callout: this.callout, paused: paused ? t(this.locale, 'hud.paused') : null,
+      hint: this.hintText ?? (this.toast ? this.toast.text : null), callout: this.callout,
+      footer: g.state === 'READY' ? t(this.locale, 'hud.wind', { name: t(this.locale, WIND_OF_DAY[g.windOfDay].nameKey as LocaleKey) }) : null, paused: paused ? t(this.locale, 'hud.paused') : null,
     });
   }
 }

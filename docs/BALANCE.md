@@ -82,6 +82,10 @@ Boomerang models: Woodie (none) · Tri-Wing `decayMul 0.90, armMul 0.95` · Feat
 | gustZone | 0 | 0 | vertical impulse ±180 px/s (seeded), decays 0.5 s | biome 2 |
 | relic | 0 | 0.25 | unlock on catch | one per biome |
 Mass is multiplied by `massMul × model.massMul` when picked up. `m = 1 + Σ effective mass`.
+Relics (T08): only the **next** relic stands in the world (relic b + 1 appears once relic b is retrieved); it is a band, so
+passing its x snags it at any height. Misty = every biome past the next un-retrieved relic's biome.
+Sea wind: ±40 px/s² per seeded 50 m band (Lighthouse Cliffs only). Updraft columns: one seeded column per 100 m Canyon
+chunk, ±40 px wide, holding the updraft sag × 0.4 (90 ticks) like a ring.
 
 ### 4.2 Spawn densities (expected per 100 m chunk, before Snag)
 | Biome | apple | pear | melon | gem | acorn | feather | updraft | dandelion | kite | gust |

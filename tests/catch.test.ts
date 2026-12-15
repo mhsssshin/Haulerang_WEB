@@ -45,7 +45,7 @@ test('sag: sagK × max(0, m/(H·s) − 1) table; added haul mass lowers the arri
   ];
   for (const [m, H, s, want] of table) near(sagPx(m, H, s), want, 1e-6, `m ${m} H ${H} s ${s}`);
   near(sagPx(1.5, 1.25, 0.8, 0.7), 0.7 * 200, 1e-9, 'biome sagMul'); near(sagPx(1.5, 1.25, 0.8, 1, true), 0.4 * 200, 1e-9, 'updraft');
-  const arrive = (m: number): number => { const st = launched(loadout({ levels: { arm: 2, twist: 2 } })); st.m = m; const p = predictArrival(st, 4000); return p.arrivalY; };
+  const arrive = (m: number): number => { const st = launched(loadout({ levels: { arm: 2, twist: 2 } }), 36, 1, false); st.m = m; const p = predictArrival(st, 4000); return p.arrivalY; };
   const ys = [1, 1.03, 1.08, 1.15].map(arrive);
   for (let i = 1; i < ys.length; i++) assert((ys[i] ?? 0) < (ys[i - 1] ?? 0), `heavier arrives lower ${ys.join(',')}`);
 });
@@ -155,7 +155,7 @@ test('predict: clone never mutates the original; agrees with the real outcome on
 });
 
 test('result: ThrowResult fields, per-biome metres, miss detail', () => {
-  const st = launched(loadout({ levels: { arm: 6, twist: 5 } }));
+  const st = launched(loadout({ levels: { arm: 6, twist: 5 } }), 36, 1, false);
   while (!isOver(st)) stepThrow(st, IDLE);
   const r = throwResult(st);
   eq([r.endReason, r.caught, r.perfectThrow], ['passed', false, true]);

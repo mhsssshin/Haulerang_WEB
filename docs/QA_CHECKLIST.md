@@ -29,8 +29,8 @@ re-check before submission.
 | 15 | Ad lifecycle: spinner blocks input until `adFinished`/`adError`; mute only on `adStarted`; reward only on `adFinished`; `adError` per code (`adsDisabled`, `unfilled`, `adblock`, `adCooldown`, `other`) | [sdk/video-ads](https://docs.crazygames.com/sdk/video-ads/) | ⬜ | E05, E08–E10, E12 |
 | 16 | `muteAudio` respected and takes priority over the in-game toggle | sdk/game: Game Settings | ⬜ | E12 |
 | 17 | Mobile layout from `systemInfo.device.type`, not touch detection; `user-select:none`; iOS audio resumes on touch | technical: Device & browser | ⬜ | E13, 👁 phone |
-| 18 | `happytime()` only on first retrieval of relics 1–5 | sdk/game: Happy time ("use sparingly") | ✅ adapter level (T02) | `npm test` adapter happytime; E20s/E20 `happytime:refused:pb`; game wiring T11 |
-| 19 | `reportGameCompletedPercentage` 20/40/60/80/100 monotonic, re-reported on load; `setGameContext` on summary/workshop | sdk/game | ⬜ | E20 |
+| 18 | `happytime()` only on first retrieval of relics 1–5 | sdk/game: Happy time ("use sparingly") | ✅ adapter + game (T02, T08) | `npm test` adapter happytime + Progress (first retrieval only); main calls `happytime('relicN')` only from `onProgress` with a relic; E20s/E20 `happytime:refused:pb` |
+| 19 | `reportGameCompletedPercentage` 20/40/60/80/100 monotonic, re-reported on load; `setGameContext` on summary/workshop | sdk/game | 🟡 completion (T08) | Progress 20→100 once each, adapter monotonic, E20s boot `completion:40`; setGameContext with T11/T12 |
 | 20 | Rewarded not required to progress (`noAds` bot reaches 100 % within target) | ads: Rewarded ("poorly designed levels…") | ⬜ | `npm run balance` noAds |
 | 21 | Rewarded offers not too frequent: Double Run ≤ 1 per 3 runs; Fetch first per session then 300 s cooldown with visible timer; one rewarded per summary | ads: Placement and frequency; "out of lives" rule | ⬜ | E05, E06, unit AdRules |
 | 22 | Name and look not easily confused with another game | [quality: Is your game unique?](https://docs.crazygames.com/requirements/quality/) | ⬜ | ORIGINALITY_REPORT.md + re-check log in listing |

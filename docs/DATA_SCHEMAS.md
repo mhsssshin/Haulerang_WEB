@@ -67,7 +67,7 @@ export interface Biome {
 export interface RelicDef {
   id: RelicId;
   atM: number;                        // 95, 290, 680, 1380, 2450 (inside its biome)
-  mass: number;                       // 0.25
+                                      // mass: OBJECTS.relic.mass (0.25) — one place for it (T08)
   completionPct: 20 | 40 | 60 | 80 | 100;
   unlocksModel?: ModelId;             // relic 2 → triWing, relic 4 → featherlight
   nameKey: string;

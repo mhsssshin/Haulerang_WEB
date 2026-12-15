@@ -3,6 +3,9 @@
 import { LOGICAL_W as W, LOGICAL_H as H } from '../config';
 import { hash32 } from '../core/rng';
 import type { Camera } from './Camera';
+import { biomeAtM, BIOMES } from '../game/data/biomes';
+import { isMistyBiome } from '../game/sim/ChunkSpawner';
+import type { BiomePalette } from '../game/data/types';
 
 const OUTLINE = '#3a2a3f';
 
@@ -13,11 +16,17 @@ export class WorldRenderer {
   /** drop cached gradients (context loss / resize) */
   invalidate(): void { this.sky = null; this.skyCtx = null; }
 
-  draw(c: CanvasRenderingContext2D, cam: Camera, bestM: number): void {
-    if (!this.sky || this.skyCtx !== c) {
+  private skyBiome = 0;
+  private pal: BiomePalette = (BIOMES[0] as (typeof BIOMES)[number]).palette;
+
+  draw(c: CanvasRenderingContext2D, cam: Camera, bestM: number, relicsRetrieved = 5): void {
+    // palette of the biome under the camera centre (full biome art is T09)
+    const biome = biomeAtM(Math.max(0, cam.x) / 10);
+    this.pal = biome.palette;
+    if (!this.sky || this.skyCtx !== c || this.skyBiome !== biome.id) {
       const g = c.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, '#6ec3f0'); g.addColorStop(0.55, '#bfe6f7'); g.addColorStop(1, '#ffe2b0');
-      this.sky = g; this.skyCtx = c;
+      g.addColorStop(0, this.pal.skyTop); g.addColorStop(1, this.pal.skyBottom);
+      this.sky = g; this.skyCtx = c; this.skyBiome = biome.id;
     }
     c.fillStyle = this.sky;
     c.fillRect(0, 0, W, H);
@@ -28,19 +37,31 @@ export class WorldRenderer {
     this.hills(c, cam, groundY);
     this.trees(c, cam, groundY);
     this.ground(c, cam, groundY, bestM);
+    this.mist(c, cam, relicsRetrieved);
+  }
+
+  /** misty zones (PRD §9): a soft fog from the first locked biome onwards */
+  private mist(c: CanvasRenderingContext2D, cam: Camera, relicsRetrieved: number): void {
+    const first = BIOMES.find((b) => isMistyBiome(b.id, relicsRetrieved));
+    if (!first) return;
+    const x = cam.sx(first.startM * 10);
+    if (x >= W) return;
+    const g = c.createLinearGradient(Math.max(0, x), 0, Math.max(0, x) + 220, 0);
+    g.addColorStop(0, 'rgba(240,244,250,0)'); g.addColorStop(1, 'rgba(240,244,250,0.55)');
+    c.fillStyle = g; c.fillRect(Math.max(0, x), 0, W - Math.max(0, x), H);
   }
 
   private hills(c: CanvasRenderingContext2D, cam: Camera, groundY: number): void {
     const par = 0.12, off = cam.x * cam.z * par;
     const baseY = Math.min(groundY, H + 40) - 30;
-    c.fillStyle = '#9fd08e';
+    c.fillStyle = this.pal.far;
     c.beginPath(); c.moveTo(0, H);
     for (let sx = 0; sx <= W + 20; sx += 20) {
       const u = (sx + off) / 260;
       c.lineTo(sx, baseY - 90 - Math.sin(u) * 46 - Math.sin(u * 0.37 + 1.3) * 60);
     }
     c.lineTo(W, H); c.closePath(); c.fill();
-    c.fillStyle = '#86c278';
+    c.fillStyle = this.pal.mid;
     c.beginPath(); c.moveTo(0, H);
     for (let sx = 0; sx <= W + 20; sx += 20) {
       const u = (sx + off * 1.8) / 190;
@@ -75,7 +96,7 @@ export class WorldRenderer {
 
   private ground(c: CanvasRenderingContext2D, cam: Camera, groundY: number, bestM: number): void {
     if (groundY > H + 10) return;
-    c.fillStyle = '#7cc25a'; c.fillRect(0, groundY, W, H - groundY);
+    c.fillStyle = this.pal.ground; c.fillRect(0, groundY, W, H - groundY);
     c.fillStyle = '#c9915a'; c.fillRect(0, groundY + 26 * Math.max(0.5, cam.z), W, H);
     c.fillStyle = '#68ad49'; c.fillRect(0, groundY, W, 6);
     c.strokeStyle = OUTLINE; c.lineWidth = 3;

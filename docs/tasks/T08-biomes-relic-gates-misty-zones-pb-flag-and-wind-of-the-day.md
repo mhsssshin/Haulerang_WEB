@@ -2,7 +2,7 @@
 
 - **Milestone:** M2
 - **Depends on:** T07
-- **Status:** todo
+- **Status:** done
 
 ## Goal
 All five biomes plus Jet Stream, relic snag and retrieval on catch, misty zones before each relic, best-distance flag, and the seeded daily wind in the Loadout.
@@ -20,10 +20,10 @@ All five biomes plus Jet Stream, relic snag and retrieval on catch, misty zones 
 - PB flag position from `Loadout.bestM`
 
 ## Acceptance criteria
-- [ ] Carrying a relic and missing does **not** unlock anything; catching does, exactly once
-- [ ] Misty zone: before relic b, biome b+1 pays distance × 0.25 and spawns no coin objects; after retrieval it is normal
-- [ ] Wind of the day is a pure function of the UTC day key (golden table for 10 dates) and changes the documented values only
-- [ ] Completion events 20/40/60/80/100 in order, never repeated, re-reported on load
+- [x] Carrying a relic and missing does **not** unlock anything; catching does, exactly once (`npm test` relic tests; out-of-order relics ignored)
+- [x] Misty zone: before relic b, biome b+1 pays distance × 0.25 and spawns no coin objects; after retrieval it is normal (`meta/Economy.distanceCoins`; spawner over 30 seeds)
+- [x] Wind of the day is a pure function of the UTC day key (golden table for 10 dates) and changes the documented values only
+- [x] Completion events 20/40/60/80/100 in order, never repeated, re-reported on load (Progress unit test; adapter monotonic test; e2e E20s boot `completion:40` with two relics)
 
 ## Tests to add/update
 - sim: relic flow, misty zone, wind effects, wind-of-day table, completion monotonic

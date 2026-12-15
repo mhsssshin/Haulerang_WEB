@@ -31,9 +31,12 @@ const SCRIPTS: Script[] = [
   { hold: 36, presses: [30, 15, 0] },             // 10 two early whiffs
   { hold: 8, presses: [2] },                      // 11 tap-like weak throw
 ];
+const ALL_RELICS: Loadout['relics'] = ['kite', 'weathervane', 'bell', 'sunCompass', 'starLantern'];
 const LOADOUT = (idx: number): Loadout => {
   if (idx === 7) return loadout({ throwIndex: idx, levels: { arm: 9, twist: 0 } });    // stall-prone
-  return loadout({ throwIndex: idx, levels: { arm: idx % 7, twist: Math.min(10, idx % 7), grip: idx % 4, aerofoil: idx % 3 }, streak: idx % 5 });
+  // throws 6 and 10 have no relics: they carry the kite (heavy) through misty Meadows; the rest fly a clear world
+  const relics = idx === 6 || idx === 10 ? [] : ALL_RELICS;
+  return loadout({ throwIndex: idx, levels: { arm: idx % 7, twist: Math.min(10, idx % 7), grip: idx % 4, aerofoil: idx % 3 }, streak: idx % 5, relics });
 };
 
 /** Reference run at the tick level; emits the raw real-time timeline that reproduces it through the engine. */
@@ -93,6 +96,7 @@ test('determinism: 12 scripted throws cover catches, whiffs, stretch, stall/grou
   assert(ev.some((e) => e.type === 'whiff'), 'whiff'); assert(ev.some((e) => e.type === 'stretchStart'), 'stretch');
   assert(ev.some((e) => e.type === 'caught' && e.assisted) && ev.some((e) => e.type === 'caught' && !e.assisted), 'assisted + manual catches');
   assert(ref.results.some((r) => r.perfectThrow) && ref.results.some((r) => !r.perfectThrow), 'PERFECT and weak throws');
+  assert(ref.results.some((r) => r.relic === 'kite'), 'a relic is carried');
   const hauls = ref.results.map((r) => r.haul.length);
   assert(hauls.some((n) => n === 0) && hauls.some((n) => n >= 3), `light and heavier hauls (T07): ${hauls.join(',')}`);
 });

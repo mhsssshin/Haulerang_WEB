@@ -56,8 +56,24 @@ export interface WindOfDayDef {
   nameKey: string;
   mods: Partial<{ v0Mul: number; gustMul: number; coinMul: number; sagMul: number; fruitValueMul: number }>;
 }
-/** biome fields the sim needs now; T08 adds relics, wind and palette */
-export interface BiomeCore { id: BiomeId; nameKey: string; startM: number; endM: number | null; coinMul: number; sagMul: number; spawn: SpawnTable }
+export interface RelicDef {
+  id: import('./ids').RelicId;
+  atM: number;
+  completionPct: 20 | 40 | 60 | 80 | 100;
+  unlocksModel?: ModelId;
+  nameKey: string;
+}
+export type BiomeWindKind = 'none' | 'gusts' | 'seaBands' | 'updraftColumns';
+export interface BiomePalette { skyTop: string; skyBottom: string; far: string; mid: string; near: string; ground: string; accent: string }
+export interface BiomeCore {
+  id: BiomeId; nameKey: string; startM: number; endM: number | null; coinMul: number; sagMul: number;
+  relic: RelicDef | null;
+  /** gusts: spawned gust zones (strength = impulse px/s); seaBands: ±strength px/s² in seeded 50 m bands;
+   *  updraftColumns: seeded columns (one per chunk) that hold sag × updraft for their width */
+  wind: { kind: BiomeWindKind; strength: number };
+  palette: BiomePalette;
+  spawn: SpawnTable;
+}
 export interface SpawnTable {
   /** expected count per 100 m chunk (BALANCE §4.2) */
   perChunk: Partial<Record<ObjectKind, number>>;

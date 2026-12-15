@@ -10,6 +10,7 @@ import { stepHorizontal, stepStall } from './Horizontal';
 import { stepVertical } from './GlideLine';
 import { judgeCatch, autoCatchDue, ticksToHand } from './Catch';
 import { stepPickup } from './Pickup';
+import { stepBiomeWind } from './Wind';
 import type { ThrowState, TickInput, SimEvent, EndReason, CatchQuality } from './types';
 import type { ThrowResult } from '../data/types';
 
@@ -19,7 +20,7 @@ export function createThrow(seed: number, loadout: Loadout, opts: ThrowOpts = {}
   return {
     seed: seed >>> 0, stats: resolveStats(loadout),
     throwIndex: loadout.throwIndex, assistSetting: loadout.assistSetting, relics: [...loadout.relics], windOfDay: loadout.windOfDay,
-    world: opts.world ?? true, snagged: [], haul: [], activeObjects: 0, maxActiveObjects: 0,
+    world: opts.world ?? true, snagged: [], haul: [], relic: null, activeObjects: 0, maxActiveObjects: 0,
     phase: 'WINDUP', tick: 0, flightTicks: 0, windTicks: 0, p: 0, perfect: false, v0: 0,
     x: TUNING.hand.x, y: TUNING.hand.y, vx: 0, vy: 0, s: 1, m: 1, maxX: 0,
     stretching: false, stretchTicks: 0, windAx: 0,
@@ -75,6 +76,7 @@ export function stepThrow(st: ThrowState, input: TickInput): SimEvent[] {
     if (stretch !== st.stretching) { st.stretching = stretch; ev.push({ type: stretch ? 'stretchStart' : 'stretchEnd' }); }
     if (stretch) st.stretchTicks++;
     const ax = st.x, ay = st.y;
+    stepBiomeWind(st);
     stepHorizontal(st, stretch);
     if (st.phase === 'OUT' && st.s <= TUNING.stallSpin) {
       st.phase = 'STALL';
@@ -103,6 +105,7 @@ export function stepThrow(st: ThrowState, input: TickInput): SimEvent[] {
     }
   } else if (st.phase === 'STALL') {
     const ax = st.x, ay = st.y;
+    stepBiomeWind(st);
     stepStall(st);
     stepPickup(st, ax, ay, ev);
     if (st.y <= 0) { st.y = 0; endMiss(st, 'stall', ev); return ev; }
@@ -129,6 +132,7 @@ export function throwResult(st: ThrowState): ThrowResult {
     perfectThrow: st.perfect, stretchTicks: st.stretchTicks, spinAtEnd: st.s, ticks: st.flightTicks,
   };
   if (st.quality) r.quality = st.quality;
+  if (st.relic) r.relic = st.relic;
   if (reason !== 'caught') {
     r.missDetail = { sagPx: st.sagPx, reachPx: st.stats.reachPx };
     if (st.lastTicksToHand !== null) r.missDetail.ticksToHand = st.lastTicksToHand;

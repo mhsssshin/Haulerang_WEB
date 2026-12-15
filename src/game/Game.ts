@@ -9,7 +9,8 @@ import { hash32 } from '../core/rng';
 import type { SaveV1 } from '../core/saveSchema';
 import type { ThrowState, TickInput, SimEvent } from './sim/types';
 import type { Loadout, ThrowResult } from './data/types';
-import type { HintId } from './data/ids';
+import type { HintId, WindOfDayIdT } from './data/ids';
+import { applyThrowProgress, type ProgressEvents } from './meta/Progress';
 
 export type AppState = 'READY' | 'WINDUP' | 'FLIGHT' | 'CAUGHT' | 'MISSED';
 /** ticks the CAUGHT pose holds before READY (ARCHITECTURE §3.1) */
@@ -23,6 +24,8 @@ export interface GameHooks {
   /** persistable progress changed (throw count, hints, stats) */
   onSaveDirty(): void;
   onEvents(ev: SimEvent[], game: Game): void;
+  /** a throw finished: relic retrieval, model unlocks, completion, PB (side effects: SDK, FX) */
+  onProgress?(p: ProgressEvents, game: Game): void;
 }
 
 export class Game {
@@ -38,7 +41,9 @@ export class Game {
   hint: HintId | null = null;
   private tapHintThrow = -1;
 
-  constructor(readonly save: SaveV1, private readonly runSeed: number, private readonly hooks: GameHooks) {
+  lastProgress: ProgressEvents | null = null;
+
+  constructor(readonly save: SaveV1, private readonly runSeed: number, private readonly hooks: GameHooks, readonly windOfDay: WindOfDayIdT = 'calm') {
     this.refreshHint();
   }
 
@@ -46,7 +51,7 @@ export class Game {
     const s = this.save;
     return {
       levels: { ...s.upgrades }, model: s.models.equipped, streak: this.streak,
-      tailwind: s.tailwindThrowsLeft > 0, windOfDay: 'calm', relics: [...s.relics], bestM: s.bestM,
+      tailwind: s.tailwindThrowsLeft > 0, windOfDay: this.windOfDay, relics: [...s.relics], bestM: s.bestM,
       throwIndex: s.throwsTotal, assistSetting: s.settings.assist,
     };
   }
@@ -135,7 +140,6 @@ export class Game {
       s.stats.catches++;
       if (r.quality === 'perfect') s.stats.perfects++;
       s.stats.bestStreak = Math.max(s.stats.bestStreak, this.streak);
-      if (r.distanceM > s.bestM) s.bestM = Math.floor(r.distanceM * 10) / 10;
       this.setState('CAUGHT');
     } else {
       this.streak = 0;
@@ -143,8 +147,11 @@ export class Game {
       s.runsTotal++;
       this.setState('MISSED');
     }
+    const prog = applyThrowProgress(s, r);
+    this.lastProgress = prog;
     this.ghost = null;
     this.hooks.onSaveDirty();
+    this.hooks.onProgress?.(prog, this);
   }
 
   private toReady(): void { this.st = null; this.setState('READY'); }

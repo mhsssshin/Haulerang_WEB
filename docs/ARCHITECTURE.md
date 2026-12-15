@@ -83,6 +83,11 @@ RAF(now)
   alpha = acc / FIXED_DT
   Render.draw(simState, prevSimState, alpha, camera, ghost = Predict(clone(simState)) when RETURN)
 ```
+- Biome wind (T08, `sim/Wind.ts`): sea bands set `windAx`, updraft columns set `updraftTicks`, both from the throw
+  seed and world x; `GlideLine.glideEnv` = biome `sagMul` × wind-of-the-day `sagMul`. `meta/Progress.applyThrowProgress`
+  retrieves the carried relic only on a catch (next biome, models, completion) and keeps the PB; `Game` passes the
+  result to `main`, which alone calls `happytime('relicN')` / `reportCompletion` through the adapter. The wind of the day
+  (`windOfDayFor(dayKey)`) enters the sim only through `Loadout.windOfDay`.
 - Pickup (T07): the boomerang is a circle of `pickupRadiusPx` swept along its path each tick (no tunnelling at
   3,000 px/s). `ChunkSpawner.chunkCached` memoises the pure `chunkContent` (bounded map) — the state keeps only
   `snagged` ids and the `haul`, so clones and hashes stay small. `createThrow(seed, loadout, { world: false })` gives an

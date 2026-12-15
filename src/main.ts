@@ -10,6 +10,7 @@ import { Stage } from './core/Stage';
 import { InputManager, type TickInput, type UiAction } from './core/InputManager';
 import { Game } from './game/Game';
 import { pickLocale } from './game/data/locales';
+import { windOfDayFor } from './game/data/windOfDay';
 import { TUNING } from './game/data/tuning';
 import { Renderer } from './render/Renderer';
 import { installHooks } from './testing/hooks';
@@ -50,11 +51,16 @@ async function boot(): Promise<void> {
   let hitStopLeft = 0;
   const game = new Game(data, runSeed, {
     onSaveDirty: () => save.save(),
+    onProgress: (p) => {
+      // first retrieval of relic 1–5 only (AGENTS §6): happytime + completion; saved immediately
+      if (p.relic && p.relicIndex) { sdk.happytime(`relic${p.relicIndex}`); if (p.completionPct) sdk.reportCompletion(p.completionPct); save.flush(); }
+      renderer.onProgress(p);
+    },
     onEvents: (ev) => {
       renderer.onEvents(ev);
       if (ev.some((e) => e.type === 'caught')) hitStopLeft = 4 * FIXED_DT; // hit-stop 4 ticks (render)
     },
-  });
+  }, windOfDayFor(day));
   const engine = new Engine(
     { raf: (cb) => window.requestAnimationFrame(cb), cancel: (h) => window.cancelAnimationFrame(h as number) },
     {

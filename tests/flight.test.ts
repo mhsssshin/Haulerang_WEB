@@ -128,7 +128,7 @@ test('flight: spin ≤ 0.12 in OUT → STALL, falls at −300 px/s, ends as stal
 });
 
 test('flight: turn event fires exactly once when vx crosses ≤ 0, distanceM = maxX/10; passed and cap end the throw', () => {
-  const { st } = launched(loadout({ levels: { arm: 4, twist: 4 } }), 36);
+  const { st } = launched(loadout({ levels: { arm: 4, twist: 4 } }), 36, 1, false);
   const evs: SimEvent[] = [];
   let prevVx = st.vx, turnAt = -1;
   for (let i = 0; i < 6000 && !isOver(st); i++) {
@@ -140,7 +140,7 @@ test('flight: turn event fires exactly once when vx crosses ≤ 0, distanceM = m
   eq(turns.length, 1); assert(turnAt > 0, 'turned');
   const t = turns[0]; assert(t?.type === 'turn' && Math.abs(t.distanceM - st.maxX / 10) < 1e-9, 'distanceM');
   eq(st.endReason, 'passed', 'T04 has no catch yet: passes the hand');
-  const cap = launched(loadout(), 36).st; cap.stats.turnPull = 0; cap.stats.cdx = 0; cap.stats.spinDecay = 0;
+  const cap = launched(loadout(), 36, 1, false).st; cap.stats.turnPull = 0; cap.stats.cdx = 0; cap.stats.spinDecay = 0;
   for (let i = 0; i < 6000 && !isOver(cap); i++) stepThrow(cap, IDLE);
   eq([cap.endReason, cap.flightTicks], ['cap', 5400]);
 });

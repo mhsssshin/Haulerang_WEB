@@ -13,6 +13,8 @@ export interface HudData {
   spin: number | null; streak: number;
   hint: string | null; callout: { text: string; color: string; age: number } | null;
   paused: string | null;
+  /** small line bottom-left (wind of the day on READY) */
+  footer: string | null;
 }
 
 function pill(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, fill: string): void {
@@ -88,6 +90,12 @@ export function drawHud(c: CanvasRenderingContext2D, d: HudData): void {
     const w = c.measureText(d.hint).width + 60, y = H * 0.2; // top centre: never over the flight path near the hand
     pill(c, W / 2 - w / 2, y - 30, w, 60, 'rgba(47,35,56,0.78)');
     c.fillStyle = '#fff'; c.fillText(d.hint, W / 2, y + 2);
+  }
+  if (d.footer) {
+    c.font = `700 ${HUD_BODY_PX}px system-ui, sans-serif`; c.textAlign = 'left';
+    const w = c.measureText(d.footer).width + 40;
+    pill(c, 24, H - 66, w, 46, 'rgba(47,35,56,0.6)');
+    c.fillStyle = '#e8f6ff'; c.fillText(d.footer, 44, H - 42);
   }
   if (d.callout) {
     const a = d.callout.age, s = 1 + Math.max(0, 0.25 - a) * 1.6;
