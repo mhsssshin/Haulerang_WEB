@@ -3,7 +3,7 @@
 import { TUNING } from '../data/tuning';
 import { OBJECTS } from '../data/objects';
 import { WIND_OF_DAY } from '../data/windOfDay';
-import { chunkCached, type Spawn } from './ChunkSpawner';
+import { chunkCached, ID_STRIDE, type Spawn } from './ChunkSpawner';
 import type { ThrowState, SimEvent } from './types';
 
 /** squared distance from point p to segment a→b */
@@ -60,14 +60,16 @@ export function stepPickup(st: ThrowState, ax: number, ay: number, ev: SimEvent[
   const L = TUNING.chunkLengthPx;
   const ci = Math.floor(st.x / L);
   const lo = Math.min(ci - 1, Math.floor((Math.min(ax, st.x) - 100) / L)), hi = Math.max(ci + 1, Math.floor((Math.max(ax, st.x) + 100) / L));
-  let active = 0;
+  // geometry first (cheap), the snagged list only on a hit; the pool size = objects in range − snagged in range
+  let total = 0;
   for (let c = lo; c <= hi; c++) {
-    for (const o of chunkCached(st.seed, c, { relicsRetrieved: st.relics.length })) {
-      if (st.snagged.includes(o.id)) continue;
-      if (hits(o, ax, ay, st.x, st.y, st.stats.pickupRadiusPx)) applyObject(st, o, ev);
-      else active++;
-    }
+    const objs = chunkCached(st.seed, c, { relicsRetrieved: st.relics.length });
+    total += objs.length;
+    for (const o of objs) if (hits(o, ax, ay, st.x, st.y, st.stats.pickupRadiusPx) && !st.snagged.includes(o.id)) applyObject(st, o, ev);
   }
+  let gone = 0;
+  for (const id of st.snagged) { const c = Math.floor(id / ID_STRIDE); if (c >= lo && c <= hi) gone++; }
+  const active = total - gone;
   st.activeObjects = active;
   if (active > st.maxActiveObjects) st.maxActiveObjects = active;
 }

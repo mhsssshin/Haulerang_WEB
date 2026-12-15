@@ -60,16 +60,21 @@ export function chunkContent(seed: number, chunkIndex: number, ctx: ChunkCtx): S
   return out;
 }
 
-// Memo of the pure function above (bounded): the sim calls it every tick for the 2–3 chunks around the boomerang.
-const MEMO = new Map<string, Spawn[]>();
-const MEMO_MAX = 256;
+// Memo of the pure function above: one numeric-keyed map per (seed, relics) context, the 8 most recent kept. The sim
+// asks for the 3 chunks around the boomerang every tick (Predict runs 120 ticks on a clone), so lookups must be cheap.
+interface ThrowMemo { seed: number; relics: number; chunks: Map<number, Spawn[]> }
+const MEMOS: ThrowMemo[] = [];
+const MEMO_THROWS = 8;
 export function chunkCached(seed: number, chunkIndex: number, ctx: ChunkCtx): readonly Spawn[] {
-  const key = `${seed}:${chunkIndex}:${ctx.relicsRetrieved}`;
-  let v = MEMO.get(key);
-  if (!v) {
-    v = chunkContent(seed, chunkIndex, ctx);
-    if (MEMO.size >= MEMO_MAX) { const first = MEMO.keys().next(); if (!first.done) MEMO.delete(first.value); }
-    MEMO.set(key, v);
+  let m = MEMOS[0];
+  if (!m || m.seed !== seed || m.relics !== ctx.relicsRetrieved) {
+    const i = MEMOS.findIndex((x) => x.seed === seed && x.relics === ctx.relicsRetrieved);
+    if (i >= 0) { m = MEMOS[i] as ThrowMemo; MEMOS.splice(i, 1); }
+    else m = { seed, relics: ctx.relicsRetrieved, chunks: new Map() };
+    MEMOS.unshift(m);
+    if (MEMOS.length > MEMO_THROWS) MEMOS.pop();
   }
+  let v = m.chunks.get(chunkIndex);
+  if (!v) { v = chunkContent(seed, chunkIndex, ctx); m.chunks.set(chunkIndex, v); }
   return v;
 }
