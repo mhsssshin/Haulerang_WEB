@@ -2,7 +2,7 @@
 
 - **Milestone:** M1
 - **Depends on:** T04
-- **Status:** todo
+- **Status:** done
 
 ## Goal
 The second half of the throw: vertical glide-line model with sag, the ticks-to-hand catch judge with assist, all miss reasons, Predict on a clone, and the full determinism matrix.
@@ -18,13 +18,13 @@ The second half of the throw: vertical glide-line model with sag, the ticks-to-h
 - Fill `tests/bench.mjs`: sim step and Predict timings
 
 ## Acceptance criteria
-- [ ] Unloaded, unstretched p = 1 throws are caught (GOOD timing) at Arm 0, 4, 8, 12 with matching Twist (the BALANCE §7 "safe throw" sweep, as a unit test)
-- [ ] Adding haul mass raises sag per `sagK × max(0, m/(H·s) − 1)`; a table of (mass, H, s) → sag passes
-- [ ] Catch judge: press at ticksToHand = goodTicks → GOOD; = perfectTicks → PERFECT; goodTicks+1 → whiff + 15-tick lock; out of reach → whiff; a held button from OUT never catches
-- [ ] Assist: throws 0–2 auto-catch at ticksToHand ≤ 2; throws 3–9 have doubled goodTicks; assist setting ×1.5 and no PERFECT
-- [ ] Predict on a clone never mutates the original state (deep-equal before/after) and agrees with the real outcome for 50 seeded throws
-- [ ] Determinism matrix: ≥ 10 scripted throws (mix of stretch, haul, PERFECT, whiff, catch) at 30/60/144/165/240 Hz + 3 jitter profiles → identical per-tick hashes and ThrowResult; catch-cam scale on/off → identical
-- [ ] Bench: step ≤ 0.3 ms avg, Predict(120) ≤ 1.5 ms
+- [x] Unloaded, unstretched p = 1 throws are caught (GOOD timing) at Arm 0, 4, 8, 12 with matching Twist (the BALANCE §7 "safe throw" sweep, as a unit test) — every Arm 0–12; worst arrival −40 px vs reach 90
+- [x] Adding haul mass raises sag per `sagK × max(0, m/(H·s) − 1)`; a table of (mass, H, s) → sag passes (9 rows + biome/updraft multipliers; arrival falls monotonically with m)
+- [x] Catch judge: press at ticksToHand = goodTicks → GOOD; = perfectTicks → PERFECT; goodTicks+1 → whiff + 15-tick lock; out of reach → whiff; a held button from OUT never catches (table ticksToHand −5..15 × Grip 0/3/6/8 × 4 heights)
+- [x] Assist: throws 0–2 auto-catch at ticksToHand ≤ 2; throws 3–9 have doubled goodTicks; assist setting ×1.5 and no PERFECT
+- [x] Predict on a clone never mutates the original state (deep-equal before/after) and agrees with the real outcome for 50 seeded throws
+- [x] Determinism matrix: ≥ 10 scripted throws (mix of stretch, haul, PERFECT, whiff, catch) at 30/60/144/165/240 Hz + 3 jitter profiles → identical per-tick hashes and ThrowResult; catch-cam scale on/off → identical (12 throws; haul arrives with T08 — the matrix gains haul then; catch cam 0.6 + slow-mo 0.3 + hit-stop 0 at 60/144 Hz)
+- [x] Bench: step ≤ 0.3 ms avg, Predict(120) ≤ 1.5 ms (`npm run bench`: ~0.4 µs / ~23 µs avg, max-upgrade loadout; exits 1 over budget)
 
 ## Tests to add/update
 - sim: glide line, sag table, catch judge table, assist, predict purity/agreement, determinism matrix, replay

@@ -1,12 +1,16 @@
 // Throw state machine (ARCHITECTURE §3.2). createThrow at the press tick (phase WINDUP); stepThrow once per tick.
-// T04: wind-up, launch, OUT with stretch/spin/stall, turn, RETURN horizontally, `passed`, `cap`.
-// T05 adds the glide line (vertical), ground, the catch judge and assist.
+// T04: wind-up, launch, OUT with stretch/spin/stall, turn. T05: glide line, ground, catch judge, assist, result.
 import { TUNING } from '../data/tuning';
+import { BIOMES } from '../data/biomes';
 import type { Loadout } from '../data/types';
+import type { BiomeId } from '../data/ids';
 import { resolveStats } from './stats';
 import { power, isPerfect, spinAtLaunch, launchSpeed } from './WindUp';
 import { stepHorizontal, stepStall } from './Horizontal';
-import type { ThrowState, TickInput, SimEvent, EndReason } from './types';
+import { stepVertical } from './GlideLine';
+import { judgeCatch, autoCatchDue, ticksToHand } from './Catch';
+import type { ThrowState, TickInput, SimEvent, EndReason, CatchQuality } from './types';
+import type { ThrowResult } from '../data/types';
 
 export function createThrow(seed: number, loadout: Loadout): ThrowState {
   return {
@@ -22,10 +26,19 @@ export function createThrow(seed: number, loadout: Loadout): ThrowState {
 
 export function isOver(st: ThrowState): boolean { return st.phase === 'CAUGHT' || st.phase === 'MISSED'; }
 
+function endStretch(st: ThrowState, ev: SimEvent[]): void {
+  if (st.stretching) { st.stretching = false; ev.push({ type: 'stretchEnd' }); }
+}
+
 export function endMiss(st: ThrowState, reason: Exclude<EndReason, 'caught'>, ev: SimEvent[]): void {
   st.phase = 'MISSED'; st.endReason = reason;
-  if (st.stretching) { st.stretching = false; ev.push({ type: 'stretchEnd' }); }
+  endStretch(st, ev);
   ev.push({ type: 'missed', reason });
+}
+
+function endCatch(st: ThrowState, quality: CatchQuality, assisted: boolean, ev: SimEvent[]): void {
+  st.phase = 'CAUGHT'; st.endReason = 'caught'; st.quality = quality;
+  ev.push({ type: 'caught', quality, clutch: st.s < 0.25, assisted });
 }
 
 function launch(st: ThrowState, ev: SimEvent[]): void {
@@ -39,7 +52,7 @@ function launch(st: ThrowState, ev: SimEvent[]): void {
   ev.push({ type: 'throw', p, perfect: st.perfect, v0: st.v0, s0: st.s });
 }
 
-/** Advance one tick. Returns the events of this tick (never mutates anything but `st`). */
+/** Advance one tick. Returns the events of this tick (mutates only `st`). */
 export function stepThrow(st: ThrowState, input: TickInput): SimEvent[] {
   const ev: SimEvent[] = [];
   if (isOver(st)) return ev;
@@ -52,6 +65,7 @@ export function stepThrow(st: ThrowState, input: TickInput): SimEvent[] {
     return ev;
   }
   st.flightTicks++;
+  if (st.whiffLock > 0) st.whiffLock--;
   if (st.phase === 'OUT' || st.phase === 'RETURN') {
     const stretch = st.phase === 'OUT' && input.down;
     if (stretch !== st.stretching) { st.stretching = stretch; ev.push({ type: stretch ? 'stretchStart' : 'stretchEnd' }); }
@@ -59,18 +73,57 @@ export function stepThrow(st: ThrowState, input: TickInput): SimEvent[] {
     stepHorizontal(st, stretch);
     if (st.phase === 'OUT' && st.s <= TUNING.stallSpin) {
       st.phase = 'STALL';
-      if (st.stretching) { st.stretching = false; ev.push({ type: 'stretchEnd' }); }
+      endStretch(st, ev);
       ev.push({ type: 'stall' });
-    } else if (st.phase === 'OUT' && st.vx <= 0) {
-      st.phase = 'RETURN'; st.turned = true;
-      if (st.stretching) { st.stretching = false; ev.push({ type: 'stretchEnd' }); }
-      ev.push({ type: 'turn', distanceM: st.maxX / 10 });
+    } else {
+      if (st.phase === 'OUT' && st.vx <= 0) {
+        st.phase = 'RETURN'; st.turned = true;
+        endStretch(st, ev);
+        ev.push({ type: 'turn', distanceM: st.maxX / 10 });
+      }
+      stepVertical(st);
+      if (st.y <= 0) { st.y = 0; endMiss(st, 'ground', ev); return ev; }
     }
-    if (st.phase === 'RETURN' && st.x < TUNING.hand.x - TUNING.passMarginPx) { endMiss(st, 'passed', ev); return ev; }
+    if (st.phase === 'RETURN') {
+      st.lastTicksToHand = ticksToHand(st);
+      if (input.pressed && st.whiffLock === 0) {
+        const j = judgeCatch(st);
+        if (j.result !== 'whiff') { endCatch(st, j.result, false, ev); return ev; }
+        st.whiffLock = TUNING.whiffLockTicks;
+        ev.push({ type: 'whiff', ticksToHand: j.ticksToHand, inReach: j.inReach });
+      }
+      if (autoCatchDue(st)) { endCatch(st, 'good', true, ev); return ev; }
+      if (st.x < TUNING.hand.x - TUNING.passMarginPx) { endMiss(st, 'passed', ev); return ev; }
+    }
   } else if (st.phase === 'STALL') {
     stepStall(st);
     if (st.y <= 0) { st.y = 0; endMiss(st, 'stall', ev); return ev; }
   }
   if (st.flightTicks >= TUNING.throwCapTicks) endMiss(st, 'cap', ev);
   return ev;
+}
+
+/** metres of this throw inside each biome (by maxX) */
+export function perBiomeMetres(maxX: number): Record<BiomeId, number> {
+  const m = Math.max(0, maxX) / TUNING.pxPerM;
+  const out = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 } as Record<BiomeId, number>;
+  for (const b of BIOMES) out[b.id] = Math.max(0, Math.min(m, b.endM ?? Infinity) - b.startM);
+  return out;
+}
+
+/** ThrowResult of an ended throw (haul and relic arrive with T08). */
+export function throwResult(st: ThrowState): ThrowResult {
+  const reason = st.endReason ?? 'cap';
+  const r: ThrowResult = {
+    seed: st.seed, endReason: reason, caught: reason === 'caught',
+    clutch: reason === 'caught' && st.s < 0.25,
+    distanceM: st.maxX / TUNING.pxPerM, perBiomeM: perBiomeMetres(st.maxX), haul: [],
+    perfectThrow: st.perfect, stretchTicks: st.stretchTicks, spinAtEnd: st.s, ticks: st.flightTicks,
+  };
+  if (st.quality) r.quality = st.quality;
+  if (reason !== 'caught') {
+    r.missDetail = { sagPx: st.sagPx, reachPx: st.stats.reachPx };
+    if (st.lastTicksToHand !== null) r.missDetail.ticksToHand = st.lastTicksToHand;
+  }
+  return r;
 }

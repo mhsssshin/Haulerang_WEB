@@ -13,6 +13,8 @@ export interface DriveOpts {
   events?: RawInput[];
   /** tick scale as a function of real time (catch cam / slow-mo / hit-stop) */
   scaleAt?: (tMs: number) => TickScale;
+  /** per tick, after the input is drained (the sim step under test); may override the input (tick-indexed replay) */
+  onTick?: (input: TickInput, index: number) => void;
 }
 export interface DriveResult { ticks: TickInput[]; frames: number; engine: Engine }
 
@@ -31,7 +33,7 @@ export function drive(o: DriveOpts): DriveResult {
   const q = new InputQueue();
   const ticks: TickInput[] = [];
   const engine = new Engine({ raf: () => 0, cancel: () => undefined }, {
-    tick: (_i, boundary) => { ticks.push(q.drainForTick(boundary)); },
+    tick: (i, boundary) => { const inp = q.drainForTick(boundary); ticks.push(inp); o.onTick?.(inp, i); },
     render: () => undefined,
   });
   const evs = [...(o.events ?? [])].sort((a, b) => a.t - b.t);

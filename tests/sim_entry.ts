@@ -5,4 +5,6 @@ import './save.test';
 import './adapter.test';
 import './engine.test';
 import './flight.test';
+import './catch.test';
+import './determinism.test';
 export { cases } from './lib/t';

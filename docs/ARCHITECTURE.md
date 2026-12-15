@@ -89,6 +89,9 @@ RAF(now)
 - A recorded `TickInput[]` + `throwSeed` + `Loadout` reproduces a throw exactly.
 - Hold/tap resolution at READY: press → WINDUP immediately (power counts from that tick); release → THROW with `p(tick)`. Released before `HOLD_TICKS` still throws (weak).
 - In OUT, `down` = stretch. Catch uses `pressed` only (new press edge) in RETURN.
+- Order inside one flight tick (T05): horizontal → turn/stall → glide line → ground → (RETURN) catch judge on a press
+  edge → tutorial auto-catch → passed → cap. `ticksToHand = x / (|vx| / 60)` is in ticks (PRD §6.1 writes it per
+  tick); it is judged on the state after this tick's motion.
 
 ## 3. State machines
 

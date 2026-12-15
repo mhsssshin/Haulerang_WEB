@@ -83,3 +83,23 @@ export interface Loadout {
   throwIndex: number;      // lifetime, drives assist
   assistSetting: boolean;
 }
+
+export type ObjectKind = 'apple' | 'pear' | 'melon' | 'gem' | 'goldenAcorn' | 'whirlFeather' | 'updraftRing'
+  | 'dandelionCloud' | 'kiteString' | 'gustZone' | 'relic';
+export interface HaulItem { kind: ObjectKind; coins: number; effMass: number; atM: number; leg: 'out' | 'return' }
+export interface ThrowResult {
+  seed: number;
+  endReason: 'caught' | 'ground' | 'stall' | 'passed' | 'cap';
+  caught: boolean;
+  quality?: 'perfect' | 'good';
+  clutch: boolean;
+  distanceM: number;
+  perBiomeM: Record<import('./ids').BiomeId, number>;
+  haul: HaulItem[];
+  relic?: import('./ids').RelicId;
+  perfectThrow: boolean;
+  stretchTicks: number;
+  spinAtEnd: number;
+  ticks: number;
+  missDetail?: { sagPx: number; reachPx: number; ticksToHand?: number };
+}

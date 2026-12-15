@@ -1,14 +1,18 @@
-// npm run bench — sim timing (AGENTS §5: step ≤ 0.3 ms avg, Predict ≤ 1.5 ms). T01 placeholder: times an empty
-// fixed-step loop so the harness and report exist; T05 replaces the body with stepThrow + Predict.
-import { writeFileSync } from 'node:fs';
+// npm run bench — sim timing budgets (T05): stepThrow ≤ 0.3 ms avg, Predict(120) ≤ 1.5 ms avg.
+// Bundles tests/bench_entry.ts with esbuild, runs it in Node, writes tests/bench-report.json, exits 1 over budget.
+import { build } from 'esbuild';
+import { writeFileSync, mkdirSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { resolve } from 'node:path';
 
-const TICKS = 600_000;
-let state = { t: 0, x: 0 };
-const step = (s) => ({ t: s.t + 1, x: s.x + 1 / 60 });
-const t0 = performance.now();
-for (let i = 0; i < TICKS; i++) state = step(state);
-const ms = performance.now() - t0;
-const perStep = ms / TICKS;
-const report = { at: new Date().toISOString(), ticks: TICKS, totalMs: +ms.toFixed(2), avgStepMs: +perStep.toFixed(6), note: 'empty step loop (T01 placeholder)' };
+const BUDGET = { avgStepMs: 0.3, avgPredictMs: 1.5 };
+mkdirSync('tests/.tmp', { recursive: true });
+await build({ entryPoints: ['tests/bench_entry.ts'], bundle: true, platform: 'node', format: 'esm', outfile: 'tests/.tmp/bench_bundle.mjs', logLevel: 'error' });
+const { runBench } = await import(pathToFileURL(resolve('tests/.tmp/bench_bundle.mjs')).href + `?t=${Date.now()}`);
+runBench(() => performance.now()); // warm-up (JIT)
+const r = runBench(() => performance.now());
+const ok = r.avgStepMs <= BUDGET.avgStepMs && r.avgPredictMs <= BUDGET.avgPredictMs;
+const report = { at: new Date().toISOString(), budget: BUDGET, ...r, ok };
 writeFileSync('tests/bench-report.json', JSON.stringify(report, null, 1));
-console.log(`bench: ${TICKS} empty steps in ${ms.toFixed(1)} ms (${(perStep * 1000).toFixed(3)} µs/step) — placeholder until T05`);
+console.log(`bench: ${r.steps} steps avg ${(r.avgStepMs * 1000).toFixed(2)} µs (budget 300 µs) · ${r.predicts} Predict(120) avg ${(r.avgPredictMs * 1000).toFixed(1)} µs, max ${(r.maxPredictMs * 1000).toFixed(1)} µs (budget 1500 µs) → ${ok ? 'OK' : 'OVER BUDGET'}`);
+if (!ok) process.exit(1);

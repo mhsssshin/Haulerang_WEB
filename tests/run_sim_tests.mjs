@@ -22,7 +22,7 @@ if (!only || only.test('sim purity')) {
 // tooling self-checks: the purity grep catches a planted Math.random(), the release script rejects absolute paths
 if (!only || only.test('tooling')) {
   const v = purityViolations('tests/fixtures/impure_sim');
-  record('tooling: purity grep flags Math.random / performance.now (fixture)', v.length === 2, 0, v.join('; '));
+  record('tooling: purity grep flags Math.random / performance.now / window after a block comment, ignores doc comments (fixture)', v.length === 3, 0, v.join('; '));
   const { pathProblems } = await import('../scripts/zip_release.mjs');
   const bad = pathProblems('index.html', '<script src="/assets/a.js"></script><link href="/x.css"><img src="https://cdn.example.com/a.png">');
   const good = pathProblems('index.html', '<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script><script src="./assets/a.js"></script>');

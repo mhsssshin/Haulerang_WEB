@@ -13,7 +13,9 @@ export function purityViolations(dir = 'src/game/sim') {
       const p = join(d, name);
       if (statSync(p).isDirectory()) { walk(p); continue; }
       if (!/\.(ts|js|mjs)$/.test(name)) continue;
-      readFileSync(p, 'utf8').split(/\r?\n/).forEach((line, i) => {
+      // block comments are blanked (keeping line breaks, so line numbers stay right)
+      const text = readFileSync(p, 'utf8').replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '));
+      text.split(/\r?\n/).forEach((line, i) => {
         const code = line.replace(/\/\/.*$/, ''); // comments may name what is forbidden
         if (FORBIDDEN.test(code)) out.push(`${p}:${i + 1}: ${line.trim()}`);
       });
