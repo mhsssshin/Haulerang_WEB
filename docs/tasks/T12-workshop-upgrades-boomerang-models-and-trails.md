@@ -2,7 +2,7 @@
 
 - **Milestone:** M3
 - **Depends on:** T11
-- **Status:** todo
+- **Status:** done
 
 ## Goal
 The Workshop screen: six upgrades with levels and costs, model equip, trails, and Tailwind (coin path; ad path comes in T14).
@@ -19,10 +19,10 @@ The Workshop screen: six upgrades with levels and costs, model equip, trails, an
 - Keyboard/gamepad-free focus navigation for DOM buttons; equal-size button rows
 
 ## Acceptance criteria
-- [ ] Costs match BALANCE §6 for every level; buying deducts and persists immediately (E17)
-- [ ] Effect previews read from the same stat resolver as the sim (no duplicated numbers)
-- [ ] Models unlock exactly on relic 2 and relic 4; equipping changes the Loadout
-- [ ] Workshop fits without scroll at 800×450 and 821×462
+- [x] Costs match BALANCE §6 for every level; buying deducts and persists immediately (E17; `npm test` shop walks every level)
+- [x] Effect previews read from the same stat resolver as the sim (no duplicated numbers) (`upgradePreview` = `statAt`; test compares with `resolveStats` for every level)
+- [x] Models unlock exactly on relic 2 and relic 4; equipping changes the Loadout (`npm test` shop; E17 equip persists)
+- [x] Workshop fits without scroll at 800×450 and 821×462 (E17, also 1920×1080; text ≥ 11.5 px; `docs/screens/workshop_*`)
 
 ## Tests to add/update
 - sim: cost table, purchase reducer

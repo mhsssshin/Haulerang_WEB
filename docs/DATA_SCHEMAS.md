@@ -122,7 +122,8 @@ export interface ModelDef {
   mods: Partial<{ armMul: number; turnMul: number; decayMul: number; massMul: number }>;
   palette: { body: string; edge: string };
 }
-export interface TrailDef { id: TrailId; nameKey: string; unlock: { order: OrderId } | null; colors: string[] }
+export interface TrailDef { id: TrailId; nameKey: string; unlock: 'order' | null; colors: string[] }  // T12: 'order' = an order
+                                     // reward; T16 names which order grants which trail
 
 // ───────── daily ─────────
 export interface WindOfDayDef {

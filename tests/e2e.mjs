@@ -150,7 +150,7 @@ export const cases = {
         const c0 = await p.evaluate(() => ({ coins: window.__hr.game.coins, streak: window.__hr.game.streak }));
         await p.click('#workshopBtn'); await step(p, 2);
         const inWs = await p.evaluate(() => ({ state: window.__hr.game.state, coins: window.__hr.game.coins, streak: window.__hr.game.streak, calls: window.__hr.sdk.calls.slice(-3) }));
-        await p.screenshot({ path: `${SHOTS}/workshop_shell_1280x720.png` });
+        await p.screenshot({ path: `${SHOTS}/workshop_from_ready_1280x720.png` });
         await p.click('#btnBack'); await step(p, 2);
         const back = await p.evaluate(() => ({ state: window.__hr.game.state, calls: window.__hr.sdk.calls.slice(-2) }));
         wsCheck = { caught, c0, inWs, back };
@@ -163,6 +163,50 @@ export const cases = {
       && w.inWs.calls.includes('gameplayStop') && w.inWs.calls.includes('context:set') && w.back.state === 'READY' && w.back.calls.includes('gameplayStart');
     const ok = out.every((x) => x.endsWith(':ok')) && causeOk && wsOk && errs.length === 0;
     return [ok, `layout ${out.join(' ')} causes=${JSON.stringify(causes)} workshop=${JSON.stringify(w)} errors=${errs.join('|')}`];
+  },
+  async E17() { // (T12) Workshop: costs per BALANCE §6, buying deducts and persists immediately, models/tailwind, fits 800×450
+    const seed = () => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 1000, throwsTotal: 20, relics: ['kite', 'weathervane'], models: { owned: ['woodie', 'triWing'], equipped: 'woodie' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] })); } };
+    const cost = (base, exp, geo, lv) => Math.round(base * Math.pow(lv + 1, exp) * Math.pow(geo, lv));
+    const fit = (p) => p.evaluate(() => { const w = document.getElementById('workshop'); if (!w) return null; const r = w.getBoundingClientRect();
+      const over = [...w.querySelectorAll('.hr-card, .hr-group, .hr-ws-head')].filter((c) => c.scrollHeight > c.clientHeight + 1 || c.getBoundingClientRect().bottom > r.bottom + 0.5).map((c) => c.id || c.className);
+      const tiny = [...w.querySelectorAll('button, .hr-prev, .hr-glabel')].map((e) => parseFloat(getComputedStyle(e).fontSize)).filter((f) => f < 11.5).length;
+      return { scroll: w.scrollHeight - w.clientHeight, over, tiny, inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5 }; });
+    const sizes = []; const errs = [];
+    for (const vp of [{ width: 800, height: 450 }, { width: 821, height: 462 }, { width: 1920, height: 1080 }]) {
+      const p = await open({ viewport: vp, init: seed });
+      await hookReady(p); await step(p, 2);
+      await p.click('#workshopBtn'); await step(p, 1);
+      const f = await fit(p);
+      sizes.push(`${vp.width}x${vp.height}:${f && f.scroll <= 1 && f.over.length === 0 && f.tiny === 0 && f.inside ? 'ok' : 'BAD ' + JSON.stringify(f)}`);
+      await p.screenshot({ path: `${SHOTS}/workshop_${vp.width}x${vp.height}.png` });
+      errs.push(...p.errs); await p.ctx.close();
+    }
+    // buy, equip, tailwind; saved immediately (no debounce wait); reload keeps it
+    const p = await open({ init: seed });
+    await hookReady(p); await step(p, 2);
+    await p.click('#workshopBtn'); await step(p, 1);
+    const shown = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('[id^=buy_]')].map((b) => [b.id.slice(4), Number(b.dataset.cost)])));
+    const expected = { arm: cost(30, 1.4, 1.17, 0), twist: cost(35, 1.42, 1.17, 0), aerofoil: cost(45, 1.45, 1.17, 0), grip: cost(40, 1.4, 1.17, 0), snag: cost(50, 1.45, 1.17, 0), counterweight: cost(55, 1.48, 1.17, 0) };
+    const buys = [];
+    for (let i = 0; i < 3; i++) {
+      const c = await p.evaluate(() => Number(document.getElementById('buy_arm').dataset.cost));
+      await p.click('#buy_arm');
+      const after = await p.evaluate(() => ({ coins: window.__hr.game.coins, stored: JSON.parse(localStorage.getItem('haulerang_save_v1')), text: document.getElementById('wsCoins').textContent, prev: document.getElementById('prev_arm').textContent }));
+      buys.push({ c, expect: cost(30, 1.4, 1.17, i), coins: after.coins, storedArm: after.stored.upgrades.arm, storedCoins: after.stored.coins, text: after.text, prev: after.prev });
+    }
+    await p.click('#model_triWing');
+    await p.click('#buyTailwind');
+    const st = await p.evaluate(() => ({ stored: JSON.parse(localStorage.getItem('haulerang_save_v1')), tw: document.getElementById('buyTailwind').textContent, lockedDisabled: document.getElementById('trail_rainbow').disabled }));
+    await p.screenshot({ path: `${SHOTS}/workshop_bought_1280x720.png` });
+    await p.reload(); await hookReady(p);
+    await p.click('#workshopBtn'); await step(p, 1);
+    const re = await p.evaluate(() => ({ lv: document.querySelector('#card_arm .hr-lv').textContent, coins: window.__hr.game.coins, eq: window.__hr.save.data.models.equipped, tw: window.__hr.save.data.tailwindThrowsLeft }));
+    errs.push(...p.errs); await p.ctx.close();
+    let coins = 1000; const buyOk = buys.every((b, i) => { coins -= b.expect; return b.c === b.expect && b.coins === coins && b.storedArm === i + 1 && b.storedCoins === coins && b.text === String(coins); });
+    const ok = sizes.every((x) => x.endsWith(':ok')) && JSON.stringify(shown) === JSON.stringify(expected) && buyOk && /Speed 540 → 640 px\/s/.test(buys[2].prev)
+      && st.stored.models.equipped === 'triWing' && st.stored.tailwindThrowsLeft === 3 && /3 throws left/.test(st.tw) && st.lockedDisabled
+      && re.lv === 'Lv 3/12' && re.eq === 'triWing' && re.tw === 3 && re.coins === st.stored.coins && errs.length === 0;
+    return [ok, `fit ${sizes.join(' ')} costs=${JSON.stringify(shown)} buys=${JSON.stringify(buys.map((b) => [b.c, b.coins, b.storedArm, b.prev]))} equipped=${st.stored.models.equipped} tailwind="${st.tw}" reload=${JSON.stringify(re)} errors=${errs.join('|')}`];
   },
   async E15() { // arrival ghost: visible in RETURN only, predicts the real arrival height within ±10 px (QA 3)
     const p = await open({ init: seasonedSave });

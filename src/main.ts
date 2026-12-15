@@ -17,6 +17,9 @@ import { AudioManager } from './core/AudioManager';
 import { Sfx } from './audio/Sfx';
 import { MuteButton } from './ui/MuteButton';
 import { Panels } from './ui/Panels';
+import { Workshop } from './ui/Workshop';
+import { buyUpgrade, equipModel, equipTrail, buyTailwind } from './game/meta/Shop';
+import type { UpgradeId } from './game/data/ids';
 import type { AppState } from './game/Game';
 import { t } from './game/data/locales';
 import { biomeAtM } from './game/data/biomes';
@@ -123,17 +126,30 @@ async function boot(): Promise<void> {
   const inMenu = (s: AppState): boolean => s === 'RUN_SUMMARY' || s === 'WORKSHOP';
   const panels = uiRoot ? new Panels(uiRoot, renderer.locale, {
     throwAgain: () => game.throwAgain(),
-    openWorkshop: () => { game.openWorkshop(); },
-    closeWorkshop: () => game.closeWorkshop(),
+    openWorkshop: (focus) => { wsFocus = focus ?? null; game.openWorkshop(); },
   }) : null;
+  // Workshop: every purchase / equip is saved immediately (T12, E17)
+  let wsFocus: UpgradeId | null = null;
+  let workshop: Workshop | null = null;
+  const shopDone = (ok: boolean): void => { if (ok) { save.flush(); renderer.world.invalidate(); } workshop?.render(); };
   let ctxSet = false;
   function onState(s: AppState): void {
     sdk.setPlaying(!paused && !inMenu(s));
     panels?.showReadyButton(s === 'READY' && game.save.throwsTotal > 0);
     if (s === 'RUN_SUMMARY' && game.summary) { panels?.showSummary(game.summary, game.save.upgrades); sdk.setContext({ screen: 'summary', runBank: game.summary.runBank, distanceM: Math.round(game.summary.distanceM) }); }
     else panels?.hideSummary();
-    if (s === 'WORKSHOP') { panels?.showWorkshop(game.save.coins); sdk.setContext({ screen: 'workshop', coins: game.save.coins }); }
-    else panels?.hideWorkshop();
+    if (s === 'WORKSHOP' && uiRoot) {
+      workshop?.remove();
+      workshop = new Workshop(uiRoot, renderer.locale, game.save, {
+        buy: (id) => shopDone(buyUpgrade(game.save, id).ok),
+        equipModel: (id) => shopDone(equipModel(game.save, id)),
+        equipTrail: (id) => shopDone(equipTrail(game.save, id)),
+        buyTailwind: () => shopDone(buyTailwind(game.save).ok),
+        back: () => game.closeWorkshop(),
+      }, wsFocus);
+      wsFocus = null;
+      sdk.setContext({ screen: 'workshop', coins: game.save.coins });
+    } else { workshop?.remove(); workshop = null; }
     if (inMenu(s)) ctxSet = true;
     else if (ctxSet) { sdk.clearContext(); ctxSet = false; }
     save.save();

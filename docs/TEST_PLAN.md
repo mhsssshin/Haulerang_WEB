@@ -60,6 +60,7 @@ Default URL: `/?nosdk=1&test=1&manual=1&adfast=1&seed=7&day=2026-12-12`. Each te
 | E15 | Arrival ghost visible during RETURN and within ±10 px of the actual arrival (scripted seed); hidden in OUT | 3 |
 | E16 | Daily basket once per UTC day (`?day=`), 2× path, "Claim 1×" equal size; streak strip after a skipped day | 12 |
 | E17 | Upgrade purchase persists; insufficient funds disabled; model unlock after relic 2 via hook | 10 |
+|  | T12: Lv0 costs shown = BALANCE §6, 3 Arm buys deduct 30/93/191 and are in localStorage right after the click, Tri-Wing equip + Tailwind persist across reload; no scroll at 800×450 / 821×462 / 1920×1080 | |
 | E18 | Visibility hidden → paused; resume clean; we send no gameplayStop for blur ourselves | 9 |
 | E19 | No `<a>` elements, no fullscreen API calls, no external URLs in HTML/CSS/JS except the SDK script | 5 |
 | E20 | **Real SDK local mode** (no `nosdk`): call order `loadingStart, init:local, data.getItem, loadingStop, gameplayStart …`, rewarded demo ad `requestAd:rewarded, adStarted, adFinished`; `happytime` only with relic reasons; zero page errors | 9, 18, 19 |

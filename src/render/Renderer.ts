@@ -11,6 +11,7 @@ import { RELIC_ORDER } from '../game/data/biomes';
 import { MODELS } from '../game/data/models';
 import { Camera, cameraTarget, type CamTarget } from './Camera';
 import { Fx } from './Fx';
+import { TRAILS } from '../game/data/trails';
 import { haulValue } from '../game/meta/Economy';
 import { perBiomeMetres } from '../game/sim/Flight';
 import { LOGICAL_W } from '../config';
@@ -167,7 +168,7 @@ export class Renderer {
     if (kind === 'petals' && dt > 0 && (this.trailTick++ % 3 === 0)) this.fx.trail(bx, by, 'petal', '#ffb7d0');
     if (kind === 'sparkle' && dt > 0 && (this.trailTick++ % 2 === 0)) this.fx.trail(bx, by, 'star', '#fff3a0');
     if (kind === 'rainbow' && this.trailPts.length > 2) {
-      const cols = ['#ff6b5a', '#ffb347', '#ffe066', '#7ed957', '#5ec8f2', '#a78bfa'];
+      const cols = TRAILS.rainbow.colors;
       cols.forEach((col, k) => {
         c.strokeStyle = col; c.globalAlpha = 0.75; c.lineWidth = 5 * Math.max(0.6, this.cam.z); c.lineCap = 'round';
         c.beginPath();

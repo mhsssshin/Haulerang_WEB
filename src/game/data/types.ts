@@ -1,6 +1,6 @@
 // Content data types (docs/DATA_SCHEMAS.md). Ids live in ./ids.ts. World units: px, px/s, y up, ground y = 0;
 // durations in ticks (60/s) unless named …Sec.
-import type { BiomeId, ModelId, UpgradeId, WindOfDayIdT } from './ids';
+import type { BiomeId, ModelId, TrailId, UpgradeId, WindOfDayIdT } from './ids';
 
 export interface TickInput {
   pressed: boolean;   // press began this tick (press edge)
@@ -44,6 +44,9 @@ export interface UpgradeDef {
   stats: readonly StatSpec[];
   icon: string;
 }
+/** cosmetic trail (PRD §8: no stats); unlock 'order' = an order reward (T16 binds the orders) */
+export interface TrailDef { id: TrailId; nameKey: string; unlock: 'order' | null; colors: string[] }
+
 export interface ModelDef {
   id: ModelId;
   nameKey: string;

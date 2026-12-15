@@ -1,11 +1,11 @@
 // DOM panels over the canvas (ARCHITECTURE §5: crisp text at DPR 1, equal-size button rows via one class):
-// the Run Summary (PRD §11), the Workshop shell (filled in by T12) and the READY Workshop button.
+// the Run Summary (PRD §11) and the READY Workshop button. The Workshop itself is ui/Workshop.ts.
 import { t, type LocaleKey } from '../game/data/locales';
 import type { LocaleId, UpgradeId } from '../game/data/ids';
 import type { Summary } from '../game/meta/Run';
 import { upgradeCost } from '../game/meta/Economy';
 
-export interface PanelActions { throwAgain(): void; openWorkshop(focus?: UpgradeId): void; closeWorkshop(): void }
+export interface PanelActions { throwAgain(): void; openWorkshop(focus?: UpgradeId): void }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -23,7 +23,6 @@ function button(cls: string, label: string, id: string, fn: () => void): HTMLBut
 
 export class Panels {
   private summaryEl: HTMLElement | null = null;
-  private workshopEl: HTMLElement | null = null;
   readonly workshopBtn: HTMLButtonElement;
 
   constructor(private readonly root: HTMLElement, private readonly locale: LocaleId, private readonly act: PanelActions) {
@@ -71,19 +70,4 @@ export class Panels {
   }
   hideSummary(): void { this.summaryEl?.remove(); this.summaryEl = null; }
 
-  /** Workshop shell: the upgrade cards arrive with T12 */
-  showWorkshop(coins: number): HTMLElement {
-    this.hideWorkshop();
-    const p = el('div', 'hr-panel'); p.id = 'workshop';
-    p.appendChild(el('h2', undefined, this.tr('workshop.title')));
-    const w = el('div', 'hr-big', `${coins}`); w.id = 'wsCoins'; p.appendChild(w);
-    const body = el('div'); body.id = 'wsBody'; p.appendChild(body);
-    const r = el('div', 'hr-btnrow');
-    r.appendChild(button('hr-btn', this.tr('btn.back'), 'btnBack', () => this.act.closeWorkshop()));
-    p.appendChild(r);
-    this.root.appendChild(p);
-    this.workshopEl = p;
-    return body;
-  }
-  hideWorkshop(): void { this.workshopEl?.remove(); this.workshopEl = null; }
 }

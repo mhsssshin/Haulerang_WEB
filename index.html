@@ -26,6 +26,30 @@
     .hr-btn { font: inherit; font-size: 2.4em; font-weight: 900; width: 8.5em; height: 2.4em; border-radius: 1.2em; border: 0.14em solid #2f2338; background: #7ed957; color: #2f2338; cursor: pointer; box-shadow: 0 0.18em 0 #2f2338; }
     .hr-btn.alt { background: #ffd23f; }
     .hr-float { position: absolute; font-size: 1.1em; width: auto; height: 2.4em; padding: 0 1em; }
+    .hr-coin { display: inline-block; width: 0.8em; height: 0.8em; border-radius: 50%; background: #ffd23f; border: 0.12em solid #2f2338; vertical-align: -0.08em; box-sizing: border-box; }
+    .hr-ws { font-size: 0.6667em; position: absolute; inset: 2.5% 6.2% 2.5% 2%; box-sizing: border-box; display: flex; flex-direction: column; gap: 1em; padding: 1.4em 2em;
+      border-radius: 2em; background: #fff8e8; color: #2f2338; border: 0.35em solid #2f2338; box-shadow: 0 0.6em 0 rgba(47,35,56,0.35); overflow: hidden; }
+    .hr-ws-head { display: flex; align-items: center; gap: 2em; }
+    .hr-ws-head h2 { margin: 0; font-size: 3.2em; font-weight: 900; flex: 1; text-align: left; }
+    .hr-ws-coins { font-size: 3em; font-weight: 900; color: #c98a00; display: flex; align-items: center; gap: 0.3em; }
+    .hr-ws-back { font-size: 2em; width: 6em; height: 2.1em; }
+    .hr-ws-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1em 1.4em; flex: 1; min-height: 0; }
+    .hr-card { border: 0.2em solid #2f2338; border-radius: 1.2em; padding: 0.7em 1em; background: #fff; display: flex; flex-direction: column; gap: 0.35em; justify-content: space-between; }
+    .hr-card.focus { box-shadow: 0 0 0 0.35em #ffd23f; }
+    .hr-card-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 2.2em; }
+    .hr-lv { font-size: 0.8em; font-weight: 700; }
+    .hr-pips { display: flex; gap: 0.3em; } .hr-pips i { flex: 1; height: 0.7em; border-radius: 0.35em; background: #e4dfd2; border: 0.1em solid #2f2338; } .hr-pips i.on { background: #7ed957; }
+    .hr-prev { font-size: 1.9em; }
+    .hr-buy { font: inherit; font-size: 2em; font-weight: 900; height: 1.9em; width: 100%; border-radius: 0.95em; border: 0.12em solid #2f2338; background: #7ed957; color: #2f2338; cursor: pointer; }
+    .hr-buy:disabled { background: #d9d4cb; color: #6b6275; cursor: default; }
+    .hr-buy.active { background: #9fe3ff; color: #2f2338; }
+    .hr-ws-foot { display: grid; grid-template-columns: 1.1fr 1.3fr 1fr; gap: 1.4em; align-items: end; }
+    .hr-group { display: flex; flex-wrap: wrap; gap: 0.5em; align-items: center; }
+    .hr-glabel { width: 100%; font-size: 1.8em; font-weight: 800; }
+    .hr-sel { font: inherit; font-size: 1.8em; font-weight: 800; padding: 0.3em 0.7em; border-radius: 1em; border: 0.14em solid #2f2338; background: #fff; color: #2f2338; cursor: pointer; border-left: 0.6em solid var(--sw, #fff); }
+    .hr-sel.on { background: #ffe066; }
+    .hr-sel:disabled { opacity: 0.55; cursor: default; }
+    .hr-tw .hr-buy { font-size: 1.9em; }
   </style>
 </head>
 <body>
