@@ -1,11 +1,8 @@
 # Haulerang
 
-> **Status: M3 done (T01–T13).** The full loop: throw far, snag loot, catch to bank it, streaks, Run Summary with the
-> cause of a miss, Workshop upgrades/models/trails, pause/settings, EN/KO, mobile layout. Next: M4 (ads, SDK QA — T14–T15).
-> 상태: **M3 완료.** 던지기·낚기·잡아서 입금·연쇄·Run Summary·공방·설정·EN/KO·모바일. 다음은 M4(광고·SDK QA, T14–T15).
->
-> **Canonical design: [`docs/PRD_v2.md`](docs/PRD_v2.md).** `docs/PRD.md` is the original v1 (SlingBot) PRD kept as history;
-> `docs/archive/PRD_v1.1.md` is archived. The concept changed on 2026-12-12 — see `docs/PRD_ANALYSIS.md` §0-A.
+> **Status: M6 done (T01–T19), balance tuning open.** Full game with ads/SDK, daily basket and orders, balance bots, release
+> zip + single-file build, covers, preview videos and listing (`store_assets/`). Open: 8/19 balance targets need design decisions (BALANCE §7a).
+> 상태: **M6 완료(T01–T19), 밸런스 마무리 대기.** 광고·SDK·데일리·주문·밸런스 봇·릴리스(단일 HTML 포함)·커버·프리뷰 영상·리스팅까지 완료. 남은 것: 밸런스 목표 8개(기획 결정, BALANCE §7a)·실기기 점검.
 
 ## 한국어
 CrazyGames용 HTML5 부메랑 런치 & 업그레이드 게임입니다. 부메랑을 멀리 던지면 과일과 보물이 날에 꽂혀 쌓입니다.
