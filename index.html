@@ -87,6 +87,43 @@
     .hr-spin-wheel { width: 4.5em; height: 4.5em; border-radius: 50%; border: 0.55em solid rgba(255,248,232,0.35); border-top-color: #fff8e8; animation: hrspin 0.9s linear infinite; }
     @keyframes hrspin { to { transform: rotate(360deg); } }
     .hr-toast { position: absolute; left: 50%; top: 12%; transform: translateX(-50%); z-index: 21; padding: 0.5em 1.2em; border-radius: 1em; background: #2f2338; color: #fff8e8; font-size: 1.5em; font-weight: 800; white-space: nowrap; pointer-events: none; }
+    /* ── Arcade art pass (IMPROVEMENTS P1): cream paper in a wood frame, bevelled gold/green buttons with a 3D base.
+       Sizes and border widths are unchanged (E14 fit / E17 no-scroll / equal-button checks); only paint changes. ── */
+    #ui:has(.hr-panel, .hr-ws)::before { content: ''; position: absolute; inset: 0; pointer-events: none;
+      background: radial-gradient(ellipse at 50% 45%, rgba(40,26,40,0.38), rgba(20,12,24,0.72)); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+    .hr-panel, .hr-ws { border-color: #6b4226; background: linear-gradient(180deg, #fffaf0 0%, #fbedcf 100%);
+      box-shadow: inset 0 0 0 0.25em #f0cf8f, inset 0 0.5em 0 0.25em rgba(255,255,255,0.55), 0 0.6em 0 #4a2c16, 0 1.4em 2.4em rgba(20,10,20,0.45); }
+    .hr-panel h2, .hr-ws-head h2 { color: #5a3418; text-shadow: 0 0.06em 0 #fff, 0 0.1em 0 rgba(122,74,38,0.25); }
+    .hr-big, .hr-ws-coins { color: #d18f00; text-shadow: 0 0.05em 0 #fff3c4, 0 0.09em 0 rgba(122,74,38,0.35); }
+    .hr-coin { background: radial-gradient(circle at 35% 30%, #fff6b8, #ffd23f 55%, #d99400); }
+    .hr-btn, .hr-buy { border-color: #2f2338; background-color: #7ed957; background-image: linear-gradient(180deg, #b6f08f 0%, #7ed957 48%, #55b83a 100%);
+      box-shadow: inset 0 0.12em 0 rgba(255,255,255,0.6), inset 0 -0.14em 0 rgba(0,0,0,0.12), 0 0.18em 0 #2f2338, 0 0.3em 0.45em rgba(20,10,20,0.25);
+      text-shadow: 0 0.06em 0 rgba(255,255,255,0.55); transition: transform 0.08s, filter 0.12s, box-shadow 0.12s; }
+    .hr-btn.alt, .hr-offer .hr-btn { background-color: #ffd23f; background-image: linear-gradient(180deg, #fff1a0 0%, #ffd23f 50%, #f0a81c 100%); }
+    .hr-buy.active { background-color: #9fe3ff; background-image: linear-gradient(180deg, #d7f4ff, #9fe3ff 55%, #5fc1ee); }
+    .hr-btn:hover:not(:disabled), .hr-buy:hover:not(:disabled), .hr-chip:hover, .hr-sel:hover:not(:disabled), .hr-tog:hover, .hr-round:hover {
+      filter: brightness(1.07); box-shadow: inset 0 0.12em 0 rgba(255,255,255,0.6), 0 0.18em 0 #2f2338, 0 0 0 0.18em rgba(255,226,120,0.8), 0 0 0.9em rgba(255,210,63,0.7); }
+    .hr-btn:active:not(:disabled), .hr-buy:active:not(:disabled), .hr-chip:active, .hr-sel:active:not(:disabled), .hr-tog:active { transform: translateY(0.12em);
+      box-shadow: inset 0 0.12em 0 rgba(255,255,255,0.5), 0 0.06em 0 #2f2338; }
+    .hr-buy:disabled, .hr-offer .hr-btn:disabled { background-color: #d9d4cb; background-image: linear-gradient(180deg, #ece7de, #d2ccc1); text-shadow: none;
+      box-shadow: inset 0 0.1em 0 rgba(255,255,255,0.6), 0 0.12em 0 #9b93a3; }
+    .hr-card { border-color: #8f5d35; background: linear-gradient(180deg, #ffffff 0%, #fff6e2 100%);
+      box-shadow: inset 0 0.12em 0 #fff, 0 0.2em 0 rgba(107,66,38,0.35); }
+    .hr-card.focus { box-shadow: 0 0 0 0.35em #ffd23f, 0 0 1.2em rgba(255,210,63,0.8); }
+    .hr-pips i { background: linear-gradient(180deg, #efe9dd, #d9d2c3); } .hr-pips i.on { background: linear-gradient(180deg, #b6f08f, #5cbf3f); box-shadow: inset 0 0.1em 0 rgba(255,255,255,0.6); }
+    .hr-chip { background: linear-gradient(180deg, #fff1a0, #ffd23f 55%, #f0b02a); box-shadow: inset 0 0.1em 0 rgba(255,255,255,0.6), 0 0.12em 0 #2f2338; }
+    .hr-sel { background-color: #fffdf6; box-shadow: inset 0 0.1em 0 #fff, 0 0.14em 0 rgba(47,35,56,0.55); }
+    .hr-sel.on { background-color: #ffe066; background-image: linear-gradient(180deg, #fff3a8, #ffd23f); }
+    .hr-tog { background: linear-gradient(180deg, #f1ece3, #d8d1c4); box-shadow: inset 0 0.1em 0 #fff, 0 0.12em 0 #2f2338; }
+    .hr-tog.on { background: linear-gradient(180deg, #b6f08f, #6acb48); }
+    .hr-round { background: radial-gradient(circle at 35% 28%, #fffdf6, #f6e2bb); box-shadow: inset 0 -0.2em 0 rgba(122,74,38,0.18), 0 4px 0 #2f2338, 0 6px 10px rgba(20,10,20,0.25); }
+    .hr-order { border-color: #8f5d35; background: linear-gradient(180deg, #ffffff, #fff6e2); box-shadow: 0 0.15em 0 rgba(107,66,38,0.3); }
+    .hr-order.done { background: linear-gradient(180deg, #f3fde9, #dcf5c9); }
+    .hr-obar { box-shadow: inset 0 0.1em 0.2em rgba(0,0,0,0.18); } .hr-ofill { background: linear-gradient(180deg, #b6f08f, #5cbf3f); }
+    .hr-day { background: linear-gradient(180deg, #efe9dd, #d6cfc2); } .hr-day.on { background: radial-gradient(circle at 35% 30%, #fff6b8, #ffd23f 55%, #e39d10); box-shadow: 0 0 0.6em rgba(255,210,63,0.7); }
+    .hr-adtag { background: linear-gradient(180deg, #4a3a55, #2f2338); }
+    .hr-toast { background: linear-gradient(180deg, #4a3a55, #2f2338); border: 0.12em solid rgba(255,226,140,0.7); box-shadow: 0 0.2em 0 rgba(0,0,0,0.3), 0 0.4em 1em rgba(0,0,0,0.3); }
+    .hr-cause { text-shadow: 0 0.06em 0 #fff; }
   </style>
 </head>
 <body>

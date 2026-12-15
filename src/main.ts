@@ -139,6 +139,7 @@ async function boot(): Promise<void> {
         if (relicSlowLeft > 0) { scale = TUNING.slowMo.relicScale as TickScale; relicSlowLeft -= dt; }
         if (hitStopLeft > 0) { scale = 0; hitStopLeft -= dt; }
         engine.renderTickScale = scale;
+        renderer.modalOpen = !!uiRoot?.querySelector('.hr-panel, .hr-ws');
         renderer.draw(stage.begin('#000'), game, alpha, dt, scale, paused);
         if (sfx) {
           const st = game.st, flying = game.state === 'FLIGHT' && st && st.phase !== 'WINDUP';

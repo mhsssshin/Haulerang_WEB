@@ -18,7 +18,7 @@ import { LOGICAL_W } from '../config';
 import { WorldRenderer } from './WorldRenderer';
 import { drawThrower, gloveOffset, type Pose } from './ThrowerRenderer';
 import { drawBoomerang } from './BoomerangRenderer';
-import { drawHud, drawGhost } from './Hud';
+import { drawHud, drawGhost, hudRects } from './Hud';
 import { drawObjects } from './ObjectRenderer';
 import { activeObjects } from '../game/sim/Pickup';
 
@@ -53,6 +53,9 @@ export class Renderer {
   ghostDrawn = false;
   /** test-only (store covers, T19): fixed camera, forced pose, no HUD/ghost. Never set by the game. */
   coverShot: { cam?: CamTarget; pose?: Pose; noHud?: boolean } | null = null;
+  /** a DOM modal (Summary, Workshop, Orders, Basket, Pause, Settings) is open: the canvas HUD is not drawn, so its
+   *  wallet/haul numbers never show through or beside the card (set by main each frame) */
+  modalOpen = false;
 
   onEvents(ev: SimEvent[], g?: Game): void {
     const st = g?.st;
@@ -135,6 +138,7 @@ export class Renderer {
     if (this.callout) { this.callout.age += dtSec; if (this.callout.age > 2.2) this.callout = null; }
     if (this.toast) { this.toast.age += dtSec; if (this.toast.age > 3) this.toast = null; }
     if (this.coverShot?.noHud) return;
+    if (this.modalOpen) { hudRects.length = 0; this.hintText = null; return; }
     const hk = g.hint ? HINT_KEYS[g.hint] : undefined;
     this.hintText = hk ? t(this.locale, hk) : null;
     drawHud(c, {

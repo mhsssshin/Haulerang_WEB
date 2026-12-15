@@ -61,6 +61,8 @@ async function throwAnd(p, mode, metres = 150) { // mode: 'catch' | 'far' (groun
     await step(p, mode === 'catch' ? 1 : 2); g = await G(p);
   }
   await step(p, mode === 'catch' ? 40 : 70);
+  // the 4-tick hit-stop leaves step(40) at 34 ticks when frames render on time, and CAUGHT holds 36: finish the pose
+  for (let i = 0; i < 10 && mode === 'catch' && (g = await G(p)).state === 'CAUGHT'; i++) await step(p, 1);
   return G(p);
 }
 const box = (p, id) => p.evaluate((i) => { const e = document.getElementById(i); if (!e) return null; const b = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { w: b.width, h: b.height, font: cs.fontSize + ' ' + cs.fontFamily + ' ' + cs.fontWeight, bg: cs.backgroundColor, color: cs.color, text: e.textContent, disabled: e.disabled, svg: !!e.querySelector('svg'), visible: b.width > 0 && getComputedStyle(e).visibility !== 'hidden' }; }, id);

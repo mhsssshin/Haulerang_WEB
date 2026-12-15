@@ -26,18 +26,26 @@ const box = (id: string, x: number, y: number, w: number, h: number): void => { 
 
 function pill(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, fill: string): void {
   c.fillStyle = fill; c.beginPath(); c.roundRect(x, y, w, h, h / 2); c.fill();
+  // glossy top half (arcade capsule)
+  c.fillStyle = 'rgba(255,255,255,0.16)'; c.beginPath(); c.roundRect(x + h * 0.2, y + 3, w - h * 0.4, h * 0.38, h * 0.19); c.fill();
 }
 /** padlock icon (haul not banked yet) — shape + colour, never colour alone */
 function lockIcon(c: CanvasRenderingContext2D, x: number, y: number, k: number): void {
   c.lineWidth = 4 * k; c.strokeStyle = OUT;
   c.beginPath(); c.arc(x, y - 6 * k, 8 * k, Math.PI, 0); c.stroke();
-  c.fillStyle = '#b9b5c2'; c.beginPath(); c.roundRect(x - 12 * k, y - 6 * k, 24 * k, 20 * k, 4 * k); c.fill(); c.stroke();
+  const g = c.createLinearGradient(0, y - 6 * k, 0, y + 14 * k);
+  g.addColorStop(0, '#e4e1ea'); g.addColorStop(1, '#8f8a9c');
+  c.fillStyle = g; c.beginPath(); c.roundRect(x - 12 * k, y - 6 * k, 24 * k, 20 * k, 4 * k); c.fill(); c.stroke();
+  c.fillStyle = OUT; c.beginPath(); c.arc(x, y + 3 * k, 2.6 * k, 0, Math.PI * 2); c.fill(); c.fillRect(x - 1.2 * k, y + 3 * k, 2.4 * k, 6 * k);
 }
 /** gold coin icon (banked) */
 function coinIcon(c: CanvasRenderingContext2D, x: number, y: number, r: number): void {
-  c.lineWidth = 4; c.strokeStyle = OUT; c.fillStyle = '#ffd23f';
+  const g = c.createRadialGradient(x - r * 0.4, y - r * 0.45, r * 0.1, x, y, r * 1.1);
+  g.addColorStop(0, '#fff6b8'); g.addColorStop(0.5, '#ffd23f'); g.addColorStop(1, '#d99400');
+  c.lineWidth = 4; c.strokeStyle = OUT; c.fillStyle = g;
   c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); c.stroke();
   c.strokeStyle = '#c98a00'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, r * 0.6, 0, Math.PI * 2); c.stroke();
+  c.fillStyle = 'rgba(255,255,255,0.85)'; c.beginPath(); c.ellipse(x - r * 0.38, y - r * 0.42, r * 0.22, r * 0.12, -0.7, 0, Math.PI * 2); c.fill();
 }
 function outlined(c: CanvasRenderingContext2D, text: string, x: number, y: number, fill: string, lw = 7): void {
   c.lineJoin = 'round'; c.lineWidth = lw; c.strokeStyle = OUT; c.strokeText(text, x, y); c.fillStyle = fill; c.fillText(text, x, y);
