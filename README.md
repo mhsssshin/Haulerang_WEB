@@ -1,8 +1,8 @@
 # Haulerang
 
-> **Status: M2 done (T01–T10).** Throw, stretch, catch; snag loot that weighs the boomerang down across five biomes,
-> retrieve relics to lift the mist; haul stack, particles, procedural audio. Next: M3 (bank, Run Summary, Workshop — T11–T13).
-> 상태: **M2 완료.** 던지기·잡기 + 물건 낚기·짐 무게·5개 바이옴·유물·연출·사운드. 다음은 M3(입금·Run Summary·Workshop, T11–T13).
+> **Status: M3 done (T01–T13).** The full loop: throw far, snag loot, catch to bank it, streaks, Run Summary with the
+> cause of a miss, Workshop upgrades/models/trails, pause/settings, EN/KO, mobile layout. Next: M4 (ads, SDK QA — T14–T15).
+> 상태: **M3 완료.** 던지기·낚기·잡아서 입금·연쇄·Run Summary·공방·설정·EN/KO·모바일. 다음은 M4(광고·SDK QA, T14–T15).
 >
 > **Canonical design: [`docs/PRD_v2.md`](docs/PRD_v2.md).** `docs/PRD.md` is the original v1 (SlingBot) PRD kept as history;
 > `docs/archive/PRD_v1.1.md` is archived. The concept changed on 2026-12-12 — see `docs/PRD_ANALYSIS.md` §0-A.
