@@ -8,7 +8,7 @@ re-check before submission.
 ## A. Platform basics
 | # | Item | Source | Status | Evidence |
 |---|---|---|---|---|
-| 1 | Initial download ≤ 20 MB (mobile homepage), total ≤ 250 MB, ≤ 1,500 files, relative paths only | [technical](https://docs.crazygames.com/requirements/technical/) | ✅ (T18) | `npm run release`: 2 files, 147 KB unpacked, 49 KB zipped, index.html at root, relative paths only; single-file variant (1 file) E26; E19 |
+| 1 | Initial download ≤ 20 MB (mobile homepage), total ≤ 250 MB, ≤ 1,500 files, relative paths only | [technical](https://docs.crazygames.com/requirements/technical/) | ✅ (T18) | `npm run release`: 2 files, 148 KB unpacked, 49 KB zipped, index.html at root, relative paths only; single-file variant (1 file) E26; E19 |
 | 2 | Same wind-up/stretch/catch inputs at 30/60/144/165/240 Hz (+ jitter) → identical distance, return arc, catch result and bank | [gameplay: Consistent Physics](https://docs.crazygames.com/requirements/gameplay/) | ✅ sim (T05) | `npm test` determinism matrix: 12 scripted throws × 30/60/144/165/240 Hz + 3 jitter → identical per-tick hashes and ThrowResults; catch cam/slow-mo/hit-stop on/off identical; bank joins with T07 |
 | 3 | At 821×462, 907×510, 1920×1080, 800×450, 1080×607, 1366×768, 1280×720, 1216×684: HUD (distance, haul/wallet, spin ring, streak, relic bar), arrival ghost and modals don't overlap or clip; text legible at DPR 1 | gameplay: Readable Content | ✅ (T15) | E14_<w>x<h> (8 sizes, `docs/screens/qa/`) |
 | 4 | ≤ 1 click to the first throw; first catch and first coins within 15 s | gameplay: full requirements | ✅ (T18) | E01 (one press-and-release throws from the READY title), E02 (first catch banks 22 coins on throw 1, ≈ 8 s), E25 (first gameplayStart 1.16 s under 4× CPU) |
@@ -24,7 +24,7 @@ re-check before submission.
 | 10 | Progress saved with the Data module (read before write); corrupt saves recover; in-flight haul/streak never saved | sdk/data | ✅ (T02, T11–T13) | E02b, E17, `npm test` save |
 | 11 | Restricted keys: no Escape / Ctrl+W; layout-independent keys; Space/arrows don't scroll; no context menu | [quality: Restricted Keys](https://docs.crazygames.com/requirements/quality/) | ✅ input layer (T03) | E03 stub + `npm test` key map; "held from OUT does not catch" part with T05 |
 | 12 | Daily basket / orders / wind of the day correct across reloads and the UTC day change | — | ✅ (T16) | E16, E23, `npm test` retention (23:59/00:00 UTC, strip gaps, orders purity/reroll/pay once) |
-| 13 | 60 FPS at 1920×1080 with a full haul stack; Chromebook-class smoothness; no GC spikes | technical | ✅ headless (T18) · ⏳ real Chromebook | E24_biome1…6 2026-12-15: p95 3.3–3.8 ms, max 71 ms, heap +0.43–0.50 MB per 60 s; `npm run bench` step 1.9 µs, Predict 204 µs avg |
+| 13 | 60 FPS at 1920×1080 with a full haul stack; Chromebook-class smoothness; no GC spikes | technical | ✅ headless (T18) · ⏳ real Chromebook | E24_biome1…6 2026-12-15: p95 3.3–3.8 ms, max 71 ms (first use of a biome backdrop, only when a flight starts with no READY time; see Soaks), heap +0.43–0.48 MB per 60 s; `npm run bench` step 1.9 µs, Predict 204 µs avg |
 | 14 | Midgame only when RUN_SUMMARY opens after a miss; not in the first 3 min / before run 3; never on navigation buttons; **never on a summary offering Fetch** ("midgame or rewarded-to-continue, not both") | ads: Video ads; [midgame pacing](https://docs.crazygames.com/resources/midgame-ads-pacing/) | ✅ (T14) | E06, E07 |
 | 15 | Ad lifecycle: spinner blocks input until `adFinished`/`adError`; mute only on `adStarted`; reward only on `adFinished`; `adError` per code (`adsDisabled`, `unfilled`, `adblock`, `adCooldown`, `other`) | [sdk/video-ads](https://docs.crazygames.com/sdk/video-ads/) | ✅ (T14) | E05, E08–E10, E12 |
 | 16 | `muteAudio` respected and takes priority over the in-game toggle | sdk/game: Game Settings | ✅ (T10) | E12; `npm test` mute truth table |
@@ -46,15 +46,15 @@ re-check before submission.
 
 ## D. Other checks run
 Run 2026-12-15 (T18), Microsoft SQ3 laptop, Windows 11, headless Chromium 1200:
-- **Release:** `npm run release` → `haulerang-web-v0.0.1.zip` (2 files, 147.4 KB unpacked, 49.3 KB zipped) and `haulerang-web-v0.0.1-single.zip` (1 file, `index.html` 145.9 KB with the script inlined; E26 boots it alone with a single request).
-- **Cold load (E25):** 4× CPU throttle + 1.6 Mbps / 150 ms network, cache off: first `gameplayStart` at **1,194 ms** (budget 3 s), 148.0 KB transferred.
-- **Soaks (E24, 60 s per biome at 1920×1080, full haul stack):** p95 3.3–3.8 ms, avg 2.83–3.39 ms, max 46.4–71.4 ms, heap growth +0.43–0.50 MB, ≥ 2,344 frames each (after the art pass: more JS per frame, less raster work since the sky is baked).
-- **Bench:** sim step 1.88 µs avg (budget 300 µs); Predict(120) 203.5 µs avg, p99 344.6 µs (budget 1,500 µs).
+- **Release:** `npm run release` → `haulerang-web-v0.0.1.zip` (2 files, 147.8 KB unpacked, 49.4 KB zipped) and `haulerang-web-v0.0.1-single.zip` (1 file, `index.html` 146.3 KB with the script inlined; E26 boots it alone with a single request).
+- **Cold load (E25):** 4× CPU throttle + 1.6 Mbps / 150 ms network, cache off: first `gameplayStart` at **1,182 ms** (budget 3 s), 148.4 KB transferred.
+- **Soaks (E24, 60 s per biome at 1920×1080, full haul stack):** p95 3.3–3.8 ms, avg 2.76–3.03 ms, max 9.4–71.2 ms, heap growth +0.43–0.48 MB, ≥ 2,292 frames each. The max is the first use of a baked sky: E24 stages a flight with no READY time. The game bakes reachable biomes on READY; with ≥ 1.5 s there, the slowest in-flight frame measured was 13 ms.
+- **Bench:** sim step 1.87 µs avg (budget 300 µs); Predict(120) 205.3 µs avg, p99 336.4 µs (budget 1,500 µs).
 - **Balance (T17):** 11/19 BALANCE §7 targets; open items in BALANCE §7a (owner decisions).
-- **Full e2e:** 46/46 in 949 s (one background run).
+- **Full e2e:** 46/46 in 957 s (one background run).
 - **Real devices ⏳ (owner / 로롱이):** 15 min on Android Chrome and iOS Safari: catch timing by touch, audio resume after an app switch, rotate prompt, no stuck input after an ad. Not runnable from this environment.
 
 ## E2E suite runtime
-- 2026-12-15 (arcade art pass): 46/46 cases green in one background run, 949 s wall.
+- 2026-12-15 (arcade art pass): 46/46 cases green in one background run, 957 s wall.
 - 2026-12-15 (T18): 44/44 cases green in one background run, 1,027 s wall.
 - 2026-12-15 (T15): 42/42 cases green in 10 `ONLY=` chunks, total 1,035 s wall (E24 soaks 6 × 63 s, E09 163 s).

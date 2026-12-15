@@ -35,7 +35,7 @@ Skill, Arcade, Upgrade, Throwing, One Button, Casual, Mobile, Incremental, Anima
 Arcade (secondary: Casual)
 
 ## Submission settings
-- Upload: `release/haulerang-web-v<version>.zip` as **HTML5**, `index.html` at the zip root (2 files, 147 KB). A single-file
+- Upload: `release/haulerang-web-v<version>.zip` as **HTML5**, `index.html` at the zip root (2 files, 148 KB). A single-file
   build is also available: `release/haulerang-web-v<version>-single.zip` (one `index.html`, script inlined).
 - SDK: CrazyGames HTML5 SDK v3.
 - Progress save: **"Yes, using the Data module from the CrazyGames SDK"**.

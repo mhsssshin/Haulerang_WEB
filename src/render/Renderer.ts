@@ -7,7 +7,7 @@ import type { Game } from '../game/Game';
 import type { SimEvent } from '../game/sim/types';
 import type { ProgressEvents } from '../game/meta/Progress';
 import { WIND_OF_DAY } from '../game/data/windOfDay';
-import { RELIC_ORDER } from '../game/data/biomes';
+import { RELIC_ORDER, biomeAtM } from '../game/data/biomes';
 import { MODELS } from '../game/data/models';
 import { Camera, cameraTarget, type CamTarget } from './Camera';
 import { Fx } from './Fx';
@@ -56,6 +56,7 @@ export class Renderer {
   /** a DOM modal (Summary, Workshop, Orders, Basket, Pause, Settings) is open: the canvas HUD is not drawn, so its
    *  wallet/haul numbers never show through or beside the card (set by main each frame) */
   modalOpen = false;
+  private readyFrames = 0;
 
   onEvents(ev: SimEvent[], g?: Game): void {
     const st = g?.st;
@@ -99,6 +100,8 @@ export class Renderer {
     const by = st ? g.prevY + (st.y - g.prevY) * alpha : TUNING.hand.y;
     if (this.coverShot?.cam) this.cam.snap(this.coverShot.cam); else this.cam.update(this.camTarget(g, alpha), dtSec);
     this.world.labels = !this.coverShot?.noHud;
+    // idle on READY: prepare the biomes this player can reach, one every 8th frame, so flights never stall on a bake
+    if (g.state === 'READY' && this.readyFrames++ % 8 === 7) this.world.warm(c, biomeAtM(g.save.bestM).id + 1);
     this.world.draw(c, this.cam, g.save.bestM, g.save.relics.length, this.time);
     if (st && (g.state === 'FLIGHT' || g.state === 'MISSED')) drawObjects(c, this.cam, activeObjects(st, this.cam.x), this.time);
     this.trail(c, g, bx, by, dtSec);

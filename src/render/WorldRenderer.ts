@@ -18,10 +18,9 @@ type Ctx = CanvasRenderingContext2D;
 export type CanvasFactory = (w: number, h: number) => { canvas: CanvasImageSource; ctx: Ctx } | null;
 
 export class WorldRenderer {
-  /** sky + sun baked opaque at backing resolution for the current biome: full-screen gradients are the costliest
-   *  fills to rasterise, so they are painted once, not every frame */
-  private sky: CanvasImageSource | null = null;
-  private skyKey = '';
+  /** sky + sun halo per biome, baked opaque at backing resolution and kept: full-screen gradients are the costliest
+   *  fills. First use of a bake costs ~40 ms of raster, so warm() spends it on READY, never in flight */
+  private skies = new Map<number, CanvasImageSource>();
   private farTiles = new Map<number, CanvasImageSource>();
   /** cloud sprites per biome (3 shapes), rebuilt with the other caches */
   private clouds = new Map<number, CanvasImageSource[]>();
@@ -34,21 +33,14 @@ export class WorldRenderer {
   constructor(private readonly makeCanvas: CanvasFactory = defaultFactory) {}
 
   /** drop cached gradients and offscreen tiles (context loss / resize / visibility) */
-  invalidate(): void { this.sky = null; this.skyKey = ''; this.farTiles.clear(); this.clouds.clear(); }
+  invalidate(): void { this.skies.clear(); this.farTiles.clear(); this.clouds.clear(); }
 
   draw(c: Ctx, cam: Camera, bestM: number, relicsRetrieved = 5, t = 0): void {
     const biome = biomeAtM(Math.max(0, cam.x) / 10);
     const pal = biome.palette;
-    const k = Math.max(0.25, c.getTransform().a), key = `${biome.id}|${k}`;
-    if (!this.sky || this.skyKey !== key) {
-      const made = this.makeCanvas(Math.ceil(W * k), Math.ceil(H * k));
-      if (made) {
-        made.ctx.setTransform(k, 0, 0, k, 0, 0);
-        this.paintSky(made.ctx, biome);
-        this.sky = made.canvas; this.skyKey = key; this.rebuilds++;
-      }
-    }
-    if (this.sky) c.drawImage(this.sky, 0, 0, W, H); else { c.fillStyle = pal.skyTop; c.fillRect(0, 0, W, H); }
+    const sky = this.skyFor(c, biome);
+    if (sky) c.drawImage(sky, 0, 0, W, H); else { c.fillStyle = pal.skyTop; c.fillRect(0, 0, W, H); }
+    this.sun(c, biome);
     this.cloudLayer(c, cam, biome, t);
     const groundY = cam.sy(0);
     this.far(c, cam, biome, groundY);
@@ -58,13 +50,43 @@ export class WorldRenderer {
     this.mist(c, cam, relicsRetrieved);
   }
 
+  private skyFor(c: Ctx, b: BiomeCore): CanvasImageSource | null {
+    const hit = this.skies.get(b.id);
+    if (hit) return hit;
+    const k = Math.max(0.25, c.getTransform().a), made = this.makeCanvas(Math.ceil(W * k), Math.ceil(H * k));
+    if (!made) return null;
+    made.ctx.setTransform(k, 0, 0, k, 0, 0);
+    this.paintSky(made.ctx, b);
+    this.skies.set(b.id, made.canvas); this.rebuilds++;
+    return made.canvas;
+  }
+  private farFor(b: BiomeCore): CanvasImageSource | null {
+    const hit = this.farTiles.get(b.id);
+    if (hit) return hit;
+    const made = this.makeCanvas(FAR_TILE_W, 360);
+    if (!made) return null;
+    paintFar(made.ctx, b); this.farTiles.set(b.id, made.canvas); this.rebuilds++;
+    return made.canvas;
+  }
+
+  /** READY only, before draw(): bake and rasterise the next uncached biome within reach (one per call). It is drawn to
+   *  the frame because browsers rasterise a canvas on first use; draw() then paints over it. */
+  warm(c: Ctx, maxBiomeId: number): void {
+    const b = BIOMES.find((x) => x.id <= maxBiomeId && !this.skies.has(x.id));
+    if (!b) return;
+    const sky = this.skyFor(c, b), far = this.farFor(b);
+    if (sky) c.drawImage(sky, 0, 0, W, H);
+    if (far) c.drawImage(far, 0, 0);
+  }
+
   private paintSky(c: Ctx, b: BiomeCore): void {
     const g = c.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, b.palette.skyTop); g.addColorStop(1, b.palette.skyBottom);
     c.fillStyle = g; c.fillRect(0, 0, W, H);
-    this.sun(c, b);
+    this.sunHalo(c, b);
   }
 
+  /** crisp parts, drawn at full resolution every frame: the sun disc, or stars in the Jet Stream */
   private sun(c: Ctx, b: BiomeCore): void {
     if (b.id === 6) { // Jet Stream: high-altitude stars instead of the sun, with twinkling crosses on a few
       c.fillStyle = 'rgba(255,255,255,0.8)';
@@ -73,6 +95,14 @@ export class WorldRenderer {
       for (let i = 0; i < 6; i++) { const h = hash32(98, i), x = h % W, y = (h >>> 12) % (H * 0.45); c.fillRect(x - 6, y - 1, 12, 2); c.fillRect(x - 1, y - 6, 2, 12); }
       return;
     }
+    const x = W * 0.8, y = H * (b.id === 4 ? 0.3 : 0.2);
+    const core = c.createRadialGradient(x - 18, y - 20, 6, x, y, 62);
+    core.addColorStop(0, '#fffef5'); core.addColorStop(0.6, b.id === 4 ? '#ffd9a0' : '#fff3c4'); core.addColorStop(1, b.id === 4 ? '#ffb070' : '#ffe08a');
+    c.fillStyle = core; c.beginPath(); c.arc(x, y, 60, 0, Math.PI * 2); c.fill();
+  }
+
+  private sunHalo(c: Ctx, b: BiomeCore): void {
+    if (b.id === 6) return;
     const x = W * 0.8, y = H * (b.id === 4 ? 0.3 : 0.2);
     const glow = c.createRadialGradient(x, y, 40, x, y, 260); // warm halo fading into the sky
     const warm = b.id === 4 ? '255,170,100' : b.id === 5 ? '255,220,250' : '255,232,160';
@@ -83,9 +113,6 @@ export class WorldRenderer {
     c.beginPath();
     for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, a2 = a + 0.12; c.moveTo(x, y); c.lineTo(x + Math.cos(a) * 220, y + Math.sin(a) * 220); c.lineTo(x + Math.cos(a2) * 220, y + Math.sin(a2) * 220); c.closePath(); }
     c.fill();
-    const core = c.createRadialGradient(x - 18, y - 20, 6, x, y, 62);
-    core.addColorStop(0, '#fffef5'); core.addColorStop(0.6, b.id === 4 ? '#ffd9a0' : '#fff3c4'); core.addColorStop(1, b.id === 4 ? '#ffb070' : '#ffe08a');
-    c.fillStyle = core; c.beginPath(); c.arc(x, y, 60, 0, Math.PI * 2); c.fill();
   }
 
   /** puffy clouds at very slow parallax with a gentle drift; sprites cached per biome tint */
@@ -128,11 +155,7 @@ export class WorldRenderer {
 
   /** far silhouette, cached per biome as a repeating tile */
   private far(c: Ctx, cam: Camera, b: BiomeCore, groundY: number): void {
-    let tile = this.farTiles.get(b.id);
-    if (!tile) {
-      const made = this.makeCanvas(FAR_TILE_W, 360);
-      if (made) { paintFar(made.ctx, b); tile = made.canvas; this.farTiles.set(b.id, tile); this.rebuilds++; }
-    }
+    const tile = this.farFor(b);
     const baseY = Math.min(groundY, H + 40) - 360 + 40;
     const off = ((cam.x * cam.z * 0.08) % FAR_TILE_W + FAR_TILE_W) % FAR_TILE_W;
     if (tile) { c.drawImage(tile, -off, baseY); c.drawImage(tile, FAR_TILE_W - off, baseY); }
