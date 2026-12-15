@@ -41,7 +41,7 @@ const G = (p) => p.evaluate(() => { const g = window.__hr.game; return { state: 
 // ── covers: staged, HUD-free scenes with a fixed camera ──
 async function covers(browser, srv) {
   mkdirSync(`${OUT}/src`, { recursive: true });
-  const haul = ['apple', 'gem', 'melon', 'pear'];
+  const haul = ['apple', 'gem']; // two items: more would hide the boomerang itself
   const shots = [
     // landscape: Pip lower-left reaching for a loaded boomerang swinging home; the title goes top-right
     { name: 'scene_landscape', w: 1920, h: 1080, m: 9, cam: { x: 161, y: 157, z: 1.75 } },
