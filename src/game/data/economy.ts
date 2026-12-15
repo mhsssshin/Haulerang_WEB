@@ -1,0 +1,15 @@
+// Economy constants (BALANCE §5, DATA_SCHEMAS EconomyDef). The flight model uses tailwind.v0Mul; the rest is T11+.
+import type { EconomyDef } from './types';
+
+export const ECONOMY: EconomyDef = {
+  coinPerM: 0.4, pbPerM: 0.2, mistyMul: 0.25,
+  catchMul: { perfect: 1.5, good: 1.0 },
+  clutch: { spinBelow: 0.25, mul: 1.25 },
+  streak: { step: 0.2, cap: 3.0 },
+  firstCatchMin: 20,
+  tailwind: { v0Mul: 1.25, throws: 3, priceFraction: 0.35, priceMin: 120 },
+  fetch: { recoverFraction: 1.0, minDroppedAbs: 60, minDroppedFraction: 0.25, priceFraction: 0.6, priceMin: 80, cooldownSec: 300 },
+  doubleRun: { minRunBank: 100, skipRuns: 2 },
+  basket: { fraction: 0.6, perStreakDay: 0.1, maxStreakDays: 6 },
+  midgame: { minSessionSec: 180, minRunsFirstSession: 3 },
+};

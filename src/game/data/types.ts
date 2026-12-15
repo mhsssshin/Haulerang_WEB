@@ -1,0 +1,85 @@
+// Content data types (docs/DATA_SCHEMAS.md). Ids live in ./ids.ts. World units: px, px/s, y up, ground y = 0;
+// durations in ticks (60/s) unless named …Sec.
+import type { BiomeId, ModelId, UpgradeId, WindOfDayIdT } from './ids';
+
+export interface TickInput {
+  pressed: boolean;   // press began this tick (press edge)
+  released: boolean;  // press ended this tick
+  down: boolean;      // held at the end of this tick
+}
+
+export interface Tuning {
+  pxPerM: 10;
+  hand: { x: 0; y: number };
+  windPeriodTicks: number;
+  perfectThreshold: number; perfectMul: number;
+  s0Base: number; s0PerPower: number;
+  minPowerFrac: number;
+  streakV0Step: number; streakV0Cap: number;
+  stretchTurnMul: number; stretchDecayMul: number;
+  stallSpin: number; stallFallVy: number; stallDragMul: number;
+  arcK: number; arcCapPx: number; returnArcMul: number;
+  sagK: number; outSagMul: number;
+  kTrack: number;
+  maxVy: number; maxVx: number;
+  passMarginPx: number; passTicks: number; whiffLockTicks: number;
+  catchCamTicks: number; catchCamScale: number;
+  assist: { autoCatchThrows: number; autoCatchTicks: number; wideThrows: number; wideMul: number; settingMul: number };
+  throwCapTicks: number;
+  chunkLengthPx: number;
+  maxActiveObjects: number;
+  noHazardBeforeM: number;
+  slowMo: { relicScale: number; relicRealSec: number };
+}
+
+export type StatKey =
+  | 'armSpeed' | 'turnPull' | 'spinDecay' | 'hover' | 'cdx'
+  | 'goodTicks' | 'perfectTicks' | 'reachPx' | 'pickupRadiusPx' | 'massMul';
+export type StatSpec = { stat: StatKey; from: number; to: number } | { stat: StatKey; table: readonly number[] };
+export interface UpgradeDef {
+  id: UpgradeId;
+  nameKey: string;
+  maxLevel: number;
+  cost: { base: number; exp: number; geo: number };
+  stats: readonly StatSpec[];
+  icon: string;
+}
+export interface ModelDef {
+  id: ModelId;
+  nameKey: string;
+  unlock: { relic: import('./ids').RelicId } | null;
+  mods: Partial<{ armMul: number; turnMul: number; decayMul: number; massMul: number }>;
+  palette: { body: string; edge: string };
+}
+export interface WindOfDayDef {
+  id: WindOfDayIdT;
+  nameKey: string;
+  mods: Partial<{ v0Mul: number; gustMul: number; coinMul: number; sagMul: number; fruitValueMul: number }>;
+}
+/** biome fields the flight model needs now; T08 adds relics, wind, palette and spawn tables */
+export interface BiomeCore { id: BiomeId; nameKey: string; startM: number; endM: number | null; coinMul: number; sagMul: number }
+
+export interface EconomyDef {
+  coinPerM: number; pbPerM: number; mistyMul: number;
+  catchMul: { perfect: number; good: number };
+  clutch: { spinBelow: number; mul: number };
+  streak: { step: number; cap: number };
+  firstCatchMin: number;
+  tailwind: { v0Mul: number; throws: number; priceFraction: number; priceMin: number };
+  fetch: { recoverFraction: number; minDroppedAbs: number; minDroppedFraction: number; priceFraction: number; priceMin: number; cooldownSec: number };
+  doubleRun: { minRunBank: number; skipRuns: number };
+  basket: { fraction: number; perStreakDay: number; maxStreakDays: number };
+  midgame: { minSessionSec: number; minRunsFirstSession: number };
+}
+
+export interface Loadout {
+  levels: Record<UpgradeId, number>;
+  model: ModelId;
+  streak: number;          // consecutive catches before this throw (this run)
+  tailwind: boolean;
+  windOfDay: WindOfDayIdT;
+  relics: import('./ids').RelicId[];
+  bestM: number;
+  throwIndex: number;      // lifetime, drives assist
+  assistSetting: boolean;
+}

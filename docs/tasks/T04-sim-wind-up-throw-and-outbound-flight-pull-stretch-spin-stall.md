@@ -2,7 +2,7 @@
 
 - **Milestone:** M1
 - **Depends on:** T03
-- **Status:** todo
+- **Status:** done
 
 ## Goal
 The first half of the throw as pure sim: wind-up power from ticks, launch velocity, horizontal pull with stretch, spin decay, stall and the turn point.
@@ -19,12 +19,12 @@ The first half of the throw as pure sim: wind-up power from ticks, launch veloci
 - Stat resolver `statAt(upgradeId, stat, level)` handling linear and table stats + model modifiers
 
 ## Acceptance criteria
-- [ ] Wind-up power is a 72-tick triangle; PERFECT exactly when `p ≥ 0.92`; `s0 = 0.90 + 0.10·p`
-- [ ] `v0` matches the BALANCE §2 formula for a table of loadouts (streak cap, tailwind, wind of the day, model)
-- [ ] With no stretch and constant spin the turn distance matches `v0²/(2·turnAcc)` within 1 % (closed form test with drag 0)
-- [ ] Stretch (down in OUT) lowers pull to 35 % and burns spin 3×; ignored in RETURN
-- [ ] Spin ≤ 0.12 in OUT → STALL; stall falls at −300 px/s and ends as `stall` on ground contact
-- [ ] Turn event fires once, when vx crosses ≤ 0, with `distanceM = maxX/10`
+- [x] Wind-up power is a 72-tick triangle; PERFECT exactly when `p ≥ 0.92`; `s0 = 0.90 + 0.10·p` (`npm test` wind-up: table, perfect band = held ticks 34–38)
+- [x] `v0` matches the BALANCE §2 formula for a table of loadouts (streak cap, tailwind, wind of the day, model) (8-row table)
+- [x] With no stretch and constant spin the turn distance matches `v0²/(2·turnAcc)` within 1 % (closed form test with drag 0) (Arm 0/3/6/9/12)
+- [x] Stretch (down in OUT) lowers pull to 35 % and burns spin 3×; ignored in RETURN (ratios to 1e-6; RETURN states identical with/without down)
+- [x] Spin ≤ 0.12 in OUT → STALL; stall falls at −300 px/s and ends as `stall` on ground contact
+- [x] Turn event fires once, when vx crosses ≤ 0, with `distanceM = maxX/10` (+ `passed` and `cap` = 5400 flight ticks)
 
 ## Tests to add/update
 - sim: wind-up table, v0 table, closed-form distance, stretch, stall, turn event

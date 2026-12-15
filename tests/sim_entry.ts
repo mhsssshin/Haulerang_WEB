@@ -4,4 +4,5 @@ import './core.test';
 import './save.test';
 import './adapter.test';
 import './engine.test';
+import './flight.test';
 export { cases } from './lib/t';

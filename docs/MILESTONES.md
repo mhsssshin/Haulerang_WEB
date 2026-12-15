@@ -19,7 +19,7 @@ Status values: `todo` · `doing` · `done`.
 | Task | Title | Depends on | Status |
 |---|---|---|---|
 | [T03](tasks/T03-engine-stage-and-tick-quantised-input.md) | Engine, stage and tick-quantised input | T01 | done |
-| [T04](tasks/T04-sim-wind-up-throw-and-outbound-flight-pull-stretch-spin-stall.md) | Sim: wind-up, throw and outbound flight (pull, stretch, spin, stall) | T03 | todo |
+| [T04](tasks/T04-sim-wind-up-throw-and-outbound-flight-pull-stretch-spin-stall.md) | Sim: wind-up, throw and outbound flight (pull, stretch, spin, stall) | T03 | done |
 | [T05](tasks/T05-sim-return-glide-line-and-sag-catch-judge-miss-rules-and-the-determini.md) | Sim: return, glide line and sag, catch judge, miss rules — and the determinism suite | T04 | todo |
 | [T06](tasks/T06-vertical-slice-renderer-and-hud.md) | Vertical slice renderer and HUD | T05 | todo |
 

@@ -6,6 +6,7 @@ export type UpgradeId = 'arm' | 'twist' | 'aerofoil' | 'grip' | 'snag' | 'counte
 export type ModelId = 'woodie' | 'triWing' | 'featherlight';
 export type TrailId = 'none' | 'petals' | 'sparkle' | 'rainbow';
 export type LocaleId = 'en' | 'ko';
+export type WindOfDayIdT = 'calm' | 'tailwind' | 'gusty' | 'updraft' | 'dew';
 export type HintId = 'holdToWind' | 'releaseToThrow' | 'holdToStretch' | 'tapToCatch' | 'heavyHaul' | 'relic' | 'misty';
 
 export const RELIC_IDS: readonly RelicId[] = ['kite', 'weathervane', 'bell', 'sunCompass', 'starLantern'];
