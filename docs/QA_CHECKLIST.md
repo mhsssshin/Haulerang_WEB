@@ -15,7 +15,7 @@ re-check before submission.
 | 5 | No custom fullscreen button, external links, app-store links, cross-promotion | gameplay: Fullscreen, No Cross-Promotion | ✅ (T14) | E19 |
 | 6 | English by default (locale fallback); PEGI 12 cartoon content, nothing living is hit | gameplay: Language, Suited for minors | 🟡 locale fallback ✅ (T13 E11); art review at M6 | E11, 👁 screenshots |
 | 7 | AdBlock and Basic Launch (ads off): no freeze, no dead buttons, coin alternatives work | [ads: Basic Launch, Adblockers](https://docs.crazygames.com/requirements/ads/) | ✅ (T14) | E08, E09, E10 |
-| 8 | Rewarded offers (Fetch!, Double Run, Tailwind, Basket 2×): non-ad option same size/font/colour, shown immediately; video icon + "Ad"; never on READY/FLIGHT | ads: Reward UI, Placement | ✅ Fetch, Double Run, Tailwind (T14); Basket 2× with the basket (T16) | E04, E05, E06, E16 |
+| 8 | Rewarded offers (Fetch!, Double Run, Tailwind, Basket 2×): non-ad option same size/font/colour, shown immediately; video icon + "Ad"; never on READY/FLIGHT | ads: Reward UI, Placement | ✅ Fetch, Double Run, Tailwind (T14); Basket 2× (T16, E16) | E04, E05, E06, E16 |
 | 9 | Preview/QA tool logs `loadingStart/Stop`, `gameplayStart/Stop`, `requestAd`, `SDK.data` without errors | [sdk/game](https://docs.crazygames.com/sdk/game/), [sdk/data](https://docs.crazygames.com/sdk/data/) | ✅ local · ⏳ portal | E20 real SDK local mode: `loadingStart, init:local, data.getItem, loadingStop, gameplayStart`, demo rewarded `adStarted, adFinished` (T02); portal Preview/QA tool after upload |
 
 ## B. Haulerang-specific rules
@@ -23,7 +23,7 @@ re-check before submission.
 |---|---|---|---|---|
 | 10 | Progress saved with the Data module (read before write); corrupt saves recover; in-flight haul/streak never saved | sdk/data | ✅ (T02, T11–T13) | E02b, E17, `npm test` save |
 | 11 | Restricted keys: no Escape / Ctrl+W; layout-independent keys; Space/arrows don't scroll; no context menu | [quality: Restricted Keys](https://docs.crazygames.com/requirements/quality/) | ✅ input layer (T03) | E03 stub + `npm test` key map; "held from OUT does not catch" part with T05 |
-| 12 | Daily basket / orders / wind of the day correct across reloads and the UTC day change | — | ⬜ | E16, E23, `npm test` daily |
+| 12 | Daily basket / orders / wind of the day correct across reloads and the UTC day change | — | ✅ (T16) | E16, E23, `npm test` retention (23:59/00:00 UTC, strip gaps, orders purity/reroll/pay once) |
 | 13 | 60 FPS at 1920×1080 with a full haul stack; Chromebook-class smoothness; no GC spikes | technical | ✅ headless (T15); real Chromebook at M6 | E24_biome1…6 (60 s soak each), E21b, E24m1, `npm run bench` |
 | 14 | Midgame only when RUN_SUMMARY opens after a miss; not in the first 3 min / before run 3; never on navigation buttons; **never on a summary offering Fetch** ("midgame or rewarded-to-continue, not both") | ads: Video ads; [midgame pacing](https://docs.crazygames.com/resources/midgame-ads-pacing/) | ✅ (T14) | E06, E07 |
 | 15 | Ad lifecycle: spinner blocks input until `adFinished`/`adError`; mute only on `adStarted`; reward only on `adFinished`; `adError` per code (`adsDisabled`, `unfilled`, `adblock`, `adCooldown`, `other`) | [sdk/video-ads](https://docs.crazygames.com/sdk/video-ads/) | ✅ (T14) | E05, E08–E10, E12 |

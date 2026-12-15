@@ -42,13 +42,13 @@ const step = (p, n) => p.evaluate((k) => window.__hr.step(k), n);
 const G = (p) => p.evaluate(() => { const g = window.__hr.game; return { state: g.state, phase: g.phase, x: g.x, y: g.y, ttH: g.ticksToHand, ghost: g.ghost, ghostDrawn: g.ghostDrawn, hint: g.hint, result: g.lastResult, streak: g.streak }; });
 async function holdSpace(p, ticks) { await p.keyboard.down('Space'); await step(p, ticks); await p.keyboard.up('Space'); await step(p, 1); }
 /** a save that skips the tutorial assist (lifetime throws ≥ 10) */
-const seasonedSave = () => { localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 120, throwsTotal: 20, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] })); };
+const seasonedSave = () => { localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 120, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] })); };
 
 
 // ── T14 ad helpers: a strong save so throws fly far; misses forced through the real finish path ──
 // (an init script string: Playwright serializes functions, so closures would be lost)
 const adSave = (extra = {}) => {
-  const save = JSON.stringify({ v: 1, coins: 300, throwsTotal: 20, runsTotal: 5, upgrades: { arm: 6, twist: 5, grip: 8, aerofoil: 8, counterweight: 8 }, relics: ['kite', 'weathervane'], hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'], stats: { catches: 20 }, ...extra });
+  const save = JSON.stringify({ v: 1, coins: 300, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, runsTotal: 5, upgrades: { arm: 6, twist: 5, grip: 8, aerofoil: 8, counterweight: 8 }, relics: ['kite', 'weathervane'], hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'], stats: { catches: 20 }, ...extra });
   return `if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', ${JSON.stringify(save)}); }`;
 };
 async function throwAnd(p, mode, metres = 150) { // mode: 'catch' | 'far' (ground at ≥ metres) | 'near' (stall at once)
@@ -151,7 +151,7 @@ function e14(vw, vh) {
 // ── T15: 60 s soak per biome (E24) — real rAF at 1920×1080, a full 14-item haul re-staged whenever the throw ends ──
 function e24(name, m) {
   return async () => {
-    const all = `localStorage.setItem('haulerang_save_v1', ${JSON.stringify(JSON.stringify({ v: 1, coins: 500, throwsTotal: 40, bestM: 2700, relics: ['kite', 'weathervane', 'bell', 'sunCompass', 'starLantern'], hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] }))});`;
+    const all = `localStorage.setItem('haulerang_save_v1', ${JSON.stringify(JSON.stringify({ v: 1, coins: 500, throwsTotal: 40, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, bestM: 2700, relics: ['kite', 'weathervane', 'bell', 'sunCompass', 'starLantern'], hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] }))});`;
     const haul = ['apple', 'pear', 'apple', 'melon', 'gem', 'apple', 'relic', 'pear', 'goldenAcorn', 'apple', 'gem', 'melon', 'apple', 'pear'];
     const p = await open({ viewport: { width: 1920, height: 1080 }, query: 'nosdk=1&test=1&seed=7&day=2026-12-12', init: all });
     await hookReady(p);
@@ -227,7 +227,7 @@ export const cases = {
     return [ok, `throws=${JSON.stringify(per)} saved throws=${save.throwsTotal} catches=${save.stats.catches} hints=${save.hintsSeen} errors=${p.errs.join('|')}`];
   },
   async E02b() { // (T11 part) closing the page mid-throw: the haul is never saved, the wallet is the value before the throw
-    const p = await open({ init: () => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 120, throwsTotal: 20, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] })); } } });
+    const p = await open({ init: () => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 120, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] })); } } });
     await hookReady(p); await step(p, 2);
     const before = await p.evaluate(() => window.__hr.game.coins);
     await holdSpace(p, 36);
@@ -241,7 +241,7 @@ export const cases = {
     return [ok, `wallet before=${before} after reload=${after.coins} state=${after.state} streak=${after.streak} throwsTotal=${after.save.throwsTotal} run mid-throw=${JSON.stringify(midHaul)} errors=${p.errs.join('|')}`];
   },
   async E22() { // (T11) Run Summary: cause line for passed / early tap / stall / too heavy; layout at 4 sizes; Workshop ends the run
-    const seasoned = () => { localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 50, throwsTotal: 20, relics: [], hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'], stats: { catches: 20 } })); };
+    const seasoned = () => { localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 50, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, relics: [], hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'], stats: { catches: 20 } })); };
     const toSummary = async (p, mode) => {
       await holdSpace(p, 36);
       let g = await G(p), n = 0, tapped = false;
@@ -299,7 +299,7 @@ export const cases = {
     return [ok, `layout ${out.join(' ')} causes=${JSON.stringify(causes)} workshop=${JSON.stringify(w)} errors=${errs.join('|')}`];
   },
   async E17() { // (T12) Workshop: costs per BALANCE §6, buying deducts and persists immediately, models/tailwind, fits 800×450
-    const seed = () => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 1000, throwsTotal: 20, relics: ['kite', 'weathervane'], models: { owned: ['woodie', 'triWing'], equipped: 'woodie' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] })); } };
+    const seed = () => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 1000, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, relics: ['kite', 'weathervane'], models: { owned: ['woodie', 'triWing'], equipped: 'woodie' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] })); } };
     const cost = (base, exp, geo, lv) => Math.round(base * Math.pow(lv + 1, exp) * Math.pow(geo, lv));
     const fit = (p) => p.evaluate(() => { const w = document.getElementById('workshop'); if (!w) return null; const r = w.getBoundingClientRect();
       const over = [...w.querySelectorAll('.hr-card, .hr-group, .hr-ws-head')].filter((c) => c.scrollHeight > c.clientHeight + 1 || c.getBoundingClientRect().bottom > r.bottom + 0.5).map((c) => c.id || c.className);
@@ -344,7 +344,7 @@ export const cases = {
     return [ok, `fit ${sizes.join(' ')} costs=${JSON.stringify(shown)} buys=${JSON.stringify(buys.map((b) => [b.c, b.coins, b.storedArm, b.prev]))} equipped=${st.stored.models.equipped} tailwind="${st.tw}" reload=${JSON.stringify(re)} errors=${errs.join('|')}`];
   },
   async E02c() { // (T13) play → buy → settings → reload restores coins, levels, relics, models, settings, language
-    const seed = () => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 200, throwsTotal: 20, relics: ['kite', 'weathervane'], models: { owned: ['woodie', 'triWing'], equipped: 'woodie' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'], stats: { catches: 20 } })); } };
+    const seed = () => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 200, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, relics: ['kite', 'weathervane'], models: { owned: ['woodie', 'triWing'], equipped: 'woodie' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'], stats: { catches: 20 } })); } };
     const p = await open({ init: seed });
     await hookReady(p); await step(p, 2);
     await holdSpace(p, 36);
@@ -377,7 +377,7 @@ export const cases = {
     return [ok2, `fr=${fr.hint}/${fr.pause} ko=${ko.hint}/${ko.pause} en=${en.hint} override(ko on fr-FR)=${over} → auto: ${back} errors=${p.errs.join('|')}`];
   },
   async E13() { // (T13) mobile layout from the device type only: desktop with touch → desktop layout; ?device=mobile → ≥ 48 px buttons, no overlap with the hand or HUD
-    const seed = () => localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 80, throwsTotal: 5 }));
+    const seed = () => localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 80, throwsTotal: 5, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' } }));
     const rects = (p) => p.evaluate(() => {
       const r = (id) => { const b = document.getElementById(id)?.getBoundingClientRect(); return b ? { x: b.x, y: b.y, w: b.width, h: b.height } : null; };
       const st = document.getElementById('stage').getBoundingClientRect();
@@ -582,6 +582,63 @@ export const cases = {
     const ok = external.length === 0 && dom.anchors === 0 && dom.fs === 0 && dom.iframes === 0 && p.errs.length === 0;
     return [ok, `files=${files.length} external=${JSON.stringify(external)} ${JSON.stringify(dom)} errors=${p.errs.join('|')}`];
   },
+  async E16() { // (T16, QA 12) daily basket once per UTC day (?day=), 2× rewarded path, equal "Claim", lenient streak strip
+    const base = { daily: { lastBasketDay: '2026-12-11', loginStreak: 3, lastSeenDay: '2026-12-11' } };
+    const p = await open({ init: adSave(base) });
+    await hookReady(p); await step(p, 2);
+    const strip = () => p.evaluate(() => [...document.querySelectorAll('#basketStrip .hr-day')].filter((e) => e.classList.contains('on')).length);
+    const open1 = await p.evaluate(() => ({ basket: !!document.getElementById('basketPanel'), calls: window.__hr.sdk.calls.slice(), bar: getComputedStyle(document.getElementById('readyBar')).display }));
+    const s1 = await strip();
+    const claim = await box(p, 'basketClaim'), ad = await box(p, 'basketAd');
+    await p.screenshot({ path: `${SHOTS}/basket_1280x720.png` });
+    // the press on the canvas does nothing while the basket is open
+    await p.keyboard.down('Space'); await step(p, 10); await p.keyboard.up('Space'); await step(p, 2);
+    const blocked = await p.evaluate(() => window.__hr.game.state);
+    const c0 = await p.evaluate(() => window.__hr.game.coins);
+    const amount = Number((await p.textContent('#basketCoins')).replace('+', ''));
+    await p.click('#basketAd'); await p.waitForTimeout(700);
+    const after = await p.evaluate(() => ({ coins: window.__hr.game.coins, basket: !!document.getElementById('basketPanel'), toast: document.getElementById('toast')?.textContent, stored: JSON.parse(localStorage.getItem('haulerang_save_v1')).daily, calls: window.__hr.sdk.calls.slice(-6) }));
+    await p.reload(); await hookReady(p); await step(p, 2);
+    const again = await p.evaluate(() => !!document.getElementById('basketPanel'));
+    await p.ctx.close();
+    // two days later (one missed): 4 → 4 cells (lose one, gain today); 1× path
+    const q = await open({ query: DEFAULT_QUERY.replace('day=2026-12-12', 'day=2026-12-14'), init: adSave({ daily: { lastBasketDay: '2026-12-12', loginStreak: 4, lastSeenDay: '2026-12-12' } }) });
+    await hookReady(q); await step(q, 2);
+    const s2 = await q.evaluate(() => [...document.querySelectorAll('#basketStrip .hr-day')].filter((e) => e.classList.contains('on')).length);
+    const qa = Number((await q.textContent('#basketCoins')).replace('+', '')), q0 = await q.evaluate(() => window.__hr.game.coins);
+    await q.click('#basketClaim');
+    const q1 = await q.evaluate(() => ({ coins: window.__hr.game.coins, calls: window.__hr.sdk.calls.slice(-2), state: window.__hr.game.state }));
+    await q.ctx.close();
+    const ok = open1.basket && !open1.calls.includes('gameplayStart') && open1.bar === 'none' && s1 === 4 && same(claim, ad) && ad.svg && /Ad/.test(ad.text) && blocked === 'READY'
+      && after.coins === c0 + 2 * amount && !after.basket && /Basket: \+/.test(after.toast) && after.stored.lastBasketDay === '2026-12-12' && after.calls.includes('gameplayStart') && !again
+      && s2 === 4 && q1.coins === q0 + qa && JSON.stringify(q1.calls) === '["loadingStop","gameplayStart"]' && p.errs.length === 0 && q.errs.length === 0;
+    return [ok, `day1 strip=${s1} equal=${same(claim, ad)} blocked=${blocked} 2×: ${c0}+2×${amount}=${after.coins} toast=${after.toast} reload basket=${again} · day3 strip=${s2} 1×: ${q0}+${qa}=${q1.coins} calls=${q1.calls} errors=${p.errs.concat(q.errs).join('|')}`];
+  },
+  async E23() { // (T16, QA 12) orders: a miss never completes a catch order; the catch completes it → toast + saved + paid once; panel + reroll
+    const orders = { day: '2026-12-12', rerolledToday: false, active: [{ id: 'catches10', progress: 9, done: false, claimed: false }, { id: 'apples8', progress: 0, done: false, claimed: false }, { id: 'runBank800', progress: 0, done: false, claimed: false }] };
+    const p = await open({ init: adSave({ orders }) });
+    await hookReady(p); await step(p, 2);
+    await throwAnd(p, 'near');
+    const miss = await p.evaluate(() => window.__hr.save.data.orders.active[0]);
+    await p.click('#btnAgain'); await step(p, 2);
+    const c0 = await p.evaluate(() => window.__hr.game.coins);
+    const g = await throwAnd(p, 'catch');
+    const st = await p.evaluate(() => ({ toast: document.getElementById('toast')?.textContent ?? null, coins: window.__hr.game.coins, bank: window.__hr.game.lastBank?.bank ?? 0, stored: JSON.parse(localStorage.getItem('haulerang_save_v1')).orders.active[0], btn: document.getElementById('ordersBtn').textContent }));
+    await p.click('#ordersBtn'); await step(p, 1);
+    const panel = await p.evaluate(() => ({ rows: document.querySelectorAll('#ordersPanel .hr-order').length, done: document.querySelectorAll('#ordersPanel .hr-order.done').length, calls: window.__hr.sdk.calls.slice(-1) }));
+    await p.screenshot({ path: `${SHOTS}/orders_1280x720.png` });
+    const fit = await modalCheck(p, 'ORDERS', '#ordersPanel', 1280, 720);
+    await p.click('#btnReroll'); await step(p, 1);
+    const rr = await p.evaluate(() => ({ ids: window.__hr.save.data.orders.active.map((a) => a.id), used: document.getElementById('btnReroll').disabled }));
+    await p.click('#btnOrdersBack'); await step(p, 1);
+    const back = await p.evaluate(() => ({ calls: window.__hr.sdk.calls.slice(-1), state: window.__hr.game.state, midgame: window.__hr.sdk.calls.includes('requestAd:midgame') }));
+    await p.ctx.close();
+    const pay = st.coins - c0 - st.bank;
+    const ok = miss.progress === 9 && !miss.done && g.state === 'READY' && /Order done: \+\d+/.test(st.toast ?? '') && st.stored.done && st.stored.claimed && pay > 0 && /1\/3/.test(st.btn)
+      && panel.rows === 3 && panel.done === 1 && panel.calls[0] === 'gameplayStop' && fit.length === 0 && rr.ids[0] === 'catches10' && !rr.ids.slice(1).includes('apples8') && rr.used
+      && back.calls[0] === 'gameplayStart' && !back.midgame && p.errs.length === 0;
+    return [ok, `after miss=${JSON.stringify(miss)} catch toast="${st.toast}" order pay=${pay} stored=${JSON.stringify(st.stored)} btn="${st.btn}" panel=${JSON.stringify(panel)} fit=${fit} reroll=${JSON.stringify(rr)} back=${JSON.stringify(back)} errors=${p.errs.join('|')}`];
+  },
   async E15() { // arrival ghost: visible in RETURN only, predicts the real arrival height within ±10 px (QA 3)
     const p = await open({ init: seasonedSave });
     await hookReady(p); await step(p, 2);
@@ -653,7 +710,7 @@ export const cases = {
     return [ok, `sky before=${before} after=${after} palette=${orchardTop} rebuilds ${r0}→${r1}→${r2} errors=${p.errs.join('|')}`];
   },
   async E21b() { // (T09) biome screenshots at 1920×1080 and 821×462 with a full haul stack; render ≤ 8 ms avg with it
-    const all = () => { localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 500, throwsTotal: 40, bestM: 2700, relics: ['kite', 'weathervane', 'bell', 'sunCompass', 'starLantern'], hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] })); };
+    const all = () => { localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 500, throwsTotal: 40, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, bestM: 2700, relics: ['kite', 'weathervane', 'bell', 'sunCompass', 'starLantern'], hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] })); };
     const haul = ['apple', 'pear', 'apple', 'melon', 'gem', 'apple', 'relic', 'pear', 'goldenAcorn', 'apple', 'gem', 'melon', 'apple', 'pear'];
     const scenes = [['biome1', 60], ['biome2', 200], ['biome3', 500], ['biome4', 1000], ['biome5', 1800], ['biome6', 2700]];
     const out = []; let perf = null; const errs = [];

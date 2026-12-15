@@ -8,6 +8,8 @@ import { adButton } from './AdUi';
 
 export interface PanelActions {
   throwAgain(): void; openWorkshop(focus?: UpgradeId): void;
+  /** READY: the daily orders panel (T16) */
+  openOrders(): void;
   /** the summary's one rewarded offer (AGENTS §6): ad, coin alternative, or decline */
   offer(choice: 'ad' | 'coins' | 'decline'): void;
 }
@@ -34,19 +36,27 @@ export class Panels {
   private summaryEl: HTMLElement | null = null;
   private timer: number | null = null;
   readonly workshopBtn: HTMLButtonElement;
+  readonly ordersBtn: HTMLButtonElement;
+  /** READY bar, bottom right next to pause/mute: Orders + Workshop in one flex row (never overlap) */
+  private readonly bar: HTMLElement;
+  private ordersDone = 0;
 
   constructor(private readonly root: HTMLElement, public locale: LocaleId, private readonly act: PanelActions) {
+    this.bar = el('div', 'hr-readybar'); this.bar.id = 'readyBar'; this.bar.style.display = 'none';
+    this.ordersBtn = button('hr-btn alt hr-float', '', 'ordersBtn', () => act.openOrders());
     this.workshopBtn = button('hr-btn alt hr-float', this.tr('btn.workshop'), 'workshopBtn', () => act.openWorkshop());
-    this.workshopBtn.style.display = 'none';
-    root.appendChild(this.workshopBtn);
+    this.bar.appendChild(this.ordersBtn); this.bar.appendChild(this.workshopBtn);
+    root.appendChild(this.bar);
+    this.relabel();
   }
 
   private tr(k: LocaleKey, p?: Record<string, string | number>): string { return t(this.locale, k, p); }
 
   /** language changed: relabel the READY button (open panels are rebuilt by the caller) */
-  relabel(): void { this.workshopBtn.textContent = this.tr('btn.workshop'); }
+  relabel(): void { this.workshopBtn.textContent = this.tr('btn.workshop'); this.ordersBtn.textContent = this.tr('btn.orders', { d: this.ordersDone }); }
+  setOrdersDone(n: number): void { this.ordersDone = n; this.relabel(); }
 
-  showReadyButton(on: boolean): void { this.workshopBtn.style.display = on ? '' : 'none'; }
+  showReadyButton(on: boolean): void { this.bar.style.display = on ? '' : 'none'; }
 
   showSummary(s: Summary, levels: Readonly<Record<UpgradeId, number>>, offer: OfferView | null = null): void {
     this.hideSummary();

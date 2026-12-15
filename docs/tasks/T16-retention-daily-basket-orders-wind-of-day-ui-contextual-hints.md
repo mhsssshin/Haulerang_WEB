@@ -2,7 +2,7 @@
 
 - **Milestone:** M5
 - **Depends on:** T14
-- **Status:** todo
+- **Status:** done
 
 ## Goal
 Daily return hooks and onboarding hints, all keyed to the injected UTC day.
@@ -18,9 +18,9 @@ Daily return hooks and onboarding hints, all keyed to the injected UTC day.
 - Contextual hints once each: holdToStretch (first throw ≥ 40 m), heavyHaul (first miss with sag > reach), relic (first relic in view), misty (first misty entry)
 
 ## Acceptance criteria
-- [ ] Basket claimable once per UTC day (`?day=` injected); streak strip rules pass across gaps
-- [ ] Orders: same day → same three orders on two devices (pure); progress persists; completion toast; reward granted once
-- [ ] Hints show once and are saved in `hintsSeen`
+- [x] Basket claimable once per UTC day (`?day=` injected); streak strip rules pass across gaps
+- [x] Orders: same day → same three orders on two devices (pure); progress persists; completion toast; reward granted once
+- [x] Hints show once and are saved in `hintsSeen`
 
 ## Tests to add/update
 - sim: daily/orders reducers with injected days (23:59/00:00)
@@ -31,3 +31,9 @@ Per AGENTS.md §8: every acceptance criterion shown by a test or screenshot, `np
 
 ## Out of scope
 Anything not listed under Deliverables. Do not start the next card in the same commit.
+
+## Notes (T16)
+- Wind-of-the-day chip on READY already existed (HUD footer, T08).
+- Basket 2× is the Basket rewarded twin deferred from T14 (same `adButton` helper).
+- Evidence: `npm test` retention (daily/orders reducers with 23:59/00:00 UTC keys, hints once); e2e E16, E23; `docs/screens/basket_1280x720.png`, `orders_1280x720.png`.
+- e2e saves that start with `throwsTotal > 0` mark today's basket as claimed so older cases are not covered by the boot basket.

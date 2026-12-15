@@ -54,7 +54,8 @@
     .hr-adoff { font-size: 1.75em; color: #6b6275; }
     .hr-round { position: absolute; bottom: 2.2%; width: clamp(36px, 6.7vmin, 64px); aspect-ratio: 1; border-radius: 50%; border: 3px solid #2f2338; background: #fff8e8; color: #2f2338; display: grid; place-items: center; cursor: pointer; padding: 0; }
     #muteBtn { right: 1.2%; } #pauseBtn { right: calc(2.4% + clamp(36px, 6.7vmin, 64px)); }
-    #workshopBtn { right: calc(3.8% + 2 * clamp(36px, 6.7vmin, 64px)); bottom: 2.4%; }
+    .hr-readybar { position: absolute; right: calc(3.8% + 2 * clamp(36px, 6.7vmin, 64px)); bottom: 2.4%; display: flex; gap: 0.6em; }
+    .hr-readybar .hr-float { position: static; }
     .hr-set { display: grid; grid-template-columns: 1fr auto; gap: 0.7em 2em; align-items: center; font-size: 2em; text-align: left; margin: 0.6em 0; }
     .hr-tog { font: inherit; font-weight: 900; min-width: 4.5em; padding: 0.3em 0.9em; border-radius: 1em; border: 0.12em solid #2f2338; background: #e4dfd2; color: #2f2338; cursor: pointer; }
     .hr-tog.on { background: #7ed957; }
@@ -62,7 +63,7 @@
     /* mobile layout from SDK device type (never touch detection): ≥ 48 px targets for the top-level buttons */
     .hr-mobile .hr-round { width: 56px; bottom: 10px; }
     .hr-mobile #muteBtn { right: 10px; } .hr-mobile #pauseBtn { right: 76px; }
-    .hr-mobile #workshopBtn { right: 142px; bottom: 10px; height: 56px; font-size: 1.6em; padding: 0 1.1em; }
+    .hr-mobile .hr-readybar { right: 142px; bottom: 10px; } .hr-mobile .hr-readybar .hr-btn { height: 56px; font-size: 1.6em; padding: 0 1.1em; }
     .hr-mobile .hr-btn { min-height: 48px; }
     .hr-mobile .hr-tog { min-height: 44px; }
     .hr-offer { display: flex; gap: 1em; justify-content: center; margin-top: 1em; width: 100%; min-width: 66em; }
@@ -70,6 +71,18 @@
     .hr-offer .hr-btn:disabled, .hr-buy:disabled { opacity: 0.6; cursor: default; }
     .hr-adtag { font-weight: 900; padding: 0 0.25em; border-radius: 0.3em; background: #2f2338; color: #fff8e8; font-size: 1em; }
     .hr-note { font-size: 1.7em; margin-top: 0.4em; color: #6b6275; }
+    .hr-olist { display: flex; flex-direction: column; gap: 0.7em; margin: 0.8em 0; min-width: 52em; text-align: left; }
+    .hr-order { border: 0.15em solid #2f2338; border-radius: 0.9em; padding: 0.6em 1em; background: #fff; }
+    .hr-order.done { background: #e9f9df; }
+    .hr-otext { font-size: 2em; font-weight: 800; }
+    .hr-obar { height: 0.9em; border-radius: 0.45em; background: #e4dfd2; margin: 0.45em 0; overflow: hidden; }
+    .hr-ofill { height: 100%; background: #7ed957; }
+    .hr-ometa { display: flex; justify-content: space-between; font-size: 1.75em; color: #4b4254; }
+    .hr-orders .hr-btnrow .hr-btn { width: auto; min-width: 7em; padding: 0 0.9em; white-space: nowrap; }
+    .hr-strip { display: flex; gap: 0.5em; justify-content: center; margin: 0.6em 0 0.2em; }
+    .hr-day { width: 2.4em; height: 2.4em; border-radius: 50%; border: 0.15em solid #2f2338; display: grid; place-items: center; font-size: 1.75em; font-weight: 900; background: #e4dfd2; color: #6b6275; }
+    .hr-day.on { background: #ffd23f; color: #2f2338; }
+    .hr-basket .hr-offer { min-width: 44em; }
     .hr-spin { position: absolute; inset: 0; background: rgba(20,14,28,0.55); display: grid; place-items: center; z-index: 20; cursor: progress; }
     .hr-spin-wheel { width: 4.5em; height: 4.5em; border-radius: 50%; border: 0.55em solid rgba(255,248,232,0.35); border-top-color: #fff8e8; animation: hrspin 0.9s linear infinite; }
     @keyframes hrspin { to { transform: rotate(360deg); } }

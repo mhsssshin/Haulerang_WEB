@@ -22,7 +22,10 @@ import { drawHud, drawGhost } from './Hud';
 import { drawObjects } from './ObjectRenderer';
 import { activeObjects } from '../game/sim/Pickup';
 
-const HINT_KEYS: Partial<Record<HintId, LocaleKey>> = { holdToWind: 'hint.holdToThrow', releaseToThrow: 'hint.releaseToThrow', tapToCatch: 'hint.tapToCatch' };
+const HINT_KEYS: Record<HintId, LocaleKey> = {
+  holdToWind: 'hint.holdToThrow', releaseToThrow: 'hint.releaseToThrow', tapToCatch: 'hint.tapToCatch',
+  holdToStretch: 'hint.holdToStretch', heavyHaul: 'hint.heavyHaul', relic: 'hint.relic', misty: 'hint.misty',
+};
 
 /** where the wallet coin sits on screen (coin stream target) */
 const WALLET_XY: [number, number] = [LOGICAL_W - 120, 60];

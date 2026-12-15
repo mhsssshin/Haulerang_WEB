@@ -20,6 +20,13 @@ import { Panels } from './ui/Panels';
 import { Workshop } from './ui/Workshop';
 import { Pause } from './ui/Pause';
 import { AdUi } from './ui/AdUi';
+import { OrdersPanel } from './ui/Orders';
+import { DailyBasket } from './ui/DailyBasket';
+import { visitDay, basketClaimable, claimBasket } from './game/meta/Daily';
+import { basketCoins } from './game/meta/Economy';
+import { ensureOrdersDay, rerollOrders } from './game/meta/Orders';
+import { TRAILS } from './game/data/trails';
+import type { LocaleKey } from './game/data/locales';
 import { AdFlow } from './sdk/AdFlow';
 import { newAdSession, summaryOffer, midgameAllowed, onRunEnd, onOfferShown, onFetchAdPaid, fetchAdCooldownSec, type SummaryOffer } from './game/meta/AdRules';
 import { cheapestNext, fetchPrice } from './game/meta/Economy';
@@ -47,6 +54,9 @@ async function boot(): Promise<void> {
   sdk.restoreHappy(data.relics.map((_, i) => `relic${i + 1}` as HappyReason));
   if (data.relics.length > 0) sdk.restoreCompletion(Math.min(5, data.relics.length) * 20);
   const day = resolveDayKey(Date.now(), host.query.get('day'), test);
+  // daily systems (T16, PRD §10): the login strip and today's orders, keyed to the UTC day only
+  const dailyChanged = visitDay(data.daily, day);
+  if (ensureOrdersDay(data.orders, day) || dailyChanged) save.save();
   // run seed: fixed with ?seed= in tests, otherwise from the boot time (the sim itself never reads a clock)
   const seedQ = Number(host.query.get('seed'));
   const runSeed = test && Number.isFinite(seedQ) && host.query.get('seed') !== null ? seedQ >>> 0 : hash32(Date.now() % 2147483647, Math.floor(performance.now()));
@@ -100,12 +110,19 @@ async function boot(): Promise<void> {
       renderer.onProgress(p);
     },
     onStateChange: (s) => onState(s),
+    onOrders: (paid) => {
+      // one toast for everything this throw finished; trails unlock in the Workshop at once
+      const lines = paid.map((p) => (p.trail ? t(renderer.locale, 'orders.toastTrail', { name: t(renderer.locale, TRAILS[p.trail].nameKey as LocaleKey) }) : t(renderer.locale, 'orders.toastCoins', { n: p.coins })));
+      adUi?.toast(lines.join(' · '));
+      panels?.setOrdersDone(game.save.orders.active.filter((a) => a.done).length);
+      save.flush();
+    },
     onEvents: (ev, g) => {
       renderer.onEvents(ev, g);
       sfx?.onEvents(ev);
       if (ev.some((e) => e.type === 'caught')) hitStopLeft = 4 * FIXED_DT; // hit-stop 4 ticks (render)
     },
-  }, windOfDayFor(day));
+  }, windOfDayFor(day), day);
   const engine = new Engine(
     { raf: (cb) => window.requestAnimationFrame(cb), cancel: (h) => window.cancelAnimationFrame(h as number) },
     {
@@ -136,10 +153,16 @@ async function boot(): Promise<void> {
   );
   // gameplayStart on READY/FLIGHT (+ resume), gameplayStop on RUN_SUMMARY / WORKSHOP / PAUSED (AGENTS §6)
   const inMenu = (s: AppState): boolean => s === 'RUN_SUMMARY' || s === 'WORKSHOP';
+  /** READY overlays (T16): the orders panel and the daily basket stop gameplay like a menu */
+  let overlay: 'orders' | 'basket' | null = null;
+  /** gameplay is live (AGENTS §6: gameplayStart/Stop only on these changes) */
+  const live = (s: AppState): boolean => !paused && !inMenu(s) && overlay === null;
+  let ordersOpen: () => void = () => undefined;
   const panels = uiRoot ? new Panels(uiRoot, renderer.locale, {
     throwAgain: () => game.throwAgain(),
     openWorkshop: (focus) => { wsFocus = focus ?? null; game.openWorkshop(); },
     offer: (choice) => takeOffer(choice),
+    openOrders: () => ordersOpen(),
   }) : null;
 
   // ── ads (T14, PRD §12): one rewarded offer per summary, midgame only on summary enter, spinner + frozen sim ──
@@ -150,7 +173,8 @@ async function boot(): Promise<void> {
       input.enabled = !on;
       if (on) input.queue.releaseAll(performance.now());
       engine.setPaused(on || paused);
-      sdk.setPlaying(!on && !paused && !inMenu(game.state));
+      sdk.setPlaying(!on && live(game.state));
+      if (!on && overlay) input.enabled = false;  // an overlay still owns the input after its ad
     },
     toast: (k) => adUi?.toast(t(renderer.locale, k)),
   });
@@ -207,8 +231,8 @@ async function boot(): Promise<void> {
   const shopDone = (ok: boolean): void => { if (ok) { save.flush(); renderer.world.invalidate(); } workshop?.render(); };
   let ctxSet = false;
   function onState(s: AppState): void {
-    sdk.setPlaying(!paused && !inMenu(s));
-    panels?.showReadyButton(s === 'READY' && game.save.throwsTotal > 0);
+    sdk.setPlaying(live(s));
+    panels?.showReadyButton(s === 'READY' && game.save.throwsTotal > 0 && overlay === null);
     if (pause) pause.button.style.display = inMenu(s) ? 'none' : '';
     if (s === 'RUN_SUMMARY' && game.summary) {
       const sm = game.summary;
@@ -239,12 +263,12 @@ async function boot(): Promise<void> {
     save.save();
   }
   const setPaused = (p: boolean): void => {
-    paused = p; engine.setPaused(p); audio.setSuspended(p); sdk.setPlaying(!p && !inMenu(game.state));
+    paused = p; engine.setPaused(p); audio.setSuspended(p); sdk.setPlaying(live(game.state));
     if (p) { input.queue.releaseAll(performance.now()); pause?.show(); engine.frame(performance.now()); }
     else { pause?.hide(); settings?.hide(); }
   };
   // pause works in play states only; menus (summary, workshop) are already stopped
-  const togglePause = (): void => { if (!inMenu(game.state) || paused) setPaused(!paused); };
+  const togglePause = (): void => { if (overlay === null && (!inMenu(game.state) || paused)) setPaused(!paused); };
   const pause = uiRoot ? new Pause(uiRoot, renderer.locale, { toggle: togglePause, resume: () => setPaused(false), settings: () => { pause?.hide(); settings?.show(); } }) : null;
   const settings = uiRoot ? new Settings(uiRoot, renderer.locale, game.save, {
     toggle: (k: SettingKey) => {
@@ -282,10 +306,54 @@ async function boot(): Promise<void> {
   const manualFrame = (n: number): void => {
     for (let i = 0; i < n; i++) { vclock = Math.max(vclock, performance.now()) + FIXED_DT * 1000; engine.frame(vclock); }
   };
+  // ── READY overlays (T16): orders panel, daily basket ──
+  /** gameplay events only after boot: a basket shown at boot sends nothing until it is claimed (then gameplayStart) */
+  let booted = false;
+  let ordersPanel: OrdersPanel | null = null;
+  let basket: DailyBasket | null = null;
+  const setOverlay = (o: typeof overlay): void => {
+    overlay = o;
+    input.enabled = o === null && !adFlow.busy;
+    if (o) input.queue.releaseAll(performance.now());
+    if (pause) pause.button.style.display = o || inMenu(game.state) ? 'none' : '';
+    panels?.showReadyButton(o === null && game.state === 'READY' && game.save.throwsTotal > 0);
+    if (booted || live(game.state)) sdk.setPlaying(live(game.state));
+  };
+  const showOrders = (): void => {
+    if (!uiRoot || game.state !== 'READY' || overlay) return;
+    ensureOrdersDay(game.save.orders, day);
+    ordersPanel?.remove();
+    ordersPanel = new OrdersPanel(uiRoot, renderer.locale, game.save, {
+      reroll: () => { if (rerollOrders(game.save.orders, day)) { save.flush(); ordersPanel?.remove(); ordersPanel = null; overlay = null; showOrders(); } },
+      back: () => { ordersPanel?.remove(); ordersPanel = null; setOverlay(null); },
+    });
+    setOverlay('orders');
+  };
+  ordersOpen = showOrders;
+  const showBasket = (): void => {
+    if (!uiRoot || !basketClaimable(game.save.daily, day)) return;
+    const coins = basketCoins(game.save.upgrades, game.save.daily.loginStreak);
+    const done = (mul: 1 | 2): void => {
+      const got = claimBasket(game.save, day, mul);
+      save.flush();
+      basket?.remove(); basket = null; setOverlay(null);
+      if (got) adUi?.toast(t(renderer.locale, 'basket.claimed', { n: got }));
+    };
+    basket = new DailyBasket(uiRoot, renderer.locale, coins, game.save.daily.loginStreak, adFlow.unavailable, {
+      // 2× only after adFinished; an adError keeps the basket open (Claim 1× still there)
+      claim: (mul) => { if (mul === 1) done(1); else if (!adFlow.unavailable) adFlow.request('rewarded', (ok) => { if (ok) done(2); }); },
+    });
+    setOverlay('basket');
+  };
+  panels?.setOrdersDone(game.save.orders.active.filter((a) => a.done).length);
+
   if (!manual) engine.start(); else engine.frame(vclock);
   sdk.loadingStop();
-  sdk.setPlaying(true); // the title is the live READY screen (AGENTS §6)
-  panels?.showReadyButton(game.save.throwsTotal > 0);
+  // the title is the live READY screen (AGENTS §6); a returning player's daily basket comes first (gameplay stopped)
+  if (game.save.throwsTotal > 0 && basketClaimable(game.save.daily, day)) showBasket();
+  if (live(game.state)) sdk.setPlaying(true);
+  booted = true;
+  panels?.showReadyButton(game.save.throwsTotal > 0 && overlay === null);
   const redraw = (): void => { engine.frame(vclock); };
   if (test) installHooks({ adFlow, adSession, audio, getSfx: () => sfx, sdk, save, day, engine, input, tickLog, actions, manualFrame, redraw, game, renderer, stage, perf });
 }

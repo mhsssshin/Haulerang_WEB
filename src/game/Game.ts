@@ -13,6 +13,9 @@ import type { HintId, WindOfDayIdT } from './data/ids';
 import { applyThrowProgress, type ProgressEvents } from './meta/Progress';
 import { bank, affordable, type Bank } from './meta/Economy';
 import { newRun, runCatch, runMiss, missCause, nextGoal, type RunState, type Summary } from './meta/Run';
+import { ensureOrdersDay, applyOrderThrow, payOrder, type OrderPay } from './meta/Orders';
+import { chunkCached, isMistyBiome } from './sim/ChunkSpawner';
+import { biomeAtM } from './data/biomes';
 
 export type AppState = 'READY' | 'WINDUP' | 'FLIGHT' | 'CAUGHT' | 'MISSED' | 'RUN_SUMMARY' | 'WORKSHOP';
 /** ticks the CAUGHT pose holds before READY (ARCHITECTURE §3.1) */
@@ -30,7 +33,16 @@ export interface GameHooks {
   onProgress?(p: ProgressEvents, game: Game): void;
   /** app state changed (SDK gameplay events, DOM panels) */
   onStateChange?(state: AppState, game: Game): void;
+  /** daily orders finished (and paid) by the throw that just ended (T16): toast after the catch/miss */
+  onOrders?(paid: OrderPay[], game: Game): void;
 }
+
+/** the throw-long contextual hints (T16, PRD §10): first seen → pinned for that throw while its condition holds */
+const THROW_HINTS: readonly HintId[] = ['tapToCatch', 'holdToStretch', 'relic', 'misty'];
+/** holdToStretch appears on the first throw that passes 40 m */
+export const STRETCH_HINT_PX = 400;
+/** a relic counts as "in view" this far ahead of the boomerang (about one screen) */
+export const RELIC_VIEW_PX = 900;
 
 export class Game {
   state: AppState = 'READY';
@@ -48,11 +60,14 @@ export class Game {
   lastResult: ThrowResult | null = null;
   /** hint currently on screen (one-shot hints are marked seen when shown) */
   hint: HintId | null = null;
-  private tapHintThrow = -1;
+  /** a contextual hint pinned to one throw (seed) or to the MISSED screen after it */
+  private pinned: { id: HintId; seed: number } | null = null;
+  /** consecutive PERFECT catches (orders: perfectStreak); not saved, like the streak */
+  perfectStreak = 0;
 
   lastProgress: ProgressEvents | null = null;
 
-  constructor(readonly save: SaveV1, private readonly runSeed: number, private readonly hooks: GameHooks, readonly windOfDay: WindOfDayIdT = 'calm') {
+  constructor(readonly save: SaveV1, private readonly runSeed: number, private readonly hooks: GameHooks, readonly windOfDay: WindOfDayIdT = 'calm', readonly day: string = '1970-01-01') {
     this.refreshHint();
   }
 
@@ -68,15 +83,42 @@ export class Game {
   private seen(h: HintId): boolean { return this.save.hintsSeen.includes(h); }
   private markSeen(h: HintId): void { if (!this.seen(h)) { this.save.hintsSeen.push(h); this.hooks.onSaveDirty(); } }
 
+  /** is a throw-long hint's condition true right now? */
+  private hintHolds(h: HintId, st: ThrowState): boolean {
+    switch (h) {
+      case 'tapToCatch': return st.phase === 'RETURN';
+      case 'holdToStretch': return st.phase === 'OUT' && st.x >= STRETCH_HINT_PX;
+      case 'relic': return st.phase === 'OUT' && this.relicInView(st);
+      case 'misty': return (st.phase === 'OUT' || st.phase === 'RETURN') && isMistyBiome(biomeAtM(st.x / 10).id, st.relics.length);
+      default: return false;
+    }
+  }
+  private relicInView(st: ThrowState): boolean {
+    if (!st.world) return false;
+    const c0 = Math.floor(st.x / 1000);
+    for (let c = c0; c <= c0 + 1; c++) {
+      for (const o of chunkCached(st.seed, c, { relicsRetrieved: st.relics.length })) {
+        if (o.kind === 'relic' && o.x >= st.x && o.x <= st.x + RELIC_VIEW_PX && !st.snagged.includes(o.id)) return true;
+      }
+    }
+    return false;
+  }
+
+  /** one hint at a time; each contextual hint is shown on the first occasion only, then saved in hintsSeen */
   private refreshHint(): void {
     const st = this.st;
-    if (this.state === 'READY') this.hint = this.seen('holdToWind') ? null : 'holdToWind';
-    else if (this.state === 'WINDUP') this.hint = this.seen('releaseToThrow') ? null : 'releaseToThrow';
-    else if (this.state === 'FLIGHT' && st && st.phase === 'RETURN' && (this.tapHintThrow === st.seed || !this.seen('tapToCatch'))) {
-      // "TAP TO CATCH!" on the first return ever, then never again
-      if (!this.seen('tapToCatch')) { this.tapHintThrow = st.seed; this.markSeen('tapToCatch'); }
-      this.hint = 'tapToCatch';
-    } else this.hint = null;
+    this.hint = null;
+    if (this.state === 'READY') { this.hint = this.seen('holdToWind') ? null : 'holdToWind'; return; }
+    if (this.state === 'WINDUP') { this.hint = this.seen('releaseToThrow') ? null : 'releaseToThrow'; return; }
+    if (this.state === 'MISSED') { if (this.pinned?.id === 'heavyHaul') this.hint = 'heavyHaul'; return; }
+    if (this.state !== 'FLIGHT' || !st) return;
+    const p = this.pinned;
+    if (p && p.seed === st.seed && this.hintHolds(p.id, st)) { this.hint = p.id; return; }
+    for (const h of THROW_HINTS) {
+      if (this.seen(h) || !this.hintHolds(h, st)) continue;
+      this.pinned = { id: h, seed: st.seed }; this.markSeen(h); this.hint = h;
+      return;
+    }
   }
 
   /** render-only: catch cam slows the tick rate near the hand (PRD §6.1), result unchanged */
@@ -162,6 +204,12 @@ export class Game {
       s.stats.misses++;
       this.setState('MISSED');
     }
+    // T16: perfect streak + daily orders (paid once, toast after the catch/miss); heavyHaul hint on the first sag miss
+    this.perfectStreak = r.caught && r.quality === 'perfect' ? this.perfectStreak + 1 : 0;
+    ensureOrdersDay(s.orders, this.day);
+    const paid: OrderPay[] = [];
+    for (const id of applyOrderThrow(s.orders, { r, perfectStreak: this.perfectStreak, runBank: this.run.bank })) { const pay = payOrder(s, id); if (pay) paid.push(pay); }
+    if (!r.caught && missCause(r).key === 'cause.heavy' && !this.seen('heavyHaul')) { this.pinned = { id: 'heavyHaul', seed: st.seed }; this.markSeen('heavyHaul'); }
     const prog = applyThrowProgress(s, r);
     if (!r.caught) {
       this.summary = {
@@ -174,6 +222,7 @@ export class Game {
     this.ghost = null;
     this.hooks.onSaveDirty();
     this.hooks.onProgress?.(prog, this);
+    if (paid.length) this.hooks.onOrders?.(paid, this);
   }
 
   /** RUN_SUMMARY → READY: a new run */

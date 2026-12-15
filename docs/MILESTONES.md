@@ -55,7 +55,7 @@ Status values: `todo` · `doing` · `done`.
 
 | Task | Title | Depends on | Status |
 |---|---|---|---|
-| [T16](tasks/T16-retention-daily-basket-orders-wind-of-day-ui-contextual-hints.md) | Retention: daily basket, orders, wind-of-day UI, contextual hints | T14 | todo |
+| [T16](tasks/T16-retention-daily-basket-orders-wind-of-day-ui-contextual-hints.md) | Retention: daily basket, orders, wind-of-day UI, contextual hints | T14 | done |
 | [T17](tasks/T17-balance-bots-and-tuning.md) | Balance bots and tuning | T16 | todo |
 
 ## M6 — Release & store assets

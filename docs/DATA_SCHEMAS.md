@@ -19,7 +19,7 @@ export type TrailId = 'none' | 'petals' | 'sparkle' | 'rainbow';
 export type WindOfDayId = 'calm' | 'tailwind' | 'gusty' | 'updraft' | 'dew';
 export type LocaleId = 'en' | 'ko';
 export type HintId = 'holdToWind' | 'releaseToThrow' | 'holdToStretch' | 'tapToCatch' | 'heavyHaul' | 'relic' | 'misty';
-export type OrderId = string;                           // stable, e.g. 'pears5OneThrow'
+export type OrderId = string;                           // stable ids of src/game/data/orders.ts (18: pears5, gems3, perfect3, stretch150 …)
 export type CatchQuality = 'perfect' | 'good';
 export type EndReason = 'caught' | 'ground' | 'stall' | 'passed' | 'cap';
 

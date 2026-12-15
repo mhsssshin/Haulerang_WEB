@@ -162,6 +162,18 @@ no offer in the last 2 runs; `fetchAdCooldownSec` = first per session free, then
 errors are always silent; rewarded `adCooldown` is silent too. `setGameContext` on RUN_SUMMARY/WORKSHOP sends
 `{screen, bestM, biome, relics, <upgrade levels>, streakBest}` (PRD §13).
 
+### 3.4 Daily systems (T16)
+- Boot: `visitDay(daily, day)` (login strip: +1 per consecutive day, −1 cell per missed day, cap 7) and
+  `ensureOrdersDay(orders, day)` (3 orders from a shuffle seeded by the day key only; one free reroll swaps the
+  unfinished ones for the next picks). `day` is the UTC key (`?day=` in test builds).
+- Daily basket: a returning player (`throwsTotal > 0`) sees it at boot when unclaimed today; it is a READY overlay
+  (input blocked, gameplay events deferred until it closes); Claim / rewarded 2× twin.
+- Orders: `Game.finish` → `applyOrderThrow` (ThrowResult, perfect streak, run bank) → `payOrder` once (coins
+  0.4 × cheapest next, or the order trail; an owned trail pays coins) → `onOrders` toast. Orders panel = READY overlay
+  (gameplayStop, never an ad).
+- Contextual hints (one on screen at a time, each once, saved in `hintsSeen`): holdToStretch (OUT past 40 m), relic
+  (relic within 900 px ahead), misty (in a misty biome), heavyHaul (MISSED after a sag > reach miss).
+
 ## 4. Save schema (key `haulerang_save_v1`, JSON, `v: 1`)
 ```ts
 interface SaveV1 {
