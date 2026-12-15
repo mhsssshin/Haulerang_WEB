@@ -13,7 +13,7 @@ re-check before submission.
 | 3 | At 821×462, 907×510, 1920×1080, 800×450, 1080×607, 1366×768, 1280×720, 1216×684: HUD (distance, haul/wallet, spin ring, streak, relic bar), arrival ghost and modals don't overlap or clip; text legible at DPR 1 | gameplay: Readable Content | 🟡 M1 HUD + ghost (T06) | E14m1 (numbers 29.5 px / body 19.2 px at 821×462), E15 (ghost); full 8-size sweep E14, E21, E22 later |
 | 4 | ≤ 1 click to the first throw; first catch and first coins within 15 s | gameplay: full requirements | 🟡 throw + catch (T06) | E01 (one press-and-release throws), E02 (3 assisted catches); first coins with T11 |
 | 5 | No custom fullscreen button, external links, app-store links, cross-promotion | gameplay: Fullscreen, No Cross-Promotion | ⬜ | E19 |
-| 6 | English by default (locale fallback); PEGI 12 cartoon content, nothing living is hit | gameplay: Language, Suited for minors | ⬜ | E11, 👁 screenshots |
+| 6 | English by default (locale fallback); PEGI 12 cartoon content, nothing living is hit | gameplay: Language, Suited for minors | 🟡 locale fallback ✅ (T13 E11); art review at M6 | E11, 👁 screenshots |
 | 7 | AdBlock and Basic Launch (ads off): no freeze, no dead buttons, coin alternatives work | [ads: Basic Launch, Adblockers](https://docs.crazygames.com/requirements/ads/) | ⬜ | E08, E09, E10 |
 | 8 | Rewarded offers (Fetch!, Double Run, Tailwind, Basket 2×): non-ad option same size/font/colour, shown immediately; video icon + "Ad"; never on READY/FLIGHT | ads: Reward UI, Placement | ⬜ | E04, E05, E06, E16 |
 | 9 | Preview/QA tool logs `loadingStart/Stop`, `gameplayStart/Stop`, `requestAd`, `SDK.data` without errors | [sdk/game](https://docs.crazygames.com/sdk/game/), [sdk/data](https://docs.crazygames.com/sdk/data/) | ✅ local · ⏳ portal | E20 real SDK local mode: `loadingStart, init:local, data.getItem, loadingStop, gameplayStart`, demo rewarded `adStarted, adFinished` (T02); portal Preview/QA tool after upload |
@@ -21,14 +21,14 @@ re-check before submission.
 ## B. Haulerang-specific rules
 | # | Item | Source | Status | Evidence |
 |---|---|---|---|---|
-| 10 | Progress saved with the Data module (read before write); corrupt saves recover; in-flight haul/streak never saved | sdk/data | ⬜ | E02b, E17, `npm test` save |
+| 10 | Progress saved with the Data module (read before write); corrupt saves recover; in-flight haul/streak never saved | sdk/data | ✅ (T02, T11–T13) | E02b, E17, `npm test` save |
 | 11 | Restricted keys: no Escape / Ctrl+W; layout-independent keys; Space/arrows don't scroll; no context menu | [quality: Restricted Keys](https://docs.crazygames.com/requirements/quality/) | ✅ input layer (T03) | E03 stub + `npm test` key map; "held from OUT does not catch" part with T05 |
 | 12 | Daily basket / orders / wind of the day correct across reloads and the UTC day change | — | ⬜ | E16, E23, `npm test` daily |
 | 13 | 60 FPS at 1920×1080 with a full haul stack; Chromebook-class smoothness; no GC spikes | technical | ⬜ | E24, `npm run bench` |
 | 14 | Midgame only when RUN_SUMMARY opens after a miss; not in the first 3 min / before run 3; never on navigation buttons; **never on a summary offering Fetch** ("midgame or rewarded-to-continue, not both") | ads: Video ads; [midgame pacing](https://docs.crazygames.com/resources/midgame-ads-pacing/) | ⬜ | E06, E07 |
 | 15 | Ad lifecycle: spinner blocks input until `adFinished`/`adError`; mute only on `adStarted`; reward only on `adFinished`; `adError` per code (`adsDisabled`, `unfilled`, `adblock`, `adCooldown`, `other`) | [sdk/video-ads](https://docs.crazygames.com/sdk/video-ads/) | 🟡 mute on `adStarted` only (T10: `adMuteHooks`, unit + E12); spinner/reward flow with T14 | E05, E08–E10, E12 |
 | 16 | `muteAudio` respected and takes priority over the in-game toggle | sdk/game: Game Settings | ✅ (T10) | E12; `npm test` mute truth table |
-| 17 | Mobile layout from `systemInfo.device.type`, not touch detection; `user-select:none`; iOS audio resumes on touch | technical: Device & browser | ⬜ | E13, 👁 phone |
+| 17 | Mobile layout from `systemInfo.device.type`, not touch detection; `user-select:none`; iOS audio resumes on touch | technical: Device & browser | ✅ emulated (T10 E12b, T13 E13); real phone at M6 | E13, 👁 phone |
 | 18 | `happytime()` only on first retrieval of relics 1–5 | sdk/game: Happy time ("use sparingly") | ✅ adapter + game (T02, T08) | `npm test` adapter happytime + Progress (first retrieval only); main calls `happytime('relicN')` only from `onProgress` with a relic; E20s/E20 `happytime:refused:pb` |
 | 19 | `reportGameCompletedPercentage` 20/40/60/80/100 monotonic, re-reported on load; `setGameContext` on summary/workshop | sdk/game | 🟡 completion (T08) | Progress 20→100 once each, adapter monotonic, E20s boot `completion:40`; `setGameContext` on RUN_SUMMARY/WORKSHOP, cleared on READY (T11, E22) |
 | 20 | Rewarded not required to progress (`noAds` bot reaches 100 % within target) | ads: Rewarded ("poorly designed levels…") | ⬜ | `npm run balance` noAds |

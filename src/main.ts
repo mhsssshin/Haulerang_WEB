@@ -18,6 +18,8 @@ import { Sfx } from './audio/Sfx';
 import { MuteButton } from './ui/MuteButton';
 import { Panels } from './ui/Panels';
 import { Workshop } from './ui/Workshop';
+import { Pause } from './ui/Pause';
+import { Settings, type SettingKey } from './ui/Settings';
 import { buyUpgrade, equipModel, equipTrail, buyTailwind } from './game/meta/Shop';
 import type { UpgradeId } from './game/data/ids';
 import type { AppState } from './game/Game';
@@ -63,6 +65,8 @@ async function boot(): Promise<void> {
   let sfx: Sfx | null = null;
   audio.onContext = (ctx) => { sfx = new Sfx(ctx); };
   const uiRoot = document.getElementById('ui');
+  // mobile layout from the SDK device type, never from touch support (AGENTS §6)
+  if (uiRoot && sdk.deviceType !== 'desktop') uiRoot.classList.add('hr-mobile');
   const muteBtn = uiRoot ? new MuteButton(uiRoot, { mute: t(renderer.locale, 'ui.mute'), unmute: t(renderer.locale, 'ui.unmute') }, () => toggleMute()) : null;
   audio.onMuteChange = (m) => { sfx?.setMuted(m); muteBtn?.show(m); };
   audio.setSource('sdk', sdk.muteAudio);
@@ -136,6 +140,7 @@ async function boot(): Promise<void> {
   function onState(s: AppState): void {
     sdk.setPlaying(!paused && !inMenu(s));
     panels?.showReadyButton(s === 'READY' && game.save.throwsTotal > 0);
+    if (pause) pause.button.style.display = inMenu(s) ? 'none' : '';
     if (s === 'RUN_SUMMARY' && game.summary) { panels?.showSummary(game.summary, game.save.upgrades); sdk.setContext({ screen: 'summary', runBank: game.summary.runBank, distanceM: Math.round(game.summary.distanceM) }); }
     else panels?.hideSummary();
     if (s === 'WORKSHOP' && uiRoot) {
@@ -154,15 +159,41 @@ async function boot(): Promise<void> {
     else if (ctxSet) { sdk.clearContext(); ctxSet = false; }
     save.save();
   }
-  const setPaused = (p: boolean): void => { paused = p; engine.setPaused(p); audio.setSuspended(p); sdk.setPlaying(!p && !inMenu(game.state)); if (p) engine.frame(performance.now()); };
+  const setPaused = (p: boolean): void => {
+    paused = p; engine.setPaused(p); audio.setSuspended(p); sdk.setPlaying(!p && !inMenu(game.state));
+    if (p) { input.queue.releaseAll(performance.now()); pause?.show(); engine.frame(performance.now()); }
+    else { pause?.hide(); settings?.hide(); }
+  };
+  // pause works in play states only; menus (summary, workshop) are already stopped
+  const togglePause = (): void => { if (!inMenu(game.state) || paused) setPaused(!paused); };
+  const pause = uiRoot ? new Pause(uiRoot, renderer.locale, { toggle: togglePause, resume: () => setPaused(false), settings: () => { pause?.hide(); settings?.show(); } }) : null;
+  const settings = uiRoot ? new Settings(uiRoot, renderer.locale, game.save, {
+    toggle: (k: SettingKey) => {
+      if (k === 'muted') { toggleMute(); save.flush(); }
+      else { game.save.settings[k] = !game.save.settings[k]; save.flush(); }
+    },
+    language: (l) => { game.save.settings.locale = l; save.flush(); applyLocale(); settings?.show(); },
+    back: () => { settings?.hide(); pause?.show(); },
+  }) : null;
+  // language: every label is rebuilt from the locale table
+  function applyLocale(): void {
+    const loc = pickLocale(sdk.locale, game.save.settings.locale);
+    renderer.locale = loc;
+    if (panels) { panels.locale = loc; panels.relabel(); }
+    if (pause) { pause.locale = loc; pause.label(); }
+    if (settings) settings.locale = loc;
+    muteBtn?.setLabels({ mute: t(loc, 'ui.mute'), unmute: t(loc, 'ui.unmute') });
+    if (game.state === 'RUN_SUMMARY' && game.summary) panels?.showSummary(game.summary, game.save.upgrades);
+  }
   input.onAction = (a) => {
     actions.push(a);
-    if (a === 'pause') setPaused(!paused);
+    if (a === 'pause') togglePause();
     if (a === 'mute') toggleMute();
   };
   // hidden tab: freeze the loop (the platform reports the blur itself, so no gameplayStop here — AGENTS §6)
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') { save.flush(); engine.setPaused(true); audio.setSuspended(true); }
+    // no gameplayStop here: the platform reports the blur itself; held buttons are released so nothing sticks
+    if (document.visibilityState === 'hidden') { save.flush(); input.queue.releaseAll(performance.now()); engine.setPaused(true); audio.setSuspended(true); }
     else { renderer.world.invalidate(); engine.setPaused(paused); audio.setSuspended(paused); }
   });
 

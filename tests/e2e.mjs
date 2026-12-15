@@ -208,6 +208,85 @@ export const cases = {
       && re.lv === 'Lv 3/12' && re.eq === 'triWing' && re.tw === 3 && re.coins === st.stored.coins && errs.length === 0;
     return [ok, `fit ${sizes.join(' ')} costs=${JSON.stringify(shown)} buys=${JSON.stringify(buys.map((b) => [b.c, b.coins, b.storedArm, b.prev]))} equipped=${st.stored.models.equipped} tailwind="${st.tw}" reload=${JSON.stringify(re)} errors=${errs.join('|')}`];
   },
+  async E02c() { // (T13) play → buy → settings → reload restores coins, levels, relics, models, settings, language
+    const seed = () => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 200, throwsTotal: 20, relics: ['kite', 'weathervane'], models: { owned: ['woodie', 'triWing'], equipped: 'woodie' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'], stats: { catches: 20 } })); } };
+    const p = await open({ init: seed });
+    await hookReady(p); await step(p, 2);
+    await holdSpace(p, 36);
+    let g = await G(p), n = 0; while (g.state === 'FLIGHT' && n++ < 2000) { if (g.phase === 'RETURN' && g.ttH !== null && g.ttH <= 1.5) await p.keyboard.press('Space'); await step(p, 1); g = await G(p); }
+    await step(p, 40);
+    await p.click('#workshopBtn'); await step(p, 1);
+    await p.click('#buy_arm'); await p.click('#model_triWing'); await p.click('#btnBack'); await step(p, 1);
+    await p.click('#pauseBtn'); await p.click('#btnSettings');
+    await p.click('#set_catchCam'); await p.click('#set_muted'); await p.click('#lang_ko');
+    const koLabel = await p.evaluate(() => document.getElementById('btnSettingsBack')?.textContent);
+    const before = await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('haulerang_save_v1')); return { coins: d.coins, arm: d.upgrades.arm, relics: d.relics, model: d.models.equipped, settings: d.settings }; });
+    await p.reload(); await hookReady(p); await step(p, 2);
+    const after = await p.evaluate(() => { const d = window.__hr.save.data; return { coins: d.coins, arm: d.upgrades.arm, relics: d.relics, model: d.models.equipped, settings: d.settings, hint: document.getElementById('pauseBtn')?.getAttribute('aria-label'), muted: window.__hr.audio.muted }; });
+    await p.ctx.close();
+    const same = JSON.stringify({ ...before }) === JSON.stringify({ coins: after.coins, arm: after.arm, relics: after.relics, model: after.model, settings: after.settings });
+    const ok = g.state === 'CAUGHT' && before.coins > 200 - 30 && before.arm === 1 && before.model === 'triWing' && before.settings.catchCam === false && before.settings.muted === true && before.settings.locale === 'ko'
+      && koLabel === '돌아가기' && same && after.hint === '일시정지' && after.muted === true && p.errs.length === 0;
+    return [ok, `caught=${g.state} saved=${JSON.stringify(before)} restored=${JSON.stringify(after)} koBack=${koLabel} errors=${p.errs.join('|')}`];
+  },
+  async E11() { // (T13) locale from the SDK/browser: fr-FR → EN, ko-KR → KO; the settings override wins and persists
+    const hintOf = async (locale, query = DEFAULT_QUERY) => { const p = await open({ locale, query }); await hookReady(p); await step(p, 2); const r = await p.evaluate(() => ({ hint: window.__hr.game.hint, pause: document.getElementById('pauseBtn').getAttribute('aria-label') })); const e = p.errs; await p.ctx.close(); return { ...r, e }; };
+    const fr = await hintOf('fr-FR'), ko = await hintOf('ko-KR'), en = await hintOf('en-GB');
+    const p = await open({ locale: 'fr-FR', init: () => { if (!sessionStorage.getItem('s')) { sessionStorage.setItem('s', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, settings: { locale: 'ko' } })); } } });
+    await hookReady(p); await step(p, 2);
+    const over = await p.evaluate(() => window.__hr.game.hint);
+    await p.click('#pauseBtn'); await p.click('#btnSettings'); await p.click('#lang_auto');
+    const back = await p.evaluate(() => document.getElementById('btnSettingsBack').textContent);
+    await p.ctx.close();
+    const ok2 = fr.hint === 'HOLD TO THROW' && en.hint === 'HOLD TO THROW' && ko.hint !== 'HOLD TO THROW' && ko.pause === '일시정지' && over === ko.hint && back === 'Back' && [fr, ko, en].every((x) => x.e.length === 0) && p.errs.length === 0;
+    return [ok2, `fr=${fr.hint}/${fr.pause} ko=${ko.hint}/${ko.pause} en=${en.hint} override(ko on fr-FR)=${over} → auto: ${back} errors=${p.errs.join('|')}`];
+  },
+  async E13() { // (T13) mobile layout from the device type only: desktop with touch → desktop layout; ?device=mobile → ≥ 48 px buttons, no overlap with the hand or HUD
+    const seed = () => localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 80, throwsTotal: 5 }));
+    const rects = (p) => p.evaluate(() => {
+      const r = (id) => { const b = document.getElementById(id)?.getBoundingClientRect(); return b ? { x: b.x, y: b.y, w: b.width, h: b.height } : null; };
+      const st = document.getElementById('stage').getBoundingClientRect();
+      return { mobile: document.getElementById('ui').classList.contains('hr-mobile'), mute: r('muteBtn'), pause: r('pauseBtn'), ws: r('workshopBtn'), stage: { x: st.x, y: st.y, w: st.width, h: st.height } };
+    });
+    const ctxD = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1, hasTouch: true });
+    await ctxD.route('https://sdk.crazygames.com/**', (r) => r.abort()); await ctxD.addInitScript(seed);
+    const d = await ctxD.newPage(); await d.goto(`${BASE}?${DEFAULT_QUERY}`); await hookReady(d); await step(d, 2);
+    const desk = await rects(d); await ctxD.close();
+    const ctxM = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
+    await ctxM.route('https://sdk.crazygames.com/**', (r) => r.abort()); await ctxM.addInitScript(seed);
+    const m = await ctxM.newPage(); const errs = []; m.on('pageerror', (e) => errs.push(e.message));
+    await m.goto(`${BASE}?${DEFAULT_QUERY}&device=mobile`); await hookReady(m); await step(m, 2);
+    const mob = await rects(m);
+    await m.screenshot({ path: `${SHOTS}/mobile_ready_844x390.png` });
+    await ctxM.close();
+    const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    const S = mob.stage;
+    const hand = { x: S.x, y: S.y + S.h * 0.5, w: S.w * 0.32, h: S.h * 0.5 };     // Pip + glove + wind footer (left)
+    const hud = { x: S.x, y: S.y, w: S.w, h: S.h * 0.22 };                         // distance / wallet / haul rows
+    const btns = [mob.mute, mob.pause, mob.ws];
+    const ok = !desk.mobile && mob.mobile && btns.every((b) => b && b.w >= 48 && b.h >= 48 && !overlap(b, hand) && !overlap(b, hud))
+      && !overlap(mob.mute, mob.pause) && !overlap(mob.pause, mob.ws) && desk.mute.w < 70 && errs.length === 0;
+    return [ok, `desktop+touch mobile=${desk.mobile} · ?device=mobile mobile=${mob.mobile} mute=${JSON.stringify(mob.mute)} pause=${JSON.stringify(mob.pause)} ws=${JSON.stringify(mob.ws)} errors=${errs.join('|')}`];
+  },
+  async E18() { // (T13) tab hidden mid-flight: the loop freezes, no gameplayStop from us, held input released, clean resume
+    const p = await open({ init: seasonedSave });
+    await hookReady(p); await step(p, 2);
+    await holdSpace(p, 36); await step(p, 20);
+    await p.keyboard.down('Space');                      // holding (stretch) when the tab goes away
+    await step(p, 3);
+    const t0 = await p.evaluate(() => ({ ticks: window.__hr.ticks, calls: window.__hr.sdk.calls.length, state: window.__hr.game.state }));
+    const vis = (v) => p.evaluate((x) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => x }); document.dispatchEvent(new Event('visibilitychange')); }, v);
+    await vis('hidden'); await step(p, 30);
+    const hidden = await p.evaluate(() => ({ ticks: window.__hr.ticks, calls: window.__hr.sdk.calls.slice(), audio: window.__hr.audio.state }));
+    // 5 frames after resume = 4 ticks: the first frame re-primes the clock, the hidden gap is skipped, never replayed
+    await vis('visible'); await step(p, 5);
+    const back = await p.evaluate(() => ({ ticks: window.__hr.ticks, state: window.__hr.game.state, held: window.__hr.input.log.slice(-3).map((x) => x.down) }));
+    await p.keyboard.up('Space');
+    await p.ctx.close();
+    const newCalls = hidden.calls.slice(t0.calls);
+    const ok = t0.state === 'FLIGHT' && hidden.ticks === t0.ticks && !newCalls.includes('gameplayStop') && back.ticks - hidden.ticks === 4 && back.state === 'FLIGHT' && back.held.every((h) => h === false) && p.errs.length === 0;
+    return [ok, `ticks ${t0.ticks} → hidden ${hidden.ticks} → visible+5 ${back.ticks}; calls while hidden=${JSON.stringify(newCalls)} audio=${hidden.audio} held after resume=${back.held} state=${back.state} errors=${p.errs.join('|')}`];
+  },
   async E15() { // arrival ghost: visible in RETURN only, predicts the real arrival height within ±10 px (QA 3)
     const p = await open({ init: seasonedSave });
     await hookReady(p); await step(p, 2);

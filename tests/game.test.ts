@@ -85,3 +85,14 @@ test('locales: ko has exactly the en key set; ko-KR → ko, fr-FR → en; {n} su
   eq([pickLocale('ko-KR'), pickLocale('fr-FR'), pickLocale('en-US', 'ko')], ['ko', 'en', 'ko']);
   eq(t('en', 'hud.metres', { n: 12 }), '12 m');
 });
+
+test('locales: every key non-empty in en and ko with the same {placeholders}; auto follows the SDK, an override wins', () => {
+  const ph = (v: string): string => (v.match(/\{\w+\}/g) ?? []).sort().join(',');
+  const bad: string[] = [];
+  for (const k of Object.keys(LOCALES.en) as Array<keyof typeof LOCALES.en>) {
+    const en = LOCALES.en[k], ko = LOCALES.ko[k];
+    if (!en.trim() || !ko.trim() || ph(en) !== ph(ko)) bad.push(k);
+  }
+  eq(bad, [], 'keys with empty text or mismatched placeholders');
+  eq([pickLocale('ko', 'auto'), pickLocale('ko-KR', 'en'), pickLocale('de-DE', 'auto'), pickLocale('', 'auto')], ['ko', 'en', 'en', 'en']);
+});

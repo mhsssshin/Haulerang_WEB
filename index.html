@@ -50,6 +50,19 @@
     .hr-sel.on { background: #ffe066; }
     .hr-sel:disabled { opacity: 0.55; cursor: default; }
     .hr-tw .hr-buy { font-size: 1.9em; }
+    .hr-round { position: absolute; bottom: 2.2%; width: clamp(36px, 6.7vmin, 64px); aspect-ratio: 1; border-radius: 50%; border: 3px solid #2f2338; background: #fff8e8; color: #2f2338; display: grid; place-items: center; cursor: pointer; padding: 0; }
+    #muteBtn { right: 1.2%; } #pauseBtn { right: calc(2.4% + clamp(36px, 6.7vmin, 64px)); }
+    #workshopBtn { right: calc(3.8% + 2 * clamp(36px, 6.7vmin, 64px)); bottom: 2.4%; }
+    .hr-set { display: grid; grid-template-columns: 1fr auto; gap: 0.7em 2em; align-items: center; font-size: 2em; text-align: left; margin: 0.6em 0; }
+    .hr-tog { font: inherit; font-weight: 900; min-width: 4.5em; padding: 0.3em 0.9em; border-radius: 1em; border: 0.12em solid #2f2338; background: #e4dfd2; color: #2f2338; cursor: pointer; }
+    .hr-tog.on { background: #7ed957; }
+    .hr-langs { display: flex; gap: 0.5em; }
+    /* mobile layout from SDK device type (never touch detection): ≥ 48 px targets for the top-level buttons */
+    .hr-mobile .hr-round { width: 56px; bottom: 10px; }
+    .hr-mobile #muteBtn { right: 10px; } .hr-mobile #pauseBtn { right: 76px; }
+    .hr-mobile #workshopBtn { right: 142px; bottom: 10px; height: 56px; font-size: 1.6em; padding: 0 1.1em; }
+    .hr-mobile .hr-btn { min-height: 48px; }
+    .hr-mobile .hr-tog { min-height: 44px; }
   </style>
 </head>
 <body>

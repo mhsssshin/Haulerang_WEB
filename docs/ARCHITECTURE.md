@@ -186,6 +186,11 @@ interface SaveV1 {
 - Camera: OUT follows the boomerang with look-ahead; zoom `lerp(1.0, 0.35, clamp(maxX / 2500 px…))` smoothed; RETURN eases back so that the hand is on screen once `ticksToHand ≤ 90`.
 - The arrival ghost + reach band are drawn at the hand during RETURN (from `Predict` on a cloned state, ≤ 120 ticks, at most every 6 ticks to save CPU).
 - DOM overlay for modals and buttons (crisp text at DPR 1, equal-size button rows via one CSS class). Canvas HUD numbers ≥ 24 px on screen at 821×462.
+  T11–T13: `ui/Panels.ts` (Run Summary, READY Workshop button), `ui/Workshop.ts`, `ui/Pause.ts` (pause button + PAUSED
+  overlay), `ui/Settings.ts` (sound, catch cam, assist, language), `ui/MuteButton.ts`; all buttons from `ui/dom.ts`
+  (stopPropagation on pointerdown, blur after click). `#ui` gets `hr-mobile` from the SDK device type (never touch
+  detection): 56 px round buttons bottom-right, clear of Pip and the HUD. Language switch relabels everything live.
+  Tab hidden: save flush, input released, engine + audio frozen, no SDK call; visible: the gap is skipped.
 - Offscreen caches (parallax, Pip, boomerang models, item sprites) rebuilt on `contextlost`/resize/visibility. Every frame starts from a cleared opaque canvas.
   T09: `WorldRenderer` caches one far-silhouette tile per biome (`invalidate()` on contextrestored / resize / tab
   visible; `rebuilds` counter for E21); sky gradient per biome under the camera; mid layer and near props (each prop

@@ -44,6 +44,7 @@ Default URL: `/?nosdk=1&test=1&manual=1&adfast=1&seed=7&day=2026-12-12`. Each te
 | E01 | Title is the live READY screen; one press-and-release throws; `gameplayStart` logged when READY shows | 4 |
 | E02 | First 3 throws auto-caught (assist), "TAP TO CATCH!" hint once; first catch banks ≥ 20; first upgrade affordable within 60 s of play | 4 |
 | E02b | Save roundtrip: throw, catch, buy, reload → coins/levels/relics/settings restored; mid-throw reload → haul not banked | 10 |
+|  | Split in the runner: E02b = mid-throw reload (T11), E02c = catch → buy → equip → settings/language → reload (T13) | |
 | E03 | Space/arrows don't scroll; right-click no menu; Escape does nothing; AZERTY `code` mapping works; holding from OUT into RETURN does not catch | 11 |
 | E04 | During a whole throw (READY→CAUGHT), query the DOM every 10 ticks: no ad/rewarded button visible or focusable | 8 |
 | E05 | Double Run: ad and "Continue" buttons identical bbox (±1 px), same font/colour, both visible immediately; video icon + "Ad"; reward only after adFinished (+toast); not offered again within 2 runs | 8 |
@@ -62,6 +63,7 @@ Default URL: `/?nosdk=1&test=1&manual=1&adfast=1&seed=7&day=2026-12-12`. Each te
 | E17 | Upgrade purchase persists; insufficient funds disabled; model unlock after relic 2 via hook | 10 |
 |  | T12: Lv0 costs shown = BALANCE §6, 3 Arm buys deduct 30/93/191 and are in localStorage right after the click, Tri-Wing equip + Tailwind persist across reload; no scroll at 800×450 / 821×462 / 1920×1080 | |
 | E18 | Visibility hidden → paused; resume clean; we send no gameplayStop for blur ourselves | 9 |
+|  | T13: mid-flight with Space held: 0 ticks while hidden, no SDK call, input released, 5 frames after resume = 4 ticks (gap skipped) | |
 | E19 | No `<a>` elements, no fullscreen API calls, no external URLs in HTML/CSS/JS except the SDK script | 5 |
 | E20 | **Real SDK local mode** (no `nosdk`): call order `loadingStart, init:local, data.getItem, loadingStop, gameplayStart …`, rewarded demo ad `requestAd:rewarded, adStarted, adFinished`; `happytime` only with relic reasons; zero page errors | 9, 18, 19 |
 | E21 | Forced canvas context loss / resize / visibility: caches rebuilt, pixel samples match the biome palette | 3 |

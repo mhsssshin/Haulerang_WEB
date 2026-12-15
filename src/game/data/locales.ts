@@ -97,6 +97,18 @@ const en = {
   'trail.petals': 'Petals',
   'trail.sparkle': 'Sparkle',
   'trail.rainbow': 'Rainbow',
+  'ui.pause': 'Pause',
+  'btn.resume': 'Resume',
+  'btn.settings': 'Settings',
+  'set.sound': 'Sound',
+  'set.catchCam': 'Catch cam (slow-motion near the hand)',
+  'set.assist': 'Catch assist (wider window)',
+  'set.language': 'Language',
+  'set.on': 'ON',
+  'set.off': 'OFF',
+  'set.langAuto': 'Auto',
+  'set.langEn': 'English',
+  'set.langKo': '한국어',
 } as const;
 export type LocaleKey = keyof typeof en;
 
@@ -196,6 +208,18 @@ const ko: Record<LocaleKey, string> = {
   'trail.petals': '꽃잎',
   'trail.sparkle': '반짝이',
   'trail.rainbow': '무지개',
+  'ui.pause': '일시정지',
+  'btn.resume': '계속하기',
+  'btn.settings': '설정',
+  'set.sound': '소리',
+  'set.catchCam': '캐치 캠 (손 근처 슬로모션)',
+  'set.assist': '잡기 도우미 (판정 넓게)',
+  'set.language': '언어',
+  'set.on': '켬',
+  'set.off': '끔',
+  'set.langAuto': '자동',
+  'set.langEn': 'English',
+  'set.langKo': '한국어',
 };
 
 export const LOCALES: Readonly<Record<LocaleId, Readonly<Record<LocaleKey, string>>>> = { en, ko };

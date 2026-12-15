@@ -83,7 +83,7 @@ export class Renderer {
   }
   private toast: { text: string; age: number } | null = null;
 
-  draw(c: CanvasRenderingContext2D, g: Game, alpha: number, dtSec: number, timeScale: number, paused: boolean): void {
+  draw(c: CanvasRenderingContext2D, g: Game, alpha: number, dtSec: number, timeScale: number, _paused: boolean): void {
     this.time += dtSec;
     const st = g.st;
     const flying = g.state === 'FLIGHT' && !!st;
@@ -136,7 +136,7 @@ export class Renderer {
       spin: st && g.state !== 'WINDUP' ? st.s : null, streak: g.streak,
       hint: this.hintText ?? (this.toast ? this.toast.text : null), callout: this.callout,
       banner: this.banner,
-      footer: g.state === 'READY' ? t(this.locale, 'hud.wind', { name: t(this.locale, WIND_OF_DAY[g.windOfDay].nameKey as LocaleKey) }) : null, paused: paused ? t(this.locale, 'hud.paused') : null,
+      footer: g.state === 'READY' ? t(this.locale, 'hud.wind', { name: t(this.locale, WIND_OF_DAY[g.windOfDay].nameKey as LocaleKey) }) : null, paused: null, // the PAUSED overlay is DOM (ui/Pause.ts)
     });
   }
 

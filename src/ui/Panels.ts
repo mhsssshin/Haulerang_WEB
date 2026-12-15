@@ -25,14 +25,16 @@ export class Panels {
   private summaryEl: HTMLElement | null = null;
   readonly workshopBtn: HTMLButtonElement;
 
-  constructor(private readonly root: HTMLElement, private readonly locale: LocaleId, private readonly act: PanelActions) {
+  constructor(private readonly root: HTMLElement, public locale: LocaleId, private readonly act: PanelActions) {
     this.workshopBtn = button('hr-btn alt hr-float', this.tr('btn.workshop'), 'workshopBtn', () => act.openWorkshop());
-    this.workshopBtn.style.right = '6.5%'; this.workshopBtn.style.bottom = '2.4%';
     this.workshopBtn.style.display = 'none';
     root.appendChild(this.workshopBtn);
   }
 
   private tr(k: LocaleKey, p?: Record<string, string | number>): string { return t(this.locale, k, p); }
+
+  /** language changed: relabel the READY button (open panels are rebuilt by the caller) */
+  relabel(): void { this.workshopBtn.textContent = this.tr('btn.workshop'); }
 
   showReadyButton(on: boolean): void { this.workshopBtn.style.display = on ? '' : 'none'; }
 

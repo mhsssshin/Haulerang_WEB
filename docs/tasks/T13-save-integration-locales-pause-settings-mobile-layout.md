@@ -2,7 +2,7 @@
 
 - **Milestone:** M3
 - **Depends on:** T12
-- **Status:** todo
+- **Status:** done
 
 ## Goal
 Everything persists across reloads; EN + KO strings; pause and settings; mobile controls by device type.
@@ -19,10 +19,10 @@ Everything persists across reloads; EN + KO strings; pause and settings; mobile 
 - Mobile layout from `deviceType`: larger top buttons (≥ 48 px targets), Workshop button placement that never overlaps the hand or HUD
 
 ## Acceptance criteria
-- [ ] Play → buy → reload restores coins, levels, relics, models, settings (E02b)
-- [ ] `fr-FR` → EN, `ko-KR` → KO, no missing keys (E11)
-- [ ] Desktop with touch support shows no mobile layout; `?device=mobile` shows it (E13)
-- [ ] Tab hidden pauses; resume is clean; we do not send gameplayStop for blur ourselves (E18)
+- [x] Play → buy → reload restores coins, levels, relics, models, settings (E02c; mid-throw reload E02b)
+- [x] `fr-FR` → EN, `ko-KR` → KO, no missing keys (E11; `npm test` key + placeholder parity)
+- [x] Desktop with touch support shows no mobile layout; `?device=mobile` shows it (E13: 56 px buttons clear of hand and HUD)
+- [x] Tab hidden pauses; resume is clean; we do not send gameplayStop for blur ourselves (E18)
 
 ## Tests to add/update
 - sim: locale key parity
