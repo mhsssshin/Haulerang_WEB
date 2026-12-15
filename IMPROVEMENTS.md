@@ -8,6 +8,8 @@
 
 ## 🐛 버그 / 품질 저하 (Bugs & Quality Issues)
 
+- **[P1] 인게임 비주얼·UI 아케이드 퀄리티 업그레이드** — 현재 인게임(`Renderer.ts`·`WorldRenderer.ts`·`Panels.ts`·`Orders.ts`·`DailyBasket.ts`)이 단색 플랫 도형과 얇은 흰색/크림색 박스 위주라 새 일러스트 커버 퀄리티와 괴리가 큼. 또한 `workshop_1920x1080.png` 기준 Workshop 모달 우측 뒤로 HUD 코인/자물쇠 숫자가 일부 비쳐 보임. → ① 배경·하늘(다층 구름, 햇살 글로우, 입체 언덕·나무 그라데이션·나뭇잎 하이라이트), ② 라쿤(Pip)·부메랑(우드 결·메탈 밴드·발광 궤적)·과일/보석(입체 명암·광택 하이라이트), ③ HUD·Workshop·Orders·DailyBasket·Run Summary 패널(베벨/그림자/골드·우드 톤 3D 버튼, 모달 오픈 시 배경 HUD 숨김 또는 풀 백드롭)을 아케이드 일러스트 톤으로 전면 업그레이드하고, 완료 후 새 UI 기준으로 프리뷰 영상 2편 재녹화. (발견 2026-12-15)
+
 - **[P1] 업로드 전 오너 확인 3건** — 에이전트가 할 수 없는 것만 남음: ① 실기기(Android Chrome·iOS Safari) 15분 점검(`docs/QA_CHECKLIST.md` §D), ② Poki "Koala Bros Bash"(부메랑+과일) 유사성 육안 확인(`store_assets/listing.md` 이름 재확인 로그), ③ T17 2차 튜닝에서 에이전트가 정한 기획 기본값 검토(`docs/BALANCE.md` §7a: Fetch 광고 보상 200%(PRD D2), 귀환 당김 2배·질량 무관, PERFECT 코인 ×1.2, 연쇄 ×(1+0.08n) 상한 2.0, 유물 질량 0.15 등 — 각각 데이터 한 줄이라 되돌리면 `npm run balance`가 영향을 보여 줌). → 세 가지 확인 후 업로드. (발견 2026-12-15)
 
 ## ✨ 재미·트렌드 아이디어 (Fun & Benchmark Ideas)
