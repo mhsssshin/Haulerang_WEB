@@ -306,6 +306,11 @@ async function boot(): Promise<void> {
   const manualFrame = (n: number): void => {
     for (let i = 0; i < n; i++) { vclock = Math.max(vclock, performance.now()) + FIXED_DT * 1000; engine.frame(vclock); }
   };
+  /** exactly n ticks in n frames, however long the caller paused in between (store recording, T19) */
+  const manualExact = (n: number): void => {
+    vclock = Math.max(vclock, performance.now()); engine.resync(vclock);
+    for (let i = 0; i < n; i++) { vclock += FIXED_DT * 1000; engine.frame(vclock); }
+  };
   // ── READY overlays (T16): orders panel, daily basket ──
   /** gameplay events only after boot: a basket shown at boot sends nothing until it is claimed (then gameplayStart) */
   let booted = false;
@@ -355,7 +360,7 @@ async function boot(): Promise<void> {
   booted = true;
   panels?.showReadyButton(game.save.throwsTotal > 0 && overlay === null);
   const redraw = (): void => { engine.frame(vclock); };
-  if (test) installHooks({ adFlow, adSession, audio, getSfx: () => sfx, sdk, save, day, engine, input, tickLog, actions, manualFrame, redraw, game, renderer, stage, perf });
+  if (test) installHooks({ adFlow, adSession, audio, getSfx: () => sfx, sdk, save, day, engine, input, tickLog, actions, manualFrame, manualExact, redraw, game, renderer, stage, perf });
 }
 
 void boot();

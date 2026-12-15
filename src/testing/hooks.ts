@@ -24,6 +24,8 @@ export interface BootInfo {
   engine: Engine; input: InputManager; tickLog: TickInput[]; actions: UiAction[];
   /** ?manual=1: advance n frames of one tick each */
   manualFrame(n: number): void;
+  /** ?manual=1: exactly n ticks in n frames, pauses between calls not counted (store recording) */
+  manualExact(n: number): void;
   /** draw a frame without advancing time (staged screenshots) */
   redraw(): void;
   game: Game; renderer: Renderer; stage: Stage;
@@ -75,6 +77,7 @@ export function installHooks(b: BootInfo): void {
     get paused(): boolean { return b.engine.isPaused; },
     /** ?manual=1 only meaningful: n frames, one tick each */
     step: (n = 1): number => { b.manualFrame(n); return b.engine.tickIndex; },
+    stepExact: (n = 1): number => { b.manualExact(n); return b.engine.tickIndex; },
     input: {
       get log(): TickInput[] { return b.tickLog.slice(); },
       get actions(): UiAction[] { return b.actions.slice(); },
@@ -141,7 +144,9 @@ export function installHooks(b: BootInfo): void {
         b.redraw();
         void biomeAtM;
       },
-      redraw: (): void => { b.renderer.snapCamera(b.game); b.redraw(); },
+      redraw: (): void => { if (!b.renderer.coverShot?.cam) b.renderer.snapCamera(b.game); b.redraw(); },
+      /** store covers (T19): fixed camera, forced Pip pose, no HUD/ghost; null restores the game view */
+      cover: (o: { cam?: { x: number; y: number; z: number }; pose?: 'idle' | 'windup' | 'throw' | 'catch' | 'whiff' | 'miss'; noHud?: boolean } | null): void => { b.renderer.coverShot = o; b.redraw(); },
       resetPerf: (): void => { b.perf.frames = 0; b.perf.renderMs = 0; b.perf.maxRenderMs = 0; },
     },
     save: {

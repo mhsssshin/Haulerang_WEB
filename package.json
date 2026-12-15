@@ -14,8 +14,9 @@
     "test:e2e": "node tests/e2e.mjs",
     "balance": "node tests/balance.mjs",
     "release": "npm run build && node scripts/zip_release.mjs",
-    "covers": "node scripts/not_implemented.mjs covers T19",
-    "preview_video": "node scripts/not_implemented.mjs preview_video T19"
+    "covers": "node scripts/record_store.mjs covers && python scripts/make_covers.py",
+    "preview_video": "node scripts/record_store.mjs video && node scripts/encode_preview.mjs",
+    "store:check": "node scripts/check_store.mjs"
   },
   "devDependencies": {
     "esbuild": "~0.25.12",

@@ -20,6 +20,8 @@ export class WorldRenderer {
   private farTiles = new Map<number, CanvasImageSource>();
   /** cache rebuilds (test hook: proves rebuild after context loss) */
   rebuilds = 0;
+  /** distance numbers and sign text (off only for store covers: title is the only text allowed, T19) */
+  labels = true;
 
   constructor(private readonly makeCanvas: CanvasFactory = defaultFactory) {}
 
@@ -119,7 +121,7 @@ export class WorldRenderer {
       const x = cam.sx(m * 10), big = m % 50 === 0;
       c.fillStyle = big ? '#fff8e8' : 'rgba(255,248,232,0.6)';
       c.fillRect(x - 2, groundY - (big ? 22 : 12), 4, big ? 22 : 12);
-      if (big) { c.fillStyle = 'rgba(58,42,63,0.75)'; c.fillText(`${m}`, x, groundY + 8); }
+      if (big && this.labels) { c.fillStyle = 'rgba(58,42,63,0.75)'; c.fillText(`${m}`, x, groundY + 8); }
     }
     // biome boundary arches with a sign post
     for (const bb of BIOMES) {
@@ -128,7 +130,7 @@ export class WorldRenderer {
       if (x < -60 || x > W + 60) continue;
       c.strokeStyle = OUTLINE; c.lineWidth = 5; c.beginPath(); c.moveTo(x, groundY); c.lineTo(x, groundY - 90); c.stroke();
       c.fillStyle = bb.palette.accent; c.beginPath(); c.roundRect(x - 34, groundY - 110, 68, 26, 8); c.fill(); c.stroke();
-      c.fillStyle = OUTLINE; c.font = '800 18px system-ui, sans-serif'; c.textBaseline = 'middle'; c.fillText(`${bb.startM}`, x, groundY - 97);
+      c.fillStyle = OUTLINE; c.font = '800 18px system-ui, sans-serif'; c.textBaseline = 'middle'; if (this.labels) c.fillText(`${bb.startM}`, x, groundY - 97);
       c.textBaseline = 'top';
     }
     if (bestM > 0) {

@@ -30,6 +30,15 @@ if (!only || only.test('tooling')) {
   const { inlineScripts } = await import('../scripts/zip_release.mjs');
   const html = '<head><script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script><script type="module" crossorigin src="./assets/index-X.js"></script></head>';
   const one = inlineScripts(html, (src) => (src === './assets/index-X.js' ? 'const a = "</script>"; go(a);' : 'WRONG'));
+  const { parseProbe, gameplayGraph } = await import('../scripts/encode_preview.mjs');
+  const { pngSize } = await import('../scripts/check_store.mjs');
+  const pr = parseProbe("Duration: 00:00:18.50, start: 0\n  Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, progressive), 1080x1620, 2000 kb/s, 30 fps");
+  const pa = parseProbe("Duration: 00:01:02.00\n Stream #0:0: Video: h264, yuv420p, 1920x1080\n Stream #0:1: Audio: aac, 48000 Hz");
+  const gg = gameplayGraph([300, 300, 300, 300], 1);
+  const png = Buffer.alloc(24); png.writeUInt32BE(0x89504e47, 0); png.writeUInt32BE(800, 16); png.writeUInt32BE(1200, 20);
+  record('tooling: store encoder self-checks: probe parse (duration, size, audio), segments trimmed to ≤ 18 s of gameplay with 3 cross-fades, PNG size',
+    pr.duration === 18.5 && pr.width === 1080 && pr.height === 1620 && !pr.audio && pa.audio && pa.duration === 62 && pa.width === 1920
+      && Math.abs(gg.seconds - 18) < 0.01 && (gg.graph.match(/xfade/g) ?? []).length === 3 && gg.graph.startsWith('[1:v]') && JSON.stringify(pngSize(png)) === '{"width":800,"height":1200}', 0, JSON.stringify({ pr, pa, s: gg.seconds }));
   record('tooling: single-file release inlines the module script (escaping </script), keeps the SDK tag',
     one.includes('<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>') && one.includes('<script type="module">const a = "<\\/script>"; go(a);</script>') && !one.includes('./assets/'), 0, one);
 }

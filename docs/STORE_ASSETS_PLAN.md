@@ -71,3 +71,18 @@ covers downscaled to 120 px and checked for title legibility (👁).
 ## 5. After Full Launch
 - A/B test a second cover (close-up glove catch vs. wide arc with Cloud Isles) via the portal's artwork experiments.
 - Refresh covers with content updates (new land, new model), not too often.
+
+## 6. As built (T19, 2026-12-15)
+- `npm run covers` = `scripts/record_store.mjs covers` (staged scene through `__hr.render.stage` + `__hr.render.cover`: fixed camera,
+  `catch` pose, no HUD, ghost or world labels; DOM UI hidden) → `scripts/make_covers.py` (Pillow: cover-fit crop, light vignette,
+  title in Fredoka Bold, `store_assets/src/fredoka-700.woff` + `OFL.txt`). Scene: Pip in the Orchard, glove out, the boomerang
+  coming home loaded with a melon, an apple, a gem and a pear.
+- `npm run preview_video` = `scripts/record_store.mjs video` (4 deterministic segments at 30 fps through `__hr.stepExact`: Orchard
+  wind-up → catch, Lighthouse Cliffs PERFECT catch with the coin burst, Cloud Isles at 1,750 m with the rainbow trail, Workshop Arm
+  upgrade) → `scripts/encode_preview.mjs` (ffmpeg from `$FFMPEG` / PATH / the `imageio-ffmpeg` Python package; cover 1 s, 0.5 s fade,
+  0.3 s cross-fades). Portrait: the dimmed portrait cover as the backdrop, gameplay 1080×608 in the middle, a 1080×400 detail crop
+  below; no black bars.
+- Differences from §3: no deliberate miss/scatter shot and no relic slow-mo (16.9 s total kept every segment readable); the Workshop
+  Tailwind row (it carries a rewarded "Ad" button) is hidden in the video.
+- `npm run store:check` re-runs every check (sizes, title = `GAME_TITLE`, durations, no audio, ≤ 50 MB, first-frame SSIM ≥ 0.98) and
+  writes 120 px thumbnails to `store_assets/.thumbs/`.

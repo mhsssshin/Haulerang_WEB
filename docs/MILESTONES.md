@@ -64,7 +64,7 @@ Status values: `todo` · `doing` · `done`.
 | Task | Title | Depends on | Status |
 |---|---|---|---|
 | [T18](tasks/T18-release-build-performance-soak-qa-evidence.md) | Release build, performance soak, QA evidence | T15, T17 | done |
-| [T19](tasks/T19-store-assets-covers-preview-videos-listing.md) | Store assets: covers, preview videos, listing | T18 | todo |
+| [T19](tasks/T19-store-assets-covers-preview-videos-listing.md) | Store assets: covers, preview videos, listing | T18 | done |
 
 ## Critical path
 T01 → T03 → T04 → T05 → T07 → T08 → T11 → T12 → T13 → T14 → T16 → T17 → T18 → T19. T02, T06, T09, T10, T15 can run in parallel once their dependencies are done (separate branches; they touch different modules).

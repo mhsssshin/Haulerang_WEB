@@ -45,6 +45,10 @@ export class Engine {
   setPaused(p: boolean): void { this.paused = p; this.last = null; }
   get isPaused(): boolean { return this.paused; }
 
+  /** ?manual=1 recording: treat `nowMs` as the last frame time (no ticks, no render) so a pause between frames is not
+   *  counted as elapsed time. Store videos (T19) step exactly 1 tick per 1/60 s frame with it. */
+  resync(nowMs: number): void { if (!this.paused) this.last = nowMs; }
+
   /** One animation frame at real time `nowMs` (public so tests and ?manual=1 can drive it). */
   frame(nowMs: number): void {
     if (this.last === null || this.paused) {

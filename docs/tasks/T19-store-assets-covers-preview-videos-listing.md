@@ -2,7 +2,7 @@
 
 - **Milestone:** M6
 - **Depends on:** T18
-- **Status:** todo
+- **Status:** done
 
 ## Goal
 Covers and preview videos rendered from the real game, plus the listing text, per CrazyGames cover rules and the CTR-focused plan.
@@ -19,9 +19,9 @@ Covers and preview videos rendered from the real game, plus the listing text, pe
 - Name re-check log (CrazyGames/Poki/app stores) dated in the listing
 
 ## Acceptance criteria
-- [ ] Covers: title only, no borders/icons/"Play", legible at 120 px thumbnail (downscale check)
-- [ ] Videos: 15–20 s, exact resolution, no audio stream, ≤ 50 MB, first-frame SSIM vs cover ≥ 0.98
-- [ ] Listing controls match the build
+- [x] Covers: title only, no borders/icons/"Play", legible at 120 px thumbnail (downscale check)
+- [x] Videos: 15–20 s, exact resolution, no audio stream, ≤ 50 MB, first-frame SSIM vs cover ≥ 0.98
+- [x] Listing controls match the build
 
 ## Tests to add/update
 - store: encoder self-checks

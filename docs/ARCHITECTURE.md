@@ -59,7 +59,7 @@ src/
     Overlay.ts                  DOM modal host, focus/keyboard nav, equal-size button rows (shared CSS class)
     RunSummary.ts Workshop.ts Pause.ts Settings.ts DailyBasket.ts Orders.ts Toasts.ts Spinner.ts
   testing/
-    hooks.ts                    window.__hr (only with ?test=1): state, step(n), setSeed, giveCoins, setLevels, teleportBiome, sdk.calls, forceAd…
+    hooks.ts                    window.__hr (only with ?test=1): state, step(n), stepExact(n) (store recording: pauses not counted), setSeed, giveCoins, setLevels, teleportBiome, render.stage / render.cover (store covers: fixed camera, pose, no HUD), sdk.calls, sdk.firstStartMs, forceAd…
 tests/
   sim_entry.ts run_sim_tests.mjs        node suite (determinism, physics, catch, spawner, economy, save, purity)
   balance_entry.ts balance.mjs bots/    balance bots + report

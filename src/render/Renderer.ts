@@ -51,6 +51,8 @@ export class Renderer {
   /** last hint text drawn (test hook) */
   hintText: string | null = null;
   ghostDrawn = false;
+  /** test-only (store covers, T19): fixed camera, forced pose, no HUD/ghost. Never set by the game. */
+  coverShot: { cam?: CamTarget; pose?: Pose; noHud?: boolean } | null = null;
 
   onEvents(ev: SimEvent[], g?: Game): void {
     const st = g?.st;
@@ -92,7 +94,8 @@ export class Renderer {
     const flying = g.state === 'FLIGHT' && !!st;
     const bx = st ? g.prevX + (st.x - g.prevX) * alpha : TUNING.hand.x;
     const by = st ? g.prevY + (st.y - g.prevY) * alpha : TUNING.hand.y;
-    this.cam.update(this.camTarget(g, alpha), dtSec);
+    if (this.coverShot?.cam) this.cam.snap(this.coverShot.cam); else this.cam.update(this.camTarget(g, alpha), dtSec);
+    this.world.labels = !this.coverShot?.noHud;
     this.world.draw(c, this.cam, g.save.bestM, g.save.relics.length, this.time);
     if (st && (g.state === 'FLIGHT' || g.state === 'MISSED')) drawObjects(c, this.cam, activeObjects(st, this.cam.x), this.time);
     this.trail(c, g, bx, by, dtSec);
@@ -103,6 +106,7 @@ export class Renderer {
     else if (g.state === 'CAUGHT') pose = 'catch';
     else if (g.state === 'MISSED') pose = 'miss';
     if (this.poseFlash) { this.poseFlash.age += dtSec; if (this.poseFlash.age < 0.25 && g.state === 'FLIGHT') pose = this.poseFlash.pose; }
+    if (this.coverShot?.pose) pose = this.coverShot.pose;
     const pi = { pose, p: st && g.state === 'WINDUP' ? windP(st.windTicks) : 0, t: this.time };
     drawThrower(c, this.cam, pi);
 
@@ -120,7 +124,7 @@ export class Renderer {
 
     // arrival ghost + reach band during RETURN only
     this.ghostDrawn = false;
-    if (flying && st && st.phase === 'RETURN' && g.ghost && g.ghost.arrived) {
+    if (flying && st && st.phase === 'RETURN' && g.ghost && g.ghost.arrived && !this.coverShot?.noHud) {
       drawGhost(c, this.cam, TUNING.hand.y, st.stats.reachPx, g.ghost.arrivalY, g.ghost.willReach);
       this.ghostDrawn = true;
     }
@@ -130,6 +134,7 @@ export class Renderer {
     if (this.banner) { this.banner.age += dtSec; if (this.banner.age > 2.6) this.banner = null; }
     if (this.callout) { this.callout.age += dtSec; if (this.callout.age > 2.2) this.callout = null; }
     if (this.toast) { this.toast.age += dtSec; if (this.toast.age > 3) this.toast = null; }
+    if (this.coverShot?.noHud) return;
     const hk = g.hint ? HINT_KEYS[g.hint] : undefined;
     this.hintText = hk ? t(this.locale, hk) : null;
     drawHud(c, {
