@@ -8,6 +8,11 @@
 
 ## 🐛 버그 / 품질 저하 (Bugs & Quality Issues)
 
+- **[P1] 인게임 캐릭터·배경·소품 일러스트 스타일 전면 교체 (`docs/art_reference_cover.png` 수준)** — 현재 `05fea1d` 아케이드 패스 후에도 Pip 캐릭터(`src/render/ThrowerRenderer.ts`)와 과수원 나무/구름/지형(`src/render/WorldRenderer.ts`, `src/render/scenery.ts`)이 원·타원 도형 조합에 굵은 검은 테두리를 두른 형태라, 오너가 원하는 일러스트 커버(`docs/art_reference_cover.png`)의 너구리·풍성한 2D 일러스트 배경 톤과 퀄리티 차이가 큼.
+  - → ① **캐릭터(Pip)**: 단순 기하학 원 조합 대신 `docs/art_reference_cover.png`의 너구리처럼 털 실루엣·귀·주둥이·고글·줄무늬 꼬리·스카프/장갑 디테일이 살아 있는 고품질 2D 일러스트 스타일(사전 렌더된 고해상도 스프라이트/포즈 시트 또는 정교한 다층 벡터 아틀라스: 대기·와인드업·투척·캐치·실망 포즈)로 교체.
+  - → ② **배경·소품**: 5개 바이옴 배경·하늘·구름·과수원 나무·풍차·등대·소품도 도형 느낌을 벗고 `docs/art_reference_cover.png`의 따뜻하고 입체감 있는 스튜디오 2D 일러스트 아트 톤(질감·빛·깊이감 있는 패럴랙스 레이어 + 자연스러운 잎사귀/목재/바위 실루엣)으로 통일.
+  - → ③ **스토어 에셋**: 커버 3종(`store_assets/cover_*.png`)도 인게임 단순 캡처 대신 `docs/art_reference_cover.png` 계열의 일러스트 키아트 3종(제목 `Haulerang`만, 부제 금지)으로 맞추고, 새 인게임 아트 반영 후 프리뷰 영상 2편(20초 이하·무음) 재녹화 및 단일 HTML 재빌드. (발견 2026-12-16)
+
 - **[P1] 업로드 전 오너 확인 3건** — 에이전트가 할 수 없는 것만 남음: ① 실기기(Android Chrome·iOS Safari) 15분 점검(`docs/QA_CHECKLIST.md` §D), ② Poki "Koala Bros Bash"(부메랑+과일) 유사성 육안 확인(`store_assets/listing.md` 이름 재확인 로그), ③ T17 2차 튜닝에서 에이전트가 정한 기획 기본값 검토(`docs/BALANCE.md` §7a: Fetch 광고 보상 200%(PRD D2), 귀환 당김 2배·질량 무관, PERFECT 코인 ×1.2, 연쇄 ×(1+0.08n) 상한 2.0, 유물 질량 0.15 등 — 각각 데이터 한 줄이라 되돌리면 `npm run balance`가 영향을 보여 줌). → 세 가지 확인 후 업로드. (발견 2026-12-15)
 
 ## ✨ 재미·트렌드 아이디어 (Fun & Benchmark Ideas)
