@@ -134,6 +134,9 @@ function e14(vw, vh) {
     await p.click('#btnWorkshop'); await step(p, 1);
     bad.push(...await modalCheck(p, 'WORKSHOP', '#workshop', vw, vh)); await shot(p, 'workshop');
     await p.click('#btnBack'); await step(p, 1);
+    await p.click('#boomerangBtn'); await step(p, 1);
+    bad.push(...await modalCheck(p, 'BOOMERANGS', '#boomerangShop', vw, vh)); await shot(p, 'boomerangs');
+    await p.click('#btnBoomBack'); await step(p, 1);
     await p.click('#pauseBtn'); await step(p, 1);
     bad.push(...await modalCheck(p, 'PAUSE', '#pausePanel', vw, vh)); await shot(p, 'pause');
     await p.click('#btnSettings'); await step(p, 1);
@@ -388,7 +391,6 @@ export const cases = {
       const after = await p.evaluate(() => ({ coins: window.__hr.game.coins, stored: JSON.parse(localStorage.getItem('haulerang_save_v1')), text: document.getElementById('wsCoins').textContent, prev: document.getElementById('prev_arm').textContent }));
       buys.push({ c, expect: cost(36, 1.10, 1.7, i), coins: after.coins, storedArm: after.stored.upgrades.arm, storedCoins: after.stored.coins, text: after.text, prev: after.prev });
     }
-    await p.click('#model_triWing');
     await p.click('#buyTailwind');
     const st = await p.evaluate(() => ({ stored: JSON.parse(localStorage.getItem('haulerang_save_v1')), tw: document.getElementById('buyTailwind').textContent, lockedDisabled: document.getElementById('trail_rainbow').disabled }));
     await p.screenshot({ path: `${SHOTS}/workshop_bought_1280x720.png` });
@@ -398,9 +400,40 @@ export const cases = {
     errs.push(...p.errs); await p.ctx.close();
     let coins = 1000; const buyOk = buys.every((b, i) => { coins -= b.expect; return b.c === b.expect && b.coins === coins && b.storedArm === i + 1 && b.storedCoins === coins && b.text === String(coins); });
     const ok = sizes.every((x) => x.endsWith(':ok')) && JSON.stringify(shown) === JSON.stringify(expected) && buyOk && /Speed 560 → 650 px\/s/.test(buys[2].prev)
-      && st.stored.models.equipped === 'triWing' && st.stored.tailwindThrowsLeft === 3 && /3 throws left/.test(st.tw) && st.lockedDisabled
-      && re.lv === 'Lv 3/12' && re.eq === 'triWing' && re.tw === 3 && re.coins === st.stored.coins && errs.length === 0;
-    return [ok, `fit ${sizes.join(' ')} costs=${JSON.stringify(shown)} buys=${JSON.stringify(buys.map((b) => [b.c, b.coins, b.storedArm, b.prev]))} equipped=${st.stored.models.equipped} tailwind="${st.tw}" reload=${JSON.stringify(re)} errors=${errs.join('|')}`];
+      && st.stored.tailwindThrowsLeft === 3 && /3 throws left/.test(st.tw) && st.lockedDisabled
+      && re.lv === 'Lv 3/16' && re.tw === 3 && re.coins === st.stored.coins && errs.length === 0;
+    return [ok, `fit ${sizes.join(' ')} costs=${JSON.stringify(shown)} buys=${JSON.stringify(buys.map((b) => [b.c, b.coins, b.storedArm, b.prev]))} tailwind="${st.tw}" reload=${JSON.stringify(re)} errors=${errs.join('|')}`];
+  },
+  async E28() { // boomerang shop: own button, picture + effect per boomerang, buy = equipped + saved, gameplayStop while open, fits; tooltip shows on entry
+    const seed = () => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 2000, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, relics: ['kite'] })); } };
+    const sizes = [], errs = [];
+    for (const [vw, vh, query] of [[800, 450, DEFAULT_QUERY], [1920, 1080, DEFAULT_QUERY], [800, 450, DEFAULT_QUERY + '&device=mobile']]) {
+      const q = await open({ viewport: { width: vw, height: vh }, init: seed, query }); await hookReady(q); await step(q, 2);
+      await q.click('#boomerangBtn'); await step(q, 1);
+      const f = await q.evaluate(() => { const w = document.getElementById('boomerangShop'), r = w.getBoundingClientRect();
+        const over = [...w.querySelectorAll('.hr-card, .hr-relic, .hr-bname, .hr-bfx, button')].filter((c) => c.scrollHeight > c.clientHeight + 1 || c.scrollWidth > c.clientWidth + 1 || c.getBoundingClientRect().bottom > r.bottom + 0.5).map((c) => c.id || c.textContent);
+        const font = Math.min(...[...w.querySelectorAll('b, span, button')].filter((x) => x.textContent.trim()).map((x) => parseFloat(getComputedStyle(x).fontSize)));
+        const pics = [...w.querySelectorAll('.hr-bpic')].map((c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 200) n++; return n > 2000 && c.clientHeight >= 20; });
+        return { over, font, cards: pics.length, painted: pics.every(Boolean), inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5, scroll: w.scrollHeight - w.clientHeight }; });
+      sizes.push(f.over.length === 0 && f.font >= 11.5 && f.cards === 15 && f.painted && f.inside && f.scroll <= 1 ? 'ok' : JSON.stringify(f));
+      errs.push(...q.errs); await q.ctx.close();
+    }
+    const p = await open({ init: seed }); await hookReady(p); await step(p, 2);
+    const tip = await p.evaluate(() => window.__hr.game.pullTip);
+    const dot = await p.evaluate(() => document.getElementById('boomerangBtn').classList.contains('hr-dot'));
+    await p.click('#workshopBtn'); await step(p, 1); const inWorkshop = await p.evaluate(() => document.querySelectorAll('#workshop [id^=model_]').length); await p.click('#btnBack'); await step(p, 1);
+    await p.click('#boomerangBtn'); await step(p, 1);
+    const locked = await p.evaluate(() => document.getElementById('model_phantom').disabled);
+    await p.click('#model_frog'); await step(p, 1);
+    const bought = await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('haulerang_save_v1')); return { coins: d.coins, m: d.models }; });
+    await p.click('#model_woodie'); await p.click('#model_frog'); await p.click('#btnBoomBack'); await step(p, 1);
+    await holdSpace(p, 36); await step(p, 12); await p.keyboard.press('Space'); await step(p, 3);
+    const hop = await p.evaluate(() => ({ state: window.__hr.game.state, hopped: window.__hr.game.hopped, tip: window.__hr.game.pullTip }));
+    await p.reload(); await hookReady(p);
+    const re = await p.evaluate(() => window.__hr.save.data.models.equipped);
+    errs.push(...p.errs); await p.ctx.close();
+    const ok = sizes.every((x) => x === 'ok') && tip === true && dot && inWorkshop === 0 && locked && bought.coins === 200 && bought.m.equipped === 'frog' && bought.m.owned.length === 2 && hop.state === 'FLIGHT' && hop.tip === false && hop.hopped === 1 && re === 'frog' && errs.length === 0;
+    return [ok, `fit ${sizes.join(' ')} tip=${tip} dot=${dot} modelsInWorkshop=${inWorkshop} locked=${locked} bought=${JSON.stringify(bought)} hop=${JSON.stringify(hop)} reload=${re} errors=${errs.join('|')}`];
   },
   async E02c() { // (T13) play → buy → settings → reload restores coins, levels, relics, models, settings, language
     const seed = () => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 200, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, relics: ['kite', 'weathervane'], models: { owned: ['woodie', 'triWing'], equipped: 'woodie' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'], stats: { catches: 20 } })); } };
@@ -410,7 +443,8 @@ export const cases = {
     let g = await G(p), n = 0; while (g.state === 'FLIGHT' && n++ < 2000) { if (g.phase === 'RETURN' && g.ttH !== null && g.ttH <= 1.5) await p.keyboard.press('Space'); await step(p, 1); g = await G(p); }
     await step(p, 40);
     await p.click('#workshopBtn'); await step(p, 1);
-    await p.click('#buy_arm'); await p.click('#model_triWing'); await p.click('#btnBack'); await step(p, 1);
+    await p.click('#buy_arm'); await p.click('#btnBack'); await step(p, 1);
+    await p.click('#boomerangBtn'); await step(p, 1); await p.click('#model_triWing'); await p.click('#btnBoomBack'); await step(p, 1);
     await p.click('#pauseBtn'); await p.click('#btnSettings');
     await p.click('#set_catchCam'); await p.click('#set_muted'); await p.click('#lang_ko');
     const koLabel = await p.evaluate(() => document.getElementById('btnSettingsBack')?.textContent);

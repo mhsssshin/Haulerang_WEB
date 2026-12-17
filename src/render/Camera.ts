@@ -13,6 +13,11 @@ export const HAND_SCREEN_X = 0.22;
 /** ground line at this screen fraction when the boomerang is low */
 export const GROUND_SCREEN_Y = 0.86;
 
+/** screen fraction where a high-flying boomerang rests: its haul stack stays clear of the hint line */
+export const HIGH_SCREEN_Y = 0.42;
+/** highest screen fraction it may reach while an updraft carries it */
+export const TOP_SCREEN_Y = 0.37;
+
 /** Pure: where the camera wants to be (centre in world px, zoom). */
 export function cameraTarget(c: CamInput): CamTarget {
   let z = 1, x: number;
@@ -33,7 +38,7 @@ export function cameraTarget(c: CamInput): CamTarget {
   }
   // vertical: ground near the bottom, follow the boomerang up when it climbs
   const baseY = (GROUND_SCREEN_Y - 0.5) * H / z;
-  const y = Math.max(baseY, (c.flying ? c.by : 0) - 0.18 * H / z);
+  const y = Math.max(baseY, (c.flying ? c.by : 0) - (0.5 - HIGH_SCREEN_Y) * H / z);
   return { x, y, z };
 }
 
@@ -50,6 +55,8 @@ export class Camera {
     this.shakeT += dtSec;
     this.shake = Math.max(0, this.shake - dtSec * 30);
   }
+  /** an updraft outruns the smoothing: never let the boomerang slip up under the hint line */
+  keepBelowTop(by: number): void { this.y = Math.max(this.y, by - (0.5 - TOP_SCREEN_Y) * H / this.z); }
   snap(t: CamTarget): void { this.x = t.x; this.y = t.y; this.z = t.z; }
 
   sx(wx: number): number { return (wx - this.x) * this.z + W / 2 + Math.sin(this.shakeT * 70) * this.shake; }

@@ -2,14 +2,14 @@
 import { TUNING } from '../game/data/tuning';
 import { ticksToHand } from '../game/sim/Catch';
 import { t, type LocaleKey } from '../game/data/locales';
-import { drawCatchRing, drawCoach, drawKeepBubble, drawPowerGauge, drawPressHand, type CoachView } from './Coach';
+import { drawCatchRing, drawCoach, drawKeepBubble, drawPowerGauge, drawPressHand, drawTip, type CoachView } from './Coach';
 import { catchWindow } from '../game/sim/Catch';
 import type { LocaleId, HintId } from '../game/data/ids';
 import type { Game } from '../game/Game';
 import type { SimEvent } from '../game/sim/types';
 import type { ProgressEvents } from '../game/meta/Progress';
 import { WIND_OF_DAY } from '../game/data/windOfDay';
-import { RELIC_ORDER, biomeAtM } from '../game/data/biomes';
+import { RELIC_ORDER, biomeAtM, relicBonus } from '../game/data/biomes';
 import { MODELS } from '../game/data/models';
 import { Camera, cameraTarget, type CamTarget } from './Camera';
 import { Fx } from './Fx';
@@ -21,8 +21,10 @@ import { WorldRenderer } from './WorldRenderer';
 import { drawThrower, gloveOffset, type Pose } from './ThrowerRenderer';
 import { drawBoomerang } from './BoomerangRenderer';
 import { drawHud, drawGhost, hudRects } from './Hud';
-import { drawObjects } from './ObjectRenderer';
-import { activeObjects } from '../game/sim/Pickup';
+import { drawObjects, drawWindColumn, WIND_UP, WIND_DOWN } from './ObjectRenderer';
+import { updraftColumnX, UPDRAFT_COLUMN_HALF_PX } from '../game/sim/Wind';
+import { OBJECTS } from '../game/data/objects';
+import { activeObjects, twinY } from '../game/sim/Pickup';
 
 const HINT_KEYS: Record<HintId, LocaleKey> = {
   holdToWind: 'hint.holdToThrow', releaseToThrow: 'hint.releaseToThrow', tapToCatch: 'hint.tapToCatch',
@@ -32,12 +34,16 @@ const HINT_KEYS: Record<HintId, LocaleKey> = {
 /** where the wallet coin sits on screen (coin stream target) */
 const WALLET_XY: [number, number] = [LOGICAL_W - 120, 60];
 const TRAIL_LEN = 26;
+/** a gust zone keeps blowing this long after it fired (the sim drops it at once) */
+const GUST_AFTER_SEC = 0.9;
+/** gust speed (px/s) above which the boomerang trails wind streaks */
+const GUST_TRAIL_VY = 350;
 
 export class Renderer {
   readonly cam = new Camera();
   readonly fx = new Fx();
   /** big ribbon banner (relic retrieved) */
-  private banner: { text: string; age: number } | null = null;
+  private banner: { text: string; sub: string; age: number } | null = null;
   /** recent boomerang world positions for the rainbow trail */
   private trailPts: Array<[number, number]> = [];
   private trailTick = 0;
@@ -61,12 +67,34 @@ export class Renderer {
    *  wallet/haul numbers never show through or beside the card (set by main each frame) */
   modalOpen = false;
   private readyFrames = 0;
+  /** gusts that just fired, still drawn while they fade */
+  private gusts: Array<{ x: number; sign: 1 | -1; age: number }> = [];
+  private gustTick = 0;
+  /** seconds of Comet exhaust left */
+  private rocketT = 0;
+  /** seconds the tooltip with this text has been up (pop-in) */
+  private tip = { text: '', age: 0 };
 
   onEvents(ev: SimEvent[], g?: Game): void {
     const st = g?.st;
     for (const e of ev) {
       if (st && e.type === 'snag') this.fx.snagPop(st.x, st.y, e.kind === 'whirlFeather' || e.kind === 'updraftRing' ? '#9fe3ff' : '#ffe066');
-      if (st && e.type === 'hazard') this.fx.hazardPuff(st.x, st.y);
+      if (st && e.type === 'hazard' && e.kind !== 'gustZone') this.fx.hazardPuff(st.x, st.y);
+      if (st && e.type === 'kink') {
+        this.fx.gust(st.x, st.y, 1, '#8fd4ff', 16); this.fx.ring(this.cam.sx(st.x), this.cam.sy(st.y), '#8fd4ff');
+        this.cam.shake = Math.max(this.cam.shake, 5); this.say('fx.kink', '#8fe3ff');
+      }
+      if (st && e.type === 'bounce') { this.fx.hazardPuff(st.x, 10); this.fx.ring(this.cam.sx(st.x), this.cam.sy(8), '#9cf08a'); this.cam.shake = Math.max(this.cam.shake, 6); this.say('fx.bounce', '#9cf08a'); }
+      if (st && e.type === 'rocket') { this.rocketT = 0.9; this.fx.ring(this.cam.sx(st.x), this.cam.sy(st.y), '#ffae2e'); this.cam.shake = Math.max(this.cam.shake, 9); this.say('fx.rocket', '#ffae2e'); }
+      if (st && e.type === 'hop') { this.fx.ring(this.cam.sx(st.x), this.cam.sy(st.y), '#9cf08a'); this.say('fx.hop', '#9cf08a'); }
+      if (st && e.type === 'block') { this.fx.ring(this.cam.sx(st.x), this.cam.sy(st.y), '#8fe3ff'); this.say('fx.block', '#8fe3ff'); }
+      if (st && e.type === 'lucky') { this.fx.ring(this.cam.sx(st.x), this.cam.sy(st.y), '#ffe066'); this.say('fx.lucky', '#ffe066'); }
+      if (st && e.type === 'loop') { this.fx.ring(this.cam.sx(st.x), this.cam.sy(st.y), '#c9b6ff'); this.say('fx.loop', '#d8c9ff'); }
+      if (st && e.type === 'gust') {
+        this.fx.gust(st.x, st.y, e.sign, e.sign > 0 ? WIND_UP : WIND_DOWN);
+        this.gusts.push({ x: e.x, sign: e.sign, age: 0 }); if (this.gusts.length > 4) this.gusts.shift();
+        this.cam.shake = Math.max(this.cam.shake, 7);
+      }
       if (st && e.type === 'caught') {
         const hx = this.cam.sx(TUNING.hand.x), hy = this.cam.sy(TUNING.hand.y);
         if (e.quality === 'perfect') this.fx.ring(hx, hy, '#ffd23f'); else this.fx.ring(hx, hy, '#ffffff');
@@ -76,7 +104,7 @@ export class Renderer {
       }
       if (st && e.type === 'missed') { const n = st.haul.reduce((a, h) => a + h.coins, 0); if (n > 0) this.fx.scatter(st.x, Math.max(10, st.y), n); }
       if (e.type === 'hazard') this.cam.shake = Math.max(this.cam.shake, 3);
-      else if (e.type === 'throw') { this.poseFlash = { pose: 'throw', age: 0 }; if (e.perfect) this.say('throw.perfect', '#ffd23f'); }
+      else if (e.type === 'throw') { this.gusts.length = 0; this.rocketT = 0; this.poseFlash = { pose: 'throw', age: 0 }; if (e.perfect) this.say('throw.perfect', '#ffd23f'); }
       else if (e.type === 'caught') {
         this.say(e.clutch ? 'catch.clutch' : e.quality === 'perfect' ? 'catch.perfect' : 'catch.good', e.quality === 'perfect' ? '#ffd23f' : '#ffffff');
         this.cam.shake = e.quality === 'perfect' ? 8 : 4;
@@ -90,8 +118,8 @@ export class Renderer {
   onProgress(p: ProgressEvents): void {
     if (p.relic) {
       const def = RELIC_ORDER.find((r) => r.id === p.relic);
-      if (def) this.banner = { text: t(this.locale, 'relic.retrieved', { name: t(this.locale, def.nameKey as LocaleKey) }), age: 0 };
-      for (const m of p.models) this.toast = { text: t(this.locale, 'model.unlocked', { name: t(this.locale, MODELS[m].nameKey as LocaleKey) }), age: 0 };
+      if (def) this.banner = { text: t(this.locale, 'relic.retrieved', { name: t(this.locale, def.nameKey as LocaleKey) }), sub: t(this.locale, 'relic.power', { fx: t(this.locale, `${def.nameKey}.fx` as LocaleKey) }), age: 0 };
+      this.fx.confetti(LOGICAL_W); this.cam.shake = Math.max(this.cam.shake, 8);
     } else if (p.pb) this.say('hud.pb', '#ffe066');
   }
   private toast: { text: string; age: number } | null = null;
@@ -102,12 +130,13 @@ export class Renderer {
     const flying = g.state === 'FLIGHT' && !!st;
     const bx = st ? g.prevX + (st.x - g.prevX) * alpha : TUNING.hand.x;
     const by = st ? g.prevY + (st.y - g.prevY) * alpha : TUNING.hand.y;
-    if (this.coverShot?.cam) this.cam.snap(this.coverShot.cam); else this.cam.update(this.camTarget(g, alpha), dtSec);
+    if (this.coverShot?.cam) this.cam.snap(this.coverShot.cam); else { this.cam.update(this.camTarget(g, alpha), dtSec); if (flying) this.cam.keepBelowTop(by); }
     this.world.labels = !this.coverShot?.noHud;
     // idle on READY: prepare the biomes this player can reach, one every 8th frame, so flights never stall on a bake
     if (g.state === 'READY' && this.readyFrames++ % 8 === 7) this.world.warm(c, biomeAtM(g.save.bestM).id + 1);
     this.world.draw(c, this.cam, g.save.bestM, g.save.relics.length, this.time);
-    if (st && (g.state === 'FLIGHT' || g.state === 'MISSED')) drawObjects(c, this.cam, activeObjects(st, this.cam.x), this.time);
+    if (st && (g.state === 'FLIGHT' || g.state === 'MISSED')) drawObjects(c, this.cam, activeObjects(st, this.cam.x), this.time, st.stats.pickupRadiusPx > 0 && MODELS[g.save.models.equipped].mods.pickupMul ? { x: bx, y: by, r: st.stats.pickupRadiusPx } : null);
+    this.wind(c, g, bx, by, dtSec);
     this.trail(c, g, bx, by, dtSec);
 
     // Pip
@@ -124,6 +153,12 @@ export class Renderer {
     if (st && (g.state === 'FLIGHT' || g.state === 'MISSED')) {
       this.angle += dtSec * timeScale * (6 + 26 * st.s);
       drawBoomerang(c, this.cam.sx(bx), this.cam.sy(by), this.angle, { z: this.cam.z, s: st.s, sagPx: st.sagPx, model: g.save.models.equipped, t: this.time, haul: st.haul.map((h) => h.kind) });
+      if (st.stats.twinPx > 0 && st.phase !== 'STALL' && g.state === 'FLIGHT') { // the twin weaves round the first blade
+        c.globalAlpha = 0.85;
+        drawBoomerang(c, this.cam.sx(bx), this.cam.sy(twinY(st, st.flightTicks - 1 + alpha, by)), -this.angle, { z: this.cam.z * 0.85, s: st.s, sagPx: 0, model: g.save.models.equipped, t: this.time });
+        c.globalAlpha = 1;
+      }
+      if (this.rocketT > 0) { this.rocketT -= dtSec; if (dtSec > 0) this.fx.flame(bx, by); }
       if (st.phase === 'STALL' && (this.trailTick++ % 4 === 0)) this.fx.sputter(bx, by);
     } else {
       // resting in the glove (READY, WINDUP pull-back, CAUGHT)
@@ -142,31 +177,48 @@ export class Renderer {
     if (!this.modalOpen && !this.coverShot) {
       const hx = this.cam.sx(TUNING.hand.x), hy = this.cam.sy(TUNING.hand.y);
       if (g.state === 'WINDUP') drawPowerGauge(c, this.cam.sx(-70), this.cam.sy(250), pi.p);
-      if (g.coach === 'hold') drawPressHand(c, hx + 120, hy + 70, this.time);
+      if (g.state === 'READY' && g.pullTip) drawPressHand(c, hx + 190, hy + 70, this.time);
       if (g.coach === 'catch' && st) { const tt = ticksToHand(st); drawCatchRing(c, hx, hy, tt, tt <= catchWindow(st).goodTicks); }
     }
 
     this.fx.update(dtSec);
     this.fx.draw(c, (x) => this.cam.sx(x), (y) => this.cam.sy(y), this.cam.z);
-    if (this.banner) { this.banner.age += dtSec; if (this.banner.age > 2.6) this.banner = null; }
+    if (this.banner) { this.banner.age += dtSec; if (this.banner.age > 3.6) this.banner = null; }
     if (this.callout) { this.callout.age += dtSec; if (this.callout.age > 2.2) this.callout = null; }
     if (this.toast) { this.toast.age += dtSec; if (this.toast.age > 3) this.toast = null; }
     if (this.coverShot?.noHud) return;
     if (this.modalOpen) { hudRects.length = 0; this.hintText = null; return; }
     const hk = g.hint ? HINT_KEYS[g.hint] : undefined;
-    this.hintText = hk ? t(this.locale, hk) : null;
+    // Comet and Froggy: the boomerangs with a tap of their own — say so while it is loaded
+    const rocket = flying && st && st.phase === 'OUT' && st.stats.rocketV0 > 0 && !st.rocketed;
+    const hops = flying && st && st.phase === 'OUT' ? st.stats.hops - st.hopped : 0;
+    this.hintText = hops > 0 ? t(this.locale, 'hint.hop', { n: hops }) : rocket ? t(this.locale, 'hint.rocket') : hk ? t(this.locale, hk) : null;
     const coach = this.coachView(g);
     drawHud(c, {
       distanceM: st ? Math.max(0, (flying ? st.x : st.maxX) / 10) : (g.lastResult?.distanceM ?? 0),
       bestM: g.save.bestM, bestLabel: t(this.locale, 'hud.best'), coins: this.wallet(g.save.coins, dtSec),
-      haulCoins: st && (g.state === 'FLIGHT' || g.state === 'WINDUP') ? haulValue(perBiomeMetres(st.maxX), st.haul.reduce((a, h) => a + h.coins, 0), g.save.relics.length, g.streak, g.windOfDay) : 0,
+      haulCoins: st && (g.state === 'FLIGHT' || g.state === 'WINDUP') ? haulValue(perBiomeMetres(st.maxX), st.haul.reduce((a, h) => a + h.coins, 0), g.save.relics.length, g.streak, g.windOfDay, relicBonus(g.save.relics, 'coins')) : 0,
       spin: st && g.state !== 'WINDUP' ? st.s : null, streak: g.streak,
       hint: coach ? null : this.hintText ?? (this.toast ? this.toast.text : null), callout: this.callout,
       banner: this.banner,
       footer: g.state === 'READY' ? t(this.locale, 'hud.wind', { name: t(this.locale, WIND_OF_DAY[g.windOfDay].nameKey as LocaleKey) }) : null, paused: null, // the PAUSED overlay is DOM (ui/Pause.ts)
     });
     if (coach) { const b = drawCoach(c, coach, this.time); hudRects.push({ id: 'coach', ...b }); }
+    this.pullTip(c, g, dtSec);
     if (g.coach && flying && st && st.haul.length > 0) drawKeepBubble(c, t(this.locale, 'coach.keep'), this.time);
+  }
+
+  /** "pull back and let go" beside Pip: first thing a player sees, gold when the gauge is in the PERFECT zone */
+  private pullTip(c: CanvasRenderingContext2D, g: Game, dt: number): void {
+    if (!g.pullTip || this.banner) { this.tip.text = ''; return; }
+    const tr = (k: LocaleKey): string => t(this.locale, k), p = g.state === 'WINDUP' && g.st ? windP(g.st.windTicks) : null, hot = p !== null && p >= TUNING.perfectThreshold;
+    const title = tr(p === null ? 'coach.pull' : hot ? 'hint.releaseToThrow' : 'coach.keepHolding');
+    const sub = tr(p !== null ? 'coach.releaseSub' : this.mobile ? 'coach.holdSub.mobile' : 'coach.holdSub.desktop');
+    const id = p === null ? 'hold' : 'release';
+    if (this.tip.text !== id) this.tip = { text: id, age: 0 }; else this.tip.age += dt;
+    // above Pip's head; the power gauge takes the gap while winding up
+    const b = drawTip(c, this.cam.sx(-50), this.cam.sy(p === null ? 222 : 262), title, sub, this.time, this.tip.age, hot);
+    hudRects.push({ id: 'pullTip', ...b });
   }
 
   private coachView(g: Game): CoachView | null {
@@ -176,8 +228,8 @@ export class Renderer {
     const tr = (k: LocaleKey): string => t(this.locale, k);
     const steps = [tr('coach.step.hold'), tr('coach.step.release'), tr('coach.step.catch')] as const;
     switch (s) {
-      case 'hold': return { steps, active: 0, done: 0, title: tr('hint.holdToThrow'), sub: tr(this.mobile ? 'coach.holdSub.mobile' : 'coach.holdSub.desktop') };
-      case 'release': return { steps, active: 1, done: 1, title: tr(g.st && windP(g.st.windTicks) >= TUNING.perfectThreshold ? 'hint.releaseToThrow' : 'coach.keepHolding'), sub: tr('coach.releaseSub') };
+      case 'hold': return { steps, active: 0, done: 0, stepsOnly: true, title: tr('hint.holdToThrow'), sub: tr(this.mobile ? 'coach.holdSub.mobile' : 'coach.holdSub.desktop') };
+      case 'release': return { steps, active: 1, done: 1, stepsOnly: true, title: tr(g.st && windP(g.st.windTicks) >= TUNING.perfectThreshold ? 'hint.releaseToThrow' : 'coach.keepHolding'), sub: tr('coach.releaseSub') };
       case 'fly': return { steps, active: -1, done: 2, title: tr('coach.fly'), sub: tr('coach.flySub') };
       case 'catch': return { steps, active: 2, done: 2, title: tr('hint.tapToCatch'), sub: tr('coach.catchSub') };
     }
@@ -201,6 +253,23 @@ export class Renderer {
   }
   /** jump the camera to its target (tests and staged screenshots) */
   snapCamera(g: Game): void { this.cam.snap(this.camTarget(g, 1)); }
+
+  /** Canyon updraft columns, gusts still blowing after they fired, and streaks off a boomerang being carried */
+  private wind(c: CanvasRenderingContext2D, g: Game, bx: number, by: number, dt: number): void {
+    const st = g.st;
+    if (!st || (g.state !== 'FLIGHT' && g.state !== 'MISSED')) { this.gusts.length = 0; return; }
+    if (st.world) {
+      const ci = Math.floor(this.cam.x / TUNING.chunkLengthPx);
+      for (let i = ci - 2; i <= ci + 2; i++) { const x = updraftColumnX(st.seed, i); if (x !== null) drawWindColumn(c, this.cam.sx(x), UPDRAFT_COLUMN_HALF_PX * this.cam.z, 1, this.time); }
+    }
+    for (const u of this.gusts) {
+      u.age += dt;
+      const f = 1 - u.age / GUST_AFTER_SEC;
+      if (f > 0) drawWindColumn(c, this.cam.sx(u.x), OBJECTS.gustZone.radiusPx * this.cam.z, u.sign, this.time, f, 1 + f);
+    }
+    this.gusts = this.gusts.filter((u) => u.age < GUST_AFTER_SEC);
+    if (dt > 0 && Math.abs(st.gustVy) > GUST_TRAIL_VY && this.gustTick++ % 2 === 0) this.fx.gust(bx, by, st.gustVy > 0 ? 1 : -1, st.gustVy > 0 ? WIND_UP : WIND_DOWN, 2);
+  }
 
   /** equipped trail (PRD §14): petals / sparkle particles, rainbow ribbon from recent positions */
   private trail(c: CanvasRenderingContext2D, g: Game, bx: number, by: number, dt: number): void {

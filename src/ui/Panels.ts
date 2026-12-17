@@ -11,6 +11,8 @@ export interface PanelActions {
   throwAgain(): void; openWorkshop(focus?: UpgradeId): void;
   /** READY: the daily orders panel (T16) */
   openOrders(): void;
+  /** READY: the boomerang shop */
+  openBoomerangs(): void;
   /** the summary's one rewarded offer (AGENTS §6): ad, coin alternative, or decline */
   offer(choice: 'ad' | 'coins' | 'decline'): void;
 }
@@ -38,6 +40,7 @@ export class Panels {
   private timer: number | null = null;
   readonly workshopBtn: HTMLButtonElement;
   readonly ordersBtn: HTMLButtonElement;
+  readonly boomBtn: HTMLButtonElement;
   /** READY bar, bottom right next to pause/mute: Orders + Workshop in one flex row (never overlap) */
   private readonly bar: HTMLElement;
   private ordersDone = 0;
@@ -46,7 +49,8 @@ export class Panels {
     this.bar = el('div', 'hr-readybar'); this.bar.id = 'readyBar'; this.bar.style.display = 'none';
     this.ordersBtn = button('hr-btn alt hr-float', '', 'ordersBtn', () => act.openOrders());
     this.workshopBtn = button('hr-btn alt hr-float', this.tr('btn.workshop'), 'workshopBtn', () => act.openWorkshop());
-    this.bar.appendChild(this.ordersBtn); this.bar.appendChild(this.workshopBtn);
+    this.boomBtn = button('hr-btn alt hr-float', this.tr('btn.boomerangs'), 'boomerangBtn', () => act.openBoomerangs());
+    this.bar.appendChild(this.ordersBtn); this.bar.appendChild(this.boomBtn); this.bar.appendChild(this.workshopBtn);
     root.appendChild(this.bar);
     this.relabel();
   }
@@ -54,11 +58,11 @@ export class Panels {
   private tr(k: LocaleKey, p?: Record<string, string | number>): string { return t(this.locale, k, p); }
 
   /** language changed: relabel the READY button (open panels are rebuilt by the caller) */
-  relabel(): void { this.workshopBtn.textContent = this.tr('btn.workshop'); this.ordersBtn.textContent = this.tr('btn.orders', { d: this.ordersDone }); }
+  relabel(): void { this.boomBtn.textContent = this.tr('btn.boomerangs'); this.workshopBtn.textContent = this.tr('btn.workshop'); this.ordersBtn.textContent = this.tr('btn.orders', { d: this.ordersDone }); }
   setOrdersDone(n: number): void { this.ordersDone = n; this.relabel(); }
 
-  /** `canBuy`: a red dot on the Workshop button while an upgrade is affordable */
-  showReadyButton(on: boolean, canBuy = false): void { this.bar.style.display = on ? '' : 'none'; this.workshopBtn.classList.toggle('hr-dot', canBuy); }
+  /** `canBuy`: a red dot on the Workshop button while an upgrade is affordable; `canBuyBoom` the same for a new boomerang */
+  showReadyButton(on: boolean, canBuy = false, canBuyBoom = false): void { this.boomBtn.classList.toggle('hr-dot', canBuyBoom); this.bar.style.display = on ? '' : 'none'; this.workshopBtn.classList.toggle('hr-dot', canBuy); }
 
   showSummary(s: Summary, levels: Readonly<Record<UpgradeId, number>>, offer: OfferView | null = null): void {
     this.hideSummary();

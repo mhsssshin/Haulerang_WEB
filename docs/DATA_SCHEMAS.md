@@ -14,7 +14,8 @@ export type ObjectKind =
   | 'dandelionCloud' | 'kiteString' | 'gustZone'        // hazards
   | 'relic';
 export type UpgradeId = 'arm' | 'twist' | 'aerofoil' | 'grip' | 'snag' | 'counterweight';
-export type ModelId = 'woodie' | 'triWing' | 'featherlight';
+export type ModelId = 'woodie' | 'featherlight' | 'triWing' | 'frog' | 'magnet' | 'shell' | 'bouncy' | 'clover' | 'golden' | 'snowball'
+  | 'twins' | 'pigeon' | 'windrider' | 'comet' | 'phantom';   // shop order = price order
 export type TrailId = 'none' | 'petals' | 'sparkle' | 'rainbow';
 export type WindOfDayId = 'calm' | 'tailwind' | 'gusty' | 'updraft' | 'dew';
 export type LocaleId = 'en' | 'ko';
@@ -49,6 +50,8 @@ export interface Tuning {
   chunkLengthPx: number;              // 1000
   maxActiveObjects: number;           // 120
   noHazardBeforeM: number;            // 40
+  gustFarMul: number; gustFarPx: number; gustMaxVy: number;   // 1.2, 2500, 4500
+  gustReturnDecayMul: number; gustCushionPx: readonly [number, number]; // 3, [40, 120]
   slowMo: { relicScale: number; relicRealSec: number };  // 0.3, 0.8 (render only)
 }
 
@@ -69,7 +72,7 @@ export interface RelicDef {
   atM: number;                        // 95, 290, 680, 1380, 2450 (inside its biome)
                                       // mass: OBJECTS.relic.mass (0.15) — one place for it (T08)
   completionPct: 20 | 40 | 60 | 80 | 100;
-  unlocksModel?: ModelId;             // relic 2 → triWing, relic 4 → featherlight
+  bonus: { stat: 'sag' | 'v0' | 'reach' | 'coins' | 'spinDecay'; mul: number };  // permanent once retrieved; text: relic.<id>.fx
   nameKey: string;
 }
 export interface SpawnTable {
@@ -88,9 +91,9 @@ export interface ObjectDef {
   effect:
     | { type: 'haul' }
     | { type: 'spinAdd'; amount: number }                  // feather +0.15, dandelion -0.06
-    | { type: 'sagMul'; mul: number; ticks: number }       // updraft 0.4 for 90
+    | { type: 'sagMul'; mul: number; ticks: number; liftVy: number }       // updraft 0.4 for 90
     | { type: 'vxMul'; mul: number }                       // kiteString 0.85
-    | { type: 'gust'; vyImpulse: number; decaySec: number }// ±180, 0.5 (sign from seed)
+    | { type: 'gust'; vyImpulse: number; decaySec: number }// ±1700, 2.2 (sign from seed)
     | { type: 'relic' };
   hazard: boolean;                    // dandelion, kite string, gust zone: `hazard` event, never before 40 m (T07)
   stacksOnBlade: boolean;             // drawn in the haul stack (haul + relic)
@@ -101,7 +104,7 @@ export interface UpgradeDef {
   id: UpgradeId;
   nameKey: string;
   maxLevel: number;
-  cost: { base: number; exp: number; geo: number };  // cost(lv) = round(base × (lv+1)^exp × geo^lv)
+  cost: { base: number; exp: number; geo: number; lateFrom: number; lateGeo: number };  // cost(lv) = round(base × (lv+1)^exp × geo^lv)
   stats: Array<
     | { stat: StatKey; from: number; to: number }   // linear 0..maxLevel
     | { stat: StatKey; table: number[] }           // explicit, length maxLevel + 1
@@ -118,9 +121,37 @@ export type StatKey =
 export interface ModelDef {
   id: ModelId;
   nameKey: string;
-  unlock: { relic: RelicId } | null;  // null = default
-  mods: Partial<{ armMul: number; turnMul: number; decayMul: number; massMul: number }>;
-  palette: { body: string; edge: string };
+  /** what it does, in a few words (boomerang shop) */
+  effectKey: string;
+  /** coins; 0 = owned from the start */
+  price: number;
+  mods: Partial<{
+    armMul: number; turnMul: number; decayMul: number; massMul: number; pickupMul: number;
+    /** Tri-Wing: at the first turn it springs forward again at this share of v0 */
+    kinkV0: number;
+    /** Bouncy: ground contacts survived per throw */
+    bounces: number;
+    /** Goldie: coins of apples, pears and melons */
+    fruitMul: number;
+    /** Twins: a second blade weaves this far above and below and collects too */
+    twinPx: number;
+    /** Windrider: every gust lifts and adds this share of v0 */
+    windRide: number;
+    /** Comet: one press in OUT adds this share of v0 */
+    rocketV0: number;
+    /** Phantom: a missed return loops round once */
+    loopBack: boolean;
+    /** Froggy: presses in OUT that hop */
+    hops: number;
+    /** Shelly: hazards and downdrafts do nothing */
+    shield: boolean;
+    /** Clover: coins of a lucky item (1 in TUNING.luckyOneIn) */
+    luckyMul: number;
+    /** Snowflake: share of v0 gained per item on the way out */
+    snowV0: number;
+    /** Pidge: share of the way to the hand height it corrects per tick on the way home */
+    homing: number;
+  }>;
 }
 export interface TrailDef { id: TrailId; nameKey: string; unlock: 'order' | null; colors: string[] }  // T12: 'order' = an order
                                      // reward; T16 names which order grants which trail

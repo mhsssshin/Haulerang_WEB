@@ -28,6 +28,8 @@ export interface BankInput {
   windOfDay: WindOfDayIdT;
   /** no catch ever before this one */
   firstCatchEver: boolean;
+  /** permanent coin bonus from relics (Sun Compass); default 1 */
+  bonusMul?: number;
 }
 export interface Bank {
   distance: number; items: number; pb: number; base: number;
@@ -39,8 +41,8 @@ export interface Bank {
 }
 
 /** the haul a throw carries right now (grey, locked): round((distance + items) × streakMul × windMul) */
-export function haulValue(perBiomeM: ThrowResult['perBiomeM'], itemCoins: number, relicsRetrieved: number, streak: number, windOfDay: WindOfDayIdT): number {
-  return Math.round((distanceCoins(perBiomeM, relicsRetrieved) + itemCoins) * streakMul(streak) * (WIND_OF_DAY[windOfDay].mods.coinMul ?? 1));
+export function haulValue(perBiomeM: ThrowResult['perBiomeM'], itemCoins: number, relicsRetrieved: number, streak: number, windOfDay: WindOfDayIdT, bonusMul = 1): number {
+  return Math.round((distanceCoins(perBiomeM, relicsRetrieved) + itemCoins) * streakMul(streak) * (WIND_OF_DAY[windOfDay].mods.coinMul ?? 1) * bonusMul);
 }
 
 export function bank(i: BankInput): Bank {
@@ -52,18 +54,19 @@ export function bank(i: BankInput): Bank {
   const cm = r.caught ? ECONOMY.catchMul[r.quality ?? 'good'] : 0;
   const clutch = r.caught && r.clutch ? ECONOMY.clutch.mul : 1;
   const sm = streakMul(i.streak);
-  const wm = WIND_OF_DAY[i.windOfDay].mods.coinMul ?? 1;
-  let b = r.caught ? Math.round(base * cm * clutch * sm * wm) : 0;
+  const wm = WIND_OF_DAY[i.windOfDay].mods.coinMul ?? 1, bm = i.bonusMul ?? 1;
+  let b = r.caught ? Math.round(base * cm * clutch * sm * wm * bm) : 0;
   if (r.caught && i.firstCatchEver) b = Math.max(b, ECONOMY.firstCatchMin);
-  const dropped = r.caught ? 0 : haulValue(r.perBiomeM, items, i.relicsRetrieved, i.streak, i.windOfDay);
+  const dropped = r.caught ? 0 : haulValue(r.perBiomeM, items, i.relicsRetrieved, i.streak, i.windOfDay, bm);
   return { distance, items, pb, base, catchMul: cm, clutchMul: clutch, streakMul: sm, windMul: wm, bank: b, dropped };
 }
 
-/** cost of lv → lv + 1: round(base × (lv + 1)^exp × geo^lv); null at max level */
+/** cost of lv → lv + 1: round(base × (lv + 1)^exp × geo^lv), gentler growth from lateFrom on; null at max level */
 export function upgradeCost(id: UpgradeId, lv: number): number | null {
   const u = UPGRADES[id];
   if (lv >= u.maxLevel) return null;
-  return Math.round(u.cost.base * Math.pow(lv + 1, u.cost.exp) * Math.pow(u.cost.geo, lv));
+  const c = u.cost;
+  return Math.round(c.base * Math.pow(lv + 1, c.exp) * Math.pow(c.geo, Math.min(lv, c.lateFrom)) * Math.pow(c.lateGeo, Math.max(0, lv - c.lateFrom)));
 }
 
 /** the cheapest next upgrade over all tracks (null when everything is maxed) */

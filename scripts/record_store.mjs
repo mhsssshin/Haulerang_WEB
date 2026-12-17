@@ -15,7 +15,7 @@ const daily = { lastBasketDay: DAY, loginStreak: 1, lastSeenDay: DAY };
 // today's orders already done and claimed: no order toasts over the footage
 const orders = { day: DAY, active: ['pears5', 'apples8', 'melons2'].map((id) => ({ id, progress: 99, done: true, claimed: true })), rerolledToday: true };
 const settings = { locale: 'en' };
-const maxed = { arm: 12, twist: 10, aerofoil: 8, grip: 8, snag: 6, counterweight: 8 };
+const maxed = { arm: 16, twist: 14, aerofoil: 12, grip: 12, snag: 10, counterweight: 12 };
 /** saves per scene: a mid-game Orchard player, a Cliffs player, an end-game Cloud Isles player */
 const SAVES = {
   orchard: { v: 1, coins: 640, bestM: 92, throwsTotal: 40, runsTotal: 12, daily, orders, settings, upgrades: { arm: 3, twist: 3, aerofoil: 2, grip: 6, snag: 4, counterweight: 6 } },

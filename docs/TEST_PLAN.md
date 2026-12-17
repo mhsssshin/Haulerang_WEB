@@ -60,8 +60,8 @@ Default URL: `/?nosdk=1&test=1&manual=1&adfast=1&seed=7&day=2026-12-12`. Each te
 | E14 (`E14_<w>x<h>`, one case per size) | Layout at 821×462, 907×510, 1920×1080, 800×450, 1216×684, 1080×607, 1366×768, 1280×720: HUD inside viewport, pairwise no overlap, numbers ≥ 24 px, body ≥ 18 px, modals without scroll; every state (READY, WINDUP, OUT, RETURN+ghost, CAUGHT, MISS, summary none/Double Run/Fetch, Workshop, Pause, Settings, ads-off) to `docs/screens/qa/<state>_<w>x<h>.jpg`; HUD boxes from `__hr.render.hudBoxes` (canvas HUD + round DOM buttons) | 3 |
 | E15 | Arrival ghost visible during RETURN and within ±10 px of the actual arrival (scripted seed); hidden in OUT | 3 |
 | E16 | Daily basket once per UTC day (`?day=`), 2× path, "Claim 1×" equal size; streak strip after a skipped day (lands with T16: basket UI) | 12 |
-| E17 | Upgrade purchase persists; insufficient funds disabled; model unlock after relic 2 via hook | 10 |
-|  | T12: Lv0 costs shown = BALANCE §6, 3 Arm buys deduct 30/93/191 and are in localStorage right after the click, Tri-Wing equip + Tailwind persist across reload; no scroll at 800×450 / 821×462 / 1920×1080 | |
+| E17 | Upgrade purchase persists; insufficient funds disabled | 10 |
+|  | T12: Lv0 costs shown = BALANCE §6, 3 Arm buys deduct 30/93/191 and are in localStorage right after the click, Tailwind persists across reload; no scroll at 800×450 / 821×462 / 1920×1080 | |
 | E18 | Visibility hidden → paused; resume clean; we send no gameplayStop for blur ourselves | 9 |
 |  | T13: mid-flight with Space held: 0 ticks while hidden, no SDK call, input released, 5 frames after resume = 4 ticks (gap skipped) | |
 | E19 | No `<a>` elements, no fullscreen API calls, no external URLs in HTML/CSS/JS except the SDK script | 5 |
@@ -74,6 +74,7 @@ Default URL: `/?nosdk=1&test=1&manual=1&adfast=1&seed=7&day=2026-12-12`. Each te
 | E24 (`E24_biome1…6`, 60 s each) | 60 s soak at 1920×1080 per biome (teleport hook), full haul stack: p95 frame ≤ 16 ms, heap growth < 10 MB (CDP heap after forced GC); avg ≤ 8 ms; ≥ 1,000 sampled frames (headless rAF ≈ 22 Hz) | 13 |
 | E25 | (T18) cold load with 4× CPU throttle + 1.6 Mbps/150 ms network, cache off: first `gameplayStart` ≤ 3 s (`__hr.sdk.firstStartMs`) | 1, 4 |
 | E26 | (T18) the single-file `release/index.html` boots alone (one request), READY → throw | 1 |
+| E28 | Boomerang shop: own READY button with dot, 15 painted cards with effect text, fits 800×450 / 1920×1080 / mobile, buy = equipped + saved, none left in the Workshop, Froggy hops in flight, reload keeps it; entry tooltip shows until the first throw | — |
 | E27 | Boot screen: visible before the game script has arrived and with a hanging SDK request, bar position strictly increasing over 8 samples, removed once the game runs | — |
 
 Screenshots: `docs/screens/<state>_<w>x<h>.png` for READY, WINDUP, OUT per biome, RETURN with ghost, CAUGHT PERFECT, MISS scatter, RUN_SUMMARY (Fetch / Double Run / none), WORKSHOP, PAUSE, SETTINGS, ads-unavailable.

@@ -470,6 +470,196 @@ def featherlight():
     over(c, solid(mask_of(W, H, [(266, 74), (280, 60), (294, 74), (280, 90)]), (110, 220, 250), 12, 0.9, amb=0.6))
     return bbox(c)
 
+def v_blade(W, H, tip, elbow, t):
+    """outline of a V boomerang, elbow up: `tip` (x, y) of the left arm, `elbow` (x, y), t = half thickness"""
+    (tx, ty), (ex, ey) = tip, elbow
+    L = [(tx - t * 0.5, ty - t * 0.2), (tx + t * 0.1, ty - t * 1.1), ((tx + ex) / 2 - t * 0.75, (ty + ey) / 2 - t * 0.85), (ex - t * 0.9, ey - t * 0.55), (ex, ey - t * 0.8)]
+    U = [(ex, ey + t * 1.1), ((tx + ex) / 2 + t * 0.55, (ty + ey) / 2 + t * 0.95), (tx + t * 0.9, ty + t * 0.75), (tx, ty + t * 0.7)]
+    m = lambda P: [(2 * ex - x, y) for x, y in P]
+    return mask_of(W, H, L + m(L[:-1])[::-1] + m(U[1:])[::-1] + U[:1] + U[1:])
+
+
+def band(W, H, m, x0, x1, col, h=7, gloss=0.6):
+    """paint a strip of the blade between two x, on both arms"""
+    Y, X = np.mgrid[0:H, 0:W].astype(np.float32)
+    cx = W / 2
+    k = ((np.abs(X - cx) >= x0) & (np.abs(X - cx) <= x1)).astype(np.float32)
+    return solid(m * cv2.GaussianBlur(k, (0, 0), 0.8), col, h, gloss, amb=0.6, rim=0.4)
+
+
+def magnet():
+    W, H = 460, 360
+    c = blank(W, H)
+    m = v_blade(W, H, (62, 300), (230, 78), 42)
+    over(c, solid(m, (226, 48, 52), 34, 0.9, amb=0.5, k=0.8, rim=0.8))
+    over(c, band(W, H, m, 118, 230, (226, 232, 240), 20, 1.0))
+    over(c, band(W, H, m, 110, 119, (96, 30, 40), 5, 0.3))
+    over(c, solid(mask_of(W, H, [(244, 62), (212, 104), (230, 104), (216, 138), (252, 94), (233, 94)], False), (255, 226, 92), 8, 0.9, amb=0.7))
+    return bbox(c)
+
+
+def bouncy():
+    W, H = 460, 340
+    c = blank(W, H)
+    m = v_blade(W, H, (70, 272), (230, 92), 52)
+    over(c, solid(m, (92, 206, 96), 48, 1.2, amb=0.55, k=0.8, rim=0.9))
+    for x0 in (64, 104, 144):  # spring rings round the rubber
+        over(c, band(W, H, m, x0, x0 + 13, (255, 238, 120), 9, 0.9))
+    R = lambda cx, cy, q: [(cx + np.cos(t) * q, cy + np.sin(t) * q) for t in np.linspace(0, 6.283, 14, endpoint=False)]
+    over(c, solid(mask_of(W, H, R(230, 92, 34)), (255, 120, 170), 28, 1.3, amb=0.55, rim=0.7))
+    return bbox(c)
+
+
+def windrider():
+    W, H = 560, 360
+    c = blank(W, H)
+    wing = blank(W, H)
+    for k, (dy, col) in enumerate((((66, (70, 190, 200))), (34, (140, 226, 226)), (0, (236, 252, 252)))):  # three swept sails
+        P = [(26 + k * 10, 250 + dy * 0.55), (70, 180 + dy * 0.7), (160, 100 + dy), (262, 52 + dy * 0.8), (280, 70 + dy), (280, 108 + dy), (190, 146 + dy), (110, 206 + dy * 0.8)]
+        over(wing, solid(mask_of(W, H, P), col, 20, 0.9, amb=0.55, k=0.7, rim=0.7))
+    over(c, wing); over(c, wing[:, ::-1])
+    over(c, solid(mask_of(W, H, [(252, 64), (280, 34), (308, 64), (304, 150), (280, 186), (256, 150)]), (34, 112, 150), 24, 0.8, rim=0.8))
+    for q, w in ((24, 7), (12, 6)):  # a wind swirl on the hub
+        cv2.ellipse(c, (280, 96), (q, q), 0, 20, 290, (236, 252, 252, 255), w, cv2.LINE_AA)
+    return bbox(c)
+
+
+def golden():
+    W, H = 460, 350
+    c = blank(W, H)
+    m = v_blade(W, H, (60, 292), (230, 82), 44)
+    over(c, solid(m, (250, 184, 36), 36, 1.5, amb=0.5, k=0.95, rim=1.0))
+    over(c, band(W, H, m, 128, 146, (255, 240, 160), 9, 1.2))
+    over(c, band(W, H, m, 62, 72, (176, 104, 20), 5, 0.4))
+    R = lambda q, n=18: [(230 + np.cos(t) * q, 88 + np.sin(t) * q) for t in np.linspace(0, 6.283, n, endpoint=False)]
+    over(c, solid(mask_of(W, H, R(46)), (255, 214, 70), 14, 1.2, amb=0.6, rim=0.9))
+    over(c, solid(mask_of(W, H, R(33)), (238, 160, 28), 8, 0.6, amb=0.6))
+    star = [(230 + np.sin(i * np.pi / 5) * (25 if i % 2 == 0 else 11), 88 - np.cos(i * np.pi / 5) * (25 if i % 2 == 0 else 11)) for i in range(10)]
+    over(c, solid(mask_of(W, H, star, False), (255, 246, 190), 8, 1.0, amb=0.7))
+    return bbox(c)
+
+
+def comet():
+    W, H = 520, 370
+    c = blank(W, H)
+    Y, X = np.mgrid[0:H, 0:W].astype(np.float32)
+    d = np.clip((np.abs(X - 260) - 40) / 190, 0, 1)
+    flame = blank(W, H)
+    for k, (g, col) in enumerate(((34, (255, 96, 40)), (18, (255, 190, 60)))):  # burning tips
+        P = [(84 - g * 1.5, 332 + g * 0.5), (60 - g * 0.6, 270), (96, 214 - g), (150, 190 - g * 0.5), (150, 250 + g), (110, 300 + g * 0.8)]
+        over(flame, solid(mask_of(W, H, P), col, 18, 0.5, amb=0.8, k=0.4))
+    over(c, flame); over(c, flame[:, ::-1])
+    m = v_blade(W, H, (96, 290), (260, 84), 40)
+    col = mix(np.broadcast_to(np.float32((66, 52, 150)), (H, W, 3)), np.float32((232, 92, 150)), d)
+    over(c, solid(m, col, 32, 1.0, amb=0.5, k=0.85, rim=0.9))
+    r = rng(9)
+    for _ in range(46):
+        x, y = int(r.uniform(90, 430)), int(r.uniform(60, 320))
+        if m[y, x] > 0.9 * m.max():
+            cv2.circle(c, (x, y), int(r.integers(1, 4)), (255, 250, 220, 255), -1, cv2.LINE_AA)
+    over(c, solid(mask_of(W, H, [(260, 42), (271, 76), (304, 88), (271, 100), (260, 134), (249, 100), (216, 88), (249, 76)], False), (255, 236, 130), 10, 1.2, amb=0.75))
+    return bbox(c)
+
+
+
+def twins():
+    W, H = 460, 340
+    c = blank(W, H)
+    m = v_blade(W, H, (64, 276), (230, 88), 44)
+    X = np.mgrid[0:H, 0:W][1].astype(np.float32)
+    col = mix(np.broadcast_to(np.float32((255, 108, 168)), (H, W, 3)), np.float32((64, 170, 255)), np.clip((X - 222) / 16, 0, 1))
+    over(c, solid(m, col, 36, 1.1, amb=0.55, k=0.8, rim=0.9))
+    over(c, band(W, H, m, 112, 126, (255, 255, 255), 9, 0.8))
+    for x, q in ((206, (255, 236, 130)), (254, (255, 236, 130))):  # two hearts of the pair
+        over(c, solid(mask_of(W, H, [(x + np.cos(t) * 25, 88 + np.sin(t) * 25) for t in np.linspace(0, 6.283, 14, endpoint=False)]), q, 18, 1.2, amb=0.6, rim=0.7))
+    return bbox(c)
+
+
+def phantom():
+    W, H = 480, 370
+    c = blank(W, H)
+    body = mask_of(W, H, [(34, 300), (40, 226), (120, 118), (196, 52), (240, 36), (284, 52), (360, 118), (440, 226), (446, 300), (418, 276), (398, 316), (370, 268), (330, 226),
+                          (286, 168), (240, 146), (194, 168), (150, 226), (110, 268), (82, 316), (62, 276)])
+    Y = np.mgrid[0:H, 0:W][0].astype(np.float32)
+    over(c, solid(body, mix(np.broadcast_to(np.float32((238, 236, 255)), (H, W, 3)), np.float32((150, 120, 236)), np.clip((Y - 110) / 200, 0, 1)), 40, 0.9, amb=0.62, k=0.6, rim=0.9))
+    for x in (214, 266):
+        cv2.ellipse(c, (x, 92), (13, 19), 0, 0, 360, (52, 34, 92, 255), -1, cv2.LINE_AA)
+        cv2.circle(c, (x - 4, 84), 5, (255, 255, 255, 255), -1, cv2.LINE_AA)
+    cv2.ellipse(c, (240, 120), (11, 8), 0, 0, 360, (92, 50, 130, 255), -1, cv2.LINE_AA)
+    return bbox(c)
+
+
+def frog():
+    W, H = 480, 380
+    c = blank(W, H)
+    m = v_blade(W, H, (66, 316), (240, 110), 46)
+    over(c, solid(m, (108, 204, 70), 36, 1.0, amb=0.52, k=0.8, rim=0.9))
+    over(c, band(W, H, m, 134, 148, (64, 150, 52), 8, 0.5)); over(c, band(W, H, m, 96, 108, (64, 150, 52), 8, 0.5))
+    dot = lambda x, y, r, col, h: over(c, solid(mask_of(W, H, [(x + np.cos(t) * r, y + np.sin(t) * r) for t in np.linspace(0, 6.283, 16, endpoint=False)]), col, h, 1.0, amb=0.6, rim=0.7))
+    for x in (194, 286):
+        dot(x, 66, 40, (122, 216, 80), 26); dot(x, 62, 27, (255, 255, 250), 14)
+        cv2.circle(c, (x + (4 if x < 240 else -4), 64), 15, (30, 34, 40, 255), -1, cv2.LINE_AA); cv2.circle(c, (x - 2, 57), 5, (255, 255, 255, 255), -1, cv2.LINE_AA)
+    cv2.ellipse(c, (240, 112), (34, 18), 0, 15, 165, (38, 92, 36, 255), 7, cv2.LINE_AA)
+    for x in (182, 298):
+        cv2.ellipse(c, (x, 122), (14, 9), 0, 0, 360, (255, 150, 150, 255), -1, cv2.LINE_AA)
+    return bbox(c)
+
+
+def shell():
+    W, H = 460, 350
+    c = blank(W, H)
+    m = v_blade(W, H, (66, 288), (230, 92), 48)
+    over(c, solid(m, (120, 186, 96), 34, 0.8, amb=0.52, k=0.8, rim=0.7))
+    dome = mask_of(W, H, [(128, 178), (138, 104), (180, 52), (230, 36), (280, 52), (322, 104), (332, 178), (280, 158), (230, 150), (180, 158)])
+    over(c, solid(dome, (190, 112, 48), 60, 1.2, amb=0.5, k=0.9, rim=0.9))
+    for P in ([(230, 62), (262, 82), (258, 120), (230, 134), (202, 120), (198, 82)], [(184, 74), (186, 122), (156, 144), (146, 116)], [(276, 74), (314, 116), (304, 144), (274, 122)]):
+        over(c, solid(mask_of(W, H, P), (238, 178, 84), 16, 1.0, amb=0.58, rim=0.6))
+    return bbox(c)
+
+
+def clover():
+    W, H = 470, 350
+    c = blank(W, H)
+    m = v_blade(W, H, (62, 290), (235, 92), 40)
+    over(c, solid(m, (255, 214, 72), 34, 1.1, amb=0.55, k=0.85, rim=0.9))
+    over(c, band(W, H, m, 122, 138, (48, 160, 78), 9, 0.6))
+    t = np.linspace(0, 2 * np.pi, 72, endpoint=False)
+    r = 76 * (0.34 + 0.66 * np.abs(np.sin(2 * t)) ** 0.55)
+    over(c, solid(mask_of(W, H, list(zip(235 + r * np.cos(t), 98 + r * np.sin(t)))), (54, 184, 84), 26, 1.1, amb=0.52, k=0.85, rim=0.9))
+    for a in (45, 135, 225, 315):
+        q = np.radians(a); cv2.line(c, (235, 98), (int(235 + 44 * np.cos(q)), int(98 + 44 * np.sin(q))), (176, 240, 150, 255), 5, cv2.LINE_AA)
+    return bbox(c)
+
+
+def snowball():
+    W = H = 440
+    c = blank(W, H)
+    cx = 220
+    for k in range(3):  # three icy blades with barbs
+        q = np.radians(-90 + 120 * k); u, v = np.array([np.cos(q), np.sin(q)]), np.array([-np.sin(q), np.cos(q)])
+        at = lambda a, b: tuple(np.array([cx, cx]) + u * a + v * b)
+        over(c, solid(mask_of(W, H, [at(0, -30), at(90, -26), at(112, -66), at(140, -62), at(138, -24), at(184, -22), at(206, 0), at(184, 22), at(138, 24), at(140, 62), at(112, 66), at(90, 26), at(0, 30)]),
+                      (150, 214, 255) if k else (186, 230, 255), 28, 1.3, amb=0.6, k=0.7, rim=1.0))
+    t = np.linspace(0, 2 * np.pi, 6, endpoint=False) + 0.52
+    over(c, solid(mask_of(W, H, [(cx + 62 * np.cos(a), cx + 62 * np.sin(a)) for a in t]), (250, 253, 255), 26, 1.2, amb=0.66, rim=0.8))
+    over(c, solid(mask_of(W, H, [(cx + 30 * np.cos(a), cx + 30 * np.sin(a)) for a in t]), (96, 176, 250), 14, 1.2, amb=0.6, rim=0.8))
+    return bbox(c)
+
+
+def pigeon():
+    W, H = 500, 350
+    c = blank(W, H)
+    for d, col in ((0, (150, 164, 196)), (1, (222, 230, 244))):  # two rows of feathers per wing
+        g = 34 * (1 - d)
+        L = [(250, 92), (170, 78 + g * 0.3), (92, 150 + g), (40, 262 + g), (84, 244 + g), (98, 286 + g * 0.8), (134, 236 + g), (160, 262 + g * 0.8), (186, 200 + g), (250, 178)]
+        over(c, solid(mask_of(W, H, L + [(500 - x, y) for x, y in L[::-1]]), col, 30, 0.8, amb=0.55, k=0.8, rim=0.8))
+    t = np.linspace(0, 2 * np.pi, 18, endpoint=False)
+    over(c, solid(mask_of(W, H, [(250 + 58 * np.cos(a), 108 + 64 * np.sin(a)) for a in t]), (244, 247, 255), 40, 0.9, amb=0.58, rim=0.8))
+    over(c, solid(mask_of(W, H, [(232, 118), (268, 118), (250, 152)]), (255, 168, 50), 14, 0.9, amb=0.6, rim=0.6))
+    for x in (228, 272):
+        cv2.circle(c, (x, 94), 11, (36, 34, 56, 255), -1, cv2.LINE_AA); cv2.circle(c, (x - 3, 90), 4, (255, 255, 255, 255), -1, cv2.LINE_AA)
+    return bbox(c)
+
 
 def sign():
     W, H = 220, 300
@@ -530,6 +720,7 @@ def all_props():
         'sign': sign(), 'flag': flag(), 'glow': glow(), 'dandelion': dandelion(),
         'apple': apple, 'pear': pear(), 'melon': melon(), 'gem': gem(), 'acorn': acorn(), 'star': star(), 'feather': feather(),
         'woodie': woodie(), 'triWing': tri_wing(), 'featherlight': featherlight(),
+        'magnet': magnet(), 'bouncy': bouncy(), 'windrider': windrider(), 'golden': golden(), 'comet': comet(), 'frog': frog(), 'shell': shell(), 'clover': clover(), 'snowball': snowball(), 'pigeon': pigeon(), 'twins': twins(), 'phantom': phantom(),
         'tree0': tree(1, apple), 'tree1': tree(12, apple), 'bush': bush(5), 'windmill': windmill(), 'sails': sails(), 'hay': hay(),
         'lighthouse': lighthouse(), 'rocks': rocks(3), 'mesa0': mesa(2), 'cactus': cactus(), 'island0': island(2, apple), 'island1': island(15, apple)[:, ::-1],
         'cloud0': cumulus(3), 'cloud1': cumulus(11, 560, 300), 'cloud2': cumulus(24, 480, 250),

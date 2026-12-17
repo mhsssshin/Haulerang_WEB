@@ -1,18 +1,17 @@
+import { MODELS } from '../src/game/data/models';
+import { MODEL_IDS } from '../src/game/data/ids';
 import { test, eq, assert } from './lib/t';
-import { buyUpgrade, equipModel, equipTrail, buyTailwind, upgradePreview, PREVIEW_STAT, modelUnlockIndex, trailLocked } from '../src/game/meta/Shop';
+import { buyUpgrade, equipModel, equipTrail, buyTailwind, upgradePreview, PREVIEW_STAT, buyModel, canBuyModel, trailLocked } from '../src/game/meta/Shop';
 import { upgradeCost } from '../src/game/meta/Economy';
-import { applyThrowProgress } from '../src/game/meta/Progress';
 import { resolveStats } from '../src/game/sim/stats';
 import { UPGRADES } from '../src/game/data/upgrades';
 import { UPGRADE_IDS } from '../src/game/data/ids';
 import { defaultSave } from '../src/core/saveSchema';
 import { Game } from '../src/game/Game';
-import { perBiomeMetres } from '../src/game/sim/Flight';
 import { loadout } from './lib/loadout';
-import type { ThrowResult } from '../src/game/data/types';
 
 test('shop: buying walks every level at the BALANCE §6 cost, deducts exactly, stops at max; no funds → unchanged', () => {
-  const totals: Record<string, number> = { arm: 401888, twist: 134791, aerofoil: 47439, grip: 38269, snag: 12229, counterweight: 61458 };
+  const totals: Record<string, number> = { arm: 695259, twist: 506756, aerofoil: 266176, grip: 302261, snag: 86957, counterweight: 348588 };
   for (const id of UPGRADE_IDS) {
     const s = defaultSave(); s.coins = 1000000; let spent = 0;
     for (let lv = 0; lv < UPGRADES[id].maxLevel; lv++) {
@@ -34,23 +33,23 @@ test('shop: effect previews come from the sim stat resolver (same numbers the fl
     eq(pv.now, at(lv), `${id} ${lv} now`);
     eq(pv.next, lv >= UPGRADES[id].maxLevel ? null : at(lv + 1), `${id} ${lv} next`);
   }
-  eq(upgradePreview('grip', 0), { stat: 'reachPx', now: 90, next: 96.25 }, 'Reach 90 → 96 px (card example)');
+  eq(upgradePreview('grip', 0), { stat: 'reachPx', now: 90, next: 96 }, 'Reach 90 → 96 px (card example)');
 });
 
-test('shop: models unlock exactly on relic 2 and relic 4; equipping changes the Loadout; locked never equips', () => {
-  eq([modelUnlockIndex('woodie'), modelUnlockIndex('triWing'), modelUnlockIndex('featherlight')], [null, 2, 4]);
-  const s = defaultSave();
-  const caught = (relic: ThrowResult['relic']): ThrowResult => ({ seed: 1, endReason: 'caught', caught: true, clutch: false, distanceM: 10, perBiomeM: perBiomeMetres(100), haul: [], perfectThrow: false, stretchTicks: 0, spinAtEnd: 1, ticks: 1, quality: 'good', relic });
-  const owned: string[][] = [];
-  for (const r of ['kite', 'weathervane', 'bell', 'sunCompass', 'starLantern'] as const) {
-    eq(equipModel(s, 'featherlight'), s.models.owned.includes('featherlight'));
-    applyThrowProgress(s, caught(r)); owned.push([...s.models.owned]);
-  }
-  eq(owned, [['woodie'], ['woodie', 'triWing'], ['woodie', 'triWing'], ['woodie', 'triWing', 'featherlight'], ['woodie', 'triWing', 'featherlight']]);
+test('boomerang shop: prices rise, buying pays once, equips at once and needs the coins; equipping changes the Loadout', () => {
+  const prices = MODEL_IDS.map((id) => MODELS[id].price);
+  eq(prices, [...prices].sort((x, y) => x - y), 'shop order = price order'); eq([prices[0], MODEL_IDS.length], [0, 15]);
+  for (const id of MODEL_IDS) eq(MODELS[id].id, id);
+  const s = defaultSave(); s.coins = MODELS.triWing.price + 10;
+  eq([canBuyModel(s), canBuyModel(defaultSave())], [true, false]);
+  eq([equipModel(s, 'triWing'), s.models.equipped], [false, 'woodie'], 'not owned: no equip');
+  eq(buyModel(s, 'phantom').reason, 'funds');
+  eq(buyModel(s, 'triWing'), { ok: true, reason: null, cost: MODELS.triWing.price });
+  eq([s.coins, s.models.equipped, s.models.owned], [10, 'triWing', ['woodie', 'triWing']]);
+  eq([buyModel(s, 'triWing').ok, s.coins], [false, 10], 'never twice');
   const g = new Game(s, 1, { onSaveDirty: () => undefined, onEvents: () => undefined });
-  assert(equipModel(s, 'triWing'), 'equip owned'); eq(g.loadout().model, 'triWing');
-  eq(resolveStats(g.loadout()).armMul, 0.95);
-  const fresh = defaultSave(); eq([equipModel(fresh, 'triWing'), fresh.models.equipped], [false, 'woodie']);
+  eq([g.loadout().model, resolveStats(g.loadout()).armMul], ['triWing', 0.95]);
+  assert(equipModel(s, 'woodie') && g.loadout().model === 'woodie', 'back to an owned one');
 });
 
 test('shop: Tailwind with coins — dynamic price, 3 throws, one at a time, ×1.25 launch speed; trails only when owned', () => {

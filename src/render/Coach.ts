@@ -10,6 +10,8 @@ export interface CoachView {
   /** 0 hold · 1 release · 2 catch; done = steps already ticked */
   steps: readonly [string, string, string]; active: number; done: number;
   title: string; sub: string;
+  /** the words are in a tooltip beside Pip (drawTip): only the steps here */
+  stepsOnly?: boolean;
 }
 
 function chip(c: Ctx, x: number, y: number, w: number, h: number, fill: string, line = WOOD, lw = 4): void {
@@ -31,6 +33,7 @@ export function drawCoach(c: Ctx, v: CoachView, t: number): { x: number; y: numb
     if (done) { c.strokeStyle = '#fff'; c.lineWidth = 5; c.beginPath(); c.moveTo(x + 19, y + 26); c.lineTo(x + 25, y + 32); c.lineTo(x + 36, y + 19); c.stroke(); } else c.fillText(`${i + 1}`, x + 27, y + h / 2 + 2);
     c.fillStyle = on || done ? INK : '#7a5c42'; c.font = `700 26px ${FONT}`; c.fillText(label, x + 27 + (cw - 27) / 2, y + h / 2 + 2, cw - 60);
   });
+  if (v.stepsOnly) return { x: x0 - 4, y: y - 4, w: cw * 3 + gap * 2 + 8, h: h + 8 };
   c.font = `700 34px ${FONT}`; const tw = c.measureText(v.title).width;
   c.font = `600 24px ${FONT}`; const w = Math.max(tw, c.measureText(v.sub).width) + 64, py = y + h + 12;
   c.beginPath(); c.roundRect(W / 2 - w / 2, py, w, 78, 24); c.fillStyle = 'rgba(47,35,56,0.86)'; c.fill();
@@ -40,9 +43,38 @@ export function drawCoach(c: Ctx, v: CoachView, t: number): { x: number; y: numb
   return { x: W / 2 - bw / 2, y: y - 4, w: bw, h: h + 94 };
 }
 
-/** a hand pressing, beside Pip: the one control of the game without a word */
-export function drawPressHand(c: Ctx, x: number, y: number, t: number): void {
-  const p = Math.max(0, Math.sin(t * 4)); // 0 up … 1 pressed
+/** tooltip bubble pointing down at (tx, ty): pops in over `age` seconds, then bobs. Returns its box. */
+export function drawTip(c: Ctx, tx: number, ty: number, title: string, sub: string, t: number, age: number, hot = false): { x: number; y: number; w: number; h: number } {
+  c.font = `700 36px ${FONT}`; const tw = c.measureText(title).width;
+  c.font = `600 23px ${FONT}`; const w = Math.max(tw, c.measureText(sub).width) + 60, h = 98;
+  const x = Math.max(20, Math.min(W - 20 - w, tx - 90)), y = ty - 26 - h;
+  const a = Math.min(1, age / 0.28), k = a < 1 ? a * (1.9 - 0.9 * a) : 1 + (hot ? 0.035 * Math.sin(t * 14) : 0); // small overshoot
+  c.save();
+  c.translate(tx, ty + Math.sin(t * 4) * 5); c.scale(k, k); c.translate(-tx, -ty);
+  c.lineJoin = 'round'; c.strokeStyle = WOOD; c.lineWidth = 10;
+  const px = Math.max(x + 40, Math.min(x + w - 40, tx));
+  const body = new Path2D(); body.roundRect(x, y, w, h, 26);
+  const tail = new Path2D(); tail.moveTo(px - 20, y + h - 3); tail.lineTo(tx, ty); tail.lineTo(px + 20, y + h - 3); tail.closePath();
+  c.shadowColor = 'rgba(30,20,40,0.35)'; c.shadowBlur = 16; c.shadowOffsetY = 6;
+  c.stroke(body); c.stroke(tail);
+  c.shadowColor = 'transparent';
+  c.fillStyle = hot ? '#ffd83f' : '#fffaf0'; c.fill(body); c.fill(tail);
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillStyle = hot ? '#8a2f00' : '#e2571a'; c.font = `700 36px ${FONT}`; c.fillText(title, x + w / 2, y + 38);
+  c.fillStyle = INK; c.font = `600 23px ${FONT}`; c.fillText(sub, x + w / 2, y + 74);
+  c.restore();
+  return { x, y, w, h: h + 26 };
+}
+
+/** a hand beside Pip acting out the control: press, pull back, let go (a plain hold works the same) */
+export function drawPressHand(c: Ctx, x0: number, y: number, t: number): void {
+  const f = (t % 2.2) / 2.2, pull = f < 0.2 ? 0 : f < 0.65 ? (f - 0.2) / 0.45 : f < 0.75 ? 1 : Math.max(0, 1 - (f - 0.75) / 0.1);
+  const p = f < 0.12 ? f / 0.12 : f < 0.75 ? 1 : 0; // 0 up … 1 pressed
+  const ease = pull * pull * (3 - 2 * pull), x = x0 - 80 * ease;
+  if (p > 0 && ease > 0.02) { // the pull, drawn as a dashed line back from where it was pressed
+    c.save(); c.strokeStyle = 'rgba(255,255,255,0.95)'; c.lineWidth = 7; c.lineCap = 'round'; c.setLineDash([2, 15]);
+    c.beginPath(); c.moveTo(x0, y - 36); c.lineTo(x, y - 36); c.stroke(); c.restore();
+  }
   c.save(); c.translate(x, y);
   c.strokeStyle = `rgba(255,255,255,${0.9 * p})`; c.lineWidth = 6; c.beginPath(); c.arc(0, -36, 18 + p * 16, 0, Math.PI * 2); c.stroke();
   c.translate(0, -8 * (1 - p)); c.rotate(-0.16);

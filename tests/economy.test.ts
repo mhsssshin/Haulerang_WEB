@@ -17,7 +17,7 @@ function res(m: number, over: Partial<ThrowResult> = {}): ThrowResult {
 const inp = (r: ThrowResult, o: Partial<BankInput> = {}): BankInput => ({ r, bestM: 1e9, relicsRetrieved: ALL, streak: 0, windOfDay: 'calm', firstCatchEver: false, ...o });
 
 test('economy: BALANCE §5 distance-only reference table (GOOD, streak 0, all relics, no PB)', () => {
-  const table: Array<[number, number]> = [[30, 8], [60, 16], [100, 26], [200, 194], [300, 362], [500, 698], [700, 1034], [1000, 2054], [1400, 3414], [2000, 5454], [2500, 7154], [3000, 8854]];
+  const table: Array<[number, number]> = [[30, 8], [60, 16], [100, 26], [200, 194], [300, 362], [500, 698], [700, 1034], [1000, 1934], [1400, 3134], [2000, 5174], [2500, 6874], [3000, 8574]];
   for (const [m, coins] of table) eq(bank(inp(res(m))).bank, coins, `${m} m`);
 });
 
@@ -42,8 +42,8 @@ test('economy: PERFECT ×1.2, clutch ×1.25, streak ×(1 + 0.08·n) capped at 2,
   eq(haulValue(perBiomeMetres(1500), 0, ALL, 3, 'calm'), miss.dropped, 'HUD locked value = what a miss would drop');
 });
 
-test('economy: upgrade costs follow BALANCE §6 (Lv0→1, last level, totals, all 696,074); prices and affordable list', () => {
-  const rows: Record<string, [number, number, number]> = { arm: [36, 189819, 401888], twist: [42, 65658, 134791], aerofoil: [54, 24215, 47439], grip: [48, 19399, 38269], snag: [60, 6688, 12229], counterweight: [66, 31502, 61458] };
+test('economy: upgrade costs follow BALANCE §6 (Lv0→1, last level, totals, all 2,205,997); prices and affordable list', () => {
+  const rows: Record<string, [number, number, number]> = { arm: [36, 168888, 695259], twist: [42, 140091, 506756], aerofoil: [54, 80042, 266176], grip: [48, 100615, 302261], snag: [60, 29379, 86957], counterweight: [66, 105401, 348588] };
   let all = 0;
   for (const id of UPGRADE_IDS) {
     const max = UPGRADES[id].maxLevel; let total = 0;
@@ -52,12 +52,12 @@ test('economy: upgrade costs follow BALANCE §6 (Lv0→1, last level, totals, al
     eq(upgradeCost(id, max), null, `${id} maxed`);
     all += total;
   }
-  eq(all, 696074);
+  eq(all, 2205997);
   const lv0 = defaultSave().upgrades;
   eq(cheapestNext(lv0), 36);
   eq(affordable(lv0, 52), ['arm', 'twist', 'grip']);
   eq(affordable(lv0, 35), []);
-  eq([tailwindPrice(lv0), tailwindPrice({ ...lv0, arm: 8, twist: 8, aerofoil: 8, grip: 8, snag: 6, counterweight: 8 })], [120, Math.max(120, Math.round(0.35 * Math.min(upgradeCost('arm', 8) ?? 0, upgradeCost('twist', 8) ?? 0)))]);
+  eq([tailwindPrice(lv0), tailwindPrice({ ...lv0, arm: 8, twist: 8, aerofoil: 12, grip: 12, snag: 10, counterweight: 12 })], [120, Math.max(120, Math.round(0.35 * Math.min(upgradeCost('arm', 8) ?? 0, upgradeCost('twist', 8) ?? 0)))]);
   eq([fetchPrice(10), fetchPrice(1000)], [80, 600]);
   eq([basketCoins(lv0, 0), basketCoins(lv0, 3), basketCoins(lv0, 40)], [22, 28, 35]);
   const maxed = Object.fromEntries(UPGRADE_IDS.map((id) => [id, UPGRADES[id].maxLevel])) as typeof lv0;

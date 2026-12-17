@@ -4,7 +4,9 @@ import { TUNING } from '../data/tuning';
 import { OBJECTS } from '../data/objects';
 import { WIND_OF_DAY } from '../data/windOfDay';
 import { chunkCached, ID_STRIDE, type Spawn } from './ChunkSpawner';
+import { mulberry32 } from '../../core/rng';
 import { RELIC_ORDER } from '../data/biomes';
+import { gustKick, takeGust } from './GlideLine';
 import type { ThrowState, SimEvent } from './types';
 
 /** squared distance from point p to segment a→b */
@@ -33,22 +35,46 @@ export function activeObjects(st: ThrowState, x: number = st.x): Spawn[] {
 /** effective mass of one picked object: mass × Counterweight massMul × model.massMul (BALANCE §4.1) */
 export function effMass(kind: Spawn['kind'], massMul: number): number { return OBJECTS[kind].mass * massMul; }
 
+const FRUIT: readonly Spawn['kind'][] = ['apple', 'pear', 'melon'];
+/** coins of one item: fruit × Goldie × Dew Harvest day (PRD §10) */
+export function coinsOf(st: ThrowState, kind: Spawn['kind']): number {
+  const c = OBJECTS[kind].coins;
+  return FRUIT.includes(kind) ? c * st.stats.fruitMul * (WIND_OF_DAY[st.windOfDay].mods.fruitValueMul ?? 1) : c;
+}
+/** Clover: which items are lucky — a pure function of the throw and the item */
+export function isLucky(seed: number, id: number): boolean { return mulberry32((seed ^ Math.imul(id + 1, 0x9e3779b1)) >>> 0)() < 1 / TUNING.luckyOneIn; }
+/** Twins: height of the second blade, weaving round the first */
+export function twinY(st: ThrowState, flightTicks: number = st.flightTicks, y: number = st.y): number {
+  return Math.max(12, y + st.stats.twinPx * Math.sin(flightTicks * TUNING.twinRate));
+}
+
 /** Apply one snagged object to the state (effects table, BALANCE §4.1). */
 export function applyObject(st: ThrowState, o: Spawn, ev: SimEvent[]): void {
   st.snagged.push(o.id);
   const def = OBJECTS[o.kind], e = def.effect;
   const leg = st.phase === 'RETURN' ? 'return' : 'out';
+  if (st.stats.shield && (e.type === 'gust' ? o.gustSign < 0 : def.hazard)) { ev.push({ type: 'block' }); return; }
+  const lucky = st.stats.luckyMul > 1 && def.coins > 0 && isLucky(st.seed, o.id);
+  const coins = coinsOf(st, o.kind) * (lucky ? st.stats.luckyMul : 1);
   switch (e.type) {
     case 'haul': {
       const m = effMass(o.kind, st.stats.massMul);
-      st.haul.push({ kind: o.kind, coins: def.coins, effMass: m, atM: o.x / TUNING.pxPerM, leg });
+      st.haul.push({ kind: o.kind, coins, effMass: m, atM: o.x / TUNING.pxPerM, leg });
       st.m += m;
+      if (st.stats.snowV0 > 0 && st.phase === 'OUT' && st.snowed < TUNING.snowMax) { st.snowed++; st.vx = Math.min(TUNING.maxVx, st.vx + st.stats.snowV0 * Math.min(TUNING.maxVx, st.v0)); }
+      if (lucky) ev.push({ type: 'lucky' });
       break;
     }
     case 'spinAdd': st.s = Math.max(0, Math.min(1, st.s + e.amount)); break;
-    case 'sagMul': st.updraftTicks = e.ticks; break;
+    case 'sagMul':
+      st.updraftTicks = e.ticks;
+      // the lift itself only on the way out: on the way home it could carry the boomerang past the glove
+      if (st.phase === 'OUT') { takeGust(st, Math.max(st.gustVy, gustKick(e.liftVy, st.x))); ev.push({ type: 'gust', sign: 1, x: o.x }); }
+      break;
     case 'vxMul': st.vx *= e.mul; break;
-    case 'gust': st.gustVy = o.gustSign * e.vyImpulse * (WIND_OF_DAY[st.windOfDay].mods.gustMul ?? 1); break;
+    case 'gust':
+      ev.push({ type: 'gust', sign: takeGust(st, gustKick(o.gustSign * e.vyImpulse * (WIND_OF_DAY[st.windOfDay].mods.gustMul ?? 1), st.x)), x: o.x });
+      break;
     case 'relic': {
       const r = RELIC_ORDER[st.relics.length];
       if (!r) break;
@@ -60,7 +86,7 @@ export function applyObject(st: ThrowState, o: Spawn, ev: SimEvent[]): void {
       return;
     }
   }
-  ev.push(def.hazard ? { type: 'hazard', kind: o.kind } : { type: 'snag', kind: o.kind, coins: def.coins, leg });
+  ev.push(def.hazard ? { type: 'hazard', kind: o.kind } : { type: 'snag', kind: o.kind, coins, leg });
 }
 
 /** Snag everything the boomerang swept through between (ax, ay) and its current position; count the active pool
@@ -72,10 +98,15 @@ export function stepPickup(st: ThrowState, ax: number, ay: number, ev: SimEvent[
   const lo = Math.min(ci - 1, Math.floor((Math.min(ax, st.x) - 100) / L)), hi = Math.max(ci + 1, Math.floor((Math.max(ax, st.x) + 100) / L));
   // geometry first (cheap), the snagged list only on a hit; the pool size = objects in range − snagged in range
   let total = 0;
+  const R = st.stats.pickupRadiusPx, y1 = st.y;
+  const twin = st.stats.twinPx > 0, t0 = twin ? twinY(st, st.flightTicks - 1, ay) : 0, t1 = twin ? twinY(st) : 0; // the twin only collects
   for (let c = lo; c <= hi; c++) {
     const objs = chunkCached(st.seed, c, { relicsRetrieved: st.relics.length });
     total += objs.length;
-    for (const o of objs) if (hits(o, ax, ay, st.x, st.y, st.stats.pickupRadiusPx) && !st.snagged.includes(o.id)) applyObject(st, o, ev);
+    for (const o of objs) {
+      const hit = hits(o, ax, ay, st.x, y1, R) || (twin && !o.band && !OBJECTS[o.kind].hazard && hits(o, ax, t0, st.x, t1, R));
+      if (hit && !st.snagged.includes(o.id)) applyObject(st, o, ev);
+    }
   }
   let gone = 0;
   for (const id of st.snagged) { const c = Math.floor(id / ID_STRIDE); if (c >= lo && c <= hi) gone++; }

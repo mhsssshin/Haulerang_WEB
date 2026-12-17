@@ -15,7 +15,7 @@ export interface HudData {
   hint: string | null; callout: { text: string; color: string; age: number } | null;
   paused: string | null;
   /** ribbon banner across the top third (relic retrieved) */
-  banner?: { text: string; age: number } | null;
+  banner?: { text: string; sub: string; age: number } | null;
   /** small line bottom-left (wind of the day on READY) */
   footer: string | null;
 }
@@ -127,13 +127,20 @@ export function drawHud(c: CanvasRenderingContext2D, d: HudData): void {
     c.restore();
   }
   if (d.banner) {
-    const a = d.banner.age, k = Math.min(1, a * 4), fade = Math.max(0, Math.min(1, (2.6 - a) * 2));
+    const a = d.banner.age, k = Math.min(1, a * 4), fade = Math.max(0, Math.min(1, (3.6 - a) * 2));
     c.save(); c.globalAlpha = fade;
     c.font = `900 56px ${FONT}`; c.textAlign = 'center';
     const w = Math.min(W - 80, c.measureText(d.banner.text).width + 120) * k, y = H * 0.36;
     c.fillStyle = '#e85d4a'; c.beginPath(); c.moveTo(W / 2 - w / 2 - 30, y - 44); c.lineTo(W / 2 + w / 2 + 30, y - 44); c.lineTo(W / 2 + w / 2, y); c.lineTo(W / 2 + w / 2 + 30, y + 44); c.lineTo(W / 2 - w / 2 - 30, y + 44); c.lineTo(W / 2 - w / 2, y); c.closePath(); c.fill();
     c.strokeStyle = OUT; c.lineWidth = 6; c.stroke();
     if (k >= 1) outlined(c, d.banner.text, W / 2, y + 2, '#ffe066', 8);
+    if (a > 0.45) { // the permanent bonus this relic brings
+      const j = Math.min(1, (a - 0.45) * 5); c.font = `700 36px ${FONT}`;
+      const sw = c.measureText(d.banner.sub).width + 70;
+      c.globalAlpha = fade * j; c.fillStyle = '#fff6d6'; c.strokeStyle = '#4a2c16'; c.lineWidth = 5;
+      c.beginPath(); c.roundRect(W / 2 - sw / 2, y + 62, sw, 62, 31); c.fill(); c.stroke();
+      c.fillStyle = '#b3470e'; c.textBaseline = 'middle'; c.fillText(d.banner.sub, W / 2, y + 95);
+    }
     c.restore();
   }
   if (d.paused) {

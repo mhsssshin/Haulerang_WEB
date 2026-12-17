@@ -45,6 +45,10 @@ re-check before submission.
 - Use the Preview/QA tool before submitting; then Basic Launch (ads disabled, ≥ 7 days and ≥ 500 plays or 21 days; metrics since 2026-11-23: average playtime, D1 retention, conversion, **CTR**) → Full Launch.
 
 ## D. Other checks run
+Run 2026-12-18 (strong gusts, entry tooltip, 15 boomerangs + shop, relic powers, higher caps), same machine:
+- **Full e2e:** all cases passed in 901 s (one run), E28 covers the boomerang shop. `npm test` 111/111, balance 19/19.
+- **Release:** zip 4 files, 1,920 KB unpacked, 1,368 KB zipped; single `index.html` 1,918 KB.
+
 Run 2026-12-17 (boot screen, panels, coach, fonts; ADR 0003), same machine:
 - **Full e2e:** 47/47 in 873 s (one run, nothing else running). `npm test` 99/99.
 - **Release:** zip 4 files, 1,790 KB unpacked, 1,278 KB zipped; single `index.html` 1,788 KB.

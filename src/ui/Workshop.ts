@@ -1,20 +1,19 @@
 // Workshop (PRD §8, T12): six upgrade cards (name, level pips, effect preview from the sim's stat resolver, cost,
-// Buy), model and trail selectors, Tailwind with coins. Pointer/touch only — no keyboard or gamepad needed; every
+// Buy), trail selector, Tailwind with coins. Pointer/touch only — no keyboard or gamepad needed; every
 // button drops focus after a click so Space never re-clicks it. Fits 800×450 without scrolling (E17).
 import { t, type LocaleKey } from '../game/data/locales';
 import { UPGRADES } from '../game/data/upgrades';
-import { MODELS } from '../game/data/models';
 import { TRAILS } from '../game/data/trails';
-import { UPGRADE_IDS, MODEL_IDS, TRAIL_IDS, TAILWIND_MAX_THROWS, type LocaleId, type UpgradeId, type ModelId, type TrailId } from '../game/data/ids';
+import { UPGRADE_IDS, TRAIL_IDS, TAILWIND_MAX_THROWS, type LocaleId, type UpgradeId, type TrailId } from '../game/data/ids';
 import { upgradeCost, tailwindPrice } from '../game/meta/Economy';
-import { upgradePreview, modelUnlockIndex, trailLocked, TAILWIND_V0_MUL } from '../game/meta/Shop';
+import { upgradePreview, trailLocked, TAILWIND_V0_MUL } from '../game/meta/Shop';
 import type { SaveV1 } from '../core/saveSchema';
 import type { StatKey } from '../game/data/types';
 import { adButton } from './AdUi';
 import { icon } from './icons';
 
 export interface WorkshopActions {
-  buy(id: UpgradeId): void; equipModel(id: ModelId): void; equipTrail(id: TrailId): void; buyTailwind(): void; back(): void;
+  buy(id: UpgradeId): void; equipTrail(id: TrailId): void; buyTailwind(): void; back(): void;
   /** rewarded Tailwind (hidden while one is active) */
   tailwindAd(): void;
   adsOff(): boolean;
@@ -89,16 +88,6 @@ export class Workshop {
     e.appendChild(grid);
 
     const foot = el('div', 'hr-ws-foot');
-    const models = el('div', 'hr-group'); models.appendChild(el('span', 'hr-glabel', this.tr('ws.models')));
-    for (const id of MODEL_IDS) {
-      const owned = s.models.owned.includes(id), eq = s.models.equipped === id;
-      const label = owned ? this.tr(MODELS[id].nameKey as LocaleKey) : `${this.tr(MODELS[id].nameKey as LocaleKey)} · ${this.tr('ws.lockedRelic', { n: modelUnlockIndex(id) ?? 0 })}`;
-      const b = btn(`hr-sel${eq ? ' on' : ''}`, label, `model_${id}`, () => this.act.equipModel(id), !owned);
-      b.style.setProperty('--sw', MODELS[id].palette.body);
-      if (!owned) b.prepend(icon('lock'));
-      models.appendChild(b);
-    }
-    foot.appendChild(models);
     const trails = el('div', 'hr-group'); trails.appendChild(el('span', 'hr-glabel', this.tr('ws.trails')));
     for (const id of TRAIL_IDS) {
       const locked = trailLocked(s, id), eq = s.trails.equipped === id;

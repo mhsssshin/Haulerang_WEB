@@ -10,7 +10,7 @@ const PRESS: TickInput = { pressed: true, released: false, down: true };
 const RELEASE: TickInput = { pressed: false, released: true, down: false };
 /** max upgrades, all relics (no misty zones: the fullest world) */
 const MAX: Loadout = {
-  levels: { arm: 12, twist: 10, aerofoil: 8, grip: 8, snag: 6, counterweight: 8 }, model: 'featherlight', streak: 10,
+  levels: { arm: 16, twist: 14, aerofoil: 12, grip: 12, snag: 10, counterweight: 12 }, model: 'featherlight', streak: 10,
   tailwind: true, windOfDay: 'tailwind', relics: ['kite', 'weathervane', 'bell', 'sunCompass', 'starLantern'], bestM: 0, throwIndex: 100, assistSetting: false,
 };
 

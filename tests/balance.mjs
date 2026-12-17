@@ -59,13 +59,13 @@ if (!isMainThread) {
   const adsGain = n.fullMin && a.fullMin ? 1 - a.fullMin / n.fullMin : null;
   const checks = [
     ['throw 1: ≥ 20 m, caught, bank ≥ 20 (reasonable, every seed)', r.firstAll],
-    ['safe throw: arm 0–12 with twist ≥ round(arm·10/12) caught GOOD', safe.every((x) => x.caught)],
+    ['safe throw: arm 0–16 with twist ≥ round(arm·10/12) caught GOOD', safe.every((x) => x.caught)],
     ['relic 1 6–10 min', inR(r.relicMin[0], 6, 10)],
     ['relic 2 18–28 min', inR(r.relicMin[1], 18, 28)],
     ['relic 3 35–55 min', inR(r.relicMin[2], 35, 55)],
     ['relic 4 60–85 min', inR(r.relicMin[3], 60, 85)],
     ['relic 5 (100 %) 90–130 min', inR(r.relicMin[4], 90, 130)],
-    ['all upgrades maxed 140–190 min', inR(r.allMaxMin, 140, 190)],
+    ['all upgrades maxed 240–360 min', inR(r.allMaxMin, 240, 360)],
     ['catch rate reasonable 65–85 %', inR(r.catchRate, 0.65, 0.85)],
     ['catch rate casual 40–65 %', inR(c.catchRate, 0.40, 0.65)],
     ['catch rate skilled ≥ 88 %', k.catchRate >= 0.88],

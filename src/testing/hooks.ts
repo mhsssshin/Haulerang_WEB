@@ -96,6 +96,8 @@ export function installHooks(b: BootInfo): void {
       get ghost(): unknown { return b.game.ghost ? { ...b.game.ghost } : null; },
       get ghostDrawn(): boolean { return b.renderer.ghostDrawn; },
       get hint(): string | null { return b.renderer.hintText; },
+      get pullTip(): boolean { return b.game.pullTip; },
+      get hopped(): number | null { return b.game.st?.hopped ?? null; },
       get lastResult(): unknown { return b.game.lastResult; },
       get streak(): number { return b.game.streak; },
       get catchCam(): boolean { return b.game.catchCamActive(); },

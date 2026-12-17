@@ -24,11 +24,11 @@ function runThrow(l: Loadout, seed = 1): { ev: SimEvent[]; r: ThrowResult } {
   return { ev, r: throwResult(st) };
 }
 
-test('data: biomes contiguous, relics inside their biome in order with completion 20..100, model unlocks on relics 2 and 4', () => {
+test('data: biomes contiguous, relics inside their biome in order with completion 20..100, each with its own permanent bonus', () => {
   for (let i = 1; i < BIOMES.length; i++) eq(BIOMES[i]?.startM, BIOMES[i - 1]?.endM, `biome ${i + 1} starts where ${i} ends`);
   eq(RELIC_ORDER.map((r) => r.completionPct), [20, 40, 60, 80, 100]);
   for (const b of BIOMES) if (b.relic) assert(b.relic.atM >= b.startM && b.relic.atM < (b.endM ?? Infinity), `${b.relic.id} inside biome ${b.id}`);
-  eq(RELIC_ORDER.map((r) => r.unlocksModel ?? '-'), ['-', 'triWing', '-', 'featherlight', '-']);
+  eq(RELIC_ORDER.map((r) => [r.bonus.stat, r.bonus.mul]), [['sag', 0.9], ['v0', 1.03], ['reach', 1.1], ['coins', 1.15], ['spinDecay', 0.87]]);
   eq(new Set(RELIC_ORDER.map((r) => r.id)).size, 5);
 });
 
@@ -43,7 +43,7 @@ test('relic: the next relic stands at its distance and is snagged by passing it;
   eq(chunkContent(1, 2, { relicsRetrieved: 0 }).some((o) => o.kind === 'relic'), false, 'relic 2 absent before relic 1');
 });
 
-test('relic: carrying it and missing unlocks nothing; catching unlocks exactly once; models on relics 2 and 4', () => {
+test('relic: carrying it and missing unlocks nothing; catching unlocks exactly once; boomerangs are never handed out', () => {
   const save = defaultSave();
   const miss = applyThrowProgress(save, result({ caught: false, endReason: 'ground', relic: 'kite' }));
   eq([miss.relic, save.relics.length, save.bestM], [null, 0, 0], 'miss: nothing, no PB either');
@@ -56,21 +56,19 @@ test('relic: carrying it and missing unlocks nothing; catching unlocks exactly o
   for (const id of ['weathervane', 'bell', 'sunCompass', 'starLantern'] as const) {
     const p = applyThrowProgress(save, result({ relic: id, distanceM: 10 }));
     pcts.push(p.completionPct);
-    if (id === 'weathervane') eq(p.models, ['triWing']);
-    if (id === 'sunCompass') eq(p.models, ['featherlight']);
   }
   eq(pcts, [20, 40, 60, 80, 100], 'completion in order, once each');
   eq(completionOf(save), 100);
-  eq(save.models.owned, ['woodie', 'triWing', 'featherlight']);
+  eq(save.models.owned, ['woodie']);
 });
 
 test('misty zone: before relic b, biome b+1 pays distance × 0.25 and spawns no coins; after retrieval it is normal', () => {
   const per = perBiomeMetres(2000); // 100 m of Orchard, 100 m of Meadows
-  // coinMul per biome (BALANCE §4.3, T17 retune): Orchard 0.65, Meadows 4.2, Cliffs 4.2, Canyon 8.5
+  // coinMul per biome (BALANCE §4.3, T17 retune): Orchard 0.65, Meadows 4.2, Cliffs 4.2, Canyon 7.5
   near(distanceCoins(per, 0), 100 * 0.4 * 0.65 + 100 * 0.4 * 4.2 * 0.25, 1e-9, 'relic 1 missing → Meadows misty');
   near(distanceCoins(per, 1), 100 * 0.4 * 0.65 + 100 * 0.4 * 4.2, 1e-9, 'after the kite');
   // 1,000 m with 2 relics: Orchard 100, Meadows 200, Cliffs 400 normal; Canyon 300 m misty until the bell
-  near(distanceCoins(perBiomeMetres(10000), 2), 26 + 200 * 0.4 * 4.2 + 400 * 0.4 * 4.2 + 300 * 0.4 * 8.5 * 0.25, 1e-9, 'Canyon misty until the bell');
+  near(distanceCoins(perBiomeMetres(10000), 2), 26 + 200 * 0.4 * 4.2 + 400 * 0.4 * 4.2 + 300 * 0.4 * 7.5 * 0.25, 1e-9, 'Canyon misty until the bell');
   let misty = 0, clear = 0;
   for (let seed = 1; seed <= 30; seed++) for (const c of [1, 2]) {
     misty += chunkContent(seed, c, { relicsRetrieved: 0 }).filter((o) => HAUL_KINDS.includes(o.kind)).length;

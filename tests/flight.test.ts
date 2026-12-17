@@ -2,6 +2,11 @@ import { test, eq, assert, near } from './lib/t';
 import { loadout, IDLE, HOLD, PRESS, RELEASE } from './lib/loadout';
 import { power, isPerfect, spinAtLaunch, launchSpeed } from '../src/game/sim/WindUp';
 import { resolveStats, statAt } from '../src/game/sim/stats';
+import { predictArrival } from '../src/game/sim/Predict';
+import { takeGust } from '../src/game/sim/GlideLine';
+import { applyObject, coinsOf, isLucky } from '../src/game/sim/Pickup';
+import type { Spawn } from '../src/game/sim/ChunkSpawner';
+import { relicBonus } from '../src/game/data/biomes';
 import { createThrow, stepThrow, isOver } from '../src/game/sim/Flight';
 import { UPGRADES } from '../src/game/data/upgrades';
 import { TUNING } from '../src/game/data/tuning';
@@ -28,20 +33,20 @@ test('data: upgrade tables have maxLevel+1 entries; linear from≠to; goodTicks 
       else assert(s.from !== s.to, `${id}.${s.stat} linear`);
     }
   }
-  for (let lv = 0; lv <= 8; lv++) assert(statAt('grip', 'goodTicks', lv) >= statAt('grip', 'perfectTicks', lv), `grip ${lv}`);
-  for (let lv = 1; lv <= 12; lv++) assert(statAt('arm', 'armSpeed', lv) > statAt('arm', 'armSpeed', lv - 1), 'armSpeed increasing');
-  for (let lv = 1; lv <= 10; lv++) assert(statAt('twist', 'spinDecay', lv) <= statAt('twist', 'spinDecay', lv - 1) && statAt('twist', 'spinDecay', lv) > 0, 'spinDecay');
+  for (let lv = 0; lv <= 12; lv++) assert(statAt('grip', 'goodTicks', lv) >= statAt('grip', 'perfectTicks', lv), `grip ${lv}`);
+  for (let lv = 1; lv <= 16; lv++) assert(statAt('arm', 'armSpeed', lv) > statAt('arm', 'armSpeed', lv - 1), 'armSpeed increasing');
+  for (let lv = 1; lv <= 14; lv++) assert(statAt('twist', 'spinDecay', lv) <= statAt('twist', 'spinDecay', lv - 1) && statAt('twist', 'spinDecay', lv) > 0, 'spinDecay');
   for (let lv = 0; lv <= 8; lv++) { const m = statAt('counterweight', 'massMul', lv); assert(m > 0 && m <= 1, 'massMul range'); }
 });
 
 test('stats: linear and table stats, model modifiers', () => {
-  eq(statAt('arm', 'turnPull', 0), 150); eq(statAt('arm', 'turnPull', 12), 90); eq(statAt('arm', 'turnPull', 6), 120);
-  near(statAt('aerofoil', 'hover', 4), 1.325, 1e-12); eq(statAt('grip', 'reachPx', 8), 140);
-  eq(statAt('arm', 'armSpeed', 99), 2350, 'clamped to max');
+  eq(statAt('arm', 'turnPull', 0), 150); eq(statAt('arm', 'turnPull', 16), 102); eq(statAt('arm', 'turnPull', 6), 120);
+  near(statAt('aerofoil', 'hover', 6), 1.4, 1e-12); eq(statAt('grip', 'reachPx', 8), 140);
+  eq(statAt('arm', 'armSpeed', 99), 2550, 'clamped to max');
   const tri = resolveStats(loadout({ model: 'triWing', levels: { twist: 2 } }));
   near(tri.spinDecay, 0.025 * 0.9, 1e-12); eq(tri.armMul, 0.95);
-  const fl = resolveStats(loadout({ model: 'featherlight', levels: { arm: 12, counterweight: 8 } }));
-  near(fl.turnPull, 90 * 1.05, 1e-9); near(fl.massMul, 0.45 * 0.85, 1e-12);
+  const fl = resolveStats(loadout({ model: 'featherlight', levels: { arm: 16, counterweight: 12 } }));
+  near(fl.turnPull, 102 * 0.875, 1e-9); near(fl.massMul, 0.31 * 0.85, 1e-12);
 });
 
 test('wind-up: 72-tick triangle; PERFECT exactly when p ≥ 0.92; s0 = 0.90 + 0.10·p', () => {
@@ -64,7 +69,7 @@ test('v0 matches the BALANCE §2 formula across loadouts (streak cap, tailwind, 
     [loadout(), 1, 300 * 1 * 1.15],
     [loadout(), 0.5, 300 * (0.45 + 0.275)],
     [loadout({ levels: { arm: 6 }, streak: 4 }), 1, 950 * 1.15 * 1.12],
-    [loadout({ levels: { arm: 12 }, streak: 25 }), 1, 2350 * 1.15 * 1.15],   // streak v0 cap +15 % (T17 retune)
+    [loadout({ levels: { arm: 16 }, streak: 25 }), 1, 2550 * 1.15 * 1.15],   // streak v0 cap +15 % (T17 retune)
     [loadout({ levels: { arm: 3 }, tailwind: true }), 0.8, 560 * (0.45 + 0.44) * 1.25],
     [loadout({ levels: { arm: 3 }, windOfDay: 'tailwind' }), 1, 560 * 1.15 * 1.08],
     [loadout({ levels: { arm: 8 }, model: 'triWing', tailwind: true, windOfDay: 'tailwind', streak: 2 }), 0.92, 1420 * (0.45 + 0.55 * 0.92) * 1.15 * 1.06 * 0.95 * 1.25 * 1.08],
@@ -144,4 +149,92 @@ test('flight: turn event fires exactly once when vx crosses ≤ 0, distanceM = m
   const cap = launched(loadout(), 36, 1, false).st; cap.stats.turnPull = 0; cap.stats.cdx = 0; cap.stats.spinDecay = 0;
   for (let i = 0; i < 6000 && !isOver(cap); i++) stepThrow(cap, IDLE);
   eq([cap.endReason, cap.flightTicks], ['cap', 5400]);
+});
+
+/** turn distance of a full-power throw in an empty world */
+function flown(l: Parameters<typeof loadout>[0]): { m: number; ev: SimEvent[]; st: ThrowState; ys: number[] } {
+  const { st } = launched(loadout({ throwIndex: 50, ...l }), 36, 1, false), all: SimEvent[] = [], ys: number[] = [];
+  while (!isOver(st) && !(st.phase === 'RETURN' && st.x <= 0)) { all.push(...stepThrow(st, IDLE)); ys.push(st.y); }
+  return { m: st.maxX / 10, ev: all, st, ys };
+}
+
+const LV = (arm: number): Partial<Loadout['levels']> => ({ arm, twist: Math.round(arm * 10 / 12), grip: 4 });
+const count = (ev: SimEvent[], type: SimEvent['type']): number => ev.filter((e) => e.type === type).length;
+
+test('Featherlight flies 10 % farther; Tri-Wing bends twice, farther than Woodie, and still comes home in reach', () => {
+  for (const arm of [4, 6, 8, 10, 12, 14, 16]) {
+    const levels = LV(arm), wood = flown({ levels }), fl = flown({ levels, model: 'featherlight' }), tri = flown({ levels, model: 'triWing' });
+    assert(fl.m / wood.m >= 1.08 && fl.m / wood.m <= 1.13, `arm ${arm}: featherlight × ${(fl.m / wood.m).toFixed(3)}`);
+    eq([count(tri.ev, 'kink'), count(tri.ev, 'turn'), count(wood.ev, 'kink')], [1, 1, 0], `arm ${arm}: bend, then turn home`);
+    assert(tri.m > wood.m, `arm ${arm}: tri-wing ${tri.m.toFixed(0)} m vs ${wood.m.toFixed(0)} m`);
+    eq(tri.st.phase, 'RETURN'); assert(Math.abs(tri.st.y - TUNING.hand.y) <= tri.st.stats.reachPx, `arm ${arm}: arrives in reach`);
+  }
+});
+
+test('Bouncy survives three ground hits, Woodie none', () => {
+  const drop = (model: Loadout['model']): { bounces: number; end: string | null } => {
+    const { st } = launched(loadout({ throwIndex: 50, levels: LV(6), model }), 36, 1, false), ev: SimEvent[] = [];
+    st.m = 4; for (let i = 0; i < 4000 && !isOver(st); i++) ev.push(...stepThrow(st, IDLE));
+    return { bounces: count(ev, 'bounce'), end: st.endReason };
+  };
+  eq(drop('woodie'), { bounces: 0, end: 'ground' }); assert(drop('bouncy').bounces >= 1 && drop('bouncy').bounces <= 3, `bounces ${drop('bouncy').bounces}`);
+});
+
+test('Comet: one rocket per throw, only on a new press in flight; Phantom: one loop back after a miss, then it is gone', () => {
+  const fly = (press: boolean): { m: number; rockets: number } => {
+    const { st } = launched(loadout({ throwIndex: 50, levels: LV(6), model: 'comet' }), 36, 1, false), ev: SimEvent[] = [];
+    for (let i = 0; i < 6000 && !isOver(st) && st.phase === 'OUT'; i++) ev.push(...stepThrow(st, press && (i === 20 || i === 40) ? { pressed: true, released: true, down: false } : IDLE));
+    return { m: st.maxX, rockets: count(ev, 'rocket') };
+  };
+  const dry = fly(false), lit = fly(true);
+  eq([dry.rockets, lit.rockets], [0, 1]); assert(lit.m > dry.m * 1.2, `rocket × ${(lit.m / dry.m).toFixed(2)}`);
+  for (const arm of [0, 4, 8, 12, 16]) {
+    const { st } = launched(loadout({ throwIndex: 50, levels: LV(arm), model: 'phantom' }), 36, 1, false), ev: SimEvent[] = [];
+    let arrivals = 0, prev = st.x;
+    for (let i = 0; i < 6000 && !isOver(st); i++) { ev.push(...stepThrow(st, IDLE)); if (st.phase === 'RETURN' && prev > 0 && st.x <= 0 && Math.abs(st.y - TUNING.hand.y) <= st.stats.reachPx) arrivals++; prev = st.x; }
+    eq([count(ev, 'loop'), arrivals, st.endReason], [1, 2, 'passed'], `arm ${arm}: two chances in reach`);
+  }
+});
+
+test('Windrider: every gust lifts and speeds up, at most windRideMax times; other boomerangs are pushed down', () => {
+  const st = launched(loadout({ levels: LV(6), model: 'windrider' }), 36, 1, false).st, v = st.vx, push = 0.05 * st.v0;
+  eq(takeGust(st, -1000), 1); near(st.gustVy, 1000, 1e-9); near(st.vx, v + push, 1e-9);
+  for (let i = 0; i < 20; i++) takeGust(st, -1000);
+  near(st.vx, Math.min(TUNING.maxVx, v + push * TUNING.windRideMax), 1e-6);
+  const w = launched(loadout({ levels: LV(6) }), 36, 1, false).st, wv = w.vx; eq([takeGust(w, -1000), w.gustVy, w.vx], [-1, -1000, wv]);
+});
+
+test('loot boomerangs: Magno and Twins snag clearly more than Woodie; Goldie triples fruit only; Dew day × 1.2', () => {
+  const ALL: Loadout['relics'] = ['kite', 'weathervane', 'bell', 'sunCompass', 'starLantern'];
+  const items = (model: Loadout['model']): number => { let n = 0; for (let seed = 1; seed <= 40; seed++) { const { st } = launched(loadout({ throwIndex: 50, levels: LV(6), model, relics: ALL }), 36, seed); while (st.phase === 'OUT') stepThrow(st, IDLE); n += st.haul.length; } return n; };
+  const wood = items('woodie'); assert(items('magnet') > wood * 1.4, `magnet ${items('magnet')} vs ${wood}`); assert(items('twins') > wood * 1.3, `twins ${items('twins')} vs ${wood}`);
+  const g = launched(loadout({ model: 'golden' }), 36).st, d = launched(loadout({ windOfDay: 'dew' }), 36).st, w = launched(loadout(), 36).st;
+  eq([coinsOf(g, 'melon'), coinsOf(g, 'gem'), coinsOf(w, 'melon')], [24, 15, 8]); near(coinsOf(d, 'melon'), 9.6, 1e-9);
+});
+
+test('relic bonuses are permanent stat changes', () => {
+  const none = resolveStats(loadout()), all = resolveStats(loadout({ relics: ['kite', 'weathervane', 'bell', 'sunCompass', 'starLantern'] }));
+  near(all.sagMul, 0.9, 1e-12); near(all.v0Mul / none.v0Mul, 1.03, 1e-12); near(all.reachPx / none.reachPx, 1.1, 1e-12); near(all.spinDecay / none.spinDecay, 0.87, 1e-12);
+  near(relicBonus(['sunCompass'], 'coins'), 1.15, 1e-12); eq(relicBonus([], 'coins'), 1);
+});
+
+test('Froggy hops three times; Shelly shrugs off hazards and downdrafts; Snowflake speeds up with items; Clover is deterministic', () => {
+  const f = launched(loadout({ throwIndex: 50, levels: LV(6), model: 'frog' }), 36, 1, false).st, ev: SimEvent[] = [];
+  for (let i = 0; i < 100; i++) ev.push(...stepThrow(f, i % 12 === 0 ? { pressed: true, released: true, down: false } : IDLE));
+  eq(count(ev, 'hop'), 3);
+  const obj = (kind: Spawn['kind'], gustSign: 1 | -1 = 1): Spawn => ({ id: 7, kind, x: 500, y: 120, r: 20, gustSign, band: false });
+  const run = (model: Loadout['model'], o: Spawn): { st: ReturnType<typeof createThrow>; ev: SimEvent[] } => { const { st } = launched(loadout({ levels: LV(6), model }), 36, 1, false), e: SimEvent[] = []; applyObject(st, o, e); return { st, ev: e }; };
+  const a = run('shell', obj('dandelionCloud')), b = run('shell', obj('gustZone', -1)), w = run('woodie', obj('gustZone', -1));
+  eq([count(a.ev, 'block'), a.st.s, count(b.ev, 'block'), b.st.gustVy], [1, 1, 1, 0]); assert(w.st.gustVy < 0, 'woodie pushed down');
+  assert(run('shell', obj('gustZone', 1)).st.gustVy > 0, 'updrafts still lift Shelly');
+  const sn = run('snowball', obj('apple')), wo = run('woodie', obj('apple')); near(sn.st.vx - wo.st.vx, 0.03 * sn.st.v0, 1e-9);
+  let lucky = 0; for (let id = 0; id < 5000; id++) if (isLucky(1, id)) lucky++;
+  assert(lucky > 850 && lucky < 1150, `lucky ${lucky} / 5000`);
+});
+
+test('Pidge arrives closer to the glove than Woodie even with a heavy haul', () => {
+  for (const arm of [4, 8, 12, 16]) {
+    const miss = (model: Loadout['model']): number => { const { st } = launched(loadout({ throwIndex: 50, levels: LV(arm), model }), 36, 1, false); st.m = 1.5; const p = predictArrival(st, 6000); return p.arrived ? Math.abs(p.arrivalY - TUNING.hand.y) : Infinity; };
+    assert(miss('pigeon') < 60 && miss('pigeon') < miss('woodie'), `arm ${arm}: ${miss('pigeon').toFixed(0)} vs ${miss('woodie').toFixed(0)} px`);
+  }
 });

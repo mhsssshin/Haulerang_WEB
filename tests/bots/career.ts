@@ -11,11 +11,12 @@ import { hash32, mulberry32 } from '../../src/core/rng';
 import { bank, cheapestNext, fetchPrice, fetchAdReward, affordable, upgradeCost } from '../../src/game/meta/Economy';
 import { newRun, runCatch, runMiss, missCause } from '../../src/game/meta/Run';
 import { applyThrowProgress } from '../../src/game/meta/Progress';
-import { buyUpgrade, buyTailwind } from '../../src/game/meta/Shop';
+import { buyUpgrade, buyTailwind, buyModel } from '../../src/game/meta/Shop';
 import { newAdSession, summaryOffer, onRunEnd, onOfferShown, onFetchAdPaid, fetchAdCooldownSec } from '../../src/game/meta/AdRules';
-import { UPGRADE_IDS, UPGRADE_MAX, TAILWIND_MAX_THROWS, type UpgradeId } from '../../src/game/data/ids';
+import { MODEL_IDS, UPGRADE_IDS, UPGRADE_MAX, TAILWIND_MAX_THROWS, type UpgradeId } from '../../src/game/data/ids';
+import { MODELS } from '../../src/game/data/models';
 import { TUNING } from '../../src/game/data/tuning';
-import { RELIC_ORDER } from '../../src/game/data/biomes';
+import { RELIC_ORDER, relicBonus } from '../../src/game/data/biomes';
 import type { Loadout, TickInput } from '../../src/game/data/types';
 import type { Policy, BotMemory } from './policy';
 
@@ -122,7 +123,7 @@ export function runCareer(p: Policy, seed: number, limitMin = 400): Career {
     if (c.throws % 25 === 0) c.distCurve.push(Math.round(r.distanceM));
     const phase = Math.min(5, s.relics.length);
     const pb = r.distanceM > s.bestM;
-    const b = bank({ r, bestM: s.bestM, relicsRetrieved: s.relics.length, streak: run.streak, windOfDay: 'calm', firstCatchEver: s.stats.catches === 0 });
+    const b = bank({ r, bestM: s.bestM, relicsRetrieved: s.relics.length, streak: run.streak, windOfDay: 'calm', firstCatchEver: s.stats.catches === 0, bonusMul: relicBonus(s.relics, 'coins') });
     if (c.throws === 0) c.first = { m: r.distanceM, caught: r.caught, bank: b.bank };
     c.throws++; runThrows++;
     (c.catchByPhase[phase] as [number, number])[1]++;
@@ -162,6 +163,13 @@ export function runCareer(p: Policy, seed: number, limitMin = 400): Career {
     s.runsTotal++; run = newRun();
     let bought = 0;
     for (let id = p.shop(s.upgrades, s.coins, mem); id; id = p.shop(s.upgrades, s.coins, mem)) { if (!buyUpgrade(s, id).ok) break; bought++; }
+    // boomerangs: bought in price order once one costs no more than the next upgrade; the bots fly Featherlight (the one
+    // whose effect needs no new skill), the rest are a coin sink to them
+    for (const id of MODEL_IDS) {
+      if (s.models.owned.includes(id) || MODELS[id].price > (cheapestNext(s.upgrades) ?? Infinity) * 1.5) continue;
+      if (buyModel(s, id).ok) bought++;
+    }
+    if (s.models.owned.includes('featherlight')) s.models.equipped = 'featherlight';
     if (bought) { t += 15; goalThisRun = true; }
     // Tailwind ad when it matters: the next relic is within 20 % of the bot's best distance
     const next = RELIC_ORDER[s.relics.length];

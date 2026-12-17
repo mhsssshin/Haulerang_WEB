@@ -29,6 +29,16 @@ export interface Tuning {
   chunkLengthPx: number;
   maxActiveObjects: number;
   noHazardBeforeM: number;
+  /** upward kick (px/s, scaled like a gust) of the double bend, and the spin it needs */
+  kinkLiftVy: number; kinkMinSpin: number;
+  /** Bouncy: upward speed off the ground; Windrider: gusts that still add speed per throw; Phantom: how far out (px) the
+   *  loop swings and the spin it restarts with; Twins: weave speed (rad per tick) */
+  bounceVy: number; windRideMax: number; loopPx: number; loopSpin: number; twinRate: number;
+  /** Froggy: lift and forward push (share of v0) of a hop; Clover: 1 item in N is lucky; Snowflake: items that still speed it up */
+  hopVy: number; hopV0: number; luckyOneIn: number; snowMax: number;
+  /** gusts: × (1 + gustFarMul) at gustFarPx and beyond (the camera zooms out), capped at gustMaxVy; they die out
+   *  gustReturnDecayMul × faster on the way home; a downdraft fades to nothing between these two heights */
+  gustFarMul: number; gustFarPx: number; gustMaxVy: number; gustReturnDecayMul: number; gustCushionPx: readonly [number, number];
   slowMo: { relicScale: number; relicRealSec: number };
 }
 
@@ -40,7 +50,8 @@ export interface UpgradeDef {
   id: UpgradeId;
   nameKey: string;
   maxLevel: number;
-  cost: { base: number; exp: number; geo: number };
+  /** round(base × (lv + 1)^exp × geo^lv); from level `lateFrom` on each level grows by `lateGeo` instead of `geo` */
+  cost: { base: number; exp: number; geo: number; lateFrom: number; lateGeo: number };
   stats: readonly StatSpec[];
   icon: string;
 }
@@ -50,20 +61,50 @@ export interface TrailDef { id: TrailId; nameKey: string; unlock: 'order' | null
 export interface ModelDef {
   id: ModelId;
   nameKey: string;
-  unlock: { relic: import('./ids').RelicId } | null;
-  mods: Partial<{ armMul: number; turnMul: number; decayMul: number; massMul: number }>;
-  palette: { body: string; edge: string };
+  /** what it does, in a few words (boomerang shop) */
+  effectKey: string;
+  /** coins; 0 = owned from the start */
+  price: number;
+  mods: Partial<{
+    armMul: number; turnMul: number; decayMul: number; massMul: number; pickupMul: number;
+    /** Tri-Wing: at the first turn it springs forward again at this share of v0 */
+    kinkV0: number;
+    /** Bouncy: ground contacts survived per throw */
+    bounces: number;
+    /** Goldie: coins of apples, pears and melons */
+    fruitMul: number;
+    /** Twins: a second blade weaves this far above and below and collects too */
+    twinPx: number;
+    /** Windrider: every gust lifts and adds this share of v0 */
+    windRide: number;
+    /** Comet: one press in OUT adds this share of v0 */
+    rocketV0: number;
+    /** Phantom: a missed return loops round once */
+    loopBack: boolean;
+    /** Froggy: presses in OUT that hop */
+    hops: number;
+    /** Shelly: hazards and downdrafts do nothing */
+    shield: boolean;
+    /** Clover: coins of a lucky item (1 in TUNING.luckyOneIn) */
+    luckyMul: number;
+    /** Snowflake: share of v0 gained per item on the way out */
+    snowV0: number;
+    /** Pidge: share of the way to the hand height it corrects per tick on the way home */
+    homing: number;
+  }>;
 }
 export interface WindOfDayDef {
   id: WindOfDayIdT;
   nameKey: string;
   mods: Partial<{ v0Mul: number; gustMul: number; coinMul: number; sagMul: number; fruitValueMul: number }>;
 }
+export type RelicStat = 'sag' | 'v0' | 'reach' | 'coins' | 'spinDecay';
 export interface RelicDef {
   id: import('./ids').RelicId;
   atM: number;
   completionPct: 20 | 40 | 60 | 80 | 100;
-  unlocksModel?: ModelId;
+  /** permanent bonus once retrieved */
+  bonus: { stat: RelicStat; mul: number };
   nameKey: string;
 }
 export type BiomeWindKind = 'none' | 'gusts' | 'seaBands' | 'updraftColumns';
@@ -88,7 +129,7 @@ export interface SpawnTable {
 export type ObjectEffect =
   | { type: 'haul' }
   | { type: 'spinAdd'; amount: number }
-  | { type: 'sagMul'; mul: number; ticks: number }
+  | { type: 'sagMul'; mul: number; ticks: number; liftVy: number }
   | { type: 'vxMul'; mul: number }
   | { type: 'gust'; vyImpulse: number; decaySec: number }
   | { type: 'relic' };

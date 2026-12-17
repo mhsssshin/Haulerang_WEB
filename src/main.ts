@@ -33,7 +33,8 @@ import { affordable, cheapestNext, fetchPrice, fetchAdReward } from './game/meta
 import type { OfferView } from './ui/Panels';
 import { TAILWIND_MAX_THROWS } from './game/data/ids';
 import { Settings, type SettingKey } from './ui/Settings';
-import { buyUpgrade, equipModel, equipTrail, buyTailwind } from './game/meta/Shop';
+import { buyUpgrade, equipModel, buyModel, canBuyModel, equipTrail, buyTailwind } from './game/meta/Shop';
+import { BoomerangShop } from './ui/BoomerangShop';
 import type { UpgradeId } from './game/data/ids';
 import type { AppState } from './game/Game';
 import { t } from './game/data/locales';
@@ -178,15 +179,16 @@ async function boot(): Promise<void> {
   // gameplayStart on READY/FLIGHT (+ resume), gameplayStop on RUN_SUMMARY / WORKSHOP / PAUSED (AGENTS §6)
   const inMenu = (s: AppState): boolean => s === 'RUN_SUMMARY' || s === 'WORKSHOP';
   /** READY overlays (T16): the orders panel and the daily basket stop gameplay like a menu */
-  let overlay: 'orders' | 'basket' | null = null;
+  let overlay: 'orders' | 'basket' | 'boomerangs' | null = null;
   /** gameplay is live (AGENTS §6: gameplayStart/Stop only on these changes) */
   const live = (s: AppState): boolean => !paused && !inMenu(s) && overlay === null;
-  let ordersOpen: () => void = () => undefined;
+  let ordersOpen: () => void = () => undefined, boomOpen: () => void = () => undefined;
   const panels = uiRoot ? new Panels(uiRoot, renderer.locale, {
     throwAgain: () => game.throwAgain(),
     openWorkshop: (focus) => { wsFocus = focus ?? null; game.openWorkshop(); },
     offer: (choice) => takeOffer(choice),
     openOrders: () => ordersOpen(),
+    openBoomerangs: () => boomOpen(),
   }) : null;
 
   // ── ads (T14, PRD §12): one rewarded offer per summary, midgame only on summary enter, spinner + frozen sim ──
@@ -257,7 +259,7 @@ async function boot(): Promise<void> {
   function canBuy(): boolean { return affordable(game.save.upgrades, game.save.coins).length > 0; }
   function onState(s: AppState): void {
     sdk.setPlaying(live(s));
-    panels?.showReadyButton(s === 'READY' && game.save.throwsTotal > 0 && overlay === null, canBuy());
+    panels?.showReadyButton(s === 'READY' && game.save.throwsTotal > 0 && overlay === null, canBuy(), canBuyModel(game.save));
     if (pause) pause.button.style.display = inMenu(s) ? 'none' : '';
     if (s === 'RUN_SUMMARY' && game.summary) {
       const sm = game.summary;
@@ -273,7 +275,6 @@ async function boot(): Promise<void> {
       workshop?.remove();
       workshop = new Workshop(uiRoot, renderer.locale, game.save, {
         buy: (id) => shopDone(buyUpgrade(game.save, id).ok),
-        equipModel: (id) => shopDone(equipModel(game.save, id)),
         equipTrail: (id) => shopDone(equipTrail(game.save, id)),
         buyTailwind: () => shopDone(buyTailwind(game.save).ok),
         tailwindAd: () => { if (game.save.tailwindThrowsLeft > 0 || adFlow.unavailable) return; adFlow.request('rewarded', (ok) => { if (ok) { game.save.tailwindThrowsLeft = TAILWIND_MAX_THROWS; adUi?.toast(t(renderer.locale, 'ws.tailwindOn', { n: TAILWIND_MAX_THROWS })); } shopDone(ok); }); },
@@ -347,7 +348,7 @@ async function boot(): Promise<void> {
     input.enabled = o === null && !adFlow.busy;
     if (o) input.queue.releaseAll(performance.now());
     if (pause) pause.button.style.display = o || inMenu(game.state) ? 'none' : '';
-    panels?.showReadyButton(o === null && game.state === 'READY' && game.save.throwsTotal > 0, canBuy());
+    panels?.showReadyButton(o === null && game.state === 'READY' && game.save.throwsTotal > 0, canBuy(), canBuyModel(game.save));
     if (booted || live(game.state)) sdk.setPlaying(live(game.state));
   };
   const showOrders = (): void => {
@@ -361,6 +362,18 @@ async function boot(): Promise<void> {
     setOverlay('orders');
   };
   ordersOpen = showOrders;
+  // boomerang shop: bought = equipped, saved at once
+  let boomShop: BoomerangShop | null = null;
+  boomOpen = (): void => {
+    if (!uiRoot || game.state !== 'READY' || overlay) return;
+    const done = (ok: boolean): void => { if (ok) save.flush(); boomShop?.render(); };
+    boomShop = new BoomerangShop(uiRoot, renderer.locale, game.save, {
+      buy: (id) => done(buyModel(game.save, id).ok),
+      equip: (id) => done(equipModel(game.save, id)),
+      back: () => { boomShop?.remove(); boomShop = null; setOverlay(null); },
+    });
+    setOverlay('boomerangs');
+  };
   const showBasket = (): void => {
     if (!uiRoot || !basketClaimable(game.save.daily, day)) return;
     const coins = basketCoins(game.save.upgrades, game.save.daily.loginStreak);
@@ -387,7 +400,7 @@ async function boot(): Promise<void> {
   if (game.save.throwsTotal > 0 && basketClaimable(game.save.daily, day)) showBasket();
   if (live(game.state)) sdk.setPlaying(true);
   booted = true;
-  panels?.showReadyButton(game.save.throwsTotal > 0 && overlay === null, canBuy());
+  panels?.showReadyButton(game.save.throwsTotal > 0 && overlay === null, canBuy(), canBuyModel(game.save));
   const redraw = (): void => { engine.frame(vclock); };
   if (test) installHooks({ artSettled: () => artSettled && !document.getElementById('boot'), adFlow, adSession, audio, getSfx: () => sfx, sdk, save, day, engine, input, tickLog, actions, manualFrame, manualExact, redraw, game, renderer, stage, perf });
 }

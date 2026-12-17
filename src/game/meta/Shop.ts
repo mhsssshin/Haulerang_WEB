@@ -3,9 +3,8 @@
 import { UPGRADES } from '../data/upgrades';
 import { MODELS } from '../data/models';
 import { TRAILS } from '../data/trails';
-import { RELIC_ORDER } from '../data/biomes';
 import { ECONOMY } from '../data/economy';
-import { TAILWIND_MAX_THROWS, type ModelId, type TrailId, type UpgradeId } from '../data/ids';
+import { MODEL_IDS, TAILWIND_MAX_THROWS, type ModelId, type TrailId, type UpgradeId } from '../data/ids';
 import { statAt } from '../sim/stats';
 import { upgradeCost, tailwindPrice } from './Economy';
 import type { SaveV1 } from '../../core/saveSchema';
@@ -22,6 +21,16 @@ export function buyUpgrade(save: SaveV1, id: UpgradeId): BuyResult {
   return { ok: true, reason: null, cost };
 }
 
+/** buy a boomerang; it is equipped at once */
+export function buyModel(save: SaveV1, id: ModelId): BuyResult {
+  const cost = MODELS[id].price;
+  if (save.models.owned.includes(id)) return { ok: false, reason: 'active', cost };
+  if (save.coins < cost) return { ok: false, reason: 'funds', cost };
+  save.coins -= cost; save.models.owned.push(id); save.models.equipped = id;
+  return { ok: true, reason: null, cost };
+}
+/** a boomerang the player does not own yet is within reach of the wallet */
+export function canBuyModel(save: SaveV1): boolean { return MODEL_IDS.some((id) => !save.models.owned.includes(id) && save.coins >= MODELS[id].price); }
 export function equipModel(save: SaveV1, id: ModelId): boolean {
   if (!save.models.owned.includes(id)) return false;
   save.models.equipped = id; return true;
@@ -51,10 +60,4 @@ export function upgradePreview(id: UpgradeId, level: number): Preview {
   return { stat, now: statAt(id, stat, level), next: level >= UPGRADES[id].maxLevel ? null : statAt(id, stat, level + 1) };
 }
 
-export interface ModelView { id: ModelId; owned: boolean; equipped: boolean; unlockRelicIndex: number | null }
-export function modelUnlockIndex(id: ModelId): number | null {
-  const u = MODELS[id].unlock;
-  if (!u) return null;
-  return RELIC_ORDER.findIndex((r) => r.id === u.relic) + 1;
-}
 export function trailLocked(save: SaveV1, id: TrailId): boolean { return !save.trails.owned.includes(id) && TRAILS[id].unlock !== null; }

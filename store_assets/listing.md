@@ -18,7 +18,8 @@ Haulerang is a one-button throwing game about greed and good timing.
 
 - **Catch for coins.** GOOD and PERFECT catches, last-moment CLUTCH catches and Hot Hand streaks multiply what you bank.
 - **Read the return.** The arrival ghost shows where the boomerang will come home. Too heavy, and it sags below your reach.
-- **Upgrade the workshop.** Six upgrades (Arm Power, Twist, Aerofoil, Grip Glove, Snag Edge, Counterweight), three boomerang models (Woodie, Tri-Wing, Featherlight) and trails.
+- **Upgrade the workshop.** Six upgrades (Arm Power, Twist, Aerofoil, Grip Glove, Snag Edge, Counterweight), and trails to show off.
+- **Collect 15 boomerangs.** Each flies its own way: one bends twice, one hops, one pulls loot in, one brings a twin, one fires a rocket.
 - **Travel through five lands.** Orchard Hill, Windmill Meadows, Lighthouse Cliffs, Sunstone Canyon and the Cloud Isles, each with its own wind and a relic to bring home, then the endless Jet Stream.
 - **Come back daily.** A daily basket, three daily orders and a wind of the day.
 

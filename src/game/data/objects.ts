@@ -8,10 +8,10 @@ export const OBJECTS: Readonly<Record<ObjectKind, ObjectDef>> = {
   gem: { kind: 'gem', shape: 'circle', radiusPx: 14, coins: 15, mass: 0.020, effect: { type: 'haul' }, hazard: false, stacksOnBlade: true },
   goldenAcorn: { kind: 'goldenAcorn', shape: 'circle', radiusPx: 16, coins: 40, mass: 0.030, effect: { type: 'haul' }, hazard: false, stacksOnBlade: true },
   whirlFeather: { kind: 'whirlFeather', shape: 'circle', radiusPx: 18, coins: 0, mass: 0, effect: { type: 'spinAdd', amount: 0.15 }, hazard: false, stacksOnBlade: false },
-  updraftRing: { kind: 'updraftRing', shape: 'circle', radiusPx: 34, coins: 0, mass: 0, effect: { type: 'sagMul', mul: 0.4, ticks: 90 }, hazard: false, stacksOnBlade: false },
+  updraftRing: { kind: 'updraftRing', shape: 'circle', radiusPx: 34, coins: 0, mass: 0, effect: { type: 'sagMul', mul: 0.4, ticks: 90, liftVy: 1200 }, hazard: false, stacksOnBlade: false },
   dandelionCloud: { kind: 'dandelionCloud', shape: 'circle', radiusPx: 30, coins: 0, mass: 0, effect: { type: 'spinAdd', amount: -0.06 }, hazard: true, stacksOnBlade: false },
   kiteString: { kind: 'kiteString', shape: 'circle', radiusPx: 26, coins: 0, mass: 0, effect: { type: 'vxMul', mul: 0.85 }, hazard: true, stacksOnBlade: false },
-  gustZone: { kind: 'gustZone', shape: 'band', radiusPx: 60, coins: 0, mass: 0, effect: { type: 'gust', vyImpulse: 180, decaySec: 0.5 }, hazard: true, stacksOnBlade: false },
+  gustZone: { kind: 'gustZone', shape: 'band', radiusPx: 60, coins: 0, mass: 0, effect: { type: 'gust', vyImpulse: 1700, decaySec: 2.2 }, hazard: true, stacksOnBlade: false },
   relic: { kind: 'relic', shape: 'circle', radiusPx: 24, coins: 0, mass: 0.15, effect: { type: 'relic' }, hazard: false, stacksOnBlade: true },
 };
 

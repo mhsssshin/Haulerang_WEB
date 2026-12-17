@@ -56,6 +56,7 @@ def crop(img):
 
 # sprite → largest side in atlas px (about twice its largest on-screen size in logical px)
 SIZES = {'sign': 220, 'flag': 190, 'glow': 128, 'dandelion': 132, 'apple': 112, 'pear': 112, 'melon': 124, 'gem': 108, 'acorn': 112, 'star': 150, 'feather': 120, 'woodie': 216, 'triWing': 200, 'featherlight': 216,
+         'magnet': 208, 'bouncy': 208, 'windrider': 216, 'golden': 208, 'comet': 216, 'frog': 208, 'shell': 208, 'clover': 208, 'snowball': 196, 'pigeon': 216, 'twins': 208, 'phantom': 212,
          'tree0': 420, 'tree1': 420, 'bush': 220, 'windmill': 400, 'sails': 360, 'hay': 180, 'lighthouse': 480, 'rocks': 230, 'rocks_red': 220, 'mesa0': 400, 'mesa1': 380,
          'cactus': 230, 'island0': 360, 'island1': 340, 'cloud0': 380, 'cloud1': 340, 'cloud2': 300}
 

@@ -7,7 +7,8 @@ import type { BiomeId } from '../data/ids';
 import { resolveStats } from './stats';
 import { power, isPerfect, spinAtLaunch, launchSpeed } from './WindUp';
 import { stepHorizontal, stepStall } from './Horizontal';
-import { stepVertical } from './GlideLine';
+import { stepVertical, gustKick } from './GlideLine';
+import { turnAcc } from './Horizontal';
 import { judgeCatch, autoCatchDue, ticksToHand } from './Catch';
 import { stepPickup } from './Pickup';
 import { stepBiomeWind } from './Wind';
@@ -24,7 +25,7 @@ export function createThrow(seed: number, loadout: Loadout, opts: ThrowOpts = {}
     phase: 'WINDUP', tick: 0, flightTicks: 0, windTicks: 0, p: 0, perfect: false, v0: 0,
     x: TUNING.hand.x, y: TUNING.hand.y, vx: 0, vy: 0, s: 1, m: 1, maxX: 0,
     stretching: false, stretchTicks: 0, windAx: 0,
-    endReason: null, quality: null, turned: false,
+    endReason: null, quality: null, turned: false, kinked: false, bounced: 0, rocketed: false, looped: false, windRides: 0, hopped: 0, snowed: 0,
     whiffLock: 0, sagPx: 0, gustVy: 0, updraftTicks: 0, lastTicksToHand: null, whiffTicksToHand: null,
   };
 }
@@ -75,8 +76,19 @@ export function stepThrow(st: ThrowState, input: TickInput): SimEvent[] {
     const stretch = st.phase === 'OUT' && input.down;
     if (stretch !== st.stretching) { st.stretching = stretch; ev.push({ type: stretch ? 'stretchStart' : 'stretchEnd' }); }
     if (stretch) st.stretchTicks++;
+    if (st.phase === 'OUT' && st.stats.rocketV0 > 0 && !st.rocketed && input.pressed) {
+      st.rocketed = true;
+      st.vx = Math.min(TUNING.maxVx, st.vx + st.stats.rocketV0 * Math.min(TUNING.maxVx, st.v0));
+      ev.push({ type: 'rocket' });
+    }
+    if (st.phase === 'OUT' && st.hopped < st.stats.hops && input.pressed) {
+      st.hopped++;
+      st.gustVy = Math.max(0, st.gustVy) + TUNING.hopVy;
+      st.vx = Math.min(TUNING.maxVx, st.vx + TUNING.hopV0 * Math.min(TUNING.maxVx, st.v0));
+      ev.push({ type: 'hop' });
+    }
     const ax = st.x, ay = st.y;
-    stepBiomeWind(st);
+    stepBiomeWind(st, ev);
     stepHorizontal(st, stretch);
     // out of spin on either leg → STALL (a RETURN with no spin left has no pull and would hang until the cap)
     if (st.s <= TUNING.stallSpin) {
@@ -84,6 +96,13 @@ export function stepThrow(st: ThrowState, input: TickInput): SimEvent[] {
       endStretch(st, ev);
       ev.push({ type: 'stall' });
     } else {
+      if (st.phase === 'OUT' && st.vx <= 0 && st.stats.kinkV0 > 0 && !st.kinked && st.s >= TUNING.kinkMinSpin) {
+        // double bend: instead of coming home it hooks upward and dashes out once more
+        st.kinked = true;
+        st.vx = st.stats.kinkV0 * Math.min(TUNING.maxVx, st.v0);
+        st.gustVy = Math.max(st.gustVy, gustKick(TUNING.kinkLiftVy, st.x));
+        ev.push({ type: 'kink' });
+      }
       if (st.phase === 'OUT' && st.vx <= 0) {
         st.phase = 'RETURN'; st.turned = true;
         endStretch(st, ev);
@@ -91,7 +110,13 @@ export function stepThrow(st: ThrowState, input: TickInput): SimEvent[] {
       }
       stepVertical(st);
       stepPickup(st, ax, ay, ev);
-      if (st.y <= 0) { st.y = 0; endMiss(st, 'ground', ev); return ev; }
+      if (st.y <= 0) {
+        st.y = 0;
+        if (st.bounced >= st.stats.bounces) { endMiss(st, 'ground', ev); return ev; }
+        st.bounced++;
+        st.y = 1; st.gustVy = TUNING.bounceVy;
+        ev.push({ type: 'bounce' });
+      }
     }
     if (st.phase === 'RETURN') {
       st.lastTicksToHand = ticksToHand(st);
@@ -103,6 +128,15 @@ export function stepThrow(st: ThrowState, input: TickInput): SimEvent[] {
         ev.push({ type: 'whiff', ticksToHand: j.ticksToHand, inReach: j.inReach });
       }
       if (autoCatchDue(st)) { endCatch(st, 'good', true, ev); return ev; }
+      if (st.x < TUNING.hand.x - TUNING.passMarginPx && st.stats.loopBack && !st.looped) {
+        // second chance: swings round behind Pip's back and out again, just far enough for a fresh return
+        st.looped = true; st.phase = 'OUT';
+        st.s = Math.max(st.s, TUNING.loopSpin);
+        st.vx = Math.sqrt(2 * turnAcc(st, false) * TUNING.loopPx);
+        st.whiffLock = 0; st.whiffTicksToHand = null; st.kinked = true;
+        ev.push({ type: 'loop' });
+        return ev;
+      }
       if (st.x < TUNING.hand.x - TUNING.passMarginPx) { endMiss(st, 'passed', ev); return ev; }
     }
   } else if (st.phase === 'STALL') {

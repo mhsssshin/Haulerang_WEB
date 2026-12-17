@@ -17,7 +17,7 @@ const CASES: Array<[string, string | null, (s: ReturnType<typeof parseSave>) => 
   ['NaN-ish coins', '{"v":1,"coins":"12","bestM":null}', (s) => s.coins === 0 && s.bestM === 0],
   ['fractional coins floored', '{"v":1,"coins":12.9}', (s) => s.coins === 12],
   ['unknown upgrade dropped', '{"v":1,"upgrades":{"arm":3,"laser":5}}', (s) => s.upgrades.arm === 3 && !('laser' in s.upgrades)],
-  ['level 99 clamped to max', '{"v":1,"upgrades":{"arm":99,"snag":99,"grip":-3}}', (s) => s.upgrades.arm === 12 && s.upgrades.snag === 6 && s.upgrades.grip === 0],
+  ['level 99 clamped to max', '{"v":1,"upgrades":{"arm":99,"snag":99,"grip":-3}}', (s) => s.upgrades.arm === 16 && s.upgrades.snag === 10 && s.upgrades.grip === 0],
   ['unknown relic dropped, duplicates removed', '{"v":1,"relics":["kite","dragonEgg","kite","bell"]}', (s) => JSON.stringify(s.relics) === '["kite","bell"]'],
   ['equipped model not owned', '{"v":1,"models":{"owned":["woodie"],"equipped":"featherlight"}}', (s) => s.models.equipped === 'woodie'],
   ['owned list without the default model', '{"v":1,"models":{"owned":["triWing"],"equipped":"triWing"}}', (s) => s.models.owned.includes('woodie') && s.models.equipped === 'triWing'],

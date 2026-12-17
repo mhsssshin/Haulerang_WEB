@@ -3,7 +3,7 @@
 // world px (the camera moves under them), UI particles in logical screen px.
 export const MAX_PARTICLES = 300;
 
-export type ParticleKind = 'spark' | 'coin' | 'ring' | 'puff' | 'petal' | 'star';
+export type ParticleKind = 'spark' | 'coin' | 'ring' | 'puff' | 'petal' | 'star' | 'streak';
 interface P {
   alive: boolean; kind: ParticleKind; world: boolean;
   x: number; y: number; vx: number; vy: number; g: number;
@@ -52,6 +52,19 @@ export class Fx {
   scatter(wx: number, wy: number, n: number): void {
     for (let i = 0; i < Math.min(n, 40); i++) { const a = -Math.PI * (0.1 + 0.8 * this.rnd()); this.emit({ kind: 'coin', x: wx, y: wy, vx: Math.cos(a) * (120 + this.rnd() * 220), vy: -Math.sin(a) * (200 + this.rnd() * 260), g: -700, life: 1.1, size: 9, color: '#c9c3d2' }); }
   }
+  /** wind burst when a gust takes the boomerang: streaks shoot up (+1) or down (−1) */
+  gust(wx: number, wy: number, sign: 1 | -1, color: string, n = 22): void {
+    for (let i = 0; i < n; i++) this.emit({ kind: 'streak', x: wx + (this.rnd() - 0.5) * 170, y: wy + (this.rnd() - 0.5) * 120 - sign * 40, vx: (this.rnd() - 0.5) * 60, vy: sign * (500 + this.rnd() * 700), life: 0.35 + this.rnd() * 0.35, size: 3 + this.rnd() * 3, color: i % 3 ? color : '#ffffff' });
+  }
+  /** relic home: confetti rains over the whole screen (screen px) */
+  confetti(w: number): void {
+    const cols = ['#ffd23f', '#ff6b5e', '#6fd3ff', '#8ee06a', '#c79bff', '#ffffff'];
+    for (let i = 0; i < 90; i++) this.emit({ kind: 'petal', world: false, x: this.rnd() * w, y: -20 - this.rnd() * 260, vx: (this.rnd() - 0.5) * 120, vy: 180 + this.rnd() * 220, g: 90, life: 2.2 + this.rnd() * 0.9, size: 9 + this.rnd() * 6, color: cols[i % cols.length] as string });
+  }
+  /** Comet exhaust: fire behind the blade (world px) */
+  flame(wx: number, wy: number): void {
+    for (let i = 0; i < 3; i++) this.emit({ kind: 'puff', x: wx - 14 - this.rnd() * 26, y: wy + (this.rnd() - 0.5) * 24, vx: -260 - this.rnd() * 200, vy: (this.rnd() - 0.5) * 90, life: 0.4, size: 9 + this.rnd() * 9, color: i === 0 ? '#fff0a0' : i === 1 ? '#ffae2e' : '#ff5a2a' });
+  }
   sputter(wx: number, wy: number): void { this.emit({ kind: 'puff', x: wx, y: wy, vx: -40, vy: 20, life: 0.5, size: 9, color: 'rgba(90,80,95,0.6)' }); }
   trail(wx: number, wy: number, kind: 'petal' | 'star', color: string): void { this.emit({ kind, x: wx, y: wy, vx: (this.rnd() - 0.5) * 40, vy: -20 - this.rnd() * 30, life: 0.8, size: kind === 'petal' ? 6 : 5, color }); }
 
@@ -81,6 +94,7 @@ export class Fx {
         case 'ring': c.strokeStyle = p.color; c.lineWidth = 8 * f; c.beginPath(); c.arc(x, y, p.size + (1 - f) * 90, 0, Math.PI * 2); c.stroke(); break;
         case 'coin': c.fillStyle = p.color; c.strokeStyle = '#2f2338'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, p.size * s, 0, Math.PI * 2); c.fill(); c.stroke(); break;
         case 'puff': c.fillStyle = p.color; c.beginPath(); c.arc(x, y, p.size * s * (1.4 - f * 0.4), 0, Math.PI * 2); c.fill(); break;
+        case 'streak': c.strokeStyle = p.color; c.lineWidth = p.size; c.lineCap = 'round'; c.beginPath(); c.moveTo(x, y); c.lineTo(x - p.vx * 0.07 * s, y + p.vy * 0.07 * s); c.stroke(); c.lineCap = 'butt'; break;
         case 'petal': c.fillStyle = p.color; c.beginPath(); c.ellipse(x, y, p.size * s, p.size * s * 0.5, p.age * 6, 0, Math.PI * 2); c.fill(); break;
         case 'star': c.fillStyle = p.color; c.fillRect(x - p.size * s * 0.5, y - 1.5, p.size * s, 3); c.fillRect(x - 1.5, y - p.size * s * 0.5, 3, p.size * s); break;
         default: c.fillStyle = p.color; c.beginPath(); c.arc(x, y, p.size * s * f + 1, 0, Math.PI * 2); c.fill();

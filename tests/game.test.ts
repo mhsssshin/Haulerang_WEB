@@ -118,3 +118,16 @@ test('locales: every key non-empty in en and ko with the same {placeholders}; au
   eq(bad, [], 'keys with empty text or mismatched placeholders');
   eq([pickLocale('ko', 'auto'), pickLocale('ko-KR', 'en'), pickLocale('de-DE', 'auto'), pickLocale('', 'auto')], ['ko', 'en', 'en', 'en']);
 });
+
+test('pull tooltip: up for every player until the first throw of a session, longer while the coach runs', () => {
+  const tipAt = (throwsTotal: number): boolean[] => {
+    const { g } = newGame(); g.save.throwsTotal = throwsTotal;
+    const seen = [g.pullTip];
+    g.step({ pressed: true, released: false, down: true }); seen.push(g.pullTip);
+    for (let i = 0; i < 20; i++) g.step({ pressed: false, released: false, down: true });
+    g.step({ pressed: false, released: true, down: false }); seen.push(g.pullTip);
+    g.st = null; g.state = 'READY'; seen.push(g.pullTip);
+    return seen;
+  };
+  eq(tipAt(0), [true, true, false, true]); eq(tipAt(200), [true, true, false, false]);
+});

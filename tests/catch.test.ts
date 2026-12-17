@@ -50,8 +50,8 @@ test('sag: sagK × max(0, m/(H·s) − 1) table; added haul mass lowers the arri
   for (let i = 1; i < ys.length; i++) assert((ys[i] ?? 0) < (ys[i - 1] ?? 0), `heavier arrives lower ${ys.join(',')}`);
 });
 
-test('safe throw (BALANCE §7): Arm 0–12 with Twist round(arm×10/12), p = 1, no haul → arrival in reach, press at ticksToHand 0 is GOOD', () => {
-  for (let arm = 0; arm <= 12; arm++) {
+test('safe throw (BALANCE §7): Arm 0–16 with Twist round(arm×10/12), p = 1, no haul → arrival in reach, press at ticksToHand 0 is GOOD', () => {
+  for (let arm = 0; arm <= 16; arm++) {
     const l = loadout({ levels: { arm, twist: Math.round(arm * 10 / 12) } });
     const st = launched(l, 36, 1, false); // BALANCE §7: no haul
     const pr = predictArrival(st, 6000);

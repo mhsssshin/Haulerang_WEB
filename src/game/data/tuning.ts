@@ -22,5 +22,9 @@ export const TUNING: Tuning = {
   chunkLengthPx: 1000,
   maxActiveObjects: 120,
   noHazardBeforeM: 40,
+  kinkLiftVy: 900, kinkMinSpin: 0.3,
+  bounceVy: 1500, windRideMax: 6, loopPx: 420, loopSpin: 0.5, twinRate: 0.11,
+  hopVy: 1100, hopV0: 0.06, luckyOneIn: 5, snowMax: 12,
+  gustFarMul: 1.2, gustFarPx: 2500, gustMaxVy: 4500, gustReturnDecayMul: 3, gustCushionPx: [40, 120],
   slowMo: { relicScale: 0.3, relicRealSec: 0.8 },
 };

@@ -64,7 +64,7 @@ src/
     BootScreen.ts               finishes and removes #boot (the boot screen itself is HTML + CSS in index.html, up before any script)
     icons.ts                    inline SVG icons of the panels
     Overlay.ts                  DOM modal host, focus/keyboard nav, equal-size button rows (shared CSS class)
-    RunSummary.ts Workshop.ts Pause.ts Settings.ts DailyBasket.ts Orders.ts Toasts.ts Spinner.ts
+    RunSummary.ts Workshop.ts BoomerangShop.ts (buy / equip + relic powers, own READY button) Pause.ts Settings.ts DailyBasket.ts Orders.ts Toasts.ts Spinner.ts
   testing/
     hooks.ts                    window.__hr (only with ?test=1): state, step(n), stepExact(n) (store recording: pauses not counted), setSeed, giveCoins, setLevels, teleportBiome, render.stage / render.cover (store covers: fixed camera, pose, no HUD), sdk.calls, sdk.firstStartMs, forceAd…
 tests/
@@ -93,7 +93,7 @@ RAF(now)
   alpha = acc / FIXED_DT
   Render.draw(simState, prevSimState, alpha, camera, ghost = Predict(clone(simState)) when RETURN)
 ```
-- Biome wind (T08, `sim/Wind.ts`): sea bands set `windAx`, updraft columns set `updraftTicks`, both from the throw
+- Biome wind (T08, `sim/Wind.ts`): sea bands set `windAx`, updraft columns set `updraftTicks` and lift in OUT, both from the throw
   seed and world x; `GlideLine.glideEnv` = biome `sagMul` × wind-of-the-day `sagMul`. `meta/Progress.applyThrowProgress`
   retrieves the carried relic only on a catch (next biome, models, completion) and keeps the PB; `Game` passes the
   result to `main`, which alone calls `happytime('relicN')` / `reportCompletion` through the adapter. The wind of the day
@@ -212,7 +212,7 @@ interface SaveV1 {
 - Camera: OUT follows the boomerang with look-ahead; zoom `lerp(1.0, 0.35, clamp(maxX / 2500 px…))` smoothed; RETURN eases back so that the hand is on screen once `ticksToHand ≤ 90`.
 - The arrival ghost + reach band are drawn at the hand during RETURN (from `Predict` on a cloned state, ≤ 120 ticks, at most every 6 ticks to save CPU).
 - DOM overlay for modals and buttons (crisp text at DPR 1, equal-size button rows via one CSS class). Canvas HUD numbers ≥ 24 px on screen at 821×462.
-  T11–T13: `ui/Panels.ts` (Run Summary, READY Workshop button), `ui/Workshop.ts`, `ui/Pause.ts` (pause button + PAUSED
+  T11–T13: `ui/Panels.ts` (Run Summary, READY Workshop button), `ui/Workshop.ts`, `ui/BoomerangShop.ts`, `ui/Pause.ts` (pause button + PAUSED
   overlay), `ui/Settings.ts` (sound, catch cam, assist, language), `ui/MuteButton.ts`; all buttons from `ui/dom.ts`
   (stopPropagation on pointerdown, blur after click). `#ui` gets `hr-mobile` from the SDK device type (never touch
   detection): 56 px round buttons bottom-right, clear of Pip and the HUD. Language switch relabels everything live.
@@ -267,6 +267,7 @@ Stub flags: `?nosdk=1` (fake ads 1.4 s; `?adfast=1` 0.4 s) · `?adfail=1` unfill
 | throw{perfect} | whoosh (+chime) | release burst | stats |
 | stretchStart/End | pitch drop / rise | trail flattens | stats.stretchTicks |
 | snag{kind} | thunk / pop | item flies onto blade, +coins (grey) | orders progress |
+| gust{sign, x} | rising / falling wind burst | streaks, the column flares and fades, shake | — |
 | hazard{kind} | puff / twang | spin ring flash | — |
 | turn{distanceM} | doppler swap | distance stamp on world | PB flag check |
 | relicSnag{id} | bell | relic glow | — |

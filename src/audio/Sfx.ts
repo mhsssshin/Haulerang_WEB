@@ -47,8 +47,19 @@ export class Sfx {
       switch (e.type) {
         case 'throw': this.humStop(); this.burst(0.18, 'bandpass', 900, 2600, 0.5); if (e.perfect) this.tone(880, 1320, 0.14, 'triangle', 0.18); break;
         case 'snag': this.tone(190, 90, 0.09, 'sine', 0.45); this.tone(620, 940, 0.06, 'triangle', 0.18, 0.02); break;
-        case 'hazard': this.burst(0.22, 'lowpass', 600, 150, 0.5); this.tone(140, 70, 0.2, 'sine', 0.3); break;
+        case 'gust':
+          if (e.sign > 0) { this.burst(0.55, 'bandpass', 350, 3200, 0.75); this.tone(260, 780, 0.4, 'sine', 0.16); }
+          else { this.burst(0.6, 'bandpass', 2200, 140, 0.85); this.tone(300, 60, 0.45, 'sine', 0.35); }
+          break;
+        case 'hazard': if (e.kind === 'gustZone') break; this.burst(0.22, 'lowpass', 600, 150, 0.5); this.tone(140, 70, 0.2, 'sine', 0.3); break;
         case 'relicSnag': this.tone(660, 990, 0.18, 'triangle', 0.25); this.tone(990, 1320, 0.2, 'triangle', 0.2, 0.1); break;
+        case 'kink': this.burst(0.3, 'bandpass', 700, 3000, 0.6); this.tone(520, 1040, 0.16, 'triangle', 0.22); this.tone(780, 1560, 0.18, 'triangle', 0.18, 0.09); break;
+        case 'bounce': this.tone(150, 520, 0.16, 'sine', 0.5); this.tone(300, 760, 0.12, 'triangle', 0.2, 0.05); break;
+        case 'rocket': this.burst(0.8, 'bandpass', 300, 2600, 0.95); this.tone(90, 420, 0.5, 'sawtooth', 0.14); break;
+        case 'hop': this.tone(260, 780, 0.14, 'triangle', 0.4); break;
+        case 'block': this.tone(1500, 1100, 0.08, 'square', 0.12); this.tone(760, 700, 0.12, 'triangle', 0.25); break;
+        case 'lucky': for (let i = 0; i < 4; i++) this.tone(880 * 2 ** (i * 4 / 12), 880 * 2 ** (i * 4 / 12), 0.1, 'triangle', 0.22, i * 0.05); break;
+        case 'loop': this.tone(880, 440, 0.2, 'sine', 0.2); this.tone(440, 1100, 0.3, 'sine', 0.22, 0.18); break;
         case 'stall': this.tone(420, 160, 0.4, 'sawtooth', 0.08); break;
         case 'whiff': this.burst(0.16, 'bandpass', 2400, 500, 0.45); break;
         case 'caught':

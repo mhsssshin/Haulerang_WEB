@@ -15,7 +15,7 @@ import { bank, affordable, type Bank } from './meta/Economy';
 import { newRun, runCatch, runMiss, missCause, nextGoal, type RunState, type Summary } from './meta/Run';
 import { ensureOrdersDay, applyOrderThrow, payOrder, type OrderPay } from './meta/Orders';
 import { chunkCached, isMistyBiome } from './sim/ChunkSpawner';
-import { biomeAtM } from './data/biomes';
+import { biomeAtM, relicBonus } from './data/biomes';
 
 export type AppState = 'READY' | 'WINDUP' | 'FLIGHT' | 'CAUGHT' | 'MISSED' | 'RUN_SUMMARY' | 'WORKSHOP';
 /** ticks the CAUGHT pose holds before READY (ARCHITECTURE §3.1) */
@@ -67,6 +67,7 @@ export class Game {
   private pinned: { id: HintId; seed: number } | null = null;
   /** consecutive PERFECT catches (orders: perfectStreak); not saved, like the streak */
   perfectStreak = 0;
+  private sessionThrows = 0;
 
   lastProgress: ProgressEvents | null = null;
 
@@ -136,6 +137,11 @@ export class Game {
     }
   }
 
+  /** the "pull back and let go" tooltip: while the coach runs, and for everyone until the first throw of a session */
+  get pullTip(): boolean {
+    return (this.state === 'READY' || this.state === 'WINDUP') && (this.coach !== null || this.sessionThrows === 0);
+  }
+
   /** render-only: catch cam slows the tick rate near the hand (PRD §6.1), result unchanged */
   catchCamActive(): boolean {
     const st = this.st;
@@ -188,7 +194,7 @@ export class Game {
         this.setState('FLIGHT');
         this.markSeen('releaseToThrow');
         const s = this.save;
-        s.throwsTotal++;
+        s.throwsTotal++; this.sessionThrows++;
         if (s.tailwindThrowsLeft > 0) s.tailwindThrowsLeft--;
         this.hooks.onSaveDirty();
       }
@@ -205,7 +211,7 @@ export class Game {
     const s = this.save;
     s.stats.stretchTicks += r.stretchTicks;
     // bank before progress: the PB bonus and misty zones use the state the throw was flown in (BALANCE §5)
-    const b = bank({ r, bestM: s.bestM, relicsRetrieved: s.relics.length, streak: this.run.streak, windOfDay: this.windOfDay, firstCatchEver: s.stats.catches === 0 });
+    const b = bank({ r, bestM: s.bestM, relicsRetrieved: s.relics.length, streak: this.run.streak, windOfDay: this.windOfDay, firstCatchEver: s.stats.catches === 0, bonusMul: relicBonus(s.relics, 'coins') });
     this.lastBank = b;
     if (r.caught) {
       s.coins += b.bank;

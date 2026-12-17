@@ -22,7 +22,7 @@ export function career(profile: string, seed: number): Career {
 export function safeThrows(): Array<{ arm: number; twist: number; caught: boolean; quality: string | null }> {
   const IDLE: TickInput = { pressed: false, released: false, down: false };
   const out: Array<{ arm: number; twist: number; caught: boolean; quality: string | null }> = [];
-  for (let arm = 0; arm <= 12; arm++) {
+  for (let arm = 0; arm <= 16; arm++) {
     const twist = Math.round(arm * 10 / 12);
     const st = createThrow(1, { levels: { arm, twist, aerofoil: 0, grip: 0, snag: 0, counterweight: 0 }, model: 'woodie', streak: 0, tailwind: false, windOfDay: 'calm', relics: [], bestM: 0, throwIndex: 50, assistSetting: false }, { world: false });
     stepThrow(st, { pressed: true, released: false, down: true });

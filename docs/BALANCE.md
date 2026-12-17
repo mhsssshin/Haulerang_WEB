@@ -32,18 +32,39 @@ paste the before/after report lines in the commit body.
 ## 3. Upgrade stat tables (value per level, index = level)
 | Stat | Upgrade | Table |
 |---|---|---|
-| `armSpeed` px/s | arm (max 12) | 300, 380, 470, 560, 650, 790, 950, 1160, 1420, 1720, 2050, 2220, 2350 |
-| `turnPull` px/s² | arm | linear 150 → 90 (lv 0 → 12) |
-| `spinDecay` /s | twist (max 10) | 0.040, 0.032, 0.025, 0.019, 0.0145, 0.011, 0.0085, 0.0066, 0.0052, 0.0042, 0.0035 |
-| `H` (hover) | aerofoil (max 8) | linear 1.10 → 1.55 |
-| `cdx` (horizontal drag /s) | aerofoil | linear 0.040 → 0.020 |
-| `goodTicks` | grip (max 8) | 6, 7, 7, 8, 8, 9, 9, 10, 11 |
-| `perfectTicks` | grip | 2, 2, 2, 3, 3, 3, 4, 4, 4 |
-| `reachPx` | grip | linear 90 → 140 |
-| `pickupRadiusPx` | snag (max 6) | 28, 34, 40, 46, 52, 58, 64 |
-| `massMul` | counterweight (max 8) | 1.00, 0.92, 0.85, 0.78, 0.71, 0.64, 0.57, 0.51, 0.45 |
+| `armSpeed` px/s | arm (max 16) | 300, 380, 470, 560, 650, 790, 950, 1160, 1420, 1590, 1930, 2180, 2340, 2420, 2480, 2520, 2550 |
+| `turnPull` px/s² | arm | 150, 145, 140, 135, 130, 125, 120, 115, 110, 107, 104, then 102 |
+| `spinDecay` /s | twist (max 14) | 0.040, 0.032, 0.025, 0.019, 0.0145, 0.011, 0.0085, 0.0066, 0.0052, 0.0042, 0.0035, 0.0033, 0.0031, 0.0029, 0.0028 |
+| `H` (hover) | aerofoil (max 12) | linear 1.10 → 1.70 |
+| `cdx` (horizontal drag /s) | aerofoil | linear 0.040 → 0.018 |
+| `goodTicks` | grip (max 12) | 6, 7, 7, 8, 8, 9, 9, 9, 10, 10, 11, 11, 12 |
+| `perfectTicks` | grip | 2, 2, 2, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5 |
+| `reachPx` | grip | 90, 96, 102, 109, 115, 121, 127, 134, 140, 143, 146, 149, 152 |
+| `pickupRadiusPx` | snag (max 10) | 28, 34, 40, 46, 52, 58, 64, 69, 74, 78, 82 |
+| `massMul` | counterweight (max 12) | 1.00, 0.92, 0.85, 0.78, 0.71, 0.64, 0.57, 0.51, 0.45, 0.41, 0.37, 0.34, 0.31 |
 
-Boomerang models: Woodie (none) · Tri-Wing `decayMul 0.90, armMul 0.95` · Featherlight `massMul ×0.85, turnMul 1.05`.
+### 3.1 Boomerangs (bought in the boomerang shop, data/models.ts)
+| Boomerang | Coins | Effect | Data |
+|---|---|---|---|
+| Woodie | 0 | none, the baseline | — |
+| Featherlight | 250 | flies 10 % farther (8–13 % by Arm level), loot × 0.85 mass | `massMul 0.85, turnMul 0.875` |
+| Tri-Wing | 900 | bends twice: at the first turn it hooks up and dashes out again | `kinkV0 0.42, decayMul 0.90, armMul 0.95` (`kinkLiftVy` 900, needs spin ≥ 0.3) |
+| Froggy | 1,800 | a new press on the way out hops, 3 × per throw | `hops 3` (`hopVy` 1,100, `hopV0` 0.06 of v0) |
+| Magno | 3,200 | pulls loot in: pickup radius × 2 | `pickupMul 2` |
+| Shelly | 5,000 | hazards and downdrafts do nothing | `shield` |
+| Bouncy | 7,500 | bounces off the ground, 3 × per throw | `bounces 3` (`bounceVy` 1,500) |
+| Clover | 11,000 | 1 item in 5 is lucky and pays × 5 | `luckyMul 5` (`luckyOneIn` 5, a pure function of seed and item id) |
+| Goldie | 16,000 | apples, pears and melons pay × 3 | `fruitMul 3` |
+| Snowflake | 24,000 | + 3 % of v0 per item on the way out, up to 12 items | `snowV0 0.03` (`snowMax` 12) |
+| Twins | 35,000 | a second blade weaves ± 130 px and collects too (never snags hazards) | `twinPx 130` (`twinRate` 0.11 rad/tick) |
+| Pidge | 50,000 | steers itself to the glove height on the way home | `homing 0.16` of the gap per tick |
+| Windrider | 75,000 | every gust, down too, lifts and adds 5 % of v0, up to 6 × | `windRide 0.05` (`windRideMax` 6) |
+| Comet | 110,000 | one press on the way out fires a rocket: + 35 % of v0 | `rocketV0 0.35` |
+| Phantom | 160,000 | a missed return loops round once for a second chance | `loopBack` (`loopPx` 420, `loopSpin` 0.5) |
+
+### 3.2 Relic powers (permanent once the relic is home, `RelicDef.bonus`)
+Grandma's Kite sag × 0.9 · Golden Weathervane throw speed × 1.03 · Lighthouse Bell catch reach × 1.1 · Sun Compass coins × 1.15 ·
+Star Lantern spin burn × 0.87 (lasts 15 % longer).
 
 ## 4. Flight model constants (PRD §5)
 | Constant | Value | Effect |
@@ -78,16 +99,20 @@ Boomerang models: Woodie (none) · Tri-Wing `decayMul 0.90, armMul 0.95` · Feat
 | gem | 15 | 0.020 | — | biome 3 |
 | goldenAcorn | 40 | 0.030 | rare (≤ 1 per 2 chunks) | biome 5 |
 | whirlFeather | 0 | 0 | spin +0.15 (cap 1.0) | biome 1 |
-| updraftRing | 0 | 0 | sag × 0.4 for 90 ticks | biome 4 (rare from 2) |
+| updraftRing | 0 | 0 | sag × 0.4 for 90 ticks; on the way out also a lift of 1,200 px/s (scaled like a gust) | biome 4 (rare from 2) |
 | dandelionCloud | 0 | 0 | spin −0.06 | ≥ 40 m |
 | kiteString | 0 | 0 | vx × 0.85 | biome 4 |
-| gustZone | 0 | 0 | vertical impulse ±180 px/s (seeded), decays 0.5 s | biome 2 |
+| gustZone | 0 | 0 | vertical impulse ±1,700 px/s (seeded) × (1 + 1.2 × min(1, x / 2,500 px)), cap 4,500; dies out in 2.2 s (5 time constants), 3 × faster in RETURN | biome 2 |
 | relic | 0 | 0.15 (T17; was 0.25) | unlock on catch | one per biome |
 Mass is multiplied by `massMul × model.massMul` when picked up. `m = 1 + Σ effective mass`.
 Relics (T08): only the **next** relic stands in the world (relic b + 1 appears once relic b is retrieved); it is a band, so
 passing its x snags it at any height. Misty = every biome past the next un-retrieved relic's biome.
 Sea wind: ±40 px/s² per seeded 50 m band (Lighthouse Cliffs only). Updraft columns: one seeded column per 100 m Canyon
-chunk, ±40 px wide, holding the updraft sag × 0.4 (90 ticks) like a ring.
+chunk, ±40 px wide, holding the updraft sag × 0.4 (90 ticks) like a ring, with the same lift on the way out.
+Gust strength (owner request 2026-12-18; was ±180 px/s over 0.5 s = 18 px of height): a gust now moves the boomerang
+≥ 150 px up or ≥ 120 px down from cruising height, more far out because the camera zooms out. Kept fair by two rules: a
+downdraft fades to nothing between 120 and 40 px above the ground, and what is left of a gust at the hand is < 25 px
+(`tests/spawner.test.ts`). Bots after the change: 19/19 targets (skilled 100 % at 60.5 min, floor 60; was 62.1).
 
 ### 4.2 Spawn densities (expected per 100 m chunk, before Snag)
 | Biome | apple | pear | melon | gem | acorn | feather | updraft | dandelion | kite | gust |
@@ -110,7 +135,7 @@ gust zone = vertical band ±60, relic 24.
 | 1 | 0 | 100 | 95 | 0.65 | 1.0 | none |
 | 2 | 100 | 300 | 290 | 4.2 | 1.0 | gusts |
 | 3 | 300 | 700 | 680 | 4.2 | 1.0 | sea wind ax ±40 px/s² in seeded 50 m bands |
-| 4 | 700 | 1400 | 1380 | 8.5 | 0.85 | updraft columns |
+| 4 | 700 | 1400 | 1380 | 7.5 | 0.85 | updraft columns |
 | 5 | 1400 | 2500 | 2450 | 8.5 | 0.6 | gusts |
 | ∞ | 2500 | — | — | 8.5 | 0.6 | gusts |
 
@@ -141,7 +166,7 @@ distanceCoins = Σ_b metresInside(b, maxX) × coinPerM(0.4) × coinMul[b] × (mi
 itemCoins     = Σ haul coins
 pbBonus       = max(0, distanceM − bestM) × 0.2           // only when caught
 base          = distanceCoins + itemCoins + pbBonus
-bank          = round(base × catchMul × clutchMul × streakMul × windOfDay.coinMul)
+bank          = round(base × catchMul × clutchMul × streakMul × windOfDay.coinMul × relic coin bonus)
 catchMul      = PERFECT 1.2 | GOOD 1.0      clutchMul = s < 0.25 ? 1.25 : 1      // T17: PERFECT was 1.5
 streakMul     = min(1 + 0.08 × streak, 2.0) // streak = consecutive catches before this one, this run (T17: was 0.2, cap 3.0)
 first catch ever = max(bank, 20)
@@ -153,7 +178,7 @@ Distance-only reference (no items, GOOD, streak 0, all relics retrieved):
 
 | Distance m | 30 | 60 | 100 | 200 | 300 | 500 | 700 | 1,000 | 1,400 | 2,000 | 2,500 | 3,000 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Coins | 8 | 16 | 26 | 194 | 362 | 698 | 1,034 | 2,054 | 3,414 | 5,454 | 7,154 | 8,854 |
+| Coins | 8 | 16 | 26 | 194 | 362 | 698 | 1,034 | 1,934 | 3,134 | 5,174 | 6,874 | 8,574 |
 
 Fetch by rewarded ad pays `round(recoverFraction × droppedHaul)`, `recoverFraction` 2.0 (T17; the knob existed at 1.0 but
 the game paid the bare haul): "Pip brings it back with interest". Fetch for coins still pays the haul itself.
@@ -162,19 +187,19 @@ Dynamic prices: Tailwind `max(120, round(0.35 × cheapestNext))` · Fetch (coins
 Daily basket `round(0.6 × cheapestNext × (1 + 0.1 × min(loginStreak, 6)))` · Orders reward `round(0.4 × cheapestNext)` or a trail.
 
 ## 6. Upgrade costs
-`cost(lv) = round(base × (lv + 1)^exp × geo^lv)`, lv = current level (cost of lv → lv+1).
+`cost(lv) = round(base × (lv + 1)^exp × geo^min(lv, lateFrom) × lateGeo^max(0, lv − lateFrom))`, lv = current level (cost of lv → lv+1).
 
-| Upgrade | Max | base | exp | geo | Lv0→1 | last level | total |
-|---|---|---|---|---|---|---|---|
-| arm | 12 | 36 | 1.10 | 1.70 | 36 | 189,819 | 401,888 |
-| twist | 10 | 42 | 1.12 | 1.70 | 42 | 65,658 | 134,791 |
-| aerofoil | 8 | 54 | 1.15 | 1.70 | 54 | 24,215 | 47,439 |
-| grip | 8 | 48 | 1.10 | 1.70 | 48 | 19,399 | 38,269 |
-| snag | 6 | 60 | 1.15 | 1.70 | 60 | 6,688 | 12,229 |
-| counterweight | 8 | 66 | 1.18 | 1.70 | 66 | 31,502 | 61,458 |
-| **All** | | | | | | | **696,074** |
+| Upgrade | Max | base | exp | geo | lateFrom / lateGeo | Lv0→1 | last level | total |
+|---|---|---|---|---|---|---|---|---|
+| arm | 16 | 36 | 1.10 | 1.70 | 8 / 1.18 | 36 | 168,888 | 695,259 |
+| twist | 14 | 42 | 1.12 | 1.70 | 8 / 1.20 | 42 | 140,091 | 506,756 |
+| aerofoil | 12 | 54 | 1.15 | 1.70 | 7 / 1.20 | 54 | 80,042 | 266,176 |
+| grip | 12 | 48 | 1.10 | 1.70 | 8 / 1.25 | 48 | 100,615 | 302,261 |
+| snag | 10 | 60 | 1.15 | 1.70 | 5 / 1.25 | 60 | 29,379 | 86,957 |
+| counterweight | 12 | 66 | 1.18 | 1.70 | 7 / 1.20 | 66 | 105,401 | 348,588 |
+| **All** | | | | | | | | **2,205,997** |
 
-T17 retune, pass 1 (bot evidence, `npm run balance`, 50 seeds): `exp` +0.5 and `geo` 1.17 → 1.22 on every upgrade; with the v1
+Earlier curve (max 12/10/8/8/6/8, total 696,074), kept for the record: T17 retune, pass 1 (bot evidence, `npm run balance`, 50 seeds): `exp` +0.5 and `geo` 1.17 → 1.22 on every upgrade; with the v1
 curve the `reasonable` bot maxed everything at 65 min and reached relic 2–4 at 27 / 42 / 58 min. `sagK` 400 → 220: at 400 the haul
 made 35–40 % of all throws "too heavy" even for the skilled bot (catch rate 0.58, median run 2 throws). Result 11/19.
 
@@ -192,13 +217,13 @@ how punishing haul is; `goodTicks` table for catch difficulty.
 | Metric | Target |
 |---|---|
 | Throw 1 | ≥ 20 m, caught (assist), bank ≥ 20 |
-| "Safe throw" | for every Arm level 0–12 with Twist ≥ round(arm × 10/12) and no haul, a p = 1 unstretched throw is caught with GOOD timing (arrival inside reach) |
+| "Safe throw" | for every Arm level 0–16 with Twist ≥ round(arm × 10/12) and no haul, a p = 1 unstretched throw is caught with GOOD timing (arrival inside reach) |
 | Relic 1 (95 m) | 6–10 min (incl. 6 s READY/summary overhead per throw, 15 s per Workshop visit) |
 | Relic 2 (290 m) | 18–28 min |
 | Relic 3 (680 m) | 35–55 min |
 | Relic 4 (1,380 m) | 60–85 min |
 | Relic 5 (2,450 m) = 100 % | 90–130 min |
-| All upgrades maxed | 140–190 min |
+| All upgrades maxed | 240–360 min (was 140–190; the owner asked for a longer climb on 2026-12-18) |
 | Catch rate | 65–85 % of throws (reasonable); 40–65 % casual; ≥ 88 % skilled |
 | Median run length | 3–8 throws |
 | Throw duration | p50 4–7 s at start → 25–45 s at 100 %; cap never hit |
@@ -207,6 +232,25 @@ how punishing haul is; `goodTicks` table for catch difficulty.
 | `casual` | still retrieves relic 1 by minute 15 |
 | `skilled` | 100 % no sooner than 60 min |
 | Determinism | each profile run twice with the same seeds → identical report hash |
+
+## 7b. Status 2026-12-18 (boomerang shop, relic powers, higher level caps, strong gusts; report hash `9096a7e3ca720097`) — 19/19
+| Target | Measured (`reasonable` unless named) | |
+|---|---|---|
+| Throw 1 / safe throw | every seed / arm 0–16 | ✅ |
+| Relic 1 / 2 / 3 / 4 / 5 | 6.3 / 23.8 / 40.2 / 78.0 / 128.7 min | ✅ |
+| All upgrades maxed (240–360) | 349 min | ✅ |
+| Catch rate reasonable / casual / skilled | 0.78 / 0.65 / 0.96 | ✅ |
+| Median run · next-goal gap p95 | 3 throws · 4 runs | ✅ |
+| Throw duration p50 at start / at 100 % | 5.3 s / 42.4 s | ✅ |
+| Max ticks, all profiles (< 5,400) | 5,151 | ✅ |
+| `ads` vs `noAds` to 100 % (10–30 %) | 16 % sooner | ✅ |
+| Casual relic 1 (≤ 15) / skilled 100 % (≥ 60) | 14.7 / 60.8 min | ✅ |
+
+Why the numbers moved: relic powers and Featherlight alone brought `skilled` to 100 % in 50.7 min (floor 60). The owner chose more
+boomerangs and higher caps over lower pay, so each upgrade got 4 more levels with a gentler cost slope (`lateGeo`), Arm 9 is a smaller
+step (1,720 → 1,590) and the old top speed now sits at Arm 12–13. Canyon pays 7.5 instead of 8.5 per metre; the rest is unchanged.
+The bots buy each boomerang once it costs ≤ 1.5 × the next upgrade but always fly Featherlight: the skill-based ones are not modelled.
+Margins to watch: relic 5 (128.7, ceiling 130), skilled 100 % (60.8, floor 60), casual catch (0.65, ceiling 0.65).
 
 ## 7a. T17 status (2026-12-15, `npm run balance`, seeds 1..50, report hash `8300bcfe66810622` twice, 66 s) — 19/19
 | Target | Measured (`reasonable` unless named) | |

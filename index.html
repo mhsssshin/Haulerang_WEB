@@ -44,7 +44,7 @@
     .hr-buy { font: inherit; font-size: 2em; font-weight: 900; height: 1.9em; width: 100%; border-radius: 0.95em; border: 0.12em solid #2f2338; background: #7ed957; color: #2f2338; cursor: pointer; }
     .hr-buy:disabled { background: #d9d4cb; color: #6b6275; cursor: default; }
     .hr-buy.active { background: #9fe3ff; color: #2f2338; }
-    .hr-ws-foot { display: grid; grid-template-columns: 1.1fr 1.3fr 1fr; gap: 1.4em; align-items: end; }
+    .hr-ws-foot { display: grid; grid-template-columns: 1.7fr 1fr; gap: 2em; align-items: end; }
     .hr-group { display: flex; flex-wrap: wrap; gap: 0.5em; align-items: center; }
     .hr-glabel { width: 100%; font-size: 1.8em; font-weight: 800; }
     .hr-sel { font: inherit; font-size: 1.8em; font-weight: 800; padding: 0.3em 0.7em; border-radius: 1em; border: 0.14em solid #2f2338; background: #fff; color: #2f2338; cursor: pointer; border-left: 0.6em solid var(--sw, #fff); }
@@ -56,7 +56,7 @@
     .hr-round { position: absolute; bottom: 2.2%; width: clamp(36px, 6.7vmin, 64px); aspect-ratio: 1; border-radius: 50%; border: 3px solid #2f2338; background: #fff8e8; color: #2f2338; display: grid; place-items: center; cursor: pointer; padding: 0; }
     #muteBtn { right: 1.2%; } #pauseBtn { right: calc(2.4% + clamp(36px, 6.7vmin, 64px)); }
     .hr-readybar { position: absolute; right: calc(3.8% + 2 * clamp(36px, 6.7vmin, 64px)); bottom: 2.4%; display: flex; gap: 0.6em; }
-    .hr-readybar .hr-float { position: static; }
+    .hr-readybar .hr-float { position: relative; inset: auto; }
     .hr-set { display: grid; grid-template-columns: 1fr auto; gap: 0.7em 2em; align-items: center; font-size: 2em; text-align: left; margin: 0.6em 0; }
     .hr-tog { font: inherit; font-weight: 900; min-width: 4.5em; padding: 0.3em 0.9em; border-radius: 1em; border: 0.12em solid #2f2338; background: #e4dfd2; color: #2f2338; cursor: pointer; }
     .hr-tog.on { background: #7ed957; }
@@ -165,6 +165,17 @@
     .hr-lv { font-size: 1.8em; font-weight: 600; align-self: flex-start; color: #7a5c42; white-space: nowrap; }
     .hr-pips i { height: 1em; border-radius: 0.5em; border: 0.14em solid #8f6a45; } .hr-prev { font-size: 1.8em; font-weight: 500; color: #24506b; text-align: left; }
     .hr-buy { font-size: 2.1em; font-weight: 700; }
+    /* boomerang shop */
+    .hr-boomgrid { display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 0.7em 1em; flex: 1; min-height: 0; }
+    .hr-bcard { align-items: center; text-align: center; gap: 0.1em; padding: 0.3em 0.5em 0.5em; min-height: 0; min-width: 0; }
+    .hr-bcard.on { border-color: #ee8a1c; background: linear-gradient(#fffbe8, #ffe9a6); box-shadow: 0 0 0 0.25em #ffd23f; }
+    .hr-bpic { width: auto; max-width: 100%; flex: 1 1 0; min-height: 0; object-fit: contain; filter: drop-shadow(0 0.35em 0.25em rgba(60,30,20,0.35)); }
+    .hr-bname { font-size: 2.1em; font-weight: 700; line-height: 1.1; } .hr-bfx { font-size: 1.75em; font-weight: 600; color: #b3470e; line-height: 1.15; }
+    .hr-bcard .hr-buy { font-size: 2em; height: 1.75em; } .hr-buy.alt { background-color: #ffd23f; background-image: linear-gradient(180deg, #fff1a0 0%, #ffd23f 50%, #f0a81c 100%); } .hr-buy.active:disabled { opacity: 1; }
+    .hr-relics { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.4em 1em; } .hr-relics .hr-glabel { grid-column: 1 / -1; }
+    .hr-relic { display: flex; align-items: center; gap: 0.4em; padding: 0.35em 0.4em; border-radius: 1.1em; border: 0.2em solid #c9bda9; background: #f1ebdf; text-align: left; color: #6b6275; min-width: 0; }
+    .hr-relic.on { border-color: #d18f00; background: linear-gradient(#fff8d8, #ffe392); color: #4a2c16; } .hr-relic .hr-ico { width: 2.3em; height: 2.3em; flex: none; }
+    .hr-relic b, .hr-relic span:not(.hr-ico) { display: block; font-size: 1.75em; line-height: 1.12; white-space: nowrap; } .hr-relic span:not(.hr-ico) { font-weight: 600; }
     .hr-glabel { font-weight: 700; text-align: left; } .hr-sel .hr-ico { width: 1.05em; height: 1.05em; margin-right: 0.2em; vertical-align: -0.18em; }
     /* orders, basket, pause, settings */
     .hr-olist { min-width: 0; gap: 0.9em; margin: 1.2em 0; } .hr-order { padding: 0.8em 1.3em; border-radius: 1.3em; } .hr-otext { font-size: 2.1em; font-weight: 700; } .hr-obar { height: 1.1em; border-radius: 0.55em; }
@@ -175,7 +186,7 @@
     .hr-how { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1em; } .hr-howstep { display: flex; flex-direction: column; align-items: center; gap: 0.5em; padding: 1em 0.6em; border-radius: 1.4em; background: #fffdf6; border: 0.2em solid #dcbf92; }
     .hr-howstep b { font-size: 2.1em; font-weight: 700; }
     #settingsPanel { width: 72em; } .hr-set { font-weight: 600; margin: 1em 0.2em; gap: 0.8em 1.5em; } .hr-set > .hr-tog { justify-self: end; min-width: 6em; } .hr-langs { gap: 0.35em; } .hr-langs .hr-tog { min-width: 0; padding: 0.3em 0.75em; }
-    #ui:has(.hr-panel) .hr-readybar { visibility: hidden; }
+    #ui:has(.hr-panel, .hr-ws) .hr-readybar { visibility: hidden; }
     .hr-toast { font-weight: 700; }
     .hr-float { font-size: 1.2em; } .hr-dot { position: relative; } .hr-dot::after { content: ''; position: absolute; top: -0.35em; right: -0.2em; width: 0.95em; height: 0.95em; border-radius: 50%; background: #ff4b3a; border: 0.14em solid #fff; }
     /* ── boot screen: drawn by this file alone, before any script. Transforms only (compositor), so it never stands still

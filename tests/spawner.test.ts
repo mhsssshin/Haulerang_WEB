@@ -6,6 +6,8 @@ import { createThrow, stepThrow, isOver } from '../src/game/sim/Flight';
 import { resolveStats } from '../src/game/sim/stats';
 import { OBJECTS, HAUL_KINDS } from '../src/game/data/objects';
 import { biomeAtM } from '../src/game/data/biomes';
+import { TUNING } from '../src/game/data/tuning';
+import { gustKick } from '../src/game/sim/GlideLine';
 import { hash32 } from '../src/core/rng';
 import { CHUNK_GOLDEN } from './fixtures/chunkGolden';
 import type { ThrowState, SimEvent } from '../src/game/sim/types';
@@ -53,7 +55,7 @@ test('spawner: no hazards before 40 m, nothing within 15 m; misty chunks hold no
   }
 });
 
-test('pickup effects table: haul mass, feather +0.15 (cap 1), dandelion −0.06, updraft 90 ticks, kite vx × 0.85, gust ±180 × wind', () => {
+test('pickup effects table: haul mass, feather +0.15 (cap 1), dandelion −0.06, updraft 90 ticks, kite vx × 0.85, gust ±1,700 × wind', () => {
   const base = (): ThrowState => { const st = launched(loadout({ levels: { arm: 3 }, relics: ALL_RELICS })); st.s = 0.5; return st; };
   const o = (kind: Spawn['kind'], gustSign: 1 | -1 = 1): Spawn => ({ id: 999999, kind, x: 500, y: 150, r: OBJECTS[kind].radiusPx, band: kind === 'gustZone', gustSign });
   const ev: SimEvent[] = [];
@@ -63,8 +65,9 @@ test('pickup effects table: haul mass, feather +0.15 (cap 1), dandelion −0.06,
   st = base(); applyObject(st, o('dandelionCloud'), ev); near(st.s, 0.44, 1e-12);
   st = base(); applyObject(st, o('updraftRing'), ev); eq(st.updraftTicks, 90);
   st = base(); const vx = st.vx; applyObject(st, o('kiteString'), ev); near(st.vx, vx * 0.85, 1e-9);
-  st = base(); applyObject(st, o('gustZone', -1), ev); eq(st.gustVy, -180);
-  st = launched(loadout({ windOfDay: 'gusty' })); applyObject(st, o('gustZone'), ev); eq(st.gustVy, 360, 'gusty day doubles');
+  st = base(); applyObject(st, o('gustZone', -1), ev); near(st.gustVy, gustKick(-1700, st.x), 1e-9); near(gustKick(-1700, 0), -1700, 1e-9);
+  st = launched(loadout({ windOfDay: 'gusty' })); applyObject(st, o('gustZone'), ev); near(st.gustVy, gustKick(3400, st.x), 1e-9, 'gusty day doubles');
+  near(gustKick(1700, 2500), 1700 * 2.2, 1e-9, 'stronger far out'); eq(gustKick(3400, 9000), 4500, 'capped');
   eq(ev.filter((e) => e.type === 'hazard').map((e) => e.type === 'hazard' && e.kind), ['dandelionCloud', 'kiteString', 'gustZone', 'gustZone']);
   eq(ev.filter((e) => e.type === 'snag').length, 4);
 });
@@ -96,7 +99,7 @@ test('pickup on both legs; a snagged object never comes back; the throw records 
 });
 
 test('pool: active objects ≤ 120 throughout a max-upgrade ≥ 2,500 m throw', () => {
-  const l = loadout({ levels: { arm: 12, twist: 10, aerofoil: 8, grip: 8, snag: 6, counterweight: 8 }, streak: 10, tailwind: true, relics: ALL_RELICS });
+  const l = loadout({ levels: { arm: 16, twist: 14, aerofoil: 12, grip: 12, snag: 10, counterweight: 12 }, streak: 10, tailwind: true, relics: ALL_RELICS });
   let best = 0, maxActive = 0;
   for (let seed = 1; seed <= 6; seed++) {
     const st = launched(l, 36, seed);
@@ -105,4 +108,47 @@ test('pool: active objects ≤ 120 throughout a max-upgrade ≥ 2,500 m throw', 
   }
   assert(best >= 2500, `reached ${best.toFixed(0)} m`);
   assert(maxActive > 0 && maxActive <= 120, `max active ${maxActive}`);
+});
+
+/** an empty-world throw, optionally hit by one gust at tick `at`; y per flight tick + the state at the hand */
+function gusted(levels: Parameters<typeof loadout>[0], at: number | 'turn', base: number): { ys: number[]; end: ThrowState; minY: number } {
+  const st = createThrow(1, loadout({ throwIndex: 50, ...levels }), { world: false });
+  stepThrow(st, PRESS); for (let i = 1; i < 36; i++) stepThrow(st, HOLD); stepThrow(st, RELEASE);
+  const ys: number[] = []; let done = false, minY = Infinity;
+  while (!isOver(st) && !(st.phase === 'RETURN' && st.x <= TUNING.hand.x)) {
+    // 'turn' = the last moment a gust can hit: just before the boomerang comes about
+    if (!done && st.phase === 'OUT' && (at === 'turn' ? st.vx < 12 : ys.length === at)) { done = true; st.gustVy = gustKick(base, st.x); }
+    stepThrow(st, IDLE); ys.push(st.y); minY = Math.min(minY, st.y);
+  }
+  return { ys, end: st, minY };
+}
+
+test('gusts are dramatic: an updraft lifts ≥ 150 px, a downdraft drops ≥ 120 px from cruising height; gone within 2.5 s', () => {
+  for (const arm of [4, 8, 12]) {
+    const lv = { levels: { arm, twist: Math.round(arm * 10 / 12) } }, calm = gusted(lv, 40, 0), up = gusted(lv, 40, 1700), down = gusted(lv, 40, -1700);
+    const d = (g: { ys: number[] }): number[] => g.ys.slice(0, calm.ys.length).map((y, i) => y - (calm.ys[i] ?? 0));
+    assert(Math.max(...d(up)) >= 150, `arm ${arm} lift ${Math.max(...d(up)).toFixed(0)}`);
+    assert(Math.min(...d(down)) <= -120, `arm ${arm} drop ${Math.min(...d(down)).toFixed(0)}`);
+    if (calm.ys.length > 190) assert(Math.abs(d(up)[190] ?? 0) < 12, `arm ${arm} after 2.5 s: ${(d(up)[190] ?? 0).toFixed(1)}`);
+  }
+});
+
+test('gusts are fair: never into the ground by themselves, and never out of the glove\'s reach on arrival', () => {
+  for (let arm = 1; arm <= 12; arm++) for (const base of [1700, -1700, 3400, -3400]) {
+    const lv = { levels: { arm, twist: Math.round(arm * 10 / 12) } };
+    if (gusted(lv, 'turn', 0).end.maxX < TUNING.noHazardBeforeM * TUNING.pxPerM) continue; // gust zones start at 40 m
+    for (const at of ['turn', 5, 30] as const) {
+      const g = gusted(lv, at, base);
+      eq(g.end.endReason, null, `arm ${arm} gust ${base} at ${at}`); assert(g.minY > 30, `arm ${arm} gust ${base}: lowest ${g.minY.toFixed(0)}`);
+      const off = Math.abs(g.end.y - gusted(lv, at, 0).end.y);
+      assert(off < 25, `arm ${arm} gust ${base} at ${at}: ${off.toFixed(1)} px off at the hand`);
+    }
+  }
+});
+
+test('updraft ring: lifts on the way out, only holds the sag on the way home', () => {
+  const ring: Spawn = { id: 999999, kind: 'updraftRing', x: 500, y: 150, r: 34, band: false, gustSign: 1 };
+  const st = launched(loadout()), ev: SimEvent[] = [];
+  applyObject(st, ring, ev); near(st.gustVy, gustKick(1200, st.x), 1e-9); assert(ev.some((e) => e.type === 'gust' && e.sign === 1), 'gust event');
+  st.phase = 'RETURN'; st.gustVy = 0; ev.length = 0; applyObject(st, ring, ev); eq([st.gustVy, st.updraftTicks, ev.filter((e) => e.type === 'gust').length], [0, 90, 0]);
 });

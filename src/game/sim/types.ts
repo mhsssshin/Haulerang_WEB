@@ -16,6 +16,11 @@ export interface ResolvedStats {
   hover: number; cdx: number;
   goodTicks: number; perfectTicks: number; reachPx: number;
   pickupRadiusPx: number;
+  /** model behaviours (data/models.ts); 0 / false = none */
+  kinkV0: number; bounces: number; fruitMul: number; twinPx: number; windRide: number; rocketV0: number; loopBack: boolean;
+  hops: number; shield: boolean; luckyMul: number; snowV0: number; homing: number;
+  /** relic bonus on the sag (Grandma's Kite) */
+  sagMul: number;
   massMul: number;     // counterweight × model.massMul
   v0Mul: number;       // tailwind × wind of the day
   streakMul: number;   // 1 + min(0.03·streak, 0.30)
@@ -49,6 +54,8 @@ export interface ThrowState {
   endReason: EndReason | null;
   quality: CatchQuality | null;
   turned: boolean;
+  /** per-throw use of the model behaviours */
+  kinked: boolean; bounced: number; rocketed: boolean; looped: boolean; windRides: number; hopped: number; snowed: number;
   /** T05: catch judge + vertical */
   whiffLock: number;
   sagPx: number;
@@ -64,9 +71,15 @@ export type SimEvent =
   | { type: 'throw'; p: number; perfect: boolean; v0: number; s0: number }
   | { type: 'stretchStart' } | { type: 'stretchEnd' }
   | { type: 'turn'; distanceM: number }
+  /** model behaviours firing: second bend, ground bounce, rocket, second chance */
+  | { type: 'kink' } | { type: 'bounce' } | { type: 'rocket' } | { type: 'loop' }
+  /** hop in the air, hazard shrugged off, lucky item */
+  | { type: 'hop' } | { type: 'block' } | { type: 'lucky' }
   | { type: 'stall' }
   | { type: 'snag'; kind: ObjectKind; coins: number; leg: 'out' | 'return' }
   | { type: 'hazard'; kind: ObjectKind }
+  /** the boomerang was thrown up (+1) or down (−1) by a gust zone, updraft ring or updraft column at world x */
+  | { type: 'gust'; sign: 1 | -1; x: number }
   | { type: 'relicSnag'; id: RelicId }
   | { type: 'caught'; quality: CatchQuality; clutch: boolean; assisted: boolean }
   | { type: 'whiff'; ticksToHand: number; inReach: boolean }
