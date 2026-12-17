@@ -125,7 +125,7 @@ export class Renderer {
       // resting in the glove (READY, WINDUP pull-back, CAUGHT)
       const [ox, oy] = gloveOffset(pi);
       const caughtHaul = g.state === 'CAUGHT' && st ? st.haul.map((h) => h.kind) : [];
-      drawBoomerang(c, this.cam.sx(TUNING.hand.x + ox + 14), this.cam.sy(TUNING.hand.y + oy + 16), -0.5 - pi.p * 0.8, { z: this.cam.z, s: 0, sagPx: 0, model: g.save.models.equipped, t: this.time, haul: caughtHaul });
+      drawBoomerang(c, this.cam.sx(TUNING.hand.x + ox + 14 - 30 * pi.p), this.cam.sy(TUNING.hand.y + oy + 16 - 10 * pi.p), -0.5 - pi.p * 0.8, { z: this.cam.z, s: 0, sagPx: 0, model: g.save.models.equipped, t: this.time, haul: caughtHaul });
     }
 
     // arrival ghost + reach band during RETURN only

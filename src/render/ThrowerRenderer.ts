@@ -1,125 +1,95 @@
-// Pip, the goggled raccoon (PRD §14): round silhouette, big eyes behind goggles, a glove on the throwing hand.
-// Drawn in world units around the feet (0, 0) so the glove sits exactly on HAND (0, 120).
+// Pip, the goggled raccoon (PRD §14), as a painted cut-out rig: tail, body, head (four faces), stretching sleeve and
+// leather glove. Parts and their offsets come from scripts/art/pip.py; `compose` there is the same maths.
+// Drawn in world units around the feet (0, 0) so the glove's palm sits exactly on HAND (0, 120).
 import { TUNING } from '../game/data/tuning';
+import { frame } from './Art';
+import { FRAMES, PIP_K, type SpriteName } from './atlas';
 import type { Camera } from './Camera';
-import { shade, sphere } from './paint';
 
 export type Pose = 'idle' | 'windup' | 'throw' | 'catch' | 'whiff' | 'miss';
-const OUT = '#2f2338';
-/** Pip's body sits this far behind the hand (world px) */
-const BODY_DX = -44;
-const SHOULDER_X = BODY_DX + 2;
-
 export interface PoseInput { pose: Pose; p: number; t: number }
+
+type Ctx = CanvasRenderingContext2D;
+type Part = Extract<SpriteName, `pip_${string}`>;
+
+/** world units per reference pixel */
+const U = 0.24;
+// anchors on the reference canvas (pip.py)
+const PALM: readonly [number, number] = [690, 640];
+const CUFF: readonly [number, number] = [522, 716];
+const SHOULDER: readonly [number, number] = [330, 752];
+const TAIL_ROOT: readonly [number, number] = [205, 850];
+const NECK: readonly [number, number] = [380, 690];
+const FEET_Y = 1128;
+/** sleeve sprite: pivot and the length (reference px) from pivot to cuff at scale 1 */
+const SLEEVE = { px: 24, py: 59, len: 214 };
 
 /** glove offset from HAND for a pose (world px, y up) */
 export function gloveOffset(pi: PoseInput): [number, number] {
   switch (pi.pose) {
-    case 'windup': return [-24 - 96 * pi.p, -36 * pi.p]; // pulls back past the head, not across the face
-    case 'throw': return [34, -6];
-    case 'catch': return [6, 8];
-    case 'whiff': return [26, -34];
-    case 'miss': return [-14, -58];
+    case 'windup': return [-12 - 122 * pi.p, -74 * pi.p]; // pulls back below the chin, never across the face
+    case 'throw': return [30, 4];
+    case 'catch': return [4, 8];
+    case 'whiff': return [26, -30];
+    case 'miss': return [-22, -54];
     default: return [0, 0];
   }
 }
+function gloveTurn(pi: PoseInput): number {
+  switch (pi.pose) {
+    case 'windup': return -1.7 * pi.p;
+    case 'throw': return 0.35;
+    case 'catch': return -0.12;
+    case 'whiff': return 0.6;
+    case 'miss': return 1.0;
+    default: return 0;
+  }
+}
+function face(pi: PoseInput): Part {
+  if (pi.pose === 'throw' || pi.pose === 'catch' || pi.pose === 'whiff') return 'pip_head_open';
+  if (pi.pose === 'miss') return 'pip_head_sad';
+  return pi.pose === 'idle' && pi.t % 3.4 < 0.13 ? 'pip_head_blink' : 'pip_head_smile';
+}
 
-export function drawThrower(c: CanvasRenderingContext2D, cam: Camera, pi: PoseInput): void {
-  const z = cam.z, fx = cam.sx(0), fy = cam.sy(0);
+/** draw a part at its place on the reference canvas (context is already in reference px, origin at the feet line) */
+function part(c: Ctx, name: Part): void {
+  const f = FRAMES[name];
+  frame(c, name, f[4], f[5], f[2] / PIP_K, f[3] / PIP_K);
+}
+function turned(c: Ctx, name: Part, at: readonly [number, number], a: number, dx = 0, dy = 0): void {
   c.save();
-  c.translate(fx, fy); c.scale(z, z);
-  c.lineJoin = 'round'; c.lineCap = 'round';
-  const bob = pi.pose === 'idle' ? Math.sin(pi.t * 3) * 2 : 0;
-  const slump = pi.pose === 'miss' ? 10 : 0;
-  // the body stands behind the hand so the glove (at HAND) is in front of Pip, not over the face
-  c.save(); c.translate(BODY_DX, 0);
-  // shadow
-  c.fillStyle = 'rgba(40,30,40,0.22)'; c.beginPath(); c.ellipse(-6, 0, 50, 10, 0, 0, Math.PI * 2); c.fill();
-  c.lineWidth = 5; c.strokeStyle = OUT;
-  // striped tail: lit rings, dark bands shaded, a soft tip
-  for (let i = 0; i < 5; i++) {
-    const tx = -58 - i * 11, ty = -34 - i * 13 + bob, rx = 17 - i;
-    c.fillStyle = sphere(c, tx, ty, rx, i % 2 ? '#3d3943' : '#a8a6ae', 0.3, -0.3);
-    c.beginPath(); c.ellipse(tx, ty, rx, 13, -0.7, 0, Math.PI * 2); c.fill(); c.stroke();
-  }
-  c.fillStyle = 'rgba(255,255,255,0.35)'; c.beginPath(); c.ellipse(-104, -90 + bob, 6, 3, -0.7, 0, Math.PI * 2); c.fill();
-  // legs + feet
-  for (const lx of [-34, -2]) {
-    c.fillStyle = sphere(c, lx + 10, -14, 18, '#4a4552', 0.25, -0.25);
-    c.beginPath(); c.roundRect(lx, -26, 20, 26, 8); c.fill(); c.stroke();
-    c.fillStyle = '#3d3943'; c.beginPath(); c.ellipse(lx + 12, -3, 13, 6, 0, 0, Math.PI * 2); c.fill(); c.stroke();
-  }
-  // body: rim-lit fur, fluffy belly, fur tufts
-  const by0 = -62 + bob + slump * 0.5;
-  c.fillStyle = sphere(c, -8, by0, 44, '#8f8c99', 0.32, -0.3);
-  c.beginPath(); c.ellipse(-8, by0, 40, 46, 0, 0, Math.PI * 2); c.fill(); c.stroke();
-  c.fillStyle = sphere(c, -2, by0 + 8, 30, '#e3ddd5', 0.4, -0.12);
-  c.beginPath(); c.ellipse(-2, by0 + 8, 24, 30, 0, 0, Math.PI * 2); c.fill();
-  c.strokeStyle = 'rgba(160,150,140,0.7)'; c.lineWidth = 2.5;
-  for (const [fx, fy] of [[-10, by0 + 2], [4, by0 + 14], [-6, by0 + 24]] as const) { c.beginPath(); c.moveTo(fx - 4, fy); c.quadraticCurveTo(fx, fy - 4, fx + 4, fy); c.stroke(); }
-  c.strokeStyle = OUT; c.lineWidth = 5;
-  // head
-  const hy = -124 + bob + slump, hx = -24;
-  for (const ear of [[hx - 30, hy - 18, hx - 24, hy - 50, hx - 4, hy - 30], [hx + 4, hy - 30, hx + 22, hy - 50, hx + 30, hy - 16]] as const) {
-    c.fillStyle = '#8f8c99';
-    c.beginPath(); c.moveTo(ear[0], ear[1]); c.lineTo(ear[2], ear[3]); c.lineTo(ear[4], ear[5]); c.closePath(); c.fill(); c.stroke();
-    c.fillStyle = '#e7a3a8'; c.beginPath(); c.moveTo((ear[0] * 2 + ear[2]) / 3 + 2, (ear[1] * 2 + ear[3]) / 3 + 4); c.lineTo((ear[2] * 3 + ear[0]) / 4, (ear[3] * 3 + ear[1]) / 4 + 6); c.lineTo((ear[4] * 2 + ear[2]) / 3 - 2, (ear[5] * 2 + ear[3]) / 3 + 4); c.closePath(); c.fill();
-  }
-  c.fillStyle = sphere(c, hx, hy, 40, '#8f8c99', 0.34, -0.3);
-  c.beginPath(); c.ellipse(hx, hy, 38, 33, 0, 0, Math.PI * 2); c.fill(); c.stroke();
-  c.fillStyle = sphere(c, hx + 16, hy + 12, 18, '#efe9e3', 0.3, -0.12);
-  c.beginPath(); c.ellipse(hx + 16, hy + 12, 18, 13, 0, 0, Math.PI * 2); c.fill();
-  c.fillStyle = OUT; c.beginPath(); c.arc(hx + 30, hy + 8, 6, 0, Math.PI * 2); c.fill();
-  c.fillStyle = 'rgba(255,255,255,0.75)'; c.beginPath(); c.arc(hx + 28, hy + 6, 2, 0, Math.PI * 2); c.fill();
-  c.strokeStyle = OUT; c.lineWidth = 2.5; c.beginPath(); c.moveTo(hx + 22, hy + 17); c.quadraticCurveTo(hx + 27, hy + 21, hx + 32, hy + 16); c.stroke(); c.lineWidth = 5;
-  // mask band + leather strap with a buckle
-  c.fillStyle = '#3d3943';
-  c.beginPath(); c.ellipse(hx + 4, hy - 4, 36, 12, 0, 0, Math.PI * 2); c.fill();
-  c.strokeStyle = '#7a4a1c'; c.lineWidth = 6;
-  c.beginPath(); c.moveTo(hx - 36, hy - 6); c.lineTo(hx + 36, hy - 6); c.stroke();
-  c.strokeStyle = '#b07a3a'; c.lineWidth = 2; c.beginPath(); c.moveTo(hx - 36, hy - 8); c.lineTo(hx - 18, hy - 8); c.stroke();
-  c.fillStyle = '#e6c25a'; c.strokeStyle = OUT; c.lineWidth = 2; c.beginPath(); c.rect(hx - 32, hy - 11, 7, 10); c.fill(); c.stroke();
-  c.lineWidth = 5;
-  for (const gx of [hx - 4, hx + 20]) {
-    // brass rim, tinted glass with a reflection streak, eye behind it
-    const rim = c.createLinearGradient(gx - 14, hy - 20, gx + 14, hy + 8);
-    rim.addColorStop(0, '#ffd27a'); rim.addColorStop(0.5, '#ffb347'); rim.addColorStop(1, '#c97a1c');
-    c.fillStyle = rim; c.strokeStyle = OUT;
-    c.beginPath(); c.arc(gx, hy - 6, 14, 0, Math.PI * 2); c.fill(); c.stroke();
-    c.fillStyle = '#fffdf6'; c.beginPath(); c.arc(gx, hy - 6, 9.5, 0, Math.PI * 2); c.fill();
-    const look = pi.pose === 'windup' ? -2 : 3;
-    c.fillStyle = OUT; c.beginPath(); c.arc(gx + look, hy - 6, 5, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#fff'; c.beginPath(); c.arc(gx + look + 2, hy - 8, 1.8, 0, Math.PI * 2); c.fill();
-    const glass = c.createLinearGradient(gx - 9, hy - 15, gx + 9, hy + 3);
-    glass.addColorStop(0, 'rgba(160,220,255,0.45)'); glass.addColorStop(0.5, 'rgba(160,220,255,0.1)'); glass.addColorStop(1, 'rgba(90,160,220,0.35)');
-    c.fillStyle = glass; c.beginPath(); c.arc(gx, hy - 6, 9.5, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 2.2;
-    c.beginPath(); c.arc(gx, hy - 6, 7, Math.PI * 1.08, Math.PI * 1.42); c.stroke();
-    c.beginPath(); c.moveTo(gx + 3, hy - 1); c.lineTo(gx + 6, hy - 4); c.stroke();
-    c.strokeStyle = OUT; c.lineWidth = 5;
-  }
+  c.translate(at[0] + dx, at[1] + dy); c.rotate(a); c.translate(-at[0], -at[1]);
+  part(c, name);
   c.restore();
-  // arm + glove at HAND (+ pose offset)
-  const [ox, oy] = gloveOffset(pi);
-  const gx = TUNING.hand.x + ox, gy = -(TUNING.hand.y + oy);
-  c.strokeStyle = OUT; c.lineWidth = 15;
-  c.beginPath(); c.moveTo(SHOULDER_X, -86 + bob + slump); c.quadraticCurveTo((gx + SHOULDER_X) / 2 - 6, (gy - 86) / 2 + 10, gx, gy); c.stroke();
-  c.strokeStyle = '#8f8c99'; c.lineWidth = 8;
-  c.beginPath(); c.moveTo(SHOULDER_X, -86 + bob + slump); c.quadraticCurveTo((gx + SHOULDER_X) / 2 - 6, (gy - 86) / 2 + 10, gx, gy); c.stroke();
-  c.strokeStyle = shade('#8f8c99', 0.3); c.lineWidth = 3;
-  c.beginPath(); c.moveTo(SHOULDER_X + 1, -88 + bob + slump); c.quadraticCurveTo((gx + SHOULDER_X) / 2 - 7, (gy - 86) / 2 + 7, gx - 2, gy - 3); c.stroke();
-  // leather glove: lit palm, finger seams, stitching, red cuff with a highlight
-  const gr = pi.pose === 'catch' ? 17 : 15;
-  c.lineWidth = 5; c.strokeStyle = OUT;
-  c.fillStyle = sphere(c, gx, gy, gr, '#f3e2c4', 0.5, -0.28);
-  c.beginPath(); c.arc(gx, gy, gr, 0, Math.PI * 2); c.fill(); c.stroke();
-  c.strokeStyle = 'rgba(140,100,60,0.7)'; c.lineWidth = 2;
-  for (const k of [-0.35, 0.05, 0.45]) { c.beginPath(); c.moveTo(gx + k * gr, gy - gr * 0.85); c.lineTo(gx + k * gr * 0.8, gy - gr * 0.25); c.stroke(); }
-  c.setLineDash([2.5, 3]); c.beginPath(); c.arc(gx, gy, gr * 0.68, Math.PI * 0.15, Math.PI * 0.85); c.stroke(); c.setLineDash([]);
-  c.fillStyle = 'rgba(255,255,255,0.65)'; c.beginPath(); c.ellipse(gx - gr * 0.4, gy - gr * 0.42, gr * 0.24, gr * 0.13, -0.6, 0, Math.PI * 2); c.fill();
-  const cuff = c.createLinearGradient(0, gy + 7, 0, gy + 15);
-  cuff.addColorStop(0, '#ff7a63'); cuff.addColorStop(1, '#b8382a');
-  c.fillStyle = cuff; c.strokeStyle = OUT; c.lineWidth = 2.5;
-  c.beginPath(); c.roundRect(gx - 13, gy + 7, 26, 8, 3); c.fill(); c.stroke();
+}
+
+export function drawThrower(c: Ctx, cam: Camera, pi: PoseInput): void {
+  const z = cam.z;
+  c.save();
+  c.translate(cam.sx(0), cam.sy(0)); c.scale(z * U, z * U);
+  c.translate(-PALM[0], -FEET_Y); // from here on: reference px
+  const breath = Math.sin(pi.t * 2.6), idle = pi.pose === 'idle' ? 1 : 0.3;
+  c.fillStyle = 'rgba(30,40,20,0.28)';
+  c.beginPath(); c.ellipse(350, FEET_Y - 4, 240, 30, 0, 0, Math.PI * 2); c.fill();
+
+  const lean = pi.pose === 'windup' ? -0.05 * pi.p : pi.pose === 'throw' ? 0.06 : pi.pose === 'miss' ? 0.03 : 0;
+  c.translate(350, FEET_Y); c.rotate(lean); c.scale(1 - breath * 0.004 * idle, 1 + breath * 0.008 * idle); c.translate(-350, -FEET_Y);
+  turned(c, 'pip_tail', TAIL_ROOT, Math.sin(pi.t * 2.1) * 0.07 + (pi.pose === 'miss' ? -0.35 : pi.pose === 'catch' ? 0.12 : 0));
+  part(c, 'pip_body');
+  const nod = pi.pose === 'windup' ? -0.07 * pi.p : pi.pose === 'miss' ? 0.13 : pi.pose === 'catch' ? -0.05 : Math.sin(pi.t * 1.3) * 0.012;
+  turned(c, face(pi), NECK, nod, 0, breath * 3 * idle + (pi.pose === 'miss' ? 16 : 0));
+
+  // glove: its palm is pinned to HAND + offset (world), whatever the body does
+  const [ox, oy] = gloveOffset(pi), a = gloveTurn(pi), ca = Math.cos(a), sa = Math.sin(a);
+  const gx = PALM[0] + (TUNING.hand.x + ox) / U, gy = FEET_Y - (TUNING.hand.y + oy) / U;
+  const vx = CUFF[0] - PALM[0], vy = CUFF[1] - PALM[1];
+  const wx = gx + vx * ca - vy * sa, wy = gy + vx * sa + vy * ca;
+  const dx = wx - SHOULDER[0], dy = wy - SHOULDER[1], len = Math.hypot(dx, dy) + 26;
+  const sl = FRAMES.pip_sleeve;
+  c.save();
+  c.translate(SHOULDER[0], SHOULDER[1]); c.rotate(Math.atan2(dy, dx)); c.scale(len / SLEEVE.len, 1);
+  frame(c, 'pip_sleeve', sl[4] - SLEEVE.px, sl[5] - SLEEVE.py, sl[2] / PIP_K, sl[3] / PIP_K);
+  c.restore();
+  turned(c, 'pip_glove', PALM, a, gx - PALM[0], gy - PALM[1]);
   c.restore();
 }

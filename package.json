@@ -14,7 +14,8 @@
     "test:e2e": "node tests/e2e.mjs",
     "balance": "node tests/balance.mjs",
     "release": "npm run build && node scripts/zip_release.mjs",
-    "covers": "node scripts/record_store.mjs covers && python scripts/make_covers.py",
+    "art": "python scripts/art/build.py",
+    "covers": "python scripts/art/covers.py",
     "preview_video": "node scripts/record_store.mjs video && node scripts/encode_preview.mjs",
     "store:check": "node scripts/check_store.mjs"
   },

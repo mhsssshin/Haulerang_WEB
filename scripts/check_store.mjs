@@ -18,7 +18,7 @@ const VIDEOS = [['preview_landscape_1920x1080.mp4', 1920, 1080, 'cover_landscape
 if (process.argv[1] && process.argv[1].endsWith('check_store.mjs')) {
   const fails = [];
   const title = /GAME_TITLE = '([^']+)'/.exec(readFileSync('src/config.ts', 'utf8'))?.[1];
-  const coverTitle = /^TITLE = '([^']+)'/m.exec(readFileSync('scripts/make_covers.py', 'utf8'))?.[1];
+  const coverTitle = /^TITLE = '([^']+)'/m.exec(readFileSync('scripts/art/covers.py', 'utf8'))?.[1];
   if (!title || title !== coverTitle) fails.push(`cover title "${coverTitle}" ≠ GAME_TITLE "${title}"`);
   const ff = findFfmpeg();
   mkdirSync('store_assets/.thumbs', { recursive: true });

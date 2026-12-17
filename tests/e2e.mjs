@@ -742,7 +742,7 @@ export const cases = {
     const r2 = await p.evaluate(() => window.__hr.render.cacheRebuilds);
     await p.screenshot({ path: `${SHOTS}/e21_after_restore_1280x720.png` });
     await p.ctx.close();
-    const orchardTop = [0x6e, 0xc3, 0xf0];
+    const orchardTop = [0x1f, 0x86, 0xea];
     const close = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 6);
     const ok = close(after, before) && close(after, orchardTop) && r1 > r0 && r2 > r1 && p.errs.length === 0;
     return [ok, `sky before=${before} after=${after} palette=${orchardTop} rebuilds ${r0}→${r1}→${r2} errors=${p.errs.join('|')}`];
@@ -845,6 +845,9 @@ export const cases = {
     });
     await p.evaluate(() => { const f = (code, key) => window.dispatchEvent(new KeyboardEvent('keydown', { code, key, bubbles: true })); f('Escape', 'Escape'); f('Semicolon', 'm'); f('KeyM', ','); f('KeyW', 'w'); });
     const actions = await p.evaluate(() => window.__hr.input.actions);
+    // let go of the synthetic Space first (it had no keyup), or the mouse press is not a new edge
+    await p.evaluate(() => { window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space', key: ' ', bubbles: true })); });
+    await step(p, 2);
     // the one button: mouse down on the play area for 20 ticks, then up → tick log shows press, held, release
     await p.mouse.down(); await p.evaluate(() => window.__hr.step(20)); await p.mouse.up(); await p.evaluate(() => window.__hr.step(3));
     const log = await p.evaluate(() => window.__hr.input.log.map((x) => `${+x.pressed}${+x.released}${+x.down}`).join(''));
@@ -878,7 +881,7 @@ export const cases = {
   },
   async E20() { // real CrazyGames SDK v3 in 'local' mode (needs network to sdk.crazygames.com): call order, Data module, demo ad (QA 9, 18, 19)
     const p = await open({ query: 'test=1', sdk: 'real' });
-    const loaded = await p.waitForFunction(() => window.__hr && window.__hr.ready, null, { timeout: 25000 }).then(() => true, () => false);
+    const loaded = await p.waitForFunction(() => window.__hr && window.__hr.booted, null, { timeout: 25000 }).then(() => true, () => false);
     if (!loaded) { const env = await p.evaluate(() => typeof window.CrazyGames); await p.ctx.close(); return [false, `boot did not finish (CrazyGames=${env}) errors=${p.errs.join('|')}`]; }
     const r = await p.evaluate(async () => {
       const h = window.__hr;

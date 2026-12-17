@@ -34,7 +34,7 @@ re-check before submission.
 | 20 | Rewarded not required to progress (`noAds` bot reaches 100 % within target) | ads: Rewarded ("poorly designed levels…") | ✅ (T17) | `npm run balance` 50 seeds: noAds reaches 100 % in all seeds, median 122.2 min (ads 107.2 min, 12 % sooner) |
 | 21 | Rewarded offers not too frequent: Double Run ≤ 1 per 3 runs; Fetch first per session then 300 s cooldown with visible timer; one rewarded per summary | ads: Placement and frequency; "out of lives" rule | ✅ (T14) | E05, E06, unit AdRules |
 | 22 | Name and look not easily confused with another game | [quality: Is your game unique?](https://docs.crazygames.com/requirements/quality/) | ✅ (T19) · 👁 owner | store_assets/listing.md name re-check log 2026-12-15: CrazyGames/Poki slugs 404, iTunes/Steam none, web search none; Koala Bros Bash (Poki, boomerang + fruit) noted for an owner look |
-| 23 | Covers: 3 sizes, title only, no borders/icons/"Play"; 2 preview videos 15–20 s, ≤ 50 MB, no sound, first frame = cover | [game covers](https://docs.crazygames.com/requirements/game-covers/) | ✅ (T19) | `npm run store:check`: covers 1920×1080 / 800×1200 / 800×800, title only (Fredoka OFL), 120 px thumbs 👁 legible; videos 16.8 / 16.7 s, exact size, no audio, 7.2 / 5.8 MB, first-frame SSIM 0.991 / 0.993 |
+| 23 | Covers: 3 sizes, title only, no borders/icons/"Play"; 2 preview videos 15–20 s, ≤ 50 MB, no sound, first frame = cover | [game covers](https://docs.crazygames.com/requirements/game-covers/) | ✅ (T19) | `npm run store:check`: covers 1920×1080 / 800×1200 / 800×800, title only (illustrated key art, 2026-12-17), thumbs 👁 legible; videos 16.8 / 16.7 s, exact size, no audio, 25.7 / 18.4 MB, first-frame SSIM 0.983 / 0.981 |
 | 24 | Catch fairness: judged in ticks to hand; arrival ghost shows the real outcome; catch assist setting available | PRD §6 | ✅ | `npm test` catch judge (ticks to hand), E15 ghost within 0.00 px of the real arrival over 92 samples, catch-assist setting (T13) |
 
 ## C. Submission settings (developer portal)
@@ -45,6 +45,13 @@ re-check before submission.
 - Use the Preview/QA tool before submitting; then Basic Launch (ads disabled, ≥ 7 days and ≥ 500 plays or 21 days; metrics since 2026-11-23: average playtime, D1 retention, conversion, **CTR**) → Full Launch.
 
 ## D. Other checks run
+Run 2026-12-17 (painted art, ADR 0002), Windows 11, headless Chromium:
+- **Release:** zip 3 files, 1,748 KB unpacked, 1,254 KB zipped; single `index.html` 1,747 KB (E26: one request, boots and throws).
+- **Cold load (E25, same throttle as below):** first `gameplayStart` at 2,507 ms (budget 3 s), 384.6 KB transferred; the full-size art follows in the background.
+- **Soaks (E24, 60 s per biome, 1920×1080):** avg 1.40–1.51 ms, p95 1.80–1.90 ms, max 9.4–93.5 ms (baking a staged scene), heap +0.29–0.38 MB.
+- **Bench:** sim step 1.87 µs avg; Predict(120) 203.6 µs avg, p99 347.5 µs.
+- **Fixed test:** E03 also failed on the previous commit (`ccab36e`): its synthetic Space had no keyup, so the mouse press was no new edge.
+
 Run 2026-12-15 (T18), Microsoft SQ3 laptop, Windows 11, headless Chromium 1200:
 - **Release:** `npm run release` → `haulerang-web-v0.0.1.zip` (2 files, 147.8 KB unpacked, 49.4 KB zipped) and `haulerang-web-v0.0.1-single.zip` (1 file, `index.html` 146.3 KB with the script inlined; E26 boots it alone with a single request).
 - **Cold load (E25):** 4× CPU throttle + 1.6 Mbps / 150 ms network, cache off: first `gameplayStart` at **1,182 ms** (budget 3 s), 148.4 KB transferred.
@@ -55,6 +62,7 @@ Run 2026-12-15 (T18), Microsoft SQ3 laptop, Windows 11, headless Chromium 1200:
 - **Real devices ⏳ (owner / 로롱이):** 15 min on Android Chrome and iOS Safari: catch timing by touch, audio resume after an app switch, rotate prompt, no stuck input after an ad. Not runnable from this environment.
 
 ## E2E suite runtime
+- 2026-12-17 (painted art): 46/46 cases green in one background run, 797 s wall.
 - 2026-12-15 (arcade art pass): 46/46 cases green in one background run, 957 s wall.
 - 2026-12-15 (T18): 44/44 cases green in one background run, 1,027 s wall.
 - 2026-12-15 (T15): 42/42 cases green in 10 `ONLY=` chunks, total 1,035 s wall (E24 soaks 6 × 63 s, E09 163 s).

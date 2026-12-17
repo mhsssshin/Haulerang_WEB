@@ -38,6 +38,8 @@ import type { UpgradeId } from './game/data/ids';
 import type { AppState } from './game/Game';
 import { t } from './game/data/locales';
 import { biomeAtM } from './game/data/biomes';
+import { decodeArt, installArt, type ArtSet } from './render/Art';
+import { ART_LITE } from './render/artLite';
 import { installHooks } from './testing/hooks';
 
 async function boot(): Promise<void> {
@@ -47,6 +49,7 @@ async function boot(): Promise<void> {
   const sdk = new CrazyGamesAdapter(host);
   sdk.loadingStart();
   await sdk.init();
+  installArt(await decodeArt(ART_LITE)); // half-size art from the entry chunk: the first frame is complete at once
   const { kind, backend, firstRead } = pickBackend(sdk.env, sdk.storage(), host.localStorage);
   const save = new SaveManager(backend, kind, { setTimeout: (fn, ms) => window.setTimeout(fn, ms), clearTimeout: (h) => window.clearTimeout(h as number) });
   const data = save.load(firstRead);
@@ -97,6 +100,13 @@ async function boot(): Promise<void> {
   // frame timing for the QA hooks; the sample ring (fixed size, no allocation per frame) gives the soak's p95
   const perf = { frames: 0, renderMs: 0, maxRenderMs: 0, samples: new Float32Array(8192) };
   let paused = false;
+  // full-size art: fetched behind the first frame, swapped in only between flights (the swap re-bakes the backdrops)
+  let fullArt: ArtSet | null = null, artSettled = false;
+  const swapArt = (): void => {
+    if (!fullArt || game.state === 'WINDUP' || game.state === 'FLIGHT') return;
+    installArt(fullArt); fullArt = null; artSettled = true;
+    renderer.world.invalidate();
+  };
   /** hit-stop left, in rendered frame seconds (frame time, so ?manual=1 stepping sees it too) */
   let hitStopLeft = 0;
   /** relic slow-mo left (real seconds): render 0.3× for 0.8 s (BALANCE Tuning.slowMo) */
@@ -134,6 +144,7 @@ async function boot(): Promise<void> {
       render: (alpha, dt) => {
         if (stage.contextLost) return;
         const t0 = performance.now();
+        if (fullArt) swapArt();
         // render tick scale: hit-stop 0, catch cam 0.6, else 1 (sim results never depend on it — T05 tests)
         let scale: TickScale = game.catchCamActive() ? (TUNING.catchCamScale as TickScale) : 1;
         if (relicSlowLeft > 0) { scale = TUNING.slowMo.relicScale as TickScale; relicSlowLeft -= dt; }
@@ -355,13 +366,15 @@ async function boot(): Promise<void> {
 
   if (!manual) engine.start(); else engine.frame(vclock);
   sdk.loadingStop();
+  // offline or blocked: the half-size set simply stays
+  import('./render/artFull').then((m) => decodeArt(m.default)).then((set) => { fullArt = set; swapArt(); }, () => { artSettled = true; });
   // the title is the live READY screen (AGENTS §6); a returning player's daily basket comes first (gameplay stopped)
   if (game.save.throwsTotal > 0 && basketClaimable(game.save.daily, day)) showBasket();
   if (live(game.state)) sdk.setPlaying(true);
   booted = true;
   panels?.showReadyButton(game.save.throwsTotal > 0 && overlay === null);
   const redraw = (): void => { engine.frame(vclock); };
-  if (test) installHooks({ adFlow, adSession, audio, getSfx: () => sfx, sdk, save, day, engine, input, tickLog, actions, manualFrame, manualExact, redraw, game, renderer, stage, perf });
+  if (test) installHooks({ artSettled: () => artSettled, adFlow, adSession, audio, getSfx: () => sfx, sdk, save, day, engine, input, tickLog, actions, manualFrame, manualExact, redraw, game, renderer, stage, perf });
 }
 
 void boot();

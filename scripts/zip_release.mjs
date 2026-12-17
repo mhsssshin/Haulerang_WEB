@@ -38,6 +38,27 @@ export function inlineScripts(html, read) {
   });
 }
 
+/** the single file: the entry script runs as soon as it has streamed in (async), and every lazy chunk it import()s sits
+ *  behind it as another inline module that hands over its default export, so the game starts before the art has arrived */
+export function inlineLazy(html, names, read) {
+  const lazy = names.filter((n) => html.includes(`import("./${n}")`));
+  if (!lazy.length) return html;
+  // an async inline module may run before the rest of the page is parsed: move it from <head> to behind the stage
+  const m = /<script type="module">([\s\S]*?)<\/script>/.exec(html);
+  if (!m) throw new Error('no inlined entry script');
+  const boot = `<script>window.__lazy={};${JSON.stringify(lazy)}.forEach(function(n){var r,p=new Promise(function(d){r=d});p.done=r;window.__lazy[n]=p})</script>\n`;
+  let entry = m[1], tail = '';
+  for (const n of lazy) {
+    entry = entry.split(`import("./${n}")`).join(`window.__lazy[${JSON.stringify(n)}]`);
+    const code = read(n).replace(/export\s*\{\s*([\w$]+) as default\s*\};?\s*$/, (_m, v) => `window.__lazy[${JSON.stringify(n)}].done({default:${v}});`);
+    if (!code.includes('.done({default:')) throw new Error(`${n}: expected a single default export at the end`);
+    tail += `<script type="module" async>${code.replace(/<\/script/gi, '<\\/script')}</script>\n`;
+  }
+  const out = html.replace(m[0], '');
+  tail = `${boot}<script type="module" async>${entry}</script>\n${tail}`;
+  return out.replace(/<\/body>(?![\s\S]*<\/body>)/, () => `${tail}</body>`);
+}
+
 function zip(entries) { // entries: [{ name, data }]
   const local = [], central = [];
   let offset = 0;
@@ -83,9 +104,10 @@ if (process.argv[1] && process.argv[1].endsWith('zip_release.mjs')) {
   const z = zip(entries);
   writeFileSync(out, z);
   // single-file variant (IMPROVEMENTS M6: one index.html for the portal upload): the module script inlined, same checks
-  const single = inlineScripts(readFileSync(join(DIST, 'index.html'), 'utf8'), (src) => readFileSync(join(DIST, src.replace(/^\.\//, '')), 'utf8'));
+  const inlined = inlineScripts(readFileSync(join(DIST, 'index.html'), 'utf8'), (src) => readFileSync(join(DIST, src.replace(/^\.\//, '')), 'utf8'));
+  const single = inlineLazy(inlined, names.filter((n) => /^assets\/.*\.js$/.test(n)).map((n) => n.slice(7)), (n) => readFileSync(join(DIST, 'assets', n), 'utf8'));
   const singleErrs = pathProblems('single index.html', single);
-  if (singleErrs.length || /src="\.\/assets\//.test(single)) { console.error('release FAILED (single file):\n  ' + singleErrs.join('\n  ')); process.exit(1); }
+  if (singleErrs.length || /src="\.\/assets\/|import\("\.\//.test(single)) { console.error('release FAILED (single file):\n  ' + singleErrs.join('\n  ')); process.exit(1); }
   const singleZip = zip([{ name: 'index.html', data: Buffer.from(single, 'utf8') }]);
   writeFileSync(`release/haulerang-web-v${version}-single.zip`, singleZip);
   writeFileSync('release/index.html', single);

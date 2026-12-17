@@ -49,8 +49,12 @@ src/
       tuning.ts biomes.ts objects.ts upgrades.ts models.ts trails.ts orders.ts windOfDay.ts economy.ts locales.ts
     Game.ts                     app state machine (§3), wires sim ↔ render ↔ ui ↔ sdk ↔ save
   render/
-    WorldRenderer.ts            parallax per biome, ground, objects, relic post, PB flag, misty overlay
-    ThrowerRenderer.ts          Pip, glove (by Grip level), wind-up pose, catch/whiff/miss poses
+    Art.ts                      painted art store: decode / install a set, draw atlas sprites (ADR 0002)
+    artLite.ts artFull.ts       WebP data URIs: half size (entry chunk) and full size (lazy chunk); only main.ts imports them
+    atlas.ts                    generated frame table (scripts/art/build.py)
+    WorldRenderer.ts            baked sky, painted parallax strips per biome, ground, relic post, PB flag, misty overlay
+    ThrowerRenderer.ts          Pip as a cut-out rig: body, tail, 4 faces, sleeve + glove; idle/wind-up/throw/catch/whiff/miss poses
+    Items.ts ObjectRenderer.ts  pickups and hazards from the atlas
     BoomerangRenderer.ts        spinning V, spin blur by s, wobble by sag, haul stack (≤ 12 + "+N"), trail
     Camera.ts                   follows boomerang out and back, zoom 1.0 → 0.35 by distance, keeps hand in frame on return, shake
     Fx.ts                       pooled particles ≤ 300: snag pops, catch ring, coin burst, dropped-haul scatter
@@ -65,7 +69,8 @@ tests/
   balance_entry.ts balance.mjs bots/    balance bots + report
   e2e.mjs serve.mjs                     Playwright vs dist/
 scripts/
-  zip_release.mjs make_covers.mjs cover_entry.ts record_preview.mjs encode_preview.sh
+  zip_release.mjs record_store.mjs encode_preview.mjs check_store.mjs
+  art/                                  Python: build.py (game art → src/assets), covers.py (store covers)
 ```
 
 Dependency direction: `data` ← `sim` ← `meta` ← `Game` → `render`, `ui`, `core`, `sdk`.

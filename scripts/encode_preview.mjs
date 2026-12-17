@@ -2,7 +2,7 @@
 // videos, then the self-checks (STORE_ASSETS_PLAN §3; docs.crazygames.com/requirements/game-covers):
 //   preview_landscape_1920x1080.mp4 — the landscape cover held 1 s, cross-fade into the gameplay segments
 //   preview_portrait_1080x1620.mp4  — the portrait cover held 1 s, then the gameplay on the dimmed cover (never black bars)
-// H.264 yuv420p, CRF 18, no audio stream (-an), +faststart, 30 fps. ffmpeg: $FFMPEG, else `ffmpeg` on PATH, else the
+// H.264 yuv420p, CRF 16, no audio stream (-an), +faststart, 30 fps. ffmpeg: $FFMPEG, else `ffmpeg` on PATH, else the
 // binary of the Python package imageio-ffmpeg (dev tooling, AGENTS §2).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, statSync } from 'node:fs';
@@ -57,7 +57,7 @@ export function gameplayGraph(counts, firstInput) {
     prev = `x${i}`; off = o + (trimmed[i] ?? 0);
   }
   parts.push(`[${prev}]null[g]`);
-  return { graph: parts.join(';'), seconds: total };
+  return { graph: parts.join(';'), seconds: total, lastStart: total - (trimmed.at(-1) ?? 0) };
 }
 
 function encode(ff, mode) {
@@ -66,15 +66,16 @@ function encode(ff, mode) {
   const landscape = mode === 'landscape';
   const cover = landscape ? `${OUT}/cover_landscape_1920x1080.png` : `${OUT}/src/cover_portrait_1080x1620.png`;
   const out = landscape ? `${OUT}/preview_landscape_1920x1080.mp4` : `${OUT}/preview_portrait_1080x1620.mp4`;
-  const { graph, seconds } = gameplayGraph(counts, landscape ? 1 : 2); // inputs: cover, [portrait backdrop], segments
+  const { graph, seconds, lastStart } = gameplayGraph(counts, landscape ? 1 : 2); // inputs: cover, [portrait backdrop], segments
   const hold = COVER_HOLD + 0.5;
   let tail;
   if (landscape) {
     tail = `[0:v]format=yuv420p,settb=AVTB,fps=30[c];[c][g]xfade=transition=fade:duration=0.5:offset=${COVER_HOLD}[v]`;
   } else {
     // portrait: the dimmed portrait cover as the backdrop (title stays readable on top), gameplay 1080×608 in the middle,
-    // a 1:1 detail crop of the action below it
-    tail = `[g]split=2[g1][g2];[g1]scale=1080:608:flags=lanczos[main];[g2]crop=1080:400:420:380[det];`
+    // a 1:1 detail crop of the action below it (under the banner line, so no cut-off text); it fades out before the
+    // Workshop, whose panel would be cropped to fragments
+    tail = `[g]split=2[g1][g2];[g1]scale=1080:608:flags=lanczos[main];[g2]crop=1080:400:420:470,format=yuva420p,fade=t=out:st=${(lastStart - 0.1).toFixed(2)}:d=0.4:alpha=1[det];`
       + `[1:v]format=yuv420p,colorchannelmixer=rr=0.72:gg=0.72:bb=0.72[bg];[bg][main]overlay=0:560:shortest=1[t];[t][det]overlay=0:1196,format=yuv420p,settb=AVTB,fps=30[comp];`
       + `[0:v]format=yuv420p,settb=AVTB,fps=30[c];[c][comp]xfade=transition=fade:duration=0.5:offset=${COVER_HOLD}[v]`;
   }
@@ -83,7 +84,7 @@ function encode(ff, mode) {
     ...(landscape ? [] : ['-loop', '1', '-framerate', '30', '-t', String(seconds + 1), '-i', cover]),
     ...inputs,
     '-filter_complex', `${graph};${tail}`,
-    '-map', '[v]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', '30', '-an', '-movflags', '+faststart', out];
+    '-map', '[v]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '16', '-pix_fmt', 'yuv420p', '-r', '30', '-an', '-movflags', '+faststart', out];
   execFileSync(ff, args, { stdio: 'inherit' });
   return { out, cover };
 }

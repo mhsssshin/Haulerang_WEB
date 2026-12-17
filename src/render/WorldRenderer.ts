@@ -1,52 +1,64 @@
-// Biome backdrops (PRD §9/§14): sky gradient, a cached far layer per biome (rebuilt after context loss / resize /
-// visibility), a mid layer and near props with parallax, the ground with distance posts, the PB flag and misty fog.
-// Procedural and deterministic by position (hash); no image assets.
+// Biome backdrops (PRD §9/§14): baked sky, drifting clouds, painted far and mid tiles and near props with parallax,
+// the ground strip with distance posts, the PB flag and misty fog. Tiles come from scripts/art/layers.py and are copied
+// once per biome onto canvases at backing resolution (rebuilt after context loss / resize / visibility), so a frame is
+// mostly 1:1 blits. Placement is deterministic by position (hash).
 import { LOGICAL_W as W, LOGICAL_H as H } from '../config';
 import { hash32 } from '../core/rng';
 import { biomeAtM, BIOMES } from '../game/data/biomes';
 import { isMistyBiome } from '../game/sim/ChunkSpawner';
 import type { BiomeCore } from '../game/data/types';
+import { aspect, image, restoreArt, sprite, stand } from './Art';
+import type { SpriteName } from './atlas';
 import type { Camera } from './Camera';
-import { shade } from './paint';
-import { tree, windmill, hay, lighthouse, rock, mesa, island, cloud } from './scenery';
-
-const OUTLINE = '#3a2a3f';
-const FAR_TILE_W = 1280;
-const CLOUD_W = 300, CLOUD_H = 210;
 
 type Ctx = CanvasRenderingContext2D;
 export type CanvasFactory = (w: number, h: number) => { canvas: CanvasImageSource; ctx: Ctx } | null;
 
+/** tile sizes in logical px (layers.py) and where each sits relative to the ground line */
+const TILE_W = 1280, FAR_H = 360, MID_H = 330, FAR_TOP = -414, MID_TOP = -295;
+const GROUND_W = 1024, GROUND_H = 176, GROUND_TOP = 30;
+/** below the strip, if the camera ever shows it: the deep soil colour per biome */
+const DEEP: Record<number, string> = { 1: '#5c371f', 2: '#664023', 3: '#574b40', 4: '#93502f', 5: '#f2f2fb', 6: '#f2f2fb' };
+
+interface Prop { s: SpriteName; h: number; sink?: number }
+/** near props per biome; h = height in logical px at zoom 1. Windmills turn, islands float (handled below). */
+const PROPS: Record<number, readonly Prop[]> = {
+  1: [{ s: 'tree0', h: 218 }, { s: 'tree1', h: 200 }, { s: 'tree1', h: 226 }, { s: 'bush', h: 56 }],
+  2: [{ s: 'windmill', h: 214 }, { s: 'hay', h: 72 }, { s: 'tree0', h: 196 }, { s: 'hay', h: 62 }],
+  3: [{ s: 'rocks', h: 78 }, { s: 'lighthouse', h: 290 }, { s: 'rocks', h: 96 }, { s: 'bush', h: 54 }],
+  4: [{ s: 'mesa0', h: 232 }, { s: 'cactus', h: 108 }, { s: 'mesa1', h: 196 }, { s: 'rocks_red', h: 74 }],
+  5: [{ s: 'island0', h: 190 }, { s: 'island1', h: 168 }],
+  6: [{ s: 'island1', h: 160 }, { s: 'cloud0', h: 130 }],
+};
+const mod = (v: number, n: number): number => ((v % n) + n) % n;
+
 export class WorldRenderer {
-  /** sky + sun halo per biome, baked opaque at backing resolution and kept: full-screen gradients are the costliest
-   *  fills. First use of a bake costs ~40 ms of raster, so warm() spends it on READY, never in flight */
+  /** sky + sun glow per biome, baked opaque at backing resolution and kept: full-screen gradients are the costliest
+   *  fills. First use of a bake costs tens of ms of raster, so warm() spends it on READY, never in flight */
   private skies = new Map<number, CanvasImageSource>();
-  private farTiles = new Map<number, CanvasImageSource>();
-  /** cloud sprites per biome (3 shapes), rebuilt with the other caches */
-  private clouds = new Map<number, CanvasImageSource[]>();
+  private tiles = new Map<string, CanvasImageSource>();
 
   /** cache rebuilds (test hook: proves rebuild after context loss) */
   rebuilds = 0;
-  /** distance numbers and sign text (off only for store covers: title is the only text allowed, T19) */
+  /** distance numbers and sign text (off only for staged, text-free shots, T19) */
   labels = true;
 
   constructor(private readonly makeCanvas: CanvasFactory = defaultFactory) {}
 
-  /** drop cached gradients and offscreen tiles (context loss / resize / visibility) */
-  invalidate(): void { this.skies.clear(); this.farTiles.clear(); this.clouds.clear(); }
+  /** drop cached skies and tiles (context loss / resize / visibility) */
+  invalidate(): void { this.skies.clear(); this.tiles.clear(); restoreArt(); }
 
   draw(c: Ctx, cam: Camera, bestM: number, relicsRetrieved = 5, t = 0): void {
-    const biome = biomeAtM(Math.max(0, cam.x) / 10);
-    const pal = biome.palette;
-    const sky = this.skyFor(c, biome);
-    if (sky) c.drawImage(sky, 0, 0, W, H); else { c.fillStyle = pal.skyTop; c.fillRect(0, 0, W, H); }
-    this.sun(c, biome);
-    this.cloudLayer(c, cam, biome, t);
-    const groundY = cam.sy(0);
-    this.far(c, cam, biome, groundY);
-    this.mid(c, cam, biome, groundY, t);
+    const b = biomeAtM(Math.max(0, cam.x) / 10);
+    const sky = this.skyFor(c, b);
+    if (sky) c.drawImage(sky, 0, 0, W, H); else { c.fillStyle = b.palette.skyTop; c.fillRect(0, 0, W, H); }
+    this.cloudLayer(c, cam, b, t);
+    const groundY = cam.sy(0), base = Math.min(groundY, H + 60);
+    this.strip(c, `far${b.id}`, cam.x * cam.z * 0.08, base + FAR_TOP, FAR_H);
+    this.strip(c, `mid${b.id}`, cam.x * cam.z * 0.22, base + MID_TOP, MID_H);
     this.near(c, cam, groundY, t);
-    this.ground(c, cam, biome, groundY, bestM);
+    this.ground(c, cam, groundY);
+    this.marks(c, cam, groundY, bestM);
     this.mist(c, cam, relicsRetrieved);
   }
 
@@ -56,16 +68,22 @@ export class WorldRenderer {
     const k = Math.max(0.25, c.getTransform().a), made = this.makeCanvas(Math.ceil(W * k), Math.ceil(H * k));
     if (!made) return null;
     made.ctx.setTransform(k, 0, 0, k, 0, 0);
-    this.paintSky(made.ctx, b);
+    paintSky(made.ctx, b);
     this.skies.set(b.id, made.canvas); this.rebuilds++;
     return made.canvas;
   }
-  private farFor(b: BiomeCore): CanvasImageSource | null {
-    const hit = this.farTiles.get(b.id);
+
+  /** a painted tile copied to a canvas at backing resolution */
+  private tileFor(c: Ctx, name: string, w: number, h: number): CanvasImageSource | null {
+    const hit = this.tiles.get(name);
     if (hit) return hit;
-    const made = this.makeCanvas(FAR_TILE_W, 360);
-    if (!made) return null;
-    paintFar(made.ctx, b); this.farTiles.set(b.id, made.canvas); this.rebuilds++;
+    const src = image(name);
+    if (!src) return null;
+    const k = Math.max(0.25, c.getTransform().a), made = this.makeCanvas(Math.round(w * k), Math.round(h * k));
+    if (!made) return src;
+    made.ctx.imageSmoothingQuality = 'high';
+    made.ctx.drawImage(src, 0, 0, Math.round(w * k), Math.round(h * k));
+    this.tiles.set(name, made.canvas); this.rebuilds++;
     return made.canvas;
   }
 
@@ -74,206 +92,120 @@ export class WorldRenderer {
   warm(c: Ctx, maxBiomeId: number): void {
     const b = BIOMES.find((x) => x.id <= maxBiomeId && !this.skies.has(x.id));
     if (!b) return;
-    const sky = this.skyFor(c, b), far = this.farFor(b);
+    const sky = this.skyFor(c, b);
     if (sky) c.drawImage(sky, 0, 0, W, H);
-    if (far) c.drawImage(far, 0, 0);
-  }
-
-  private paintSky(c: Ctx, b: BiomeCore): void {
-    const g = c.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, b.palette.skyTop); g.addColorStop(1, b.palette.skyBottom);
-    c.fillStyle = g; c.fillRect(0, 0, W, H);
-    this.sunHalo(c, b);
-  }
-
-  /** crisp parts, drawn at full resolution every frame: the sun disc, or stars in the Jet Stream */
-  private sun(c: Ctx, b: BiomeCore): void {
-    if (b.id === 6) { // Jet Stream: high-altitude stars instead of the sun, with twinkling crosses on a few
-      c.fillStyle = 'rgba(255,255,255,0.8)';
-      for (let i = 0; i < 40; i++) { const h = hash32(99, i); c.fillRect(h % W, (h >>> 12) % (H * 0.5), 2, 2); }
-      c.fillStyle = 'rgba(255,255,255,0.9)';
-      for (let i = 0; i < 6; i++) { const h = hash32(98, i), x = h % W, y = (h >>> 12) % (H * 0.45); c.fillRect(x - 6, y - 1, 12, 2); c.fillRect(x - 1, y - 6, 2, 12); }
-      return;
+    for (const [n, w, h] of [[`far${b.id}`, TILE_W, FAR_H], [`mid${b.id}`, TILE_W, MID_H], [groundName(b.id), GROUND_W, GROUND_H]] as const) {
+      const tile = this.tileFor(c, n, w, h);
+      if (tile) c.drawImage(tile, 0, 0, w, h);
     }
-    const x = W * 0.8, y = H * (b.id === 4 ? 0.3 : 0.2);
-    const core = c.createRadialGradient(x - 18, y - 20, 6, x, y, 62);
-    core.addColorStop(0, '#fffef5'); core.addColorStop(0.6, b.id === 4 ? '#ffd9a0' : '#fff3c4'); core.addColorStop(1, b.id === 4 ? '#ffb070' : '#ffe08a');
-    c.fillStyle = core; c.beginPath(); c.arc(x, y, 60, 0, Math.PI * 2); c.fill();
   }
 
-  private sunHalo(c: Ctx, b: BiomeCore): void {
-    if (b.id === 6) return;
-    const x = W * 0.8, y = H * (b.id === 4 ? 0.3 : 0.2);
-    const glow = c.createRadialGradient(x, y, 40, x, y, 260); // warm halo fading into the sky
-    const warm = b.id === 4 ? '255,170,100' : b.id === 5 ? '255,220,250' : '255,232,160';
-    glow.addColorStop(0, `rgba(${warm},0.75)`); glow.addColorStop(0.35, `rgba(${warm},0.32)`); glow.addColorStop(1, `rgba(${warm},0)`);
-    c.fillStyle = glow; c.fillRect(x - 260, y - 260, 520, 520);
-    // soft rays
-    c.fillStyle = b.id === 4 ? 'rgba(255,200,140,0.1)' : 'rgba(255,245,200,0.11)';
-    c.beginPath();
-    for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, a2 = a + 0.12; c.moveTo(x, y); c.lineTo(x + Math.cos(a) * 220, y + Math.sin(a) * 220); c.lineTo(x + Math.cos(a2) * 220, y + Math.sin(a2) * 220); c.closePath(); }
-    c.fill();
+  /** a repeating full-width layer; snapped to whole backing pixels so the two copies never show a seam */
+  private strip(c: Ctx, name: string, scroll: number, y: number, h: number): void {
+    const tile = this.tileFor(c, name, TILE_W, h);
+    if (!tile) return;
+    const k = Math.max(0.25, c.getTransform().a), snap = (v: number): number => Math.round(v * k) / k;
+    const x = -snap(mod(scroll, TILE_W)), yy = snap(y);
+    c.drawImage(tile, x, yy, TILE_W, h);
+    if (x < 0) c.drawImage(tile, x + TILE_W, yy, TILE_W, h);
   }
 
-  /** puffy clouds at very slow parallax with a gentle drift; sprites cached per biome tint */
+  /** painted clouds at very slow parallax with a gentle drift */
   private cloudLayer(c: Ctx, cam: Camera, b: BiomeCore, t: number): void {
-    let sprites = this.clouds.get(b.id);
-    if (!sprites) {
-      sprites = [];
-      const tint = b.id === 4 ? '#ffe7cf' : b.id === 6 ? '#dfe8ff' : b.id === 5 ? '#f6efff' : '#f4f8ff';
-      for (let k = 0; k < 3; k++) {
-        const made = this.makeCanvas(CLOUD_W, CLOUD_H);
-        if (!made) break;
-        made.ctx.clearRect(0, 0, CLOUD_W, CLOUD_H);
-        made.ctx.save(); made.ctx.translate(CLOUD_W / 2, CLOUD_H * 0.6); made.ctx.scale(1 - k * 0.12, 1 - k * 0.08);
-        cloud(made.ctx, k === 1 ? 10 : 0, 0, CLOUD_W * 0.72, tint); made.ctx.restore();
-        sprites.push(made.canvas);
-      }
-      this.clouds.set(b.id, sprites); this.rebuilds++;
-    }
-    if (!sprites.length) return;
-    const span = W + CLOUD_W * 2, off = cam.x * cam.z * 0.04 + t * 8;
-    c.globalAlpha = b.id === 6 ? 0.55 : 0.92;
-    for (let i = 0; i < 5; i++) {
-      const h = hash32(31, i), sc = 0.45 + ((h >>> 3) % 40) / 100;
-      const x = (((i * 347 + (h % 200)) - off) % span + span) % span - CLOUD_W;
-      const y = H * (0.07 + ((h >>> 9) % 28) / 100);
-      const sp = sprites[i % sprites.length] as CanvasImageSource;
-      c.drawImage(sp, x, y, CLOUD_W * sc, CLOUD_H * sc);
+    const pad = 340, span = W + pad * 2, off = cam.x * cam.z * 0.04 + t * 8;
+    c.globalAlpha = b.id === 6 ? 0.5 : b.id === 4 ? 0.75 : 0.95;
+    for (let i = 0; i < 6; i++) {
+      const h = hash32(31, i), name = (['cloud0', 'cloud1', 'cloud2'] as const)[i % 3] as SpriteName;
+      const tall = 52 + ((h >>> 3) % 62);
+      const x = mod(i * 341 + (h % 180) - off * (0.7 + tall / 200), span) - pad;
+      sprite(c, name, x, H * (0.09 + ((h >>> 9) % 26) / 100), tall);
     }
     c.globalAlpha = 1;
     if (b.id === 6) { // jet stream: fast wind streaks
       c.strokeStyle = 'rgba(255,255,255,0.45)'; c.lineWidth = 3; c.lineCap = 'round';
+      c.beginPath();
       for (let i = 0; i < 7; i++) {
         const h = hash32(57, i), y = H * 0.12 + (h % Math.floor(H * 0.5)), len = 120 + (h >>> 8) % 160;
-        const x = (((h >>> 4) % W) - (cam.x * cam.z * 0.3 + t * 260)) % (W + len); const xx = x < -len ? x + W + len : x;
-        c.beginPath(); c.moveTo(xx, y); c.lineTo(xx + len, y); c.stroke();
+        const x = mod(((h >>> 4) % W) - (cam.x * cam.z * 0.3 + t * 260), W + len) - len;
+        c.moveTo(x, y); c.lineTo(x + len, y);
       }
-      c.lineCap = 'butt';
+      c.stroke(); c.lineCap = 'butt';
     }
-  }
-
-  /** far silhouette, cached per biome as a repeating tile */
-  private far(c: Ctx, cam: Camera, b: BiomeCore, groundY: number): void {
-    const tile = this.farFor(b);
-    const baseY = Math.min(groundY, H + 40) - 360 + 40;
-    const off = ((cam.x * cam.z * 0.08) % FAR_TILE_W + FAR_TILE_W) % FAR_TILE_W;
-    if (tile) { c.drawImage(tile, -off, baseY); c.drawImage(tile, FAR_TILE_W - off, baseY); }
-  }
-
-  private mid(c: Ctx, cam: Camera, b: BiomeCore, groundY: number, t: number): void {
-    const off = cam.x * cam.z * 0.22, baseY = Math.min(groundY, H + 40) - 20;
-    c.fillStyle = b.palette.mid; // solid: a per-frame gradient over this area costs more than the rest of the frame
-    c.beginPath(); c.moveTo(0, H);
-    for (let sx = 0; sx <= W + 20; sx += 20) {
-      const u = (sx + off) / 190;
-      const amp = b.id >= 5 ? 14 : b.id === 4 ? 46 : 30;
-      c.lineTo(sx, baseY - 40 - Math.sin(u + 2) * amp - Math.sin(u * 0.53) * amp * 0.9 + (b.id >= 5 ? Math.sin(t + u) * 3 : 0));
-    }
-    c.lineTo(W, H); c.closePath(); c.fill();
-    // sunlit crest: a light line along the ridge
-    c.strokeStyle = shade(b.palette.mid, 0.4); c.lineWidth = 4; c.lineJoin = 'round';
-    c.beginPath();
-    for (let sx = 0; sx <= W + 20; sx += 20) {
-      const u = (sx + off) / 190, amp = b.id >= 5 ? 14 : b.id === 4 ? 46 : 30;
-      const y = baseY - 38 - Math.sin(u + 2) * amp - Math.sin(u * 0.53) * amp * 0.9 + (b.id >= 5 ? Math.sin(t + u) * 3 : 0);
-      if (sx === 0) c.moveTo(sx, y); else c.lineTo(sx, y);
-    }
-    c.stroke();
   }
 
   /** near props at parallax 0.45; each prop belongs to the biome at its own approximate world x */
   private near(c: Ctx, cam: Camera, groundY: number, t: number): void {
-    const par = 0.45, spacing = 230, scale = 0.55 + 0.45 * cam.z;
+    const par = 0.45, spacing = 310, scale = 0.5 + 0.5 * cam.z;
     const off = cam.x * cam.z * par;
-    const first = Math.floor((off - 260) / spacing), last = Math.ceil((off + W + 260) / spacing);
+    const first = Math.floor((off - 300) / spacing), last = Math.ceil((off + W + 300) / spacing);
     for (let i = first; i <= last; i++) {
       const h = hash32(7, i);
-      if (h % 5 === 0) continue;
-      const sx = i * spacing - off + ((h >>> 8) % 90) - 45;
+      if (h % 6 === 0) continue;
+      const sx = i * spacing - off + ((h >>> 8) % 120) - 60;
       const wx = cam.x + (sx - W / 2) / Math.max(0.2, cam.z * par * 2.2);
-      const b = biomeAtM(Math.max(0, wx) / 10);
-      const size = (58 + ((h >>> 16) % 30)) * scale;
-      const base = groundY - 6;
-      c.lineWidth = 4; c.strokeStyle = OUTLINE;
-      switch (b.id) {
-        case 1: tree(c, sx, base, size, h, b); break;
-        case 2: if (h & 2) windmill(c, sx, base, size, t + (h % 7)); else hay(c, sx, base, size); break;
-        case 3: if (h % 7 === 1) lighthouse(c, sx, base, size); else rock(c, sx, base, size, '#8f8a7a'); break;
-        case 4: mesa(c, sx, base, size, h); break;
-        default: island(c, sx, base - size * (1.4 + ((h >>> 4) % 10) / 10), size, b);
+      const b = biomeAtM(Math.max(0, wx) / 10), list = PROPS[b.id] ?? [];
+      const p = list[mod(i, list.length)];
+      if (!p) continue;
+      const tall = p.h * scale * (0.92 + ((h >>> 16) % 16) / 100), base = groundY + 5;
+      if (sx < -tall || sx > W + tall || base - tall * 2 > H) continue;
+      if (b.id >= 5) { sprite(c, p.s, sx, base - tall * (1.15 + ((h >>> 4) % 12) / 10) + Math.sin(t * 0.8 + i) * 6, tall); continue; }
+      stand(c, p.s, sx, base, tall);
+      if (p.s === 'windmill') {
+        c.save(); c.translate(sx, base - tall * 0.80); c.rotate(t * 0.6 + (h % 7)); sprite(c, 'sails', 0, 0, tall * 0.98); c.restore();
       }
     }
   }
 
-  private ground(c: Ctx, cam: Camera, b: BiomeCore, groundY: number, bestM: number): void {
-    if (groundY > H + 10) return;
-    const band = 26 * Math.max(0.5, cam.z);
-    const gg = c.createLinearGradient(0, groundY, 0, groundY + band);
-    gg.addColorStop(0, shade(b.palette.ground, 0.22)); gg.addColorStop(1, shade(b.palette.ground, -0.15));
-    c.fillStyle = gg; c.fillRect(0, groundY, W, band);
-    if (b.id >= 5) { c.fillStyle = shade(b.palette.ground, -0.15); c.fillRect(0, groundY + band, W, H - groundY - band); }
-    if (b.id < 5) {
-      const soil = b.id === 4 ? '#b7774a' : '#c9915a';
-      c.fillStyle = soil; c.fillRect(0, groundY + band, W, H - groundY - band);
-      c.fillStyle = shade(soil, -0.2); c.fillRect(0, groundY + band, W, 7);       // shade under the turf
-      c.fillStyle = shade(soil, -0.1); c.fillRect(0, groundY + band + 7, W, 8);
-      c.fillStyle = shade(soil, -0.12); c.fillRect(0, groundY + band + 64, W, H); // deeper layer
-      // soil texture: pebbles and specks fixed to world x (scroll with the ground)
-      const step = 46, first = Math.floor((cam.x - W / 2 / cam.z) * cam.z / step) - 1;
-      for (let i = first; i < first + W / step + 3; i++) {
-        const h = hash32(17, i), sx = i * step - (cam.x - W / 2 / cam.z) * cam.z + (h % 30);
-        const sy = groundY + band + 10 + ((h >>> 6) % 60);
-        if (sy > H) continue;
-        c.fillStyle = (h & 4) ? shade(soil, -0.28) : shade(soil, 0.22);
-        c.beginPath(); c.ellipse(sx, sy, 3 + (h >>> 12) % 5, 2 + (h >>> 15) % 3, 0, 0, Math.PI * 2); c.fill();
-      }
+  /** the strip under the flight path: each biome keeps its own soil, split at its boundary */
+  private ground(c: Ctx, cam: Camera, groundY: number): void {
+    const s = Math.max(0.7, cam.z), top = groundY - GROUND_TOP * s;
+    if (top > H) return;
+    const w = GROUND_W * s, h = GROUND_H * s, off = mod(cam.x * cam.z - W / 2, w);
+    for (const b of BIOMES) {
+      const x0 = b.startM === 0 ? 0 : Math.max(0, cam.sx(b.startM * 10)), x1 = b.endM === null ? W : Math.min(W, cam.sx(b.endM * 10));
+      if (x1 <= 0 || x0 >= W || x1 <= x0) continue;
+      const tile = this.tileFor(c, groundName(b.id), GROUND_W, GROUND_H);
+      const whole = x0 <= 0 && x1 >= W;
+      if (!whole) { c.save(); c.beginPath(); c.rect(x0, 0, x1 - x0, H); c.clip(); }
+      if (top + h < H) { c.fillStyle = DEEP[b.id] ?? '#5c371f'; c.fillRect(x0, top + h - 1, x1 - x0, H - top - h + 1); }
+      if (tile) for (let x = -off; x < W; x += w) if (x + w > x0 && x < x1) c.drawImage(tile, x, top, w + 0.5, h);
+      if (!whole) c.restore();
     }
-    // grass tufts along the top edge (world-anchored)
-    if (b.id < 5) {
-      c.fillStyle = shade(b.palette.ground, -0.2);
-      const step = 38, left = (cam.x - W / 2 / cam.z) * cam.z, first = Math.floor(left / step) - 1;
-      c.beginPath();
-      for (let i = first; i < first + W / step + 3; i++) {
-        const h = hash32(23, i), sx = i * step - left + (h % 20), th = 7 + (h >>> 5) % 7;
-        c.moveTo(sx - 6, groundY + 1); c.lineTo(sx - 2, groundY - th); c.lineTo(sx + 1, groundY + 1);
-        c.moveTo(sx + 1, groundY + 1); c.lineTo(sx + 6, groundY - th * 0.7); c.lineTo(sx + 8, groundY + 1);
-      }
-      c.fill();
-    }
-    c.strokeStyle = OUTLINE; c.lineWidth = 3;
-    c.beginPath(); c.moveTo(0, groundY); c.lineTo(W, groundY); c.stroke();
-    c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = 3;
-    c.beginPath(); c.moveTo(0, groundY + 4); c.lineTo(W, groundY + 4); c.stroke();
+  }
+
+  /** distance posts, biome signs and the PB flag */
+  private marks(c: Ctx, cam: Camera, groundY: number, bestM: number): void {
+    if (groundY > H + 120) return;
     const stepM = cam.z < 0.5 ? 50 : 10;
     const leftM = Math.floor((cam.x - W / 2 / cam.z) / 10 / stepM) * stepM;
     const rightM = (cam.x + W / 2 / cam.z) / 10;
-    c.textAlign = 'center'; c.textBaseline = 'top';
-    c.font = '700 26px system-ui, sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'top'; c.lineJoin = 'round';
+    c.font = '800 25px system-ui, sans-serif';
     for (let m = Math.max(stepM, leftM); m <= rightM; m += stepM) {
-      const x = cam.sx(m * 10), big = m % 50 === 0;
-      c.fillStyle = big ? '#fff8e8' : 'rgba(255,248,232,0.6)';
-      c.fillRect(x - 2, groundY - (big ? 22 : 12), 4, big ? 22 : 12);
-      if (big && this.labels) { c.fillStyle = 'rgba(58,42,63,0.75)'; c.fillText(`${m}`, x, groundY + 8); }
+      const x = cam.sx(m * 10), big = m % 50 === 0, tall = big ? 30 : 15, wide = big ? 8 : 5;
+      c.fillStyle = '#6e4423'; c.fillRect(x - wide / 2, groundY - tall + 6, wide, tall);
+      c.fillStyle = '#c9925a'; c.fillRect(x - wide / 2, groundY - tall + 6, wide * 0.45, tall);
+      c.fillStyle = '#fff6df'; c.fillRect(x - wide / 2, groundY - tall + 6, wide, big ? 6 : 3);
+      if (big && this.labels) {
+        c.strokeStyle = 'rgba(52,28,12,0.85)'; c.lineWidth = 6; c.strokeText(`${m}`, x, groundY + 30);
+        c.fillStyle = '#fff3d6'; c.fillText(`${m}`, x, groundY + 30);
+      }
     }
-    // biome boundary arches with a sign post
     for (const bb of BIOMES) {
       if (bb.startM === 0) continue;
-      const x = cam.sx(bb.startM * 10);
-      if (x < -60 || x > W + 60) continue;
-      c.strokeStyle = OUTLINE; c.lineWidth = 5; c.beginPath(); c.moveTo(x, groundY); c.lineTo(x, groundY - 90); c.stroke();
-      c.fillStyle = bb.palette.accent; c.beginPath(); c.roundRect(x - 34, groundY - 110, 68, 26, 8); c.fill(); c.stroke();
-      c.fillStyle = OUTLINE; c.font = '800 18px system-ui, sans-serif'; c.textBaseline = 'middle'; if (this.labels) c.fillText(`${bb.startM}`, x, groundY - 97);
+      const x = cam.sx(bb.startM * 10), tall = 138;
+      if (x < -80 || x > W + 80) continue;
+      stand(c, 'sign', x, groundY + 5, tall);
+      c.font = '900 25px system-ui, sans-serif'; c.textBaseline = 'middle';
+      if (this.labels) {
+        c.strokeStyle = '#4a2812'; c.lineWidth = 6; c.strokeText(`${bb.startM}`, x, groundY + 5 - tall * 0.805);
+        c.fillStyle = '#fff3d6'; c.fillText(`${bb.startM}`, x, groundY + 5 - tall * 0.805);
+      }
       c.textBaseline = 'top';
     }
     if (bestM > 0) {
-      const x = cam.sx(bestM * 10);
-      if (x > -40 && x < W + 40) {
-        c.strokeStyle = OUTLINE; c.lineWidth = 4;
-        c.beginPath(); c.moveTo(x, groundY); c.lineTo(x, groundY - 70); c.stroke();
-        c.fillStyle = '#ffcf3f';
-        c.beginPath(); c.moveTo(x, groundY - 70); c.lineTo(x + 34, groundY - 60); c.lineTo(x, groundY - 50); c.closePath(); c.fill(); c.stroke();
-      }
+      const x = cam.sx(bestM * 10), tall = 118;
+      if (x > -90 && x < W + 40) stand(c, 'flag', x + tall * aspect('flag') * 0.36, groundY + 5, tall);
     }
   }
 
@@ -290,6 +222,8 @@ export class WorldRenderer {
   }
 }
 
+function groundName(biomeId: number): string { return `ground${Math.min(5, biomeId)}`; }
+
 function defaultFactory(w: number, h: number): { canvas: CanvasImageSource; ctx: Ctx } | null {
   if (typeof document === 'undefined') return null;
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
@@ -297,38 +231,33 @@ function defaultFactory(w: number, h: number): { canvas: CanvasImageSource; ctx:
   return ctx ? { canvas: cv, ctx } : null;
 }
 
-function paintFar(c: Ctx, b: BiomeCore): void {
-  const Hh = 360, p = b.palette;
-  c.clearRect(0, 0, FAR_TILE_W, Hh);
-  const fg = c.createLinearGradient(0, 80, 0, Hh);
-  fg.addColorStop(0, shade(p.far, 0.16)); fg.addColorStop(1, shade(p.far, -0.12));
-  c.fillStyle = fg;
-  const pts: Array<[number, number]> = [];
-  c.beginPath(); c.moveTo(0, Hh);
-  const N = 64;
-  for (let i = 0; i <= N; i++) {
-    const x = (i / N) * FAR_TILE_W, u = (i / N) * Math.PI * 2; // periodic: the tile repeats seamlessly
-    let y: number;
-    switch (b.id) {
-      case 3: y = 250 - (Math.sin(u * 2) > 0.6 ? 70 : 0) - Math.sin(u * 3) * 12; break;               // distant cliffs + sea line
-      case 4: y = 200 - (Math.sin(u * 3) > 0.2 ? 110 : 30) - Math.sin(u * 7) * 6; break;               // flat-topped mesas
-      case 5: case 6: y = 250 - Math.abs(Math.sin(u * 4)) * 70 - Math.sin(u * 9) * 10; break;            // cloud banks
-      default: y = 230 - Math.sin(u * 2) * 50 - Math.sin(u * 3 + 1.3) * 40;                              // hills
+/** gradient, a sun that glows instead of a hard disc, long soft rays, horizon haze (stars in the Jet Stream) */
+function paintSky(c: Ctx, b: BiomeCore): void {
+  const g = c.createLinearGradient(0, 0, 0, H * 0.8);
+  g.addColorStop(0, b.palette.skyTop); g.addColorStop(1, b.palette.skyBottom);
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  if (b.id === 6) {
+    for (let i = 0; i < 70; i++) {
+      const h = hash32(99, i), r = 0.8 + ((h >>> 22) % 14) / 10;
+      c.fillStyle = `rgba(255,255,255,${0.35 + ((h >>> 5) % 60) / 100})`;
+      c.beginPath(); c.arc(h % W, (h >>> 12) % (H * 0.5), r, 0, Math.PI * 2); c.fill();
     }
-    c.lineTo(x, y); pts.push([x, y]);
+    return;
   }
-  c.lineTo(FAR_TILE_W, Hh); c.closePath(); c.fill();
-  // rim light along the silhouette, then atmospheric haze towards the bottom
-  c.strokeStyle = shade(p.far, 0.45); c.lineWidth = 3; c.lineJoin = 'round';
-  c.beginPath(); pts.forEach(([x, y], i) => { if (i === 0) c.moveTo(x, y + 2); else c.lineTo(x, y + 2); }); c.stroke();
-  const hz = c.createLinearGradient(0, 200, 0, Hh);
-  hz.addColorStop(0, 'rgba(255,255,255,0)'); hz.addColorStop(1, 'rgba(255,255,255,0.22)');
-  c.fillStyle = hz; c.fillRect(0, 200, FAR_TILE_W, Hh - 200);
-  if (b.id === 3) {
-    const sea = c.createLinearGradient(0, 280, 0, Hh);
-    sea.addColorStop(0, 'rgba(110,175,225,0.8)'); sea.addColorStop(1, 'rgba(60,120,180,0.75)');
-    c.fillStyle = sea; c.fillRect(0, 280, FAR_TILE_W, 80);
-    c.fillStyle = 'rgba(255,255,255,0.7)';
-    for (let i = 0; i < 40; i++) { const h = hash32(5, i); c.fillRect(h % FAR_TILE_W, 286 + ((h >>> 11) % 60), 10 + (h >>> 20) % 14, 2); }
+  const x = W * 0.8, y = H * (b.id === 4 ? 0.3 : 0.2);
+  const warm = b.id === 4 ? '255,190,110' : b.id === 5 ? '255,226,246' : '255,240,180';
+  c.save();
+  c.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 16; i++) {
+    const a = i * Math.PI / 8 + ((hash32(3, i) % 20) - 10) / 70, w = 0.035 + (hash32(4, i) % 10) / 160, L = 280 + (hash32(5, i) % 120);
+    const ray = c.createRadialGradient(x, y, 30, x, y, L);
+    ray.addColorStop(0, `rgba(${warm},0.11)`); ray.addColorStop(1, `rgba(${warm},0)`);
+    c.fillStyle = ray;
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a - w) * L, y + Math.sin(a - w) * L); c.lineTo(x + Math.cos(a + w) * L, y + Math.sin(a + w) * L); c.closePath(); c.fill();
   }
+  c.restore();
+  const glow = c.createRadialGradient(x, y, 0, x, y, 390);
+  glow.addColorStop(0, 'rgba(255,255,248,1)'); glow.addColorStop(0.085, 'rgba(255,253,236,0.98)'); glow.addColorStop(0.15, `rgba(${warm},0.72)`);
+  glow.addColorStop(0.4, `rgba(${warm},0.24)`); glow.addColorStop(1, `rgba(${warm},0)`);
+  c.fillStyle = glow; c.fillRect(x - 420, y - 420, 840, 840);
 }

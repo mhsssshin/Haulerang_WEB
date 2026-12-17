@@ -1,5 +1,4 @@
-// npm run covers / npm run preview_video (step 1): renders store scenes from the real game in dist/ with Playwright.
-//   node scripts/record_store.mjs covers            → store_assets/src/scene_{landscape,portrait,square}.png (clean, no HUD)
+// npm run preview_video (step 1): renders store scenes from the real game in dist/ with Playwright.
 //   node scripts/record_store.mjs video [seg …]     → store_assets/.frames/<seg>/f0000.jpg … at 30 fps (2 ticks per frame)
 // Everything is deterministic (?manual=1, fixed seeds, __hr.stepExact keeps exactly 1 tick per 1/60 s frame no matter
 // how long a screenshot takes), so a segment can be re-recorded alone under a 2-minute command limit.
@@ -37,32 +36,6 @@ async function open(browser, srv, save, { width = 1920, height = 1080, seed = 7 
   return p;
 }
 const G = (p) => p.evaluate(() => { const g = window.__hr.game; return { state: g.state, phase: g.phase, x: g.x, ttH: g.ticksToHand }; });
-
-// ── covers: staged, HUD-free scenes with a fixed camera ──
-async function covers(browser, srv) {
-  mkdirSync(`${OUT}/src`, { recursive: true });
-  const haul = ['apple', 'gem']; // two items: more would hide the boomerang itself
-  const shots = [
-    // landscape: Pip lower-left reaching for a loaded boomerang swinging home; the title goes top-right
-    { name: 'scene_landscape', w: 1920, h: 1080, m: 9, cam: { x: 161, y: 157, z: 1.75 } },
-    // portrait/square: rendered landscape at a tighter zoom, then cover-cropped around Pip and the boomerang
-    { name: 'scene_portrait', w: 1920, h: 1080, m: 4.5, cam: { x: -18, y: 150, z: 2.1 } },
-    { name: 'scene_square', w: 1920, h: 1080, m: 6, cam: { x: 20, y: 150, z: 2.0 } },
-  ];
-  for (const s of shots) {
-    const p = await open(browser, srv, SAVES.isles, { width: s.w, height: s.h });
-    await p.evaluate(({ m, haul, cam }) => {
-      window.__hr.render.stage({ m, haul, returning: true, trail: 'rainbow' });
-      window.__hr.render.cover({ cam, pose: 'catch', noHud: true });
-    }, { m: s.m, haul, cam: s.cam });
-    await p.addStyleTag({ content: '#ui { display: none !important; }' }); // covers: title only, no buttons
-    await p.evaluate(() => window.__hr.render.redraw());
-    await p.locator('#stage').screenshot({ path: `${OUT}/src/${s.name}.png` });
-    if (p.errs.length) throw new Error(`${s.name}: ${p.errs.join('|')}`);
-    await p.ctx.close();
-    console.log(`scene ${s.name}`);
-  }
-}
 
 // ── video segments (30 fps: 2 ticks per frame) ──
 async function recorder(p, seg) {
@@ -141,8 +114,7 @@ const mode = process.argv[2];
 const srv = await serve('dist', 0);
 const browser = await chromium.launch();
 try {
-  if (mode === 'covers') await covers(browser, srv);
-  else if (mode === 'video') {
+  if (mode === 'video') {
     const segs = process.argv.slice(3).length ? process.argv.slice(3) : Object.keys(SEGMENTS);
     const log = {};
     for (const s of segs) {
@@ -153,7 +125,7 @@ try {
     }
     mkdirSync(FRAMES, { recursive: true });
     writeFileSync(`${FRAMES}/segments-${segs.join('_')}.json`, JSON.stringify(log, null, 1));
-  } else { console.error('usage: node scripts/record_store.mjs covers | video [orchard cliffs isles workshop]'); process.exitCode = 2; }
+  } else { console.error('usage: node scripts/record_store.mjs video [orchard cliffs isles workshop]'); process.exitCode = 2; }
 } finally {
   await browser.close(); srv.close();
 }

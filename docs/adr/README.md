@@ -22,3 +22,4 @@ Owner decisions on the PRD open questions (D1–D7 in `docs/PRD_v2.md` §17) are
 
 ## Index
 - [0001 — Pivot from SlingBot (v1) to Haulerang (v2)](0001-v2-boomerang-pivot.md) — accepted, 2026-12-12
+- [0002 — Painted raster art, baked offline and inlined](0002-painted-raster-art.md) — accepted, 2026-12-17

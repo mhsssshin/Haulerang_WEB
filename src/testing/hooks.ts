@@ -28,13 +28,17 @@ export interface BootInfo {
   manualExact(n: number): void;
   /** draw a frame without advancing time (staged screenshots) */
   redraw(): void;
+  artSettled: () => boolean;
   game: Game; renderer: Renderer; stage: Stage;
   perf: { frames: number; renderMs: number; maxRenderMs: number; samples: Float32Array };
 }
 
 export function installHooks(b: BootInfo): void {
   const api = {
-    ready: true,
+    /** the game runs (hooks are installed at the end of boot); the art may still be the half-size set */
+    booted: true,
+    /** booted and the full-size art is in (or failed): staged scenes and screenshots are final from here */
+    get ready(): boolean { return b.artSettled(); },
     ads: {
       get state(): string { return b.adFlow.state; },
       get log(): unknown { return b.adFlow.log.slice(); },

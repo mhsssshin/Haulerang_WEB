@@ -27,9 +27,12 @@ if (!only || only.test('tooling')) {
   const bad = pathProblems('index.html', '<script src="/assets/a.js"></script><link href="/x.css"><img src="https://cdn.example.com/a.png">');
   const good = pathProblems('index.html', '<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script><script src="./assets/a.js"></script>');
   record('tooling: release rejects absolute paths and external URLs, allows the SDK', bad.length === 3 && good.length === 0, 0, JSON.stringify({ bad, good }));
-  const { inlineScripts } = await import('../scripts/zip_release.mjs');
+  const { inlineScripts, inlineLazy } = await import('../scripts/zip_release.mjs');
   const html = '<head><script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script><script type="module" crossorigin src="./assets/index-X.js"></script></head>';
   const one = inlineScripts(html, (src) => (src === './assets/index-X.js' ? 'const a = "</script>"; go(a);' : 'WRONG'));
+  const lz = inlineLazy('<head><script type="module">go(import("./art-Y.js"))</script></head><body><canvas></canvas></body>', ['art-Y.js', 'index-X.js'], () => 'const q={a:1};export{q as default};');
+  record('tooling: single-file release moves the entry behind the stage and hands the lazy chunk over inline',
+    !lz.includes('import(') && !lz.includes('export{') && lz.indexOf('<canvas>') < lz.indexOf('go(window.__lazy["art-Y.js"])') && lz.indexOf('go(') < lz.indexOf('const q') && lz.includes('window.__lazy["art-Y.js"].done({default:q})'), 0, lz);
   const { parseProbe, gameplayGraph } = await import('../scripts/encode_preview.mjs');
   const { pngSize } = await import('../scripts/check_store.mjs');
   const pr = parseProbe("Duration: 00:00:18.50, start: 0\n  Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, progressive), 1080x1620, 2000 kb/s, 30 fps");

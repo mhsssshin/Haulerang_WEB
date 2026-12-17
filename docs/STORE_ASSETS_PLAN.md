@@ -16,10 +16,9 @@ cover image and shows the best moments.
 - **Palette:** warm orchard afternoon (biome 1–2) foreground against the Cloud Isles' cool blues behind for contrast; one
   strong accent colour on the boomerang so it reads at 120 px.
 - **No outback / Aboriginal motifs** (PRD §14). No text except the title.
-- **Font:** one bold rounded display font, OFL-licensed, subset to the title glyphs; licence file committed.
-- **Source:** covers are composed from real in-game renders (scene → PNG → Pillow polish: title, glow, slight
-  depth-of-field), the pipeline used on the owner's earlier games. If D4 chooses illustrated key art, the script still
-  produces the gameplay frames for the videos.
+- **Title:** the lettering of the reference key art.
+- **Source:** illustrated key art in the style of `docs/art_reference_cover.png` (owner decision 2026-12-16; see §6); the in-game art
+  is painted from the same kit, so cover and game match. The videos are real gameplay.
 
 ## 2. Deliverables (`store_assets/`)
 | File | Spec | Notes |
@@ -72,16 +71,15 @@ covers downscaled to 120 px and checked for title legibility (👁).
 - A/B test a second cover (close-up glove catch vs. wide arc with Cloud Isles) via the portal's artwork experiments.
 - Refresh covers with content updates (new land, new model), not too often.
 
-## 6. As built (T19, 2026-12-15)
-- `npm run covers` = `scripts/record_store.mjs covers` (staged scene through `__hr.render.stage` + `__hr.render.cover`: fixed camera,
-  `catch` pose, no HUD, ghost or world labels; DOM UI hidden) → `scripts/make_covers.py` (Pillow: cover-fit crop, light vignette,
-  title in Fredoka Bold, `store_assets/src/fredoka-700.woff` + `OFL.txt`). Scene: Pip in the Orchard, glove out, the boomerang
-  coming home loaded with a melon, an apple, a gem and a pear.
+## 6. As built (T19, 2026-12-15; art 2026-12-17)
+- `npm run covers` = `scripts/art/covers.py` (since 2026-12-17, replaces the staged in-game renders): landscape = the owner's key art
+  `docs/art_reference_cover.png` at 1920×1080; portrait and square = Pip, the boomerang, the fruit and the lettering cut from it over an
+  orchard painted with the in-game art kit (`scripts/art/`). Title only, no tagline.
 - `npm run preview_video` = `scripts/record_store.mjs video` (4 deterministic segments at 30 fps through `__hr.stepExact`: Orchard
   wind-up → catch, Lighthouse Cliffs PERFECT catch with the coin burst, Cloud Isles at 1,750 m with the rainbow trail, Workshop Arm
   upgrade) → `scripts/encode_preview.mjs` (ffmpeg from `$FFMPEG` / PATH / the `imageio-ffmpeg` Python package; cover 1 s, 0.5 s fade,
   0.3 s cross-fades). Portrait: the dimmed portrait cover as the backdrop, gameplay 1080×608 in the middle, a 1080×400 detail crop
-  below; no black bars.
+  below (faded out before the Workshop segment); no black bars.
 - Differences from §3: no deliberate miss/scatter shot and no relic slow-mo (16.9 s total kept every segment readable); the Workshop
   Tailwind row (it carries a rewarded "Ad" button) is hidden in the video.
 - `npm run store:check` re-runs every check (sizes, title = `GAME_TITLE`, durations, no audio, ≤ 50 MB, first-frame SSIM ≥ 0.98) and

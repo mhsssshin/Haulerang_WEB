@@ -28,7 +28,7 @@ the v1 sections of `docs/PRD_ANALYSIS.md`. Why the concept changed: `docs/PRD_AN
 - Rendering: HTML5 **Canvas 2D** only. DOM is allowed for modals/HUD buttons. No WebGL, no game framework, no physics library.
 - Audio: Web Audio API, procedural synthesis (no audio files unless an ADR says so).
 - CrazyGames HTML5 SDK v3 via `<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js">` at the top of `<head>` — the **only** external request allowed.
-- Dev/test tooling: Node 20+, `esbuild` (bundle sim for node tests), Playwright + Chromium, ffmpeg (preview video), Python 3 + Pillow (cover post-processing only).
+- Dev/test tooling: Node 20+, `esbuild` (bundle sim for node tests), Playwright + Chromium, ffmpeg (preview video), Python 3 + numpy/OpenCV/Pillow (`scripts/art/`: in-game art and covers, dev only, ADR 0002).
 - Runtime dependencies: **zero**. Dev dependencies: only the tools above.
 
 ## 3. Architecture rules (full map in ARCHITECTURE.md)
@@ -132,7 +132,8 @@ npm run balance        # bots → tests/balance-report.json
 npm run build          # tsc --noEmit + vite build → dist/
 npm run test:e2e       # Playwright vs dist/ (build first)
 npm run release        # build + scripts/zip_release.mjs → release/*.zip, checks CrazyGames limits
-npm run covers         # store covers from real in-game scenes
+npm run art            # repaint src/assets + atlas.ts (Python, ADR 0002)
+npm run covers         # illustrated store covers (Python)
 npm run preview_video  # deterministic frame capture → ffmpeg → store_assets/*.mp4
 ```
 URL flags (dev/QA only): `?nosdk=1` stub SDK · `?test=1` expose `window.__hr` · `?manual=1` frames advanced by tests ·

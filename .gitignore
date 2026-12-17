@@ -26,3 +26,4 @@ Thumbs.db
 # store asset intermediates (T19)
 store_assets/.frames/
 store_assets/.thumbs/
+__pycache__/

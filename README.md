@@ -70,4 +70,5 @@ Setup: Node ≥ 20, `npm install`, `npx playwright install chromium` (or `CHROME
 | `npm run release` | build + `scripts/zip_release.mjs` → `release/haulerang-web-v<version>.zip`; fails on absolute paths, external URLs other than the SDK, > 1,500 files, > 20 MB |
 | `npm run bench` | sim timing → `tests/bench-report.json` (placeholder loop until T05) |
 | `npm run balance` | 5 bots × 50 seeds on the real sim + economy → `tests/balance-report.json`, asserts BALANCE §7 (~70 s) |
-| `npm run covers` · `preview_video` · `store:check` | store covers and preview videos from the real game (T19, needs Python + Pillow, ffmpeg) |
+| `npm run covers` · `preview_video` · `store:check` | store covers (illustrated key art; Python with `scripts/art/requirements.txt`) and preview videos from the real game (ffmpeg) |
+| `npm run art` | repaints `src/assets/*.webp` and `src/render/atlas.ts` (same Python set, ADR 0002); only needed after editing `scripts/art/` |
