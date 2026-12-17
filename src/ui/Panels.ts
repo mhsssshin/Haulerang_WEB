@@ -5,6 +5,7 @@ import type { LocaleId, UpgradeId } from '../game/data/ids';
 import type { Summary } from '../game/meta/Run';
 import { upgradeCost } from '../game/meta/Economy';
 import { adButton } from './AdUi';
+import { icon } from './icons';
 
 export interface PanelActions {
   throwAgain(): void; openWorkshop(focus?: UpgradeId): void;
@@ -56,30 +57,52 @@ export class Panels {
   relabel(): void { this.workshopBtn.textContent = this.tr('btn.workshop'); this.ordersBtn.textContent = this.tr('btn.orders', { d: this.ordersDone }); }
   setOrdersDone(n: number): void { this.ordersDone = n; this.relabel(); }
 
-  showReadyButton(on: boolean): void { this.bar.style.display = on ? '' : 'none'; }
+  /** `canBuy`: a red dot on the Workshop button while an upgrade is affordable */
+  showReadyButton(on: boolean, canBuy = false): void { this.bar.style.display = on ? '' : 'none'; this.workshopBtn.classList.toggle('hr-dot', canBuy); }
 
   showSummary(s: Summary, levels: Readonly<Record<UpgradeId, number>>, offer: OfferView | null = null): void {
     this.hideSummary();
-    const p = el('div', 'hr-panel'); p.id = 'summary';
+    const p = el('div', 'hr-panel hr-sum'); p.id = 'summary';
     p.appendChild(el('h2', undefined, this.tr('summary.title')));
-    const big = el('div', 'hr-big', `+${s.runBank}`); big.id = 'sumBank'; p.appendChild(big);
-    p.appendChild(el('div', undefined, this.tr('summary.banked'))).style.fontSize = '1.8em';
-    const rows = el('div', 'hr-rows');
-    const row = (k: LocaleKey, v: string, id: string): void => { rows.appendChild(el('span', undefined, this.tr(k))); const b = el('b', undefined, v); b.id = id; rows.appendChild(b); };
-    row('summary.dropped', `${s.dropped}`, 'sumDropped');
-    row('summary.bestStreak', `${s.bestStreak}`, 'sumStreak');
-    row('summary.distance', this.tr('hud.metres', { n: Math.round(s.distanceM) }), 'sumDist');
-    p.appendChild(rows);
-    const cause = el('div', 'hr-cause', this.tr(s.cause.key, s.cause.params)); cause.id = 'sumCause'; p.appendChild(cause);
+    // what the run earned (big), then what happened (three tiles)
+    const top = el('div', 'hr-sumtop');
+    const bank = el('div', `hr-bank${s.runBank > 0 ? '' : ' none'}`);
+    bank.appendChild(el('span', 'hr-cap', this.tr('summary.banked')));
+    const line = el('div', 'hr-bankline'); line.appendChild(el('span', 'hr-coin'));
+    const big = el('b', 'hr-big', `+${s.runBank}`); big.id = 'sumBank'; line.appendChild(big);
+    bank.appendChild(line); top.appendChild(bank);
+    const tiles = el('div', 'hr-tiles');
+    const tile = (k: LocaleKey, v: string, id: string): void => { const c = el('div', 'hr-tile'); const b = el('b', undefined, v); b.id = id; c.appendChild(b); c.appendChild(el('span', 'hr-cap', this.tr(k))); tiles.appendChild(c); };
+    tile('summary.distance', this.tr('hud.metres', { n: Math.round(s.distanceM) }), 'sumDist');
+    tile('summary.bestStreak', `${s.bestStreak}`, 'sumStreak');
+    tile('summary.dropped', `${s.dropped}`, 'sumDropped');
+    top.appendChild(tiles); p.appendChild(top);
+    // why it was missed and what to do about it
+    const why = el('div', 'hr-why'); why.appendChild(icon('bulb'));
+    const txt = el('div');
+    const cause = el('div', 'hr-cause', this.tr(s.cause.key, s.cause.params)); cause.id = 'sumCause'; txt.appendChild(cause);
+    const tip = el('div', 'hr-tip', this.tr(s.cause.key.replace('cause.', 'tip.') as LocaleKey)); tip.id = 'sumTip'; txt.appendChild(tip);
+    why.appendChild(txt); p.appendChild(why);
+    const goalBox = el('div', 'hr-goalbox'); goalBox.appendChild(icon('star'));
+    const gt = el('div', 'hr-goaltext');
     const goal = el('div', 'hr-goal', s.nextGoal
       ? this.tr('summary.nextGoal', { name: this.tr(s.nextGoal.nameKey as LocaleKey), m: s.nextGoal.atM, left: s.nextGoal.toGoM })
       : this.tr('summary.allRelics', { m: Math.round(s.runBestM) }));
-    goal.id = 'sumGoal'; p.appendChild(goal);
+    goal.id = 'sumGoal'; gt.appendChild(goal);
+    if (s.nextGoal) {
+      const bar = el('div', 'hr-obar'), fill = el('div', 'hr-ofill');
+      fill.style.width = `${Math.round(100 * Math.max(0.02, Math.min(1, 1 - s.nextGoal.toGoM / s.nextGoal.atM)))}%`;
+      bar.appendChild(fill); gt.appendChild(bar);
+    }
+    goalBox.appendChild(gt); p.appendChild(goalBox);
     if (s.affordable.length > 0) {
       const chips = el('div', 'hr-chips'); chips.id = 'sumBuy';
       chips.appendChild(el('span', undefined, this.tr('summary.canBuy')));
       for (const id of s.affordable.slice(0, 3)) {
-        chips.appendChild(button('hr-chip', `${this.tr(`upgrade.${id}` as LocaleKey)} · ${upgradeCost(id, levels[id]) ?? ''}`, `buy_${id}`, () => this.act.openWorkshop(id)));
+        const b = button('hr-chip', '', `buy_${id}`, () => this.act.openWorkshop(id));
+        b.appendChild(icon(id)); b.appendChild(document.createTextNode(` ${this.tr(`upgrade.${id}` as LocaleKey)} `));
+        b.appendChild(el('span', 'hr-coin')); b.appendChild(document.createTextNode(` ${upgradeCost(id, levels[id]) ?? ''}`));
+        chips.appendChild(b);
       }
       p.appendChild(chips);
     }

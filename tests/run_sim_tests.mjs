@@ -1,7 +1,7 @@
 // npm test — Node suite: sim purity grep, then every *.test.ts bundled with esbuild and run in Node.
 // ONLY=<regex> filters by test name. Report → tests/sim-report.json.
 import { build } from 'esbuild';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { purityViolations } from './purity.mjs';
@@ -48,7 +48,8 @@ if (!only || only.test('tooling')) {
 
 mkdirSync('tests/.tmp', { recursive: true });
 const out = resolve('tests/.tmp/sim_bundle.mjs');
-await build({ entryPoints: ['tests/sim_entry.ts'], bundle: true, platform: 'node', format: 'esm', target: 'node20', outfile: out, logLevel: 'error' });
+await build({ entryPoints: ['tests/sim_entry.ts'], bundle: true, platform: 'node', format: 'esm', target: 'node20', outfile: out, logLevel: 'error',
+  define: { FONT_GLYPHS: JSON.stringify(readFileSync('src/assets/fonts/glyphs.txt', 'utf8')) } });
 const { cases } = await import(pathToFileURL(out).href + `?t=${Date.now()}`);
 for (const c of cases) {
   if (only && !only.test(c.name)) continue;

@@ -11,6 +11,7 @@ import { upgradePreview, modelUnlockIndex, trailLocked, TAILWIND_V0_MUL } from '
 import type { SaveV1 } from '../core/saveSchema';
 import type { StatKey } from '../game/data/types';
 import { adButton } from './AdUi';
+import { icon } from './icons';
 
 export interface WorkshopActions {
   buy(id: UpgradeId): void; equipModel(id: ModelId): void; equipTrail(id: TrailId): void; buyTailwind(): void; back(): void;
@@ -61,7 +62,11 @@ export class Workshop {
       const lv = s.upgrades[id], max = UPGRADES[id].maxLevel, cost = upgradeCost(id, lv), pv = upgradePreview(id, lv);
       const card = el('div', `hr-card${this.focus === id ? ' focus' : ''}`); card.id = `card_${id}`;
       const top = el('div', 'hr-card-top');
-      top.appendChild(el('b', undefined, this.tr(`upgrade.${id}` as LocaleKey)));
+      top.appendChild(icon(id, 'hr-ico hr-ictile'));
+      const name = el('div', 'hr-cname');
+      name.appendChild(el('b', undefined, this.tr(`upgrade.${id}` as LocaleKey)));
+      name.appendChild(el('span', 'hr-desc', this.tr(`upgrade.${id}.desc` as LocaleKey)));
+      top.appendChild(name);
       top.appendChild(el('span', 'hr-lv', this.tr('ws.level', { n: lv, max })));
       card.appendChild(top);
       const pips = el('div', 'hr-pips');
@@ -71,6 +76,7 @@ export class Workshop {
         ? this.tr(`stat.${pv.stat}.max` as LocaleKey, { a: fmt(pv.stat, pv.now) })
         : this.tr(`stat.${pv.stat}` as LocaleKey, { a: fmt(pv.stat, pv.now), b: fmt(pv.stat, pv.next) }));
       prev.id = `prev_${id}`; card.appendChild(prev);
+      if (cost !== null && s.coins >= cost) card.classList.add('can');
       if (cost === null) card.appendChild(btn('hr-buy', this.tr('ws.max'), `buy_${id}`, () => undefined, true));
       else {
         const b = btn('hr-buy', '', `buy_${id}`, () => { this.focus = id; this.act.buy(id); }, s.coins < cost);
@@ -89,6 +95,7 @@ export class Workshop {
       const label = owned ? this.tr(MODELS[id].nameKey as LocaleKey) : `${this.tr(MODELS[id].nameKey as LocaleKey)} · ${this.tr('ws.lockedRelic', { n: modelUnlockIndex(id) ?? 0 })}`;
       const b = btn(`hr-sel${eq ? ' on' : ''}`, label, `model_${id}`, () => this.act.equipModel(id), !owned);
       b.style.setProperty('--sw', MODELS[id].palette.body);
+      if (!owned) b.prepend(icon('lock'));
       models.appendChild(b);
     }
     foot.appendChild(models);
@@ -96,7 +103,9 @@ export class Workshop {
     for (const id of TRAIL_IDS) {
       const locked = trailLocked(s, id), eq = s.trails.equipped === id;
       const label = locked ? `${this.tr(TRAILS[id].nameKey as LocaleKey)} · ${this.tr('ws.lockedOrder')}` : this.tr(TRAILS[id].nameKey as LocaleKey);
-      trails.appendChild(btn(`hr-sel${eq ? ' on' : ''}`, label, `trail_${id}`, () => this.act.equipTrail(id), locked || !s.trails.owned.includes(id)));
+      const b = btn(`hr-sel${eq ? ' on' : ''}`, label, `trail_${id}`, () => this.act.equipTrail(id), locked || !s.trails.owned.includes(id));
+      if (locked) b.prepend(icon('lock'));
+      trails.appendChild(b);
     }
     foot.appendChild(trails);
     const tw = el('div', 'hr-group hr-tw');

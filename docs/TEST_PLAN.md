@@ -69,11 +69,12 @@ Default URL: `/?nosdk=1&test=1&manual=1&adfast=1&seed=7&day=2026-12-12`. Each te
 | E21 | Forced canvas context loss / resize / visibility: caches rebuilt, pixel samples match the biome palette | 3 |
 | E21b | (T09) staged throws in each biome with a 14-item stack at 1920×1080 and 821×462 → `docs/screens/biome*_*`; render ≤ 8 ms avg over 180 rAF-paced frames with the full stack | 3 |
 | E22 | Run Summary layout at 4 sizes; cause line present for ground/stall/passed/whiff misses | 3 |
-|  | T11: passed → "No catch", early tap → "Too early", stall → "Out of spin", ground with sag 140 → "Too heavy: sag 140 px > reach 90 px"; equal buttons, no scroll, text ≥ 12 px at 1280×720 / 821×462 / 1920×1080 / 800×450; READY Workshop button ends the run | |
+|  | T11: passed → "No catch", early tap → "Too early", stall → "Out of spin", ground with sag 140 → "Too heavy" (with `cause.params.sag` = 140); equal buttons, no scroll, text ≥ 12 px at 1280×720 / 821×462 / 1920×1080 / 800×450; READY Workshop button ends the run | |
 | E23 | Order completes mid-throw → toast after the catch + saved; order needing a catch does not complete on a miss (lands with T16: orders UI) | 12 |
 | E24 (`E24_biome1…6`, 60 s each) | 60 s soak at 1920×1080 per biome (teleport hook), full haul stack: p95 frame ≤ 16 ms, heap growth < 10 MB (CDP heap after forced GC); avg ≤ 8 ms; ≥ 1,000 sampled frames (headless rAF ≈ 22 Hz) | 13 |
 | E25 | (T18) cold load with 4× CPU throttle + 1.6 Mbps/150 ms network, cache off: first `gameplayStart` ≤ 3 s (`__hr.sdk.firstStartMs`) | 1, 4 |
 | E26 | (T18) the single-file `release/index.html` boots alone (one request), READY → throw | 1 |
+| E27 | Boot screen: visible before the game script has arrived and with a hanging SDK request, bar position strictly increasing over 8 samples, removed once the game runs | — |
 
 Screenshots: `docs/screens/<state>_<w>x<h>.png` for READY, WINDUP, OUT per biome, RETURN with ghost, CAUGHT PERFECT, MISS scatter, RUN_SUMMARY (Fetch / Double Run / none), WORKSHOP, PAUSE, SETTINGS, ads-unavailable.
 Report: `tests/e2e-report.json`. Chunking: `ONLY='^E0' npm run test:e2e`, then `ONLY='^E1'`, `ONLY='^E2'`.

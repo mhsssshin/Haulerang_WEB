@@ -227,6 +227,27 @@ export const cases = {
     const ok = startMs > 0 && startMs <= 3000 && errs.length === 0;
     return [ok, `firstGameplayStart=${startMs} ms (4× CPU, 1.6 Mbps/150 ms) domContentLoaded=${nav.dcl} load=${nav.load} transferred=${(nav.bytes / 1024).toFixed(1)} KB errors=${errs.join('|')}`];
   },
+  async E27() { // boot screen: up before the game script has arrived, its bar never stands still, gone once the game runs
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+    await ctx.route('https://sdk.crazygames.com/**', () => undefined); // a hanging SDK request must not hold back the first paint
+    await ctx.route('**/assets/index-*.js', async (r) => { await new Promise((ok) => setTimeout(ok, 2500)); await r.continue(); });
+    const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+    await p.goto(`${BASE}?nosdk=1&test=1&seed=7&day=2026-12-12`, { waitUntil: 'commit' });
+    await p.waitForSelector('#boot .bt-fill', { timeout: 1500 });
+    const xs = await p.evaluate(async () => {
+      const el = document.querySelector('#boot .bt-fill'), out = [];
+      for (let i = 0; i < 8; i++) { out.push(new DOMMatrix(getComputedStyle(el).transform).e); await new Promise((r) => setTimeout(r, 200)); }
+      return out;
+    });
+    const early = await p.evaluate(() => ({ game: !!window.__hr, imgs: [...document.querySelectorAll('#boot img')].every((i) => i.complete && i.naturalWidth > 0) }));
+    // (page.screenshot would wait for the hanging request)
+    const cdp = await ctx.newCDPSession(p);
+    writeFileSync(`${SHOTS}/boot_loading_1280x720.png`, Buffer.from((await cdp.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+    await p.waitForFunction(() => window.__hr && window.__hr.sdk.calls.includes('gameplayStart') && !document.getElementById('boot'), null, { timeout: 10000 });
+    await ctx.close();
+    const moving = xs.every((x, i) => i === 0 || x > xs[i - 1]);
+    return [moving && !early.game && early.imgs && errs.length === 0, `bar x=${xs.map((x) => x.toFixed(0)).join('→')} before the game=${!early.game} pictures=${early.imgs} removed=true errors=${errs.join('|')}`];
+  },
   async E26() { // (T18) the single-file release/index.html (npm run release) boots alone, reaches READY and throws
     if (!existsSync('release/index.html')) return [false, 'release/index.html missing: run npm run release'];
     const rs = await serve('release', 0);
@@ -296,14 +317,14 @@ export const cases = {
       const panel = document.getElementById('summary');
       return { panel: r('summary'), again: r('btnAgain'), ws: r('btnWorkshop'), cause: r('sumCause'), scroll: panel ? panel.scrollHeight - panel.clientHeight : -1, vw: innerWidth, vh: innerHeight };
     });
-    const out = []; const causes = {}; const errs = []; let wsCheck = null;
+    const out = []; const causes = {}; let heavySag = null; const errs = []; let wsCheck = null;
     for (const vp of [{ width: 1280, height: 720 }, { width: 821, height: 462 }, { width: 1920, height: 1080 }, { width: 800, height: 450 }]) {
       const p = await open({ viewport: vp, init: seasoned });
       await hookReady(p); await step(p, 2);
       const modes = vp.width === 1280 ? ['passed', 'early', 'stall', 'heavy'] : ['passed'];
       for (const m of modes) {
         const s = await toSummary(p, m);
-        causes[m] = s.cause;
+        causes[m] = s.cause; if (m === 'heavy') heavySag = s.summary.cause.params.sag;
         if (m === 'passed') {
           const L = await layout(p);
           const inside = (b) => b && b.x >= 0 && b.y >= 0 && b.x + b.w <= L.vw + 0.5 && b.y + b.h <= L.vh + 0.5;
@@ -329,7 +350,7 @@ export const cases = {
       }
       errs.push(...p.errs); await p.ctx.close();
     }
-    const causeOk = /^No catch/.test(causes.passed) && /^Too early/.test(causes.early) && /^Out of spin/.test(causes.stall) && /^Too heavy: sag 140 px > reach/.test(causes.heavy);
+    const causeOk = /^No catch/.test(causes.passed) && /^Too early/.test(causes.early) && /^Out of spin/.test(causes.stall) && /^Too heavy/.test(causes.heavy) && heavySag === 140;
     const w = wsCheck;
     const wsOk = w && w.caught === 'CAUGHT' && w.c0.streak === 1 && w.inWs.state === 'WORKSHOP' && w.inWs.streak === 0 && w.inWs.coins === w.c0.coins
       && w.inWs.calls.includes('gameplayStop') && w.inWs.calls.includes('context:set') && w.back.state === 'READY' && w.back.calls.includes('gameplayStart');

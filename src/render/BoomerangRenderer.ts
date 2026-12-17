@@ -1,5 +1,6 @@
 // The boomerang (PRD §14): a painted blade per model, spin blur by s, wobble by sag. Size never drops below a readable
 // screen size when the camera zooms out.
+import { FONT } from '../core/fonts';
 import type { ModelId } from '../game/data/ids';
 import type { ObjectKind } from '../game/data/types';
 import { drawItem } from './Items';
@@ -53,7 +54,7 @@ export function drawBoomerang(c: CanvasRenderingContext2D, x: number, y: number,
   if (haul.length > STACK_MAX) {
     // upright tag, never rotated, so the number stays readable
     const label = `+${haul.length - STACK_MAX}`;
-    c.font = `800 ${Math.max(22, r * 0.7)}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = `800 ${Math.max(22, r * 0.7)}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
     const w = c.measureText(label).width + 16, tx = x + r * 2.3, ty = y + wob - r * 1.7;
     c.fillStyle = '#2f2338'; c.beginPath(); c.roundRect(tx - w / 2, ty - 16, w, 32, 16); c.fill();
     c.fillStyle = '#fff'; c.fillText(label, tx, ty + 1);

@@ -29,7 +29,7 @@ import { TRAILS } from './game/data/trails';
 import type { LocaleKey } from './game/data/locales';
 import { AdFlow } from './sdk/AdFlow';
 import { newAdSession, summaryOffer, midgameAllowed, onRunEnd, onOfferShown, onFetchAdPaid, fetchAdCooldownSec, type SummaryOffer } from './game/meta/AdRules';
-import { cheapestNext, fetchPrice, fetchAdReward } from './game/meta/Economy';
+import { affordable, cheapestNext, fetchPrice, fetchAdReward } from './game/meta/Economy';
 import type { OfferView } from './ui/Panels';
 import { TAILWIND_MAX_THROWS } from './game/data/ids';
 import { Settings, type SettingKey } from './ui/Settings';
@@ -40,7 +40,11 @@ import { t } from './game/data/locales';
 import { biomeAtM } from './game/data/biomes';
 import { decodeArt, installArt, type ArtSet } from './render/Art';
 import { ART_LITE } from './render/artLite';
+import { loadKorean, loadLatin } from './core/fonts';
+import { finishBoot } from './ui/BootScreen';
 import { installHooks } from './testing/hooks';
+
+const KO_FONT_WAIT_MS = 250;
 
 async function boot(): Promise<void> {
   const host = browserHost();
@@ -48,8 +52,12 @@ async function boot(): Promise<void> {
   const manual = test && host.query.get('manual') === '1';
   const sdk = new CrazyGamesAdapter(host);
   sdk.loadingStart();
+  const lite = decodeArt(ART_LITE); // decodes while the SDK starts
+  const latin = loadLatin();
+  const koWait = new Promise<void>((r) => { window.setTimeout(r, KO_FONT_WAIT_MS); }); // counted from here, beside the SDK start
+  if (pickLocale(navigator.language) === 'ko') void loadKorean(); // a guess; the real locale comes with the SDK and the save
   await sdk.init();
-  installArt(await decodeArt(ART_LITE)); // half-size art from the entry chunk: the first frame is complete at once
+  installArt(await lite); // half-size art from the entry chunk: the first frame is complete at once
   const { kind, backend, firstRead } = pickBackend(sdk.env, sdk.storage(), host.localStorage);
   const save = new SaveManager(backend, kind, { setTimeout: (fn, ms) => window.setTimeout(fn, ms), clearTimeout: (h) => window.clearTimeout(h as number) });
   const data = save.load(firstRead);
@@ -71,6 +79,10 @@ async function boot(): Promise<void> {
   input.attach({ win: window, playArea: canvas });
   const renderer = new Renderer();
   renderer.locale = pickLocale(sdk.locale, data.settings.locale);
+  renderer.mobile = sdk.deviceType !== 'desktop';
+  await latin;
+  // Korean text waits for its font, but not for long: after that it swaps in when it arrives
+  if (renderer.locale === 'ko') await Promise.race([loadKorean(), koWait]);
   // offscreen caches are rebuilt after context loss, resize and a return to the tab (AGENTS §5)
   stage.onContextRestored = () => renderer.world.invalidate();
   stage.onResize = () => renderer.world.invalidate();
@@ -242,9 +254,10 @@ async function boot(): Promise<void> {
   let workshop: Workshop | null = null;
   const shopDone = (ok: boolean): void => { if (ok) { save.flush(); renderer.world.invalidate(); } workshop?.render(); };
   let ctxSet = false;
+  function canBuy(): boolean { return affordable(game.save.upgrades, game.save.coins).length > 0; }
   function onState(s: AppState): void {
     sdk.setPlaying(live(s));
-    panels?.showReadyButton(s === 'READY' && game.save.throwsTotal > 0 && overlay === null);
+    panels?.showReadyButton(s === 'READY' && game.save.throwsTotal > 0 && overlay === null, canBuy());
     if (pause) pause.button.style.display = inMenu(s) ? 'none' : '';
     if (s === 'RUN_SUMMARY' && game.summary) {
       const sm = game.summary;
@@ -281,7 +294,7 @@ async function boot(): Promise<void> {
   };
   // pause works in play states only; menus (summary, workshop) are already stopped
   const togglePause = (): void => { if (overlay === null && (!inMenu(game.state) || paused)) setPaused(!paused); };
-  const pause = uiRoot ? new Pause(uiRoot, renderer.locale, { toggle: togglePause, resume: () => setPaused(false), settings: () => { pause?.hide(); settings?.show(); } }) : null;
+  const pause = uiRoot ? new Pause(uiRoot, renderer.locale, { toggle: togglePause, resume: () => setPaused(false), settings: () => { pause?.hide(); settings?.show(); } }, sdk.deviceType !== 'desktop') : null;
   const settings = uiRoot ? new Settings(uiRoot, renderer.locale, game.save, {
     toggle: (k: SettingKey) => {
       if (k === 'muted') { toggleMute(); save.flush(); }
@@ -294,6 +307,7 @@ async function boot(): Promise<void> {
   function applyLocale(): void {
     const loc = pickLocale(sdk.locale, game.save.settings.locale);
     renderer.locale = loc;
+    if (loc === 'ko') void loadKorean();
     if (panels) { panels.locale = loc; panels.relabel(); }
     if (pause) { pause.locale = loc; pause.label(); }
     if (settings) settings.locale = loc;
@@ -333,7 +347,7 @@ async function boot(): Promise<void> {
     input.enabled = o === null && !adFlow.busy;
     if (o) input.queue.releaseAll(performance.now());
     if (pause) pause.button.style.display = o || inMenu(game.state) ? 'none' : '';
-    panels?.showReadyButton(o === null && game.state === 'READY' && game.save.throwsTotal > 0);
+    panels?.showReadyButton(o === null && game.state === 'READY' && game.save.throwsTotal > 0, canBuy());
     if (booted || live(game.state)) sdk.setPlaying(live(game.state));
   };
   const showOrders = (): void => {
@@ -366,15 +380,16 @@ async function boot(): Promise<void> {
 
   if (!manual) engine.start(); else engine.frame(vclock);
   sdk.loadingStop();
+  finishBoot();
   // offline or blocked: the half-size set simply stays
   import('./render/artFull').then((m) => decodeArt(m.default)).then((set) => { fullArt = set; swapArt(); }, () => { artSettled = true; });
   // the title is the live READY screen (AGENTS §6); a returning player's daily basket comes first (gameplay stopped)
   if (game.save.throwsTotal > 0 && basketClaimable(game.save.daily, day)) showBasket();
   if (live(game.state)) sdk.setPlaying(true);
   booted = true;
-  panels?.showReadyButton(game.save.throwsTotal > 0 && overlay === null);
+  panels?.showReadyButton(game.save.throwsTotal > 0 && overlay === null, canBuy());
   const redraw = (): void => { engine.frame(vclock); };
-  if (test) installHooks({ artSettled: () => artSettled, adFlow, adSession, audio, getSfx: () => sfx, sdk, save, day, engine, input, tickLog, actions, manualFrame, manualExact, redraw, game, renderer, stage, perf });
+  if (test) installHooks({ artSettled: () => artSettled && !document.getElementById('boot'), adFlow, adSession, audio, getSfx: () => sfx, sdk, save, day, engine, input, tickLog, actions, manualFrame, manualExact, redraw, game, renderer, stage, perf });
 }
 
 void boot();

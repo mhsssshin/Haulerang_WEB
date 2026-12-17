@@ -1,4 +1,4 @@
-// Half-size art in the entry chunk, so the first throw never waits for the full set (artFull.ts). Only main.ts imports it.
+// Reduced art (half size, deeper biomes 3/8) in the entry chunk, so the first throw never waits for the full set (artFull.ts). Only main.ts imports it.
 import sprites from '../assets/lite/sprites.webp?inline';
 import far1 from '../assets/lite/far1.webp?inline';
 import mid1 from '../assets/lite/mid1.webp?inline';

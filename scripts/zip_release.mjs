@@ -48,7 +48,8 @@ export function inlineLazy(html, names, read) {
   if (!m) throw new Error('no inlined entry script');
   const boot = `<script>window.__lazy={};${JSON.stringify(lazy)}.forEach(function(n){var r,p=new Promise(function(d){r=d});p.done=r;window.__lazy[n]=p})</script>\n`;
   let entry = m[1], tail = '';
-  for (const n of lazy) {
+  // small chunks first: the Hangul font must not queue behind a megabyte of art
+  for (const n of [...lazy].sort((a, b) => read(a).length - read(b).length)) {
     entry = entry.split(`import("./${n}")`).join(`window.__lazy[${JSON.stringify(n)}]`);
     const code = read(n).replace(/export\s*\{\s*([\w$]+) as default\s*\};?\s*$/, (_m, v) => `window.__lazy[${JSON.stringify(n)}].done({default:${v}});`);
     if (!code.includes('.done({default:')) throw new Error(`${n}: expected a single default export at the end`);

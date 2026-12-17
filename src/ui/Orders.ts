@@ -30,7 +30,7 @@ export class OrdersPanel {
         : tr('orders.rewardCoins', { n: orderCoins(s) });
       const meta = el('div', 'hr-ometa');
       meta.appendChild(el('span', 'hr-oprog', a.done ? tr('orders.done') : `${Math.floor(a.progress)} / ${d.target}`));
-      meta.appendChild(el('span', 'hr-orew', reward));
+      const rew = el('span', 'hr-orew', reward); if (!('trail' in d.reward)) rew.prepend(el('span', 'hr-coin'), ' '); meta.appendChild(rew);
       row.appendChild(meta);
       list.appendChild(row);
     }

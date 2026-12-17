@@ -2,6 +2,7 @@
 // the ground strip with distance posts, the PB flag and misty fog. Tiles come from scripts/art/layers.py and are copied
 // once per biome onto canvases at backing resolution (rebuilt after context loss / resize / visibility), so a frame is
 // mostly 1:1 blits. Placement is deterministic by position (hash).
+import { FONT } from '../core/fonts';
 import { LOGICAL_W as W, LOGICAL_H as H } from '../config';
 import { hash32 } from '../core/rng';
 import { biomeAtM, BIOMES } from '../game/data/biomes';
@@ -180,7 +181,7 @@ export class WorldRenderer {
     const leftM = Math.floor((cam.x - W / 2 / cam.z) / 10 / stepM) * stepM;
     const rightM = (cam.x + W / 2 / cam.z) / 10;
     c.textAlign = 'center'; c.textBaseline = 'top'; c.lineJoin = 'round';
-    c.font = '800 25px system-ui, sans-serif';
+    c.font = `800 25px ${FONT}`;
     for (let m = Math.max(stepM, leftM); m <= rightM; m += stepM) {
       const x = cam.sx(m * 10), big = m % 50 === 0, tall = big ? 30 : 15, wide = big ? 8 : 5;
       c.fillStyle = '#6e4423'; c.fillRect(x - wide / 2, groundY - tall + 6, wide, tall);
@@ -196,7 +197,7 @@ export class WorldRenderer {
       const x = cam.sx(bb.startM * 10), tall = 138;
       if (x < -80 || x > W + 80) continue;
       stand(c, 'sign', x, groundY + 5, tall);
-      c.font = '900 25px system-ui, sans-serif'; c.textBaseline = 'middle';
+      c.font = `900 25px ${FONT}`; c.textBaseline = 'middle';
       if (this.labels) {
         c.strokeStyle = '#4a2812'; c.lineWidth = 6; c.strokeText(`${bb.startM}`, x, groundY + 5 - tall * 0.805);
         c.fillStyle = '#fff3d6'; c.fillText(`${bb.startM}`, x, groundY + 5 - tall * 0.805);

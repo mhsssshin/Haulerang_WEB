@@ -5,6 +5,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 from PIL import Image
+import covers as Covers
+import cutout as C
 import layers as L
 import pip as Pip
 import props as P
@@ -14,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'src' / 'assets'
 PIP_K = 0.46  # atlas px per reference px
 ATLAS_W = 2048
-LITE_Q = {'sprites': 55, 'far1': 45, 'mid1': 45, 'ground1': 45}
+LITE_Q = {'sprites': 48, 'far1': 36, 'mid1': 36, 'ground1': 36}
 
 
 def sharpen(img, k=0.35):
@@ -29,10 +31,21 @@ def webp(name, img, q):
     (OUT / 'lite').mkdir(parents=True, exist_ok=True)
     f = OUT / (name + '.webp')
     Image.fromarray(a.astype(np.uint8), 'RGBA').save(f, 'WEBP', quality=q, method=6, alpha_quality=90)
-    lite = OUT / 'lite' / (name + '.webp')  # half size, first frame only
-    Image.fromarray(np.clip(resize(a, 0.5), 0, 255).astype(np.uint8), 'RGBA').save(lite, 'WEBP', quality=LITE_Q.get(name, 30), method=6, alpha_quality=40)
+    lite = OUT / 'lite' / (name + '.webp')  # reduced, until the full set has arrived
+    Image.fromarray(np.clip(resize(a, 0.5 if name in LITE_Q else 0.375), 0, 255).astype(np.uint8), 'RGBA').save(lite, 'WEBP', quality=LITE_Q.get(name, 22), method=6, alpha_quality=25)
     print(f'{f.name:16} {img.shape[1]}x{img.shape[0]} {f.stat().st_size / 1024:.0f} KB')
     return f.stat().st_size
+
+
+def boot_art():
+    """pictures of the boot screen, inlined in index.html (vite.config.ts): keep them tiny"""
+    d = OUT / 'boot'
+    d.mkdir(parents=True, exist_ok=True)
+    for name, im, w, q in (('title', Covers.title(), 460, 50), ('pip', Pip.parts()['head_smile'], 170, 55), ('boomerang', C.cut(C.BOOMERANG)[0].astype(np.float32), 72, 55)):
+        t, _, _ = crop(im)
+        a = np.clip(resize(t, w / t.shape[1]), 0, 255).astype(np.uint8)
+        Image.fromarray(a, 'RGBA').save(d / f'{name}.webp', 'WEBP', quality=q, method=6, alpha_quality=70)
+        print(f'boot/{name}.webp {a.shape[1]}x{a.shape[0]} {(d / f"{name}.webp").stat().st_size / 1024:.1f} KB')
 
 
 def crop(img):
@@ -48,6 +61,7 @@ SIZES = {'sign': 220, 'flag': 190, 'glow': 128, 'dandelion': 132, 'apple': 112, 
 
 
 def main():
+    boot_art()
     S = L.sprites_for_layers(P.all_props())
     frames, items = {}, []
     for n, im in S.items():

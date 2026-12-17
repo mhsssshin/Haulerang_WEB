@@ -52,6 +52,7 @@ src/
     Art.ts                      painted art store: decode / install a set, draw atlas sprites (ADR 0002)
     artLite.ts artFull.ts       WebP data URIs: half size (entry chunk) and full size (lazy chunk); only main.ts imports them
     atlas.ts                    generated frame table (scripts/art/build.py)
+    Coach.ts                    first-throws coach: three steps, power gauge (always on in WINDUP), closing catch ring, "keep it" bubble
     WorldRenderer.ts            baked sky, painted parallax strips per biome, ground, relic post, PB flag, misty overlay
     ThrowerRenderer.ts          Pip as a cut-out rig: body, tail, 4 faces, sleeve + glove; idle/wind-up/throw/catch/whiff/miss poses
     Items.ts ObjectRenderer.ts  pickups and hazards from the atlas
@@ -60,6 +61,8 @@ src/
     Fx.ts                       pooled particles ≤ 300: snag pops, catch ring, coin burst, dropped-haul scatter
     Hud.ts                      distance, haul (grey, locked) vs wallet (gold), spin ring, streak badge, relic bar, arrival ghost + reach band
   ui/
+    BootScreen.ts               finishes and removes #boot (the boot screen itself is HTML + CSS in index.html, up before any script)
+    icons.ts                    inline SVG icons of the panels
     Overlay.ts                  DOM modal host, focus/keyboard nav, equal-size button rows (shared CSS class)
     RunSummary.ts Workshop.ts Pause.ts Settings.ts DailyBasket.ts Orders.ts Toasts.ts Spinner.ts
   testing/

@@ -20,6 +20,8 @@ const AD_CODES: readonly AdErrorCode[] = ['adsDisabled', 'unfilled', 'adblock', 
 /** Everything the adapter needs from the page, injectable for unit tests. */
 export interface AdapterHost {
   getSdk(): SdkLike | undefined;
+  /** settles when the async SDK <script> has loaded or failed (absent in unit tests) */
+  sdkScript?(): Promise<void>;
   query: URLSearchParams;
   language: string;
   localStorage: SdkStorage | null;
@@ -33,6 +35,12 @@ export function browserHost(): AdapterHost {
   try { ls = window.localStorage; } catch { ls = null; }
   return {
     getSdk: () => (window as unknown as { CrazyGames?: { SDK?: SdkLike } }).CrazyGames?.SDK,
+    // the tag is async, so a slow SDK never holds back the boot screen; init() waits for it here
+    sdkScript: () => new Promise((done) => {
+      const el = document.getElementById('cgsdk');
+      if (!el || el.dataset['s'] !== undefined) { done(); return; }
+      el.addEventListener('load', () => done()); el.addEventListener('error', () => done());
+    }),
     query: new URLSearchParams(window.location.search),
     language: navigator.language || 'en',
     localStorage: ls,
@@ -77,7 +85,9 @@ export class CrazyGamesAdapter {
 
   /** Real SDK unless ?nosdk=1 or it is missing / fails / times out (9 s) → stub. Never rejects. */
   async init(): Promise<void> {
-    const real = this.host.query.get('nosdk') === '1' ? undefined : this.host.getSdk();
+    const off = this.host.query.get('nosdk') === '1';
+    if (!off && this.host.sdkScript) await this.race(this.host.sdkScript(), INIT_TIMEOUT_MS).catch(() => this.host.warn('SDK script timed out'));
+    const real = off ? undefined : this.host.getSdk();
     if (real) {
       try {
         await this.race(real.init(), INIT_TIMEOUT_MS);

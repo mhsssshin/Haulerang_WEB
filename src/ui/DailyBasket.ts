@@ -15,10 +15,11 @@ export class DailyBasket {
     const p = el('div', 'hr-panel hr-basket'); p.id = 'basketPanel';
     p.appendChild(el('h2', undefined, tr('basket.title')));
     const strip = el('div', 'hr-strip'); strip.id = 'basketStrip';
-    for (let i = 0; i < STRIP_DAYS; i++) { const c = el('span', 'hr-day' + (i < Math.min(streak, STRIP_DAYS) ? ' on' : ''), `${i + 1}`); strip.appendChild(c); }
+    for (let i = 0; i < STRIP_DAYS; i++) { const c = el('span', 'hr-day' + (i < Math.min(streak, STRIP_DAYS) ? ' on' : '') + (i === Math.min(streak, STRIP_DAYS) - 1 ? ' today' : ''), `${i + 1}`); strip.appendChild(c); }
     p.appendChild(strip);
     p.appendChild(el('div', 'hr-note', tr('basket.streak', { n: streak })));
-    const big = el('div', 'hr-big', `+${coins}`); big.id = 'basketCoins'; p.appendChild(big);
+    const line = el('div', 'hr-bankline'); line.appendChild(el('span', 'hr-coin'));
+    const big = el('b', 'hr-big', `+${coins}`); big.id = 'basketCoins'; line.appendChild(big); p.appendChild(line);
     const row = el('div', 'hr-offer');
     row.appendChild(button('hr-btn', tr('basket.claim', { n: coins }), 'basketClaim', () => act.claim(1)));
     row.appendChild(adButton('hr-btn', tr('ad.tag'), tr('basket.double', { n: coins * 2 }), 'basketAd', () => act.claim(2), adsOff));

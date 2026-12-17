@@ -1,6 +1,7 @@
 // Canvas HUD (PRD §11): distance, haul (grey + lock, unbanked) vs wallet (gold + check), spin ring, streak badge,
 // the arrival ghost + reach band at the hand, one-shot hints and catch/miss callouts. Numbers ≥ 24 px on screen at
 // 821×462 (scale 0.64 → ≥ 38 logical px; we use 46), body text ≥ 18 px (→ 30 logical).
+import { FONT } from '../core/fonts';
 import { LOGICAL_W as W, LOGICAL_H as H } from '../config';
 import type { Camera } from './Camera';
 
@@ -80,39 +81,39 @@ export function drawHud(c: CanvasRenderingContext2D, d: HudData): void {
   } else {
     c.fillStyle = 'rgba(47,35,56,0.35)'; c.beginPath(); c.arc(rx, ry, 30, 0, Math.PI * 2); c.fill();
   }
-  c.font = `800 ${HUD_NUMBER_PX}px system-ui, sans-serif`; c.textAlign = 'left';
+  c.font = `800 ${HUD_NUMBER_PX}px ${FONT}`; c.textAlign = 'left';
   outlined(c, `${d.distanceM.toFixed(1)} m`, 108, ry, '#ffffff');
   box('distance', 108, ry - HUD_NUMBER_PX / 2, c.measureText(`${d.distanceM.toFixed(1)} m`).width, HUD_NUMBER_PX);
-  c.font = `700 ${HUD_BODY_PX}px system-ui, sans-serif`;
+  c.font = `700 ${HUD_BODY_PX}px ${FONT}`;
   if (d.bestM > 0) { const bt = `${d.bestLabel} ${d.bestM.toFixed(0)} m`; outlined(c, bt, 108, ry + 46, '#fff3c4', 6); box('best', 108, ry + 46 - HUD_BODY_PX / 2, c.measureText(bt).width, HUD_BODY_PX); }
   if (d.streak > 0) {
     const label = `×${(Math.min(1 + 0.2 * d.streak, 3)).toFixed(1)}`;
-    c.font = `800 ${HUD_BODY_PX}px system-ui, sans-serif`;
+    c.font = `800 ${HUD_BODY_PX}px ${FONT}`;
     const w = c.measureText(label).width + 28;
     pill(c, rx - w / 2, ry + 36, w, 40, '#ff8a3d'); c.textAlign = 'center'; box('streak', rx - w / 2, ry + 36, w, 40);
     c.fillStyle = '#fff'; c.fillText(label, rx, ry + 57);
   }
   // wallet (gold + check) and haul (grey + lock), top-right
   c.textAlign = 'right';
-  c.font = `800 ${HUD_NUMBER_PX}px system-ui, sans-serif`;
+  c.font = `800 ${HUD_NUMBER_PX}px ${FONT}`;
   outlined(c, `${d.coins}`, W - 40, ry, '#ffd23f');
   const cw = c.measureText(`${d.coins}`).width;
   coinIcon(c, W - 40 - cw - 30, ry, 18);
   box('wallet', W - 40 - cw - 50, ry - HUD_NUMBER_PX / 2, cw + 50, HUD_NUMBER_PX);
-  c.font = `800 ${HUD_BODY_PX + 8}px system-ui, sans-serif`;
+  c.font = `800 ${HUD_BODY_PX + 8}px ${FONT}`;
   outlined(c, `${d.haulCoins}`, W - 40, ry + 52, '#d0cdd6', 6);
   const hw = c.measureText(`${d.haulCoins}`).width;
   lockIcon(c, W - 40 - hw - 26, ry + 50, 1);
   box('haul', W - 40 - hw - 40, ry + 52 - (HUD_BODY_PX + 8) / 2, hw + 40, HUD_BODY_PX + 8);
   // hint
   if (d.hint) {
-    c.font = `800 ${HUD_BODY_PX + 6}px system-ui, sans-serif`; c.textAlign = 'center';
+    c.font = `800 ${HUD_BODY_PX + 6}px ${FONT}`; c.textAlign = 'center';
     const w = c.measureText(d.hint).width + 60, y = H * 0.2; // top centre: never over the flight path near the hand
     pill(c, W / 2 - w / 2, y - 30, w, 60, 'rgba(47,35,56,0.78)'); box('hint', W / 2 - w / 2, y - 30, w, 60);
     c.fillStyle = '#fff'; c.fillText(d.hint, W / 2, y + 2);
   }
   if (d.footer) {
-    c.font = `700 ${HUD_BODY_PX}px system-ui, sans-serif`; c.textAlign = 'left';
+    c.font = `700 ${HUD_BODY_PX}px ${FONT}`; c.textAlign = 'left';
     const w = c.measureText(d.footer).width + 40;
     pill(c, 24, H - 66, w, 46, 'rgba(47,35,56,0.6)'); box('footer', 24, H - 66, w, 46);
     c.fillStyle = '#e8f6ff'; c.fillText(d.footer, 44, H - 42);
@@ -121,14 +122,14 @@ export function drawHud(c: CanvasRenderingContext2D, d: HudData): void {
     const a = d.callout.age, s = 1 + Math.max(0, 0.25 - a) * 1.6;
     c.save(); c.translate(W / 2, H * 0.36); c.scale(s, s);
     c.globalAlpha = Math.max(0, Math.min(1, 2.2 - a));
-    c.font = '900 64px system-ui, sans-serif'; c.textAlign = 'center';
+    c.font = `900 64px ${FONT}`; c.textAlign = 'center';
     outlined(c, d.callout.text, 0, 0, d.callout.color, 10);
     c.restore();
   }
   if (d.banner) {
     const a = d.banner.age, k = Math.min(1, a * 4), fade = Math.max(0, Math.min(1, (2.6 - a) * 2));
     c.save(); c.globalAlpha = fade;
-    c.font = '900 56px system-ui, sans-serif'; c.textAlign = 'center';
+    c.font = `900 56px ${FONT}`; c.textAlign = 'center';
     const w = Math.min(W - 80, c.measureText(d.banner.text).width + 120) * k, y = H * 0.36;
     c.fillStyle = '#e85d4a'; c.beginPath(); c.moveTo(W / 2 - w / 2 - 30, y - 44); c.lineTo(W / 2 + w / 2 + 30, y - 44); c.lineTo(W / 2 + w / 2, y); c.lineTo(W / 2 + w / 2 + 30, y + 44); c.lineTo(W / 2 - w / 2 - 30, y + 44); c.lineTo(W / 2 - w / 2, y); c.closePath(); c.fill();
     c.strokeStyle = OUT; c.lineWidth = 6; c.stroke();
@@ -137,7 +138,7 @@ export function drawHud(c: CanvasRenderingContext2D, d: HudData): void {
   }
   if (d.paused) {
     c.fillStyle = 'rgba(20,14,28,0.5)'; c.fillRect(0, 0, W, H);
-    c.font = '900 72px system-ui, sans-serif'; c.textAlign = 'center';
+    c.font = `900 72px ${FONT}`; c.textAlign = 'center';
     outlined(c, d.paused, W / 2, H / 2, '#fff', 10);
   }
 }

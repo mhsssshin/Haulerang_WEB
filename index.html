@@ -1,7 +1,8 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+  <!-- Fonts: Fredoka, (c) The Fredoka Project Authors; Jua, (c) The Jua Project Authors; both SIL Open Font License 1.1 -->
+  <script id="cgsdk" async src="https://sdk.crazygames.com/crazygames-sdk-v3.js" onload="this.dataset.s=1" onerror="this.dataset.s=0"></script>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>Haulerang</title>
@@ -9,7 +10,7 @@
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
     body { user-select: none; -webkit-user-select: none; touch-action: none; -webkit-touch-callout: none; overscroll-behavior: none; }
     #stage { position: absolute; display: block; background: #000; touch-action: none; }
-    #ui { position: absolute; inset: 0; pointer-events: none; font-family: system-ui, "Segoe UI", Roboto, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: #fff; }
+    #ui { position: absolute; inset: 0; pointer-events: none; font-synthesis: none; font-family: HaulLatin, HaulKo, system-ui, "Segoe UI", Roboto, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: #fff; }
     #ui > * { pointer-events: auto; }
     /* panels and buttons scale with the stage (#ui 1em = 16 logical px of 720; panels use 2/3 of that) */
     .hr-panel { font-size: 0.6667em; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 46em; max-width: 92%; max-height: 92%; box-sizing: border-box; overflow: auto;
@@ -124,9 +125,84 @@
     .hr-adtag { background: linear-gradient(180deg, #4a3a55, #2f2338); }
     .hr-toast { background: linear-gradient(180deg, #4a3a55, #2f2338); border: 0.12em solid rgba(255,226,140,0.7); box-shadow: 0 0.2em 0 rgba(0,0,0,0.3), 0 0.4em 1em rgba(0,0,0,0.3); }
     .hr-cause { text-shadow: 0 0.06em 0 #fff; }
+    /* ── panel layout pass: a coloured title band, one thing big, icons with every choice, plain words first ── */
+    .hr-panel, .hr-ws { border-color: #4a2c16; animation: hrin 0.16s ease-out; }
+    @keyframes hrin { from { opacity: 0; } }
+    .hr-panel { width: 62em; min-width: 0; padding: 0 2.6em 2.4em; }
+    .hr-panel h2, .hr-ws-head { background: linear-gradient(#ff9d3c, #ee6c22); border-bottom: 0.3em solid #4a2c16; box-shadow: inset 0 0.35em 0 rgba(255,255,255,0.35); }
+    .hr-panel h2 { margin: 0 -0.79em 0.45em; padding: 0.22em 0 0.26em; font-size: 3.3em; font-weight: 700; letter-spacing: 0.02em; border-bottom-width: 0.1em; box-shadow: inset 0 0.1em 0 rgba(255,255,255,0.35); }
+    .hr-panel h2, .hr-ws-head h2 { color: #fff; text-shadow: 0 0.07em 0 #7a3410, 0 0 0.14em #7a3410; }
+    .hr-cap { font-size: 1.8em; font-weight: 500; color: #7a5c42; line-height: 1.2; }
+    .hr-ico { display: inline-block; width: 1.3em; height: 1.3em; vertical-align: -0.3em; } .hr-ico svg { display: block; width: 100%; height: 100%; }
+    .hr-ictile { width: 4.6em; height: 4.6em; padding: 0.55em; box-sizing: border-box; border-radius: 1.1em; background: linear-gradient(#dff3ff, #a9dcf7); border: 0.2em solid #4a2c16; flex: none; }
+    .hr-coin { border-color: #7a4a10; }
+    .hr-btn, .hr-buy, .hr-chip, .hr-sel, .hr-tog, .hr-day { font-weight: 700; }
+    .hr-btnrow { margin-top: 1.4em; } .hr-btnrow .hr-btn { font-size: 2.6em; width: 9.4em; }
+    /* run summary */
+    .hr-sum { width: 78em; }
+    .hr-sumtop { display: grid; grid-template-columns: 1fr 1.55fr; gap: 1.2em; }
+    .hr-bank { border-radius: 1.4em; padding: 0.7em 0.6em; background: linear-gradient(#fff2b8, #ffd86b); border: 0.2em solid #d18f00; display: flex; flex-direction: column; justify-content: center; }
+    .hr-bank.none { background: linear-gradient(#f3ecdf, #e2d8c6); border-color: #b7a68c; } .hr-bank.none .hr-big { color: #8d7c66; } .hr-bank .hr-cap { color: #6b4a12; }
+    .hr-bankline { display: flex; align-items: center; justify-content: center; gap: 0.8em; } .hr-bankline .hr-coin { width: 3.6em; height: 3.6em; border-width: 0.3em; vertical-align: 0; }
+    .hr-bankline .hr-big { font-size: 4.6em; font-weight: 700; margin: 0; line-height: 1.15; color: #a86400; text-shadow: 0 0.04em 0 #fff6d0; }
+    .hr-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.9em; }
+    .hr-tile { border-radius: 1.4em; padding: 0.9em 0.4em; background: #fffdf6; border: 0.2em solid #dcbf92; display: flex; flex-direction: column; justify-content: center; gap: 0.2em; }
+    .hr-tile b { font-size: 2.9em; font-weight: 700; color: #3b2a48; line-height: 1.1; }
+    .hr-why, .hr-goalbox { display: flex; align-items: center; gap: 1.2em; text-align: left; margin-top: 1em; padding: 0.7em 1.2em; border-radius: 1.4em; }
+    .hr-why { background: #ffe9e0; border: 0.2em solid #f0a58c; } .hr-goalbox { background: #e9f7ff; border: 0.2em solid #9fd2ee; }
+    .hr-why > .hr-ico, .hr-goalbox > .hr-ico { width: 4em; height: 4em; flex: none; }
+    .hr-cause { margin: 0; font-size: 2.1em; font-weight: 700; color: #b5331f; } .hr-tip { font-size: 1.9em; font-weight: 500; color: #5b4336; }
+    .hr-goaltext { flex: 1; } .hr-goal { margin: 0; font-size: 1.9em; font-weight: 600; color: #24506b; } .hr-goalbox .hr-obar { margin: 0.5em 0 0.2em; }
+    .hr-chips { margin: 0.65em 0 0; font-size: 1.8em; font-weight: 600; gap: 0.5em; } .hr-chip { padding: 0.28em 0.7em; white-space: nowrap; }
+    .hr-offer { min-width: 0; } .hr-offer .hr-btn { font-size: 1.95em; }
+    /* workshop */
+    .hr-ws { padding: 0 2em 1.2em; gap: 1em; }
+    .hr-ws-head { margin: 0 -2em; padding: 0.7em 2em; } .hr-ws-head h2 { font-size: 3em; font-weight: 700; }
+    .hr-ws-coins { font-size: 2.6em; font-weight: 700; color: #fff; padding: 0.08em 0.6em; border-radius: 1em; background: rgba(74,44,22,0.6); text-shadow: none; }
+    .hr-card { border-color: #b98a58; padding: 0.8em 1em; border-radius: 1.4em; } .hr-card.can { border-color: #4f9a2c; background: linear-gradient(#ffffff, #effadf); }
+    .hr-card-top { font-size: 1em; align-items: center; justify-content: flex-start; gap: 1em; } .hr-cname { flex: 1; min-width: 0; text-align: left; display: flex; flex-direction: column; }
+    .hr-cname b { font-size: 2.15em; font-weight: 700; line-height: 1.1; white-space: nowrap; } .hr-desc { font-size: 1.8em; font-weight: 500; color: #6a4f3a; white-space: nowrap; }
+    .hr-lv { font-size: 1.8em; font-weight: 600; align-self: flex-start; color: #7a5c42; white-space: nowrap; }
+    .hr-pips i { height: 1em; border-radius: 0.5em; border: 0.14em solid #8f6a45; } .hr-prev { font-size: 1.8em; font-weight: 500; color: #24506b; text-align: left; }
+    .hr-buy { font-size: 2.1em; font-weight: 700; }
+    .hr-glabel { font-weight: 700; text-align: left; } .hr-sel .hr-ico { width: 1.05em; height: 1.05em; margin-right: 0.2em; vertical-align: -0.18em; }
+    /* orders, basket, pause, settings */
+    .hr-olist { min-width: 0; gap: 0.9em; margin: 1.2em 0; } .hr-order { padding: 0.8em 1.3em; border-radius: 1.3em; } .hr-otext { font-size: 2.1em; font-weight: 700; } .hr-obar { height: 1.1em; border-radius: 0.55em; }
+    .hr-ometa { font-size: 1.85em; font-weight: 600; } .hr-orders .hr-btnrow .hr-btn { font-size: 2.4em; }
+    .hr-basket .hr-strip { margin: 1.4em 0 0.6em; gap: 0.9em; } .hr-day { width: 2.7em; height: 2.7em; font-size: 2em; } .hr-day.today { outline: 0.18em solid #ee6c22; outline-offset: 0.12em; }
+    .hr-basket .hr-offer { min-width: 0; } .hr-basket .hr-offer .hr-btn { font-size: 2.3em; } .hr-basket .hr-bankline { margin-top: 0.6em; } .hr-note { font-weight: 500; }
+    .hr-howtitle { font-size: 2em; font-weight: 700; color: #7a5c42; margin-bottom: 0.4em; }
+    .hr-how { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1em; } .hr-howstep { display: flex; flex-direction: column; align-items: center; gap: 0.5em; padding: 1em 0.6em; border-radius: 1.4em; background: #fffdf6; border: 0.2em solid #dcbf92; }
+    .hr-howstep b { font-size: 2.1em; font-weight: 700; }
+    #settingsPanel { width: 72em; } .hr-set { font-weight: 600; margin: 1em 0.2em; gap: 0.8em 1.5em; } .hr-set > .hr-tog { justify-self: end; min-width: 6em; } .hr-langs { gap: 0.35em; } .hr-langs .hr-tog { min-width: 0; padding: 0.3em 0.75em; }
+    #ui:has(.hr-panel) .hr-readybar { visibility: hidden; }
+    .hr-toast { font-weight: 700; }
+    .hr-float { font-size: 1.2em; } .hr-dot { position: relative; } .hr-dot::after { content: ''; position: absolute; top: -0.35em; right: -0.2em; width: 0.95em; height: 0.95em; border-radius: 50%; background: #ff4b3a; border: 0.14em solid #fff; }
+    /* ── boot screen: drawn by this file alone, before any script. Transforms only (compositor), so it never stands still
+       while the game parses; the bar slows down towards the end but never stops (src/ui/BootScreen.ts completes it). ── */
+    #boot { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; color: #fff;
+      background: radial-gradient(120% 60% at 30% 118%, #6cbf34 0 60%, transparent 60.4%), radial-gradient(110% 55% at 85% 120%, #8ed24a 0 60%, transparent 60.4%), linear-gradient(#1f86ea, #8fd0ff 70%, #d8f2ff); }
+    #boot .bt-title { width: min(70vw, 96vh, 560px); height: auto; filter: drop-shadow(0 8px 8px rgba(20,30,60,0.35)); }
+    #boot .bt-pip { width: min(22vw, 28vh, 190px); height: auto; margin: 2.5vh 0 -1.6vmin; animation: btbob 1.1s ease-in-out infinite alternate; }
+    #boot .bt-bar { position: relative; width: min(64vw, 520px); height: 30px; }
+    #boot .bt-track { position: absolute; inset: 0; border-radius: 15px; border: 4px solid #4a2c16; background: #fff3d6; overflow: hidden; box-shadow: 0 5px 0 rgba(74,44,22,0.45); }
+    #boot .bt-move { animation: btfill 60s linear both; }
+    #boot .bt-fill { position: absolute; inset: 0; border-radius: 11px; background: linear-gradient(#ffe680, #ffb21c 55%, #f08a1c); overflow: hidden; }
+    #boot .bt-fill i { position: absolute; inset: 0 -44px 0 -44px; background: repeating-linear-gradient(115deg, rgba(255,255,255,0.42) 0 12px, transparent 12px 40px); background-size: 44.14px 100%; animation: btrun 0.55s linear infinite; }
+    #boot .bt-tip { position: absolute; inset: 0; }
+    #boot .bt-tip img { position: absolute; right: -26px; top: -15px; width: 52px; height: auto; animation: btspin 0.7s linear infinite; }
+    @keyframes btfill { 0% { transform: translateX(-96%); } 1.5% { transform: translateX(-62%); } 5% { transform: translateX(-36%); } 15% { transform: translateX(-20%); } 40% { transform: translateX(-10%); } 100% { transform: translateX(-3%); } }
+    @keyframes btrun { to { transform: translateX(44px); } }
+    @keyframes btspin { to { transform: rotate(360deg); } }
+    @keyframes btbob { to { transform: translateY(-5%); } }
   </style>
 </head>
 <body>
+  <div id="boot" role="progressbar" aria-label="Loading">
+    <img class="bt-title" alt="Haulerang" width="560" height="200" src="boot:title.webp" />
+    <img class="bt-pip" alt="" width="190" height="180" src="boot:pip.webp" />
+    <div class="bt-bar"><div class="bt-track"><div class="bt-fill bt-move"><i></i></div></div><div class="bt-tip bt-move"><img alt="" src="boot:boomerang.webp" /></div></div>
+  </div>
   <canvas id="stage" width="1280" height="720"></canvas>
   <div id="ui"></div>
   <script type="module" src="./src/main.ts"></script>

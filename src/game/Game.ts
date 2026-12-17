@@ -41,6 +41,9 @@ export interface GameHooks {
 const THROW_HINTS: readonly HintId[] = ['tapToCatch', 'holdToStretch', 'relic', 'misty'];
 /** holdToStretch appears on the first throw that passes 40 m */
 export const STRETCH_HINT_PX = 400;
+/** the step-by-step coach covers the auto-catch throws (Tuning.assist: 3) and the first real catches after them */
+export const COACH_THROWS = 5;
+export type CoachStep = 'hold' | 'release' | 'fly' | 'catch';
 /** a relic counts as "in view" this far ahead of the boomerang (about one screen) */
 export const RELIC_VIEW_PX = 900;
 
@@ -118,6 +121,18 @@ export class Game {
       if (this.seen(h) || !this.hintHolds(h, st)) continue;
       this.pinned = { id: h, seed: st.seed }; this.markSeen(h); this.hint = h;
       return;
+    }
+  }
+
+  /** which step the first-throws coach points at; null for seasoned players and between throws */
+  get coach(): CoachStep | null {
+    const n = this.save.throwsTotal - (this.state === 'FLIGHT' ? 1 : 0); // the throw in the air is counted already
+    if (n >= COACH_THROWS) return null;
+    switch (this.state) {
+      case 'READY': return 'hold';
+      case 'WINDUP': return 'release';
+      case 'FLIGHT': return this.st?.phase === 'RETURN' ? 'catch' : 'fly';
+      default: return null;
     }
   }
 

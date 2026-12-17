@@ -45,6 +45,13 @@ re-check before submission.
 - Use the Preview/QA tool before submitting; then Basic Launch (ads disabled, ≥ 7 days and ≥ 500 plays or 21 days; metrics since 2026-11-23: average playtime, D1 retention, conversion, **CTR**) → Full Launch.
 
 ## D. Other checks run
+Run 2026-12-17 (boot screen, panels, coach, fonts; ADR 0003), same machine:
+- **Full e2e:** 47/47 in 873 s (one run, nothing else running). `npm test` 99/99.
+- **Release:** zip 4 files, 1,790 KB unpacked, 1,278 KB zipped; single `index.html` 1,788 KB.
+- **Cold load (E25):** first `gameplayStart` at 2,737 ms in that run, 2,816–2,888 ms in three runs before it (budget 3 s), 426.3 KB transferred, Korean session.
+- **Boot screen (E27):** bar position increased in all 8 samples before the game script arrived, with a hanging SDK request.
+- **Soaks (E24):** avg 1.62–1.79 ms, p95 2.20–2.40 ms, heap +0.30–0.39 MB.
+
 Run 2026-12-17 (painted art, ADR 0002), Windows 11, headless Chromium:
 - **Release:** zip 3 files, 1,748 KB unpacked, 1,254 KB zipped; single `index.html` 1,747 KB (E26: one request, boots and throws).
 - **Cold load (E25, same throttle as below):** first `gameplayStart` at 2,507 ms (budget 3 s), 384.6 KB transferred; the full-size art follows in the background.
@@ -62,6 +69,7 @@ Run 2026-12-15 (T18), Microsoft SQ3 laptop, Windows 11, headless Chromium 1200:
 - **Real devices ⏳ (owner / 로롱이):** 15 min on Android Chrome and iOS Safari: catch timing by touch, audio resume after an app switch, rotate prompt, no stuck input after an ad. Not runnable from this environment.
 
 ## E2E suite runtime
+- 2026-12-17 (boot screen, panels, coach): 47/47 cases green in one background run, 873 s wall.
 - 2026-12-17 (painted art): 46/46 cases green in one background run, 797 s wall.
 - 2026-12-15 (arcade art pass): 46/46 cases green in one background run, 957 s wall.
 - 2026-12-15 (T18): 44/44 cases green in one background run, 1,027 s wall.

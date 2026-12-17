@@ -27,8 +27,8 @@ the v1 sections of `docs/PRD_ANALYSIS.md`. Why the concept changed: `docs/PRD_AN
 - Vite 6, `base: './'`, output `dist/`, `assetsInlineLimit: 0`, no sourcemaps in release.
 - Rendering: HTML5 **Canvas 2D** only. DOM is allowed for modals/HUD buttons. No WebGL, no game framework, no physics library.
 - Audio: Web Audio API, procedural synthesis (no audio files unless an ADR says so).
-- CrazyGames HTML5 SDK v3 via `<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js">` at the top of `<head>` — the **only** external request allowed.
-- Dev/test tooling: Node 20+, `esbuild` (bundle sim for node tests), Playwright + Chromium, ffmpeg (preview video), Python 3 + numpy/OpenCV/Pillow (`scripts/art/`: in-game art and covers, dev only, ADR 0002).
+- CrazyGames HTML5 SDK v3 via `<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js">` at the top of `<head>` (`async`, ADR 0003) — the **only** external request allowed.
+- Dev/test tooling: Node 20+, `esbuild` (bundle sim for node tests), Playwright + Chromium, ffmpeg (preview video), Python 3 + numpy/OpenCV/Pillow (`scripts/art/`: in-game art, covers and font subsets, dev only, ADR 0002/0003).
 - Runtime dependencies: **zero**. Dev dependencies: only the tools above.
 
 ## 3. Architecture rules (full map in ARCHITECTURE.md)
@@ -133,6 +133,7 @@ npm run build          # tsc --noEmit + vite build → dist/
 npm run test:e2e       # Playwright vs dist/ (build first)
 npm run release        # build + scripts/zip_release.mjs → release/*.zip, checks CrazyGames limits
 npm run art            # repaint src/assets + atlas.ts (Python, ADR 0002)
+npm run fonts -- <Fredoka.ttf> <Jua.ttf>  # re-subset the UI fonts after adding Korean text (ADR 0003)
 npm run covers         # illustrated store covers (Python)
 npm run preview_video  # deterministic frame capture → ffmpeg → store_assets/*.mp4
 ```

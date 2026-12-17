@@ -1,10 +1,13 @@
 import { test, eq, assert } from './lib/t';
-import { Game, CAUGHT_TICKS, MISSED_TICKS } from '../src/game/Game';
+import { Game, CAUGHT_TICKS, COACH_THROWS, MISSED_TICKS } from '../src/game/Game';
 import { defaultSave } from '../src/core/saveSchema';
 import { cameraTarget, ZOOM_MIN } from '../src/render/Camera';
 import { LOCALES, pickLocale, t } from '../src/game/data/locales';
 import { IDLE, HOLD, PRESS, RELEASE, TAP } from './lib/loadout';
 import type { SimEvent } from '../src/game/sim/types';
+
+/** glyphs of the bundled fonts, injected by tests/run_sim_tests.mjs */
+declare const FONT_GLYPHS: string;
 
 function newGame(over: Partial<ReturnType<typeof defaultSave>> = {}): { g: Game; dirty: { n: number }; ev: SimEvent[] } {
   const dirty = { n: 0 }, ev: SimEvent[] = [];
@@ -84,6 +87,25 @@ test('locales: ko has exactly the en key set; ko-KR → ko, fr-FR → en; {n} su
   eq(Object.keys(LOCALES.ko).sort(), Object.keys(LOCALES.en).sort());
   eq([pickLocale('ko-KR'), pickLocale('fr-FR'), pickLocale('en-US', 'ko')], ['ko', 'en', 'ko']);
   eq(t('en', 'hud.metres', { n: 12 }), '12 m');
+});
+
+test('coach: hold → release → fly → catch over the first five throws, then never again; seasoned saves see none', () => {
+  const { g } = newGame();
+  const seen: Array<string | null> = [g.coach];
+  const note = (): void => { if (seen[seen.length - 1] !== g.coach) seen.push(g.coach); };
+  g.step(PRESS); note();
+  for (let i = 0; i < 30; i++) g.step(HOLD);
+  g.step(RELEASE); note();
+  let n = 0; while (g.state !== 'READY' && n++ < 4000) { g.step(IDLE); note(); }
+  eq(seen, ['hold', 'release', 'fly', 'catch', null, 'hold']);
+  g.save.throwsTotal = COACH_THROWS;
+  eq(g.coach, null);
+});
+
+test('fonts: every character of every locale string is in the bundled subset (re-run npm run fonts)', () => {
+  const have = new Set(FONT_GLYPHS);
+  const missing = [...new Set(Object.values(LOCALES.en).join('') + Object.values(LOCALES.ko).join(''))].filter((c) => !have.has(c) && c !== '→');
+  eq(missing, []);
 });
 
 test('locales: every key non-empty in en and ko with the same {placeholders}; auto follows the SDK, an override wins', () => {

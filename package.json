@@ -15,6 +15,7 @@
     "balance": "node tests/balance.mjs",
     "release": "npm run build && node scripts/zip_release.mjs",
     "art": "python scripts/art/build.py",
+    "fonts": "python scripts/art/fonts.py",
     "covers": "python scripts/art/covers.py",
     "preview_video": "node scripts/record_store.mjs video && node scripts/encode_preview.mjs",
     "store:check": "node scripts/check_store.mjs"
