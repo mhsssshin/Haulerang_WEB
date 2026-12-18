@@ -2,7 +2,7 @@
 // shape (slug, mode, wave, headers, query), and at most one post per run.
 import { test, eq, assert } from './lib/t';
 import {
-  Leaderboard, PostLedger, cleanNickname, cleanScore, parseRows, topQuery,
+  Leaderboard, PostLedger, isOwnSite, cleanNickname, cleanScore, parseRows, topQuery,
   GAME_SLUG, LEADERBOARD_URL, LEADERBOARD_KEY, LB_TIMEOUT_MS, type LbHost,
 } from '../src/leaderboard';
 
@@ -145,4 +145,9 @@ test('leaderboard: a run is posted or skipped at most once (redraws and returns 
   // a run with nothing to post (0 coins or offline) never asks
   eq(led.state(next, false, 'Pip'), { kind: 'skipped' });
   assert(!led.claim(next));
+});
+
+test('leaderboard: the owner portal counts as an online host, nothing else does', () => {
+  assert(isOwnSite('mhsssshin.github.io') && isOwnSite('MHSSSSHIN.github.io'), 'portal host');
+  assert(!isOwnSite('github.io') && !isOwnSite('evil.mhsssshin.github.io.example') && !isOwnSite('localhost') && !isOwnSite('crazygames.com'), 'other hosts');
 });

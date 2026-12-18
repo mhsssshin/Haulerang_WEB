@@ -28,7 +28,7 @@ the v1 sections of `docs/PRD_ANALYSIS.md`. Why the concept changed: `docs/PRD_AN
 - Rendering: HTML5 **Canvas 2D** only. DOM is allowed for modals/HUD buttons. No WebGL, no game framework, no physics library.
 - Audio: Web Audio API, procedural synthesis (no audio files unless an ADR says so).
 - CrazyGames HTML5 SDK v3 via `<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js">` at the top of `<head>` (`async`, ADR 0003) — the only external script.
-- Optional leaderboard (ADR 0004): GET/POST to `https://waevdbksckdgdnazmtkl.supabase.co/rest/v1/leaderboards` (`game_slug` `haulerang`), only from `src/leaderboard.ts`, only on CrazyGames and online, and a POST only after the player types a nickname and presses Post. The only other request allowed.
+- Optional leaderboard (ADR 0004): GET/POST to `https://waevdbksckdgdnazmtkl.supabase.co/rest/v1/leaderboards` (`game_slug` `haulerang`), only from `src/leaderboard.ts`, only on CrazyGames or the owner's portal `mhsssshin.github.io` (`OWN_SITES`) and online, and a POST only after the player types a nickname and presses Post. The only other request allowed.
 - Dev/test tooling: Node 20+, `esbuild` (bundle sim for node tests), Playwright + Chromium, ffmpeg (preview video), Python 3 + numpy/OpenCV/Pillow (`scripts/art/`: in-game art, covers and font subsets, dev only, ADR 0002/0003).
 - Runtime dependencies: **zero**. Dev dependencies: only the tools above.
 

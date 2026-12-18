@@ -16,8 +16,9 @@ request except the SDK script.
   allow exactly this URL.
 - `src/leaderboard.ts` holds the constants, nickname and score cleaning, and the per-run ledger. Every request has a
   3.5 s abort, never throws and logs at most one `console.warn` per session.
-- Requests happen only on CrazyGames proper: SDK env `crazygames`, not `SDK.game.isOfflineMode`, and
-  `navigator.onLine !== false`. With `?nosdk=1`, the stub, the local SDK or another site, nothing is sent and only the
+- Requests happen only on CrazyGames proper (SDK env `crazygames`, not `SDK.game.isOfflineMode`) or on the owner's
+  games portal `mhsssshin.github.io` (`OWN_SITES`; amended 2026-12-18 at the owner's request: the portal build has no
+  SDK), and only while `navigator.onLine !== false`. With `?nosdk=1`, the stub, the local SDK or another site, nothing is sent and only the
   local best (`save.stats.bestRunBank`) is shown. `?test=1&lb=on` forces the online paths for e2e against a mocked
   endpoint.
 - Posting is the player's choice:

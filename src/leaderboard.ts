@@ -122,15 +122,19 @@ export class Leaderboard {
   }
 }
 
+/** the owner's own games portal: the ranking is live there too (the portal build has no SDK, so the stub runs) */
+export const OWN_SITES: readonly string[] = ['mhsssshin.github.io'];
+export function isOwnSite(hostname: string): boolean { return OWN_SITES.includes(hostname.toLowerCase()); }
+
 /**
  * The page host. Requests only on CrazyGames proper (SDK env 'crazygames', not in its offline mode) and while the
- * browser is online; `?nosdk=1`, the stub, the local SDK and other sites stay offline. `force` is a QA flag
+ * browser is online, or on the owner's portal (OWN_SITES); `?nosdk=1` elsewhere, the stub, the local SDK and other sites stay offline. `force` is a QA flag
  * (`?test=1&lb=on`) so e2e can exercise the online paths against a mocked endpoint.
  */
 export function browserLbHost(sdk: { env: string; offline: boolean }, force = false): LbHost {
   return {
     fetch: (url, init) => window.fetch(url, init as RequestInit),
-    offline: () => (typeof navigator !== 'undefined' && navigator.onLine === false) || (!force && (sdk.env !== 'crazygames' || sdk.offline)),
+    offline: () => (typeof navigator !== 'undefined' && navigator.onLine === false) || (!force && !(sdk.env === 'crazygames' ? !sdk.offline : isOwnSite(location.hostname))),
     now: () => performance.now(),
     setTimeout: (fn, ms) => window.setTimeout(fn, ms),
     clearTimeout: (h) => { if (h !== null) window.clearTimeout(h as number); },
