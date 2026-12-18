@@ -5,7 +5,7 @@
 // H.264 yuv420p, CRF 16, no audio stream (-an), +faststart, 30 fps. ffmpeg: $FFMPEG, else `ffmpeg` on PATH, else the
 // binary of the Python package imageio-ffmpeg (dev tooling, AGENTS §2).
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, statSync, renameSync } from 'node:fs';
 
 const OUT = 'store_assets';
 const FR = `${OUT}/.frames`;
@@ -22,22 +22,38 @@ export function findFfmpeg() {
   throw new Error('ffmpeg not found: set FFMPEG, put ffmpeg on PATH, or `pip install imageio-ffmpeg`');
 }
 
-/** probe with ffmpeg alone (no ffprobe in imageio-ffmpeg): duration s, WxH, audio stream present */
+/** probe with ffmpeg alone (no ffprobe in imageio-ffmpeg): duration s, WxH, audio stream present, pixel format + range */
 export function parseProbe(stderr) {
   const d = /Duration: (\d+):(\d+):([\d.]+)/.exec(stderr);
   const v = /Stream #\S+.*Video: .*?, (\d{2,5})x(\d{2,5})/.exec(stderr);
+  const fmt = /Video: [^\n]*?, (yuv\w+)\(([a-z\/]+)/.exec(stderr);
   return {
     duration: d ? Number(d[1]) * 3600 + Number(d[2]) * 60 + Number(d[3]) : NaN,
     width: v ? Number(v[1]) : 0, height: v ? Number(v[2]) : 0,
     audio: /Stream #\S+.*Audio:/.test(stderr),
+    pixFmt: fmt ? fmt[1] : '',
+    range: fmt ? fmt[2].split('/')[0] : '',
   };
 }
 export const probe = (ff, file) => parseProbe(spawnSync(ff, ['-hide_banner', '-i', file], { encoding: 'utf8' }).stderr);
-/** SSIM of the video's first frame against a still */
+/** SSIM of the video's first frame against a still, compared in RGB so a YUV range difference is not counted as an error.
+ *  Re-encoding the same cover scores ≈ 0.93–0.95 here (chroma is subsampled), a different frame of the game scores far lower. */
+export const SSIM_MIN = 0.9;
 export function firstFrameSsim(ff, video, still) {
-  const r = spawnSync(ff, ['-hide_banner', '-i', video, '-i', still, '-filter_complex', '[0:v]trim=end_frame=1,setpts=PTS-STARTPTS,format=yuv444p[a];[1:v]format=yuv444p[b];[a][b]ssim', '-frames:v', '1', '-f', 'null', '-'], { encoding: 'utf8' });
+  const r = spawnSync(ff, ['-hide_banner', '-i', video, '-i', still, '-filter_complex', '[0:v]trim=end_frame=1,setpts=PTS-STARTPTS,format=rgb24[a];[1:v]format=rgb24[b];[a][b]ssim', '-frames:v', '1', '-f', 'null', '-'], { encoding: 'utf8' });
   const m = /SSIM .*All:([\d.]+)/.exec(r.stderr);
   return m ? Number(m[1]) : 0;
+}
+
+/** CrazyGames only accepts limited-range H.264: re-encode the finished file yuvj420p(pc) → yuv420p(tv), same size/fps */
+export function normalizeRange(ff, file) {
+  const tmp = file.replace(/\.mp4$/, '.tv.mp4');
+  execFileSync(ff, ['-hide_banner', '-loglevel', 'error', '-y', '-i', file,
+    '-vf', 'scale=in_range=full:out_range=tv,format=yuv420p',
+    '-c:v', 'libx264', '-preset', 'slow', '-crf', '16', '-pix_fmt', 'yuv420p',
+    '-color_range', 'tv', '-colorspace', 'bt470bg', '-r', '30', '-an', '-movflags', '+faststart', tmp], { stdio: 'inherit' });
+  renameSync(tmp, file);
+  return file;
 }
 
 /** filter graph: segments cross-faded (each trimmed so the whole video ≤ MAX_TOTAL), as [g] */
@@ -86,6 +102,7 @@ function encode(ff, mode) {
     '-filter_complex', `${graph};${tail}`,
     '-map', '[v]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '16', '-pix_fmt', 'yuv420p', '-r', '30', '-an', '-movflags', '+faststart', out];
   execFileSync(ff, args, { stdio: 'inherit' });
+  normalizeRange(ff, out);
   return { out, cover };
 }
 
@@ -99,9 +116,9 @@ if (process.argv[1] && process.argv[1].endsWith('encode_preview.mjs')) {
     const mb = statSync(out).size / 1024 / 1024;
     const ssim = firstFrameSsim(ff, out, cover);
     const [w, h] = mode === 'landscape' ? [1920, 1080] : [1080, 1620];
-    const ok = p.duration >= 15 && p.duration <= 20 && p.width === w && p.height === h && !p.audio && mb <= 50 && ssim >= 0.98;
+    const ok = p.duration >= 15 && p.duration <= 20 && p.width === w && p.height === h && !p.audio && mb <= 50 && ssim >= SSIM_MIN && p.pixFmt === 'yuv420p' && p.range !== 'pc';
     if (!ok) fails.push(out);
-    console.log(`${ok ? 'OK  ' : 'FAIL'} ${out}: ${p.duration.toFixed(2)} s, ${p.width}x${p.height}, audio=${p.audio}, ${mb.toFixed(2)} MB, first-frame SSIM vs cover ${ssim.toFixed(4)}`);
+    console.log(`${ok ? 'OK  ' : 'FAIL'} ${out}: ${p.duration.toFixed(2)} s, ${p.width}x${p.height}, ${p.pixFmt}(${p.range}), audio=${p.audio}, ${mb.toFixed(2)} MB, first-frame SSIM vs cover ${ssim.toFixed(4)}`);
   }
   if (fails.length) process.exit(1);
 }

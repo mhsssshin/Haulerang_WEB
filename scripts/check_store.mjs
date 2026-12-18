@@ -1,10 +1,10 @@
 // node scripts/check_store.mjs — store asset self-checks (T19, QA #23; docs.crazygames.com/requirements/game-covers):
 // covers exist at the exact sizes, the cover title matches src/config.ts GAME_TITLE, 120 px thumbnails written to
 // store_assets/.thumbs/ for the legibility look (👁); videos 15–20 s, exact size, no audio, ≤ 50 MB, first frame = cover
-// (SSIM ≥ 0.98). Exit 1 on any failure.
+// (SSIM ≥ 0.90, compared in RGB), limited-range yuv420p as the portal requires (yuvj420p/pc is rejected). Exit 1 on any failure.
 import { readFileSync, existsSync, mkdirSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { findFfmpeg, probe, firstFrameSsim } from './encode_preview.mjs';
+import { findFfmpeg, probe, firstFrameSsim, SSIM_MIN } from './encode_preview.mjs';
 
 /** width/height from a PNG's IHDR */
 export function pngSize(buf) {
@@ -34,9 +34,9 @@ if (process.argv[1] && process.argv[1].endsWith('check_store.mjs')) {
     const path = `store_assets/${f}`;
     if (!existsSync(path)) { fails.push(`${f} missing`); continue; }
     const p = probe(ff, path), mb = statSync(path).size / 1024 / 1024, ssim = firstFrameSsim(ff, path, `store_assets/${cover}`);
-    const ok = p.duration >= 15 && p.duration <= 20 && p.width === w && p.height === h && !p.audio && mb <= 50 && ssim >= 0.98;
+    const ok = p.duration >= 15 && p.duration <= 20 && p.width === w && p.height === h && !p.audio && mb <= 50 && ssim >= SSIM_MIN && p.pixFmt === 'yuv420p' && p.range !== 'pc';
     if (!ok) fails.push(f);
-    console.log(`video ${f}: ${p.duration.toFixed(2)} s, ${p.width}x${p.height}, audio=${p.audio}, ${mb.toFixed(2)} MB, first-frame SSIM ${ssim.toFixed(4)} ${ok ? 'OK' : 'FAIL'}`);
+    console.log(`video ${f}: ${p.duration.toFixed(2)} s, ${p.width}x${p.height}, ${p.pixFmt}(${p.range}), audio=${p.audio}, ${mb.toFixed(2)} MB, first-frame SSIM ${ssim.toFixed(4)} ${ok ? 'OK' : 'FAIL'}`);
   }
   if (fails.length) { console.error('store FAILED:\n  ' + fails.join('\n  ')); process.exit(1); }
   console.log('store OK');
