@@ -51,6 +51,7 @@ export class BoomerangShop {
     for (const r of RELIC_ORDER) {
       const have = s.relics.includes(r.id);
       const c = el('div', `hr-relic${have ? ' on' : ''}`); c.id = `relic_${r.id}`;
+      c.title = `${this.tr(r.nameKey)} — ${this.tr(`${r.nameKey}.fx`)}`;
       c.appendChild(icon(have ? 'star' : 'lock'));
       const x = el('div'); x.appendChild(el('b', undefined, this.tr(r.nameKey))); x.appendChild(el('span', undefined, this.tr(`${r.nameKey}.fx`))); c.appendChild(x);
       relics.appendChild(c);

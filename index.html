@@ -175,7 +175,11 @@
     .hr-relics { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.4em 1em; } .hr-relics .hr-glabel { grid-column: 1 / -1; }
     .hr-relic { display: flex; align-items: center; gap: 0.4em; padding: 0.35em 0.4em; border-radius: 1.1em; border: 0.2em solid #c9bda9; background: #f1ebdf; text-align: left; color: #6b6275; min-width: 0; }
     .hr-relic.on { border-color: #d18f00; background: linear-gradient(#fff8d8, #ffe392); color: #4a2c16; } .hr-relic .hr-ico { width: 2.3em; height: 2.3em; flex: none; }
-    .hr-relic b, .hr-relic span:not(.hr-ico) { display: block; font-size: 1.75em; line-height: 1.12; white-space: nowrap; } .hr-relic span:not(.hr-ico) { font-weight: 600; }
+    .hr-relics { container-type: inline-size; }
+    .hr-relic > div { min-width: 0; overflow: hidden; }
+    .hr-relic b, .hr-relic span:not(.hr-ico) { display: block; font-size: 1.75em; line-height: 1.12; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .hr-relic span:not(.hr-ico) { font-weight: 600; }
+    /* wide shop: the longest relic name gets a second line instead of an ellipsis; the strip stays one row on small screens */
+    @container (min-width: 950px) { .hr-relic b, .hr-relic span:not(.hr-ico) { white-space: normal; overflow: visible; text-overflow: clip; } .hr-relic { align-items: center; } }
     .hr-glabel { font-weight: 700; text-align: left; } .hr-sel .hr-ico { width: 1.05em; height: 1.05em; margin-right: 0.2em; vertical-align: -0.18em; }
     /* orders, basket, pause, settings */
     .hr-olist { min-width: 0; gap: 0.9em; margin: 1.2em 0; } .hr-order { padding: 0.8em 1.3em; border-radius: 1.3em; } .hr-otext { font-size: 2.1em; font-weight: 700; } .hr-obar { height: 1.1em; border-radius: 0.55em; }
