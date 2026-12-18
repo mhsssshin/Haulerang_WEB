@@ -435,6 +435,119 @@ export const cases = {
     const ok = sizes.every((x) => x === 'ok') && tip === true && dot && inWorkshop === 0 && locked && bought.coins === 200 && bought.m.equipped === 'frog' && bought.m.owned.length === 2 && hop.state === 'FLIGHT' && hop.tip === false && hop.hopped === 1 && re === 'frog' && errs.length === 0;
     return [ok, `fit ${sizes.join(' ')} tip=${tip} dot=${dot} modelsInWorkshop=${inWorkshop} locked=${locked} bought=${JSON.stringify(bought)} hop=${JSON.stringify(hop)} reload=${re} errors=${errs.join('|')}`];
   },
+  async E29() { // optional online ranking (ADR 0004): offline = no request + local best; online (mocked) = Skip sends nothing, one POST per run, failures fall back quietly; fits
+    const LB = 'https://waevdbksckdgdnazmtkl.supabase.co/rest/v1/leaderboards';
+    const board = Array.from({ length: 20 }, (_, i) => ({ nickname: `Pilot${i + 1}`, score: 400 - i * 15, wave: 0, created_at: `2026-12-1${i % 9}T00:00:00Z` }));
+    const out = [], errs = [];
+    const toSummary = async (p) => { await throwAnd(p, 'catch'); await throwAnd(p, 'catch'); await throwAnd(p, 'far'); await step(p, 2); return p.evaluate(() => ({ state: window.__hr.game.state, bank: window.__hr.game.summary?.runBank ?? 0, post: window.__hr.lb.post })); };
+    const strip = (p) => p.evaluate(() => { const e = document.getElementById('lbStrip'); return e ? { cls: e.className, msg: document.getElementById('lbMsg')?.textContent, btns: [...e.querySelectorAll('button')].map((b) => b.id) } : null; });
+    // 1) offline (?nosdk=1, the default): no request at all, the strip and the panel show the local best only
+    {
+      const p = await open({ init: adSave({ stats: { catches: 20, bestRunBank: 777 } }) });
+      const reqs = []; p.on('request', (r) => { if (r.url().includes('supabase')) reqs.push(r.url()); });
+      await hookReady(p); await step(p, 2);
+      await p.click('#rankBtn'); await step(p, 1); await sleep(p, 150);
+      const panel = await p.evaluate(() => ({ off: !!document.getElementById('rankOffline'), best: document.getElementById('rankBest')?.textContent, playing: window.__hr.sdk.calls.filter((c) => c.startsWith('gameplay')).pop() }));
+      const fit = await modalCheck(p, 'RANK offline', '#rankPanel', 1280, 720);
+      await p.click('#rankBack'); await step(p, 1);
+      const back = await p.evaluate(() => ({ playing: window.__hr.sdk.calls.filter((c) => c.startsWith('gameplay')).pop(), panel: !!document.getElementById('rankPanel') }));
+      const s = await toSummary(p);
+      const st = await strip(p);
+      const ok = panel.off && /777/.test(panel.best) && panel.playing === 'gameplayStop' && fit.length === 0 && back.playing === 'gameplayStart' && !back.panel
+        && s.state === 'RUN_SUMMARY' && s.bank > 0 && s.post === 'skipped' && st && /777|\d/.test(st.msg) && st.btns.length === 0 && reqs.length === 0;
+      out.push(ok ? 'offline ok' : `offline ${JSON.stringify({ panel, fit, back, s, st, reqs })}`);
+      errs.push(...p.errs); await p.ctx.close();
+    }
+    // 2) online against a mock: Skip sends nothing; the next run posts once from the form; typing never throws
+    {
+      const posts = [], gets = [];
+      const p = await open({ init: adSave(), query: DEFAULT_QUERY + '&lb=on' });
+      await p.ctx.route(`${LB}**`, (r) => {
+        if (r.request().method() === 'POST') { const b = JSON.parse(r.request().postData()); posts.push({ b, h: r.request().headers() }); board.push({ ...b, created_at: '2026-12-18T00:00:00Z' }); board.sort((a, c) => c.score - a.score); return r.fulfill({ status: 201, body: '' }); }
+        gets.push(r.request().url()); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(board.slice(0, 20)) });
+      });
+      await hookReady(p); await step(p, 2);
+      const s1 = await toSummary(p);
+      const ask = await strip(p);
+      const fitSum = await modalCheck(p, 'SUMMARY ranking', '#summary', 1280, 720);
+      await p.click('#lbSkip'); await step(p, 1);
+      const skipped = { post: await p.evaluate(() => window.__hr.lb.post), st: await strip(p), posts: posts.length };
+      await p.click('#btnAgain'); await step(p, 2);
+      const s2 = await toSummary(p);
+      await p.click('#lbPostOpen'); await step(p, 1); await sleep(p, 200);
+      const form = await p.evaluate(() => ({ disabled: document.getElementById('lbPost').disabled, focus: document.activeElement?.id, rows: document.querySelectorAll('#rankTable .hr-rankrow').length, note: document.getElementById('lbNotice')?.textContent }));
+      const fitForm = await modalCheck(p, 'RANK form', '#rankPanel', 1280, 720);
+      await p.fill('#lbNick', '   '); const blank = await p.evaluate(() => document.getElementById('lbPost').disabled);
+      await p.fill('#lbNick', ''); await p.focus('#lbNick');
+      await p.keyboard.type('Ace Pilot'); await p.keyboard.press('Space'); await step(p, 3);
+      const typed = await p.evaluate(() => ({ v: document.getElementById('lbNick').value, state: window.__hr.game.state, queue: window.__hr.tickLog?.length }));
+      await p.keyboard.press('Enter'); await sleep(p, 400); await step(p, 1);
+      await p.click('#lbPost').catch(() => undefined); await sleep(p, 150);   // a second press: nothing more is sent
+      const done = await p.evaluate(() => ({ me: document.querySelector('#rankTable .hr-rankrow.me .hr-rankname')?.textContent, sub: document.getElementById('rankSub')?.textContent, form: !!document.getElementById('lbForm'), rows: document.querySelectorAll('#rankTable .hr-rankrow').length, nick: localStorage.getItem('haulerang.lb.nick') }));
+      const fitTable = await modalCheck(p, 'RANK table', '#rankPanel', 1280, 720);
+      await p.click('#rankBack'); await step(p, 1);
+      const after = { st: await strip(p), post: await p.evaluate(() => window.__hr.lb.post), summaryShown: await p.evaluate(() => getComputedStyle(document.getElementById('summary')).display !== 'none') };
+      const b = posts[0]?.b ?? {}, h = posts[0]?.h ?? {};
+      const ok = s1.bank > 0 && ask && ask.btns.join() === 'lbPostOpen,lbSkip' && fitSum.length === 0 && skipped.post === 'skipped' && skipped.posts === 0 && skipped.st.btns.join() === 'lbView'
+        && s2.post === 'ask' && form.disabled && form.focus === 'lbNick' && form.rows === 10 && form.note && blank && fitForm.length === 0
+        && typed.v === 'Ace Pilot ' && typed.state === 'RUN_SUMMARY'
+        && posts.length === 1 && b.game_slug === 'haulerang' && b.mode === 'default' && b.wave === 0 && b.nickname === 'Ace Pilot' && b.score === s2.bank && h['prefer'] === 'return=minimal' && /^Bearer sb_publishable_/.test(h['authorization'] ?? '')
+        && done.me?.startsWith('Ace Pilot') && !done.form && done.rows === 20 && /#\d+|\d+위/.test(done.sub) && done.nick === 'Ace Pilot' && fitTable.length === 0
+        && after.post === 'sent' && after.st.btns.join() === 'lbView' && after.summaryShown && gets.every((u) => u.includes('game_slug=eq.haulerang'));
+      out.push(ok ? 'online ok' : `online ${JSON.stringify({ s1, ask, fitSum, skipped, s2, form, fitForm, blank, typed, posts, done, fitTable, after })}`);
+      errs.push(...p.errs); await p.ctx.close();
+    }
+    // 3) online but failing: the table falls back to the local best, the post says so, nothing throws or blocks
+    {
+      const p = await open({ init: adSave({ stats: { catches: 20, bestRunBank: 55 } }), query: DEFAULT_QUERY + '&lb=on' });
+      await p.ctx.route(`${LB}**`, (r) => (r.request().method() === 'POST' ? r.fulfill({ status: 500, body: 'no' }) : r.abort()));
+      await hookReady(p); await step(p, 2);
+      await p.click('#rankBtn'); await step(p, 1); await sleep(p, 300);
+      const off = await p.evaluate(() => !!document.getElementById('rankOffline'));
+      await p.click('#rankBack'); await step(p, 1);
+      await toSummary(p);
+      await p.click('#lbPostOpen'); await step(p, 1);
+      await p.fill('#lbNick', 'Pip'); await p.click('#lbPost'); await sleep(p, 400); await step(p, 1);
+      const failed = await p.evaluate(() => ({ msg: document.getElementById('lbFormMsg')?.textContent, post: window.__hr.lb.post }));
+      await p.click('#rankBack'); await step(p, 1);
+      const st = await strip(p);
+      await p.click('#btnAgain'); await step(p, 2);
+      const g = await p.evaluate(() => window.__hr.game.state);
+      const ok = off && failed.post === 'failed' && !!failed.msg && st.cls.includes('failed') && g === 'READY';
+      out.push(ok ? 'failing ok' : `failing ${JSON.stringify({ off, failed, st, g })}`);
+      errs.push(...p.errs.filter((e) => !/supabase|Failed to load resource/.test(e))); await p.ctx.close();
+    }
+    // 4) small and touch screens: the summary line, the form and the table fit without scrolling. A landscape phone
+    // (844×390) letterboxes the 16:9 stage, so every panel shrinks with it: there fit and no scrolling are checked.
+    // (Portrait is letterboxed to a 390×219 stage for the whole game, where the existing 48 px touch buttons already scroll.)
+    const phoneFit = async (p, label, sel, vw, vh) => {
+      const r = await p.evaluate((q) => { const m = document.querySelector(q), b = m.getBoundingClientRect();
+        const sc = [m, ...m.querySelectorAll('*')].filter((e) => e.scrollHeight > e.clientHeight + 1 && getComputedStyle(e).overflowY !== 'visible').map((e) => e.id || e.className);
+        return { sc, inside: b.left >= -0.5 && b.top >= -0.5 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5 }; }, sel);
+      return r.sc.length === 0 && r.inside ? [] : [`${label}: ${JSON.stringify(r)}`];
+    };
+    for (const [vw, vh, extra] of [[800, 450, ''], [800, 450, '&device=mobile'], [844, 390, '&device=mobile'], [1920, 1080, '']]) {
+      const fitCheck = vw === 844 ? phoneFit : modalCheck;
+      const p = await open({ viewport: { width: vw, height: vh }, init: adSave(), query: DEFAULT_QUERY + '&lb=on' + extra });
+      await p.ctx.route(`${LB}**`, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(board.slice(0, 20)) }));
+      await hookReady(p); await step(p, 2);
+      const bar = await p.evaluate(() => { const r = (id) => document.getElementById(id).getBoundingClientRect(); const a = r('rankBtn'), o = r('ordersBtn'); return a.left >= 0 && a.right <= o.left + 0.5; });
+      await p.click('#rankBtn'); await step(p, 1); await sleep(p, 150);
+      const f1 = await fitCheck(p, `RANK ${vw}x${vh}${extra}`, '#rankPanel', vw, vh);
+      await p.click('#rankBack'); await step(p, 1);
+      await toSummary(p);
+      const f2 = await fitCheck(p, `SUMMARY ${vw}x${vh}${extra}`, '#summary', vw, vh);
+      await p.screenshot({ path: `${SHOTS}/qa/summary_ranking_${vw}x${vh}${extra ? '_m' : ''}.jpg`, type: 'jpeg', quality: 72 });
+      await p.click('#lbPostOpen'); await step(p, 1); await sleep(p, 150);
+      const f3 = await fitCheck(p, `FORM ${vw}x${vh}${extra}`, '#rankPanel', vw, vh);
+      await p.screenshot({ path: `${SHOTS}/qa/ranking_form_${vw}x${vh}${extra ? '_m' : ''}.jpg`, type: 'jpeg', quality: 72 });
+      const bad = [...f1, ...f2, ...f3, ...(bar ? [] : ['ready bar overlap'])];
+      out.push(bad.length ? bad.join(';') : `fit ${vw}x${vh}${extra}`);
+      errs.push(...p.errs); await p.ctx.close();
+    }
+    const ok = out.every((x) => / ok$|^fit /.test(x)) && errs.length === 0;
+    return [ok, `${out.join(' | ')} errors=${errs.join('|')}`];
+  },
   async E02c() { // (T13) play → buy → settings → reload restores coins, levels, relics, models, settings, language
     const seed = () => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 200, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, relics: ['kite', 'weathervane'], models: { owned: ['woodie', 'triWing'], equipped: 'woodie' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'], stats: { catches: 20 } })); } };
     const p = await open({ init: seed });
@@ -660,12 +773,13 @@ export const cases = {
     const ok = log.calls.includes('requestAd:midgame') && log.flow.length === 1 && log.flow[0][0] === 'midgame' && log.flow[0][1] === false && waited < 1000 && log.toast === null && st === 'READY' && p.errs.length === 0;
     return [ok, `midgame ${JSON.stringify(log.flow)} spinner gone after ${waited} ms, toast=${log.toast}, Throw again → ${st} errors=${p.errs.join('|')}`];
   },
-  async E19() { // (T14, QA 5) no <a>, no fullscreen API, no external URL in the build except the SDK script
+  async E19() { // (T14, QA 5) no <a>, no fullscreen API, no external URL in the build except the SDK script and the leaderboard (ADR 0004)
     const { readdirSync, statSync } = await import('node:fs');
     const files = []; const walk = (d) => { for (const f of readdirSync(d)) { const q = `${d}/${f}`; if (statSync(q).isDirectory()) walk(q); else files.push(q); } }; walk('dist');
     const urls = [];
     for (const f of files.filter((x) => /\.(html|js|css)$/.test(x))) { const txt = readFileSync(f, 'utf8'); for (const m of txt.matchAll(/https?:\/\/[^\s"'`)<>]+/g)) urls.push(m[0]); }
-    const external = [...new Set(urls)].filter((u) => !u.startsWith('https://sdk.crazygames.com/crazygames-sdk-v3.js') && !/^http:\/\/www\.w3\.org\/2000\/svg/.test(u));
+    // the SDK script and the optional leaderboard endpoint (ADR 0004, exact URL) are the only outside addresses
+    const external = [...new Set(urls)].filter((u) => !u.startsWith('https://sdk.crazygames.com/crazygames-sdk-v3.js') && u !== 'https://waevdbksckdgdnazmtkl.supabase.co/rest/v1/leaderboards' && !/^http:\/\/www\.w3\.org\/2000\/svg/.test(u));
     const p = await open({ init: () => { window.__fs = 0; const f = () => { window.__fs++; return Promise.resolve(); }; Element.prototype.requestFullscreen = f; Element.prototype.webkitRequestFullscreen = f; } });
     await hookReady(p); await step(p, 2);
     await holdSpace(p, 36); await step(p, 200);

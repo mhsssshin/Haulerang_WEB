@@ -10,6 +10,8 @@ import { adMuteHooks, type AudioManager } from '../core/AudioManager';
 import type { Sfx } from '../audio/Sfx';
 import type { AdFlow } from '../sdk/AdFlow';
 import type { AdSession } from '../game/meta/AdRules';
+import type { RankingUi } from '../ui/Leaderboard';
+import type { Leaderboard } from '../leaderboard';
 import { ticksToHand } from '../game/sim/Catch';
 import { HUD_NUMBER_PX, HUD_BODY_PX, hudRects } from '../render/Hud';
 import { LOGICAL_H } from '../config';
@@ -19,6 +21,7 @@ import type { ObjectKind } from '../game/data/types';
 
 export interface BootInfo {
   adFlow: AdFlow; adSession: AdSession;
+  ranking(): RankingUi | null; leaderboard(): Leaderboard | null;
   audio: AudioManager<AudioContext>; getSfx(): Sfx | null;
   sdk: CrazyGamesAdapter; save: SaveManager; day: string;
   engine: Engine; input: InputManager; tickLog: TickInput[]; actions: UiAction[];
@@ -39,6 +42,13 @@ export function installHooks(b: BootInfo): void {
     booted: true,
     /** booted and the full-size art is in (or failed): staged scenes and screenshots are final from here */
     get ready(): boolean { return b.artSettled(); },
+    lb: {
+      /** the lazy ranking chunk has arrived */
+      get loaded(): boolean { return b.ranking() !== null; },
+      get online(): boolean { return b.leaderboard()?.online ?? false; },
+      /** 'ask' | 'sending' | 'sent' | 'failed' | 'skipped' | 'none' for the summary on screen */
+      get post(): string { const s = b.game.summary, r = b.ranking(); return s && r ? r.postState(s) : 'none'; },
+    },
     ads: {
       get state(): string { return b.adFlow.state; },
       get log(): unknown { return b.adFlow.log.slice(); },

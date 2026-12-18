@@ -27,7 +27,8 @@ the v1 sections of `docs/PRD_ANALYSIS.md`. Why the concept changed: `docs/PRD_AN
 - Vite 6, `base: './'`, output `dist/`, `assetsInlineLimit: 0`, no sourcemaps in release.
 - Rendering: HTML5 **Canvas 2D** only. DOM is allowed for modals/HUD buttons. No WebGL, no game framework, no physics library.
 - Audio: Web Audio API, procedural synthesis (no audio files unless an ADR says so).
-- CrazyGames HTML5 SDK v3 via `<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js">` at the top of `<head>` (`async`, ADR 0003) — the **only** external request allowed.
+- CrazyGames HTML5 SDK v3 via `<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js">` at the top of `<head>` (`async`, ADR 0003) — the only external script.
+- Optional leaderboard (ADR 0004): GET/POST to `https://waevdbksckdgdnazmtkl.supabase.co/rest/v1/leaderboards` (`game_slug` `haulerang`), only from `src/leaderboard.ts`, only on CrazyGames and online, and a POST only after the player types a nickname and presses Post. The only other request allowed.
 - Dev/test tooling: Node 20+, `esbuild` (bundle sim for node tests), Playwright + Chromium, ffmpeg (preview video), Python 3 + numpy/OpenCV/Pillow (`scripts/art/`: in-game art, covers and font subsets, dev only, ADR 0002/0003).
 - Runtime dependencies: **zero**. Dev dependencies: only the tools above.
 
@@ -103,7 +104,7 @@ Every task adds or updates tests. A task is not done if its tests are missing.
 
 ## 9. Forbidden
 - Editing `docs/PRD.md`. Implementing anything from v1 (slam, glide, rocket, test barriers, Boing-Bot).
-- Any network request other than the SDK script. Any analytics, tracking, CDN fonts.
+- Any network request other than the SDK script and the leaderboard of ADR 0004 (no UPDATE/DELETE, no other slug, no automatic post). Any analytics, tracking, CDN fonts.
 - `Math.random`/time APIs in `src/game/sim/**`; variable-dt physics; physics in render; judging catches in ms or px.
 - Rewarded buttons on READY/FLIGHT; midgame on Workshop/settings/pause/orders/basket buttons or in the first 3 minutes; midgame and Fetch on the same summary.
 - Muting on ad *request*; rewarding on `adError`; clickable ad buttons that do nothing.
@@ -139,4 +140,4 @@ npm run preview_video  # deterministic frame capture → ffmpeg → store_assets
 ```
 URL flags (dev/QA only): `?nosdk=1` stub SDK · `?test=1` expose `window.__hr` · `?manual=1` frames advanced by tests ·
 `?adfast=1` 0.4 s fake ads · `?adfail=1` · `?adblock=1` · `?adsdisabled=1` · `?seed=N` fixed throw seed ·
-`?day=YYYY-MM-DD` fixed UTC day (daily systems) · `?muteAudio=true` · `?device=mobile`.
+`?day=YYYY-MM-DD` fixed UTC day (daily systems) · `?muteAudio=true` · `?device=mobile` · `?lb=on` (with `?test=1`) leaderboard online against a mock (ADR 0004).

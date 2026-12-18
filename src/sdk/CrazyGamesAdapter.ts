@@ -158,6 +158,10 @@ export class CrazyGamesAdapter {
   setContext(ctx: Record<string, string | number>): void { this.log('context:set'); this.guard('setGameContext', () => this.sdk.game.setGameContext?.(ctx)); }
   clearContext(): void { this.log('context:clear'); this.guard('clearGameContext', () => this.sdk.game.clearGameContext?.()); }
 
+  /** SDK offline mode (valid after init); the leaderboard makes no request while it is on */
+  get offline(): boolean {
+    try { return this.sdk.game.isOfflineMode === true; } catch { return false; }
+  }
   get muteAudio(): boolean {
     try { return this.sdk.game.settings?.muteAudio === true; } catch { return false; }
   }

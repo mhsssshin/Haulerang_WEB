@@ -8,6 +8,9 @@ import { deflateRawSync } from 'node:zlib';
 
 const DIST = 'dist';
 const SDK_URL = 'https://sdk.crazygames.com/crazygames-sdk-v3.js';
+/** the optional leaderboard endpoint (ADR 0004); must stay identical to LEADERBOARD_URL in src/leaderboard.ts */
+const LEADERBOARD_URL = 'https://waevdbksckdgdnazmtkl.supabase.co/rest/v1/leaderboards';
+const ALLOWED_URLS = new Set([SDK_URL, LEADERBOARD_URL]);
 const LIMITS = { files: 1500, bytes: 20 * 1024 * 1024 };
 const TARGETS = { files: 30, bytes: 2 * 1024 * 1024 };
 
@@ -21,12 +24,12 @@ function listFiles(dir) {
   return out.map((p) => relative(dir, p).split(sep).join('/')).sort();
 }
 
-/** errors for one text file: root-absolute paths and absolute URLs other than the SDK */
+/** errors for one text file: root-absolute paths and absolute URLs other than the SDK and the leaderboard */
 export function pathProblems(name, text) {
   const errs = [];
   for (const m of text.matchAll(/\b(?:src|href)\s*=\s*["'](\/[^"']*)["']/g)) errs.push(`${name}: absolute path ${m[1]}`);
   for (const m of text.matchAll(/url\(\s*["']?(\/[^)"']*)/g)) errs.push(`${name}: absolute url(${m[1]})`);
-  for (const m of text.matchAll(/https?:\/\/[^\s"'`)<>]+/g)) if (m[0] !== SDK_URL && !/^https?:\/\/www\.w3\.org\//.test(m[0])) errs.push(`${name}: external URL ${m[0]}`);
+  for (const m of text.matchAll(/https?:\/\/[^\s"'`)<>]+/g)) if (!ALLOWED_URLS.has(m[0]) && !/^https?:\/\/www\.w3\.org\//.test(m[0])) errs.push(`${name}: external URL ${m[0]}`);
   return errs;
 }
 

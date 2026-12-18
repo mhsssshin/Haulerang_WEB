@@ -35,6 +35,9 @@ import { TAILWIND_MAX_THROWS } from './game/data/ids';
 import { Settings, type SettingKey } from './ui/Settings';
 import { buyUpgrade, equipModel, buyModel, canBuyModel, equipTrail, buyTailwind } from './game/meta/Shop';
 import { BoomerangShop } from './ui/BoomerangShop';
+import type { RankingUi } from './ui/Leaderboard';
+import type { Leaderboard } from './leaderboard';
+import { domEl, domButton } from './ui/dom';
 import type { UpgradeId } from './game/data/ids';
 import type { AppState } from './game/Game';
 import { t } from './game/data/locales';
@@ -179,11 +182,15 @@ async function boot(): Promise<void> {
   // gameplayStart on READY/FLIGHT (+ resume), gameplayStop on RUN_SUMMARY / WORKSHOP / PAUSED (AGENTS §6)
   const inMenu = (s: AppState): boolean => s === 'RUN_SUMMARY' || s === 'WORKSHOP';
   /** READY overlays (T16): the orders panel and the daily basket stop gameplay like a menu */
-  let overlay: 'orders' | 'basket' | 'boomerangs' | null = null;
+  let overlay: 'orders' | 'basket' | 'boomerangs' | 'ranking' | null = null;
   /** gameplay is live (AGENTS §6: gameplayStart/Stop only on these changes) */
   const live = (s: AppState): boolean => !paused && !inMenu(s) && overlay === null;
-  let ordersOpen: () => void = () => undefined, boomOpen: () => void = () => undefined;
+  let ordersOpen: () => void = () => undefined, boomOpen: () => void = () => undefined, rankOpen: () => void = () => undefined;
+  // optional online ranking (ADR 0004), a lazy chunk loaded after boot (below); requests only on CrazyGames proper
+  let ranking: RankingUi | null = null, leaderboard: Leaderboard | null = null;
   const panels = uiRoot ? new Panels(uiRoot, renderer.locale, {
+    openRanking: () => rankOpen(),
+    summaryExtra: (s) => ranking?.summaryStrip(s) ?? null,
     throwAgain: () => game.throwAgain(),
     openWorkshop: (focus) => { wsFocus = focus ?? null; game.openWorkshop(); },
     offer: (choice) => takeOffer(choice),
@@ -270,7 +277,7 @@ async function boot(): Promise<void> {
       sdk.setContext(gameContext('summary'));
       // midgame: summary enter only, never with Fetch on screen; the SDK paces it (adCooldown → continue)
       if (midgameAllowed(adSession, performance.now(), currentOffer)) adFlow.request('midgame', () => undefined);
-    } else { currentOffer = null; panels?.hideSummary(); }
+    } else { currentOffer = null; panels?.hideSummary(); ranking?.dropStrip(); if (overlay !== 'ranking') ranking?.close(); }
     if (s === 'WORKSHOP' && uiRoot) {
       workshop?.remove();
       workshop = new Workshop(uiRoot, renderer.locale, game.save, {
@@ -374,6 +381,12 @@ async function boot(): Promise<void> {
     });
     setOverlay('boomerangs');
   };
+  // ranking from READY: a menu like the orders panel (gameplayStop while open)
+  rankOpen = (): void => {
+    if (!ranking || game.state !== 'READY' || overlay) return;
+    ranking.open(() => setOverlay(null));
+    setOverlay('ranking');
+  };
   const showBasket = (): void => {
     if (!uiRoot || !basketClaimable(game.save.daily, day)) return;
     const coins = basketCoins(game.save.upgrades, game.save.daily.loginStreak);
@@ -394,6 +407,19 @@ async function boot(): Promise<void> {
   if (!manual) engine.start(); else engine.frame(vclock);
   sdk.loadingStop();
   finishBoot();
+  // the ranking arrives after the first frame; its READY button shows once it can open (a failed load just hides it)
+  if (uiRoot && panels) {
+    panels.rankBtn.style.display = 'none';
+    import('./ui/rankingEntry').then((m) => {
+      const r = m.default({
+        root: uiRoot, tr: (k, p) => t(renderer.locale, k, p), el: domEl, button: domButton,
+        myBest: () => game.save.stats.bestRunBank, isCurrent: (s) => game.summary === s && game.state === 'RUN_SUMMARY',
+        sdk, force: test && host.query.get('lb') === 'on',
+      });
+      ranking = r.ui; leaderboard = r.lb;
+      panels.rankBtn.style.display = '';
+    }, () => undefined);
+  }
   // offline or blocked: the half-size set simply stays
   import('./render/artFull').then((m) => decodeArt(m.default)).then((set) => { fullArt = set; swapArt(); }, () => { artSettled = true; });
   // the title is the live READY screen (AGENTS §6); a returning player's daily basket comes first (gameplay stopped)
@@ -402,7 +428,7 @@ async function boot(): Promise<void> {
   booted = true;
   panels?.showReadyButton(game.save.throwsTotal > 0 && overlay === null, canBuy(), canBuyModel(game.save));
   const redraw = (): void => { engine.frame(vclock); };
-  if (test) installHooks({ artSettled: () => artSettled && !document.getElementById('boot'), adFlow, adSession, audio, getSfx: () => sfx, sdk, save, day, engine, input, tickLog, actions, manualFrame, manualExact, redraw, game, renderer, stage, perf });
+  if (test) installHooks({ ranking: () => ranking, leaderboard: () => leaderboard, artSettled: () => artSettled && !document.getElementById('boot'), adFlow, adSession, audio, getSfx: () => sfx, sdk, save, day, engine, input, tickLog, actions, manualFrame, manualExact, redraw, game, renderer, stage, perf });
 }
 
 void boot();

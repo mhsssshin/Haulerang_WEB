@@ -27,6 +27,11 @@ if (!only || only.test('tooling')) {
   const bad = pathProblems('index.html', '<script src="/assets/a.js"></script><link href="/x.css"><img src="https://cdn.example.com/a.png">');
   const good = pathProblems('index.html', '<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script><script src="./assets/a.js"></script>');
   record('tooling: release rejects absolute paths and external URLs, allows the SDK', bad.length === 3 && good.length === 0, 0, JSON.stringify({ bad, good }));
+  // the leaderboard endpoint is allowed exactly (ADR 0004): the same host with another path, or another project, is not
+  const lbSrc = readFileSync('src/leaderboard.ts', 'utf8').match(/LEADERBOARD_URL = '([^']+)'/)?.[1];
+  const lbOk = pathProblems('a.js', 'const B="' + lbSrc + '";fetch(B+"?"+q)');
+  const lbBad = pathProblems('a.js', 'fetch("https://waevdbksckdgdnazmtkl.supabase.co/rest/v1/other");fetch("https://evil.supabase.co/rest/v1/leaderboards")');
+  record('tooling: release allows the leaderboard URL from src/leaderboard.ts and nothing else on Supabase', !!lbSrc && lbOk.length === 0 && lbBad.length === 2, 0, JSON.stringify({ lbSrc, lbOk, lbBad }));
   const { inlineScripts, inlineLazy } = await import('../scripts/zip_release.mjs');
   const html = '<head><script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script><script type="module" crossorigin src="./assets/index-X.js"></script></head>';
   const one = inlineScripts(html, (src) => (src === './assets/index-X.js' ? 'const a = "</script>"; go(a);' : 'WRONG'));

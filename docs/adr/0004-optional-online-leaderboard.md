@@ -1,0 +1,53 @@
+# 0004 — Optional online leaderboard (Supabase, shared table)
+- Status: accepted
+- Date: 2026-12-18
+
+## Context
+The owner asked for an online ranking (IMPROVEMENTS.md, "Supabase 공용 선택형 리더보드 연동"). Several of the owner's
+games share one Supabase table, `public.leaderboards`. Row-level security allows SELECT and INSERT for everyone and
+nothing else, and requests use the project's publishable (client) key. Until now `AGENTS.md` §2/§9 allowed no network
+request except the SDK script.
+
+## Decision
+- One more outside address is allowed: `https://waevdbksckdgdnazmtkl.supabase.co/rest/v1/leaderboards`. It is used for
+  GET (Top 20: `game_slug=eq.haulerang`, `order=score.desc,created_at.asc`) and POST (one row:
+  `{game_slug:'haulerang', mode:'default', nickname, score, wave:0}`, `Prefer: return=minimal`). Never UPDATE or
+  DELETE, never another slug, no table or RLS changes and no secret keys. `scripts/zip_release.mjs` and e2e E19
+  allow exactly this URL.
+- `src/leaderboard.ts` holds the constants, nickname and score cleaning, and the per-run ledger. Every request has a
+  3.5 s abort, never throws and logs at most one `console.warn` per session.
+- Requests happen only on CrazyGames proper: SDK env `crazygames`, not `SDK.game.isOfflineMode`, and
+  `navigator.onLine !== false`. With `?nosdk=1`, the stub, the local SDK or another site, nothing is sent and only the
+  local best (`save.stats.bestRunBank`) is shown. `?test=1&lb=on` forces the online paths for e2e against a mocked
+  endpoint.
+- Posting is the player's choice:
+  - The Run Summary shows one line, "Post +N to the ranking? [Post] [Skip]", only for a run that banked coins while
+    online.
+  - Post opens the ranking panel with the nickname form next to the Top 10. The form remembers the last nickname
+    (localStorage `haulerang.lb.nick`), shows a notice that only the nickname and score are saved, and has its own
+    Skip.
+  - Each run is posted or skipped at most once. State is keyed by the run's `Summary` object, so redraws, paid offers
+    and returning from the panel never ask twice. A failed post is not retried.
+  - There is no login and no automatic post.
+- The READY bar gets a "Ranking" button that opens the Top 20 panel. Like the orders panel it is a menu and sends
+  `gameplayStop`.
+- Scores are computed on the client and can be forged. There is no server check, and none is attempted.
+- The ranking code and its CSS are a lazy chunk (`src/ui/rankingEntry.ts`, `src/ui/leaderboard.css`), loaded after the
+  first frame. It imports nothing from the entry chunk at runtime: the DOM helpers and the locale lookup are passed in.
+  This keeps it inlinable in the single-file release. The READY button appears once the chunk has arrived.
+
+## Consequences
+- First `gameplayStart` is unchanged. With everything in the entry chunk, E25 rose from about 2.83 s to 2.93–3.01 s;
+  the lazy chunk brought it back to 2.83–2.88 s. A read-only GET from a page origin returned 200, so CORS and the key
+  work.
+- E29 covers:
+  - Offline: no request, local best only.
+  - Online (mocked): Skip sends nothing; one POST with the right body; typing never reaches the game; the row is
+    marked in the table.
+  - Failure (HTTP 500, aborted GET): quiet fallback.
+  - Fit at 800×450, mobile 800×450, 844×390 and 1920×1080.
+- Unit tests in `tests/leaderboard.test.ts` cover cleaning, request shape, offline, timeout, non-2xx, bad JSON and the
+  once-per-run ledger.
+- On touch screens with the ranking question showing, the summary's "why" and "next goal" boxes share a row so the
+  48 px buttons still fit a landscape phone.
+- Other players' nicknames may use characters outside the bundled font subsets; those fall back to system fonts.

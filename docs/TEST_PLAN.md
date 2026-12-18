@@ -64,7 +64,7 @@ Default URL: `/?nosdk=1&test=1&manual=1&adfast=1&seed=7&day=2026-12-12`. Each te
 |  | T12: Lv0 costs shown = BALANCE §6, 3 Arm buys deduct 30/93/191 and are in localStorage right after the click, Tailwind persists across reload; no scroll at 800×450 / 821×462 / 1920×1080 | |
 | E18 | Visibility hidden → paused; resume clean; we send no gameplayStop for blur ourselves | 9 |
 |  | T13: mid-flight with Space held: 0 ticks while hidden, no SDK call, input released, 5 frames after resume = 4 ticks (gap skipped) | |
-| E19 | No `<a>` elements, no fullscreen API calls, no external URLs in HTML/CSS/JS except the SDK script | 5 |
+| E19 | No `<a>` elements, no fullscreen API calls, no external URLs in HTML/CSS/JS except the SDK script and the leaderboard endpoint (ADR 0004) | 5 |
 | E20 | **Real SDK local mode** (no `nosdk`): call order `loadingStart, init:local, data.getItem, loadingStop, gameplayStart …`, rewarded demo ad `requestAd:rewarded, adStarted, adFinished`; `happytime` only with relic reasons; zero page errors | 9, 18, 19 |
 | E21 | Forced canvas context loss / resize / visibility: caches rebuilt, pixel samples match the biome palette | 3 |
 | E21b | (T09) staged throws in each biome with a 14-item stack at 1920×1080 and 821×462 → `docs/screens/biome*_*`; render ≤ 8 ms avg over 180 rAF-paced frames with the full stack | 3 |
@@ -74,6 +74,7 @@ Default URL: `/?nosdk=1&test=1&manual=1&adfast=1&seed=7&day=2026-12-12`. Each te
 | E24 (`E24_biome1…6`, 60 s each) | 60 s soak at 1920×1080 per biome (teleport hook), full haul stack: p95 frame ≤ 16 ms, heap growth < 10 MB (CDP heap after forced GC); avg ≤ 8 ms; ≥ 1,000 sampled frames (headless rAF ≈ 22 Hz) | 13 |
 | E25 | (T18) cold load with 4× CPU throttle + 1.6 Mbps/150 ms network, cache off: first `gameplayStart` ≤ 3 s (`__hr.sdk.firstStartMs`) | 1, 4 |
 | E26 | (T18) the single-file `release/index.html` boots alone (one request), READY → throw | 1 |
+| E29 | Ranking (ADR 0004): offline (`?nosdk=1`) sends nothing and shows the local best; `?lb=on` against a mock: Skip sends nothing, the form posts once (slug, mode, wave 0, cleaned name, run coins, headers), typing never reaches the game, the row is marked; HTTP 500 / aborted GET fall back quietly; READY panel is a menu (gameplayStop); fits 800×450, mobile 800×450 and 844×390, 1920×1080 | — |
 | E28 | Boomerang shop: own READY button with dot, 15 painted cards with effect text, fits 800×450 / 1920×1080 / mobile, buy = equipped + saved, none left in the Workshop, Froggy hops in flight, reload keeps it; entry tooltip shows until the first throw | — |
 | E27 | Boot screen: visible before the game script has arrived and with a hanging SDK request, bar position strictly increasing over 8 samples, removed once the game runs | — |
 

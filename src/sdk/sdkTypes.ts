@@ -13,6 +13,8 @@ export interface SdkLike {
     reportGameCompletedPercentage?(pct: number): void;
     setGameContext?(ctx: Record<string, string | number>): void;
     clearGameContext?(): void;
+    /** true when the game runs in the portal's offline mode; only valid after init() */
+    isOfflineMode?: boolean;
   };
   ad: { requestAd(type: 'midgame' | 'rewarded', cb: SdkAdCallbacks): unknown; hasAdblock?(): Promise<boolean> | boolean };
   user?: { systemInfo?: { locale?: string; device?: { type?: string } } };

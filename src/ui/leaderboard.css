@@ -1,0 +1,42 @@
+/* Ranking UI (ADR 0004), injected by src/ui/rankingEntry.ts when the lazy ranking chunk arrives. */
+/* online ranking (ADR 0004): the post strip in the Run Summary and the Top 20 panel */
+.hr-lbstrip { display: flex; align-items: center; gap: 0.9em; margin-top: 0.65em; padding: 0.3em 0.5em 0.3em 1em; border-radius: 1.4em; background: linear-gradient(#fff8dc, #ffecb0); border: 0.2em solid #e2b54a; text-align: left; }
+.hr-lbstrip > .hr-ico { width: 2.9em; height: 2.9em; flex: none; }
+.hr-lbmsg { flex: 1; min-width: 0; font-size: 1.95em; font-weight: 700; color: #7a4a10; }
+.hr-lbstrip.sent .hr-lbmsg, .hr-ranksub.sent { color: #2f7d1f; } .hr-lbstrip.failed .hr-lbmsg, .hr-lbmsg.failed { color: #b5331f; font-size: 1.85em; }
+.hr-btn.hr-lbbtn { font-size: 1.9em; width: auto; min-width: 4.6em; height: 1.95em; padding: 0 0.8em; white-space: nowrap; flex: none; }
+.hr-lbform { display: flex; flex-direction: column; gap: 0.8em; padding: 1.1em 1.3em; border-radius: 1.4em; background: linear-gradient(#fff8dc, #ffecb0); border: 0.2em solid #e2b54a; text-align: left; justify-content: center; }
+.hr-lbhead { display: flex; align-items: center; gap: 0.7em; } .hr-lbhead .hr-ico { width: 3.4em; height: 3.4em; flex: none; }
+.hr-lbask { font-size: 2.3em; font-weight: 700; color: #7a4a10; line-height: 1.2; }
+.hr-lbnick { width: 100%; font: inherit; font-size: 2.3em; font-weight: 600; color: #3b2a48; padding: 0.25em 0.6em; border-radius: 0.7em; border: 0.12em solid #b98a58; background: #fffdf6; outline: none; user-select: text; -webkit-user-select: text; touch-action: manipulation; box-sizing: border-box; height: 2em; }
+.hr-lbnick:focus { border-color: #ee8a1c; box-shadow: 0 0 0 0.12em #ffd23f; } .hr-lbnick::placeholder { color: #a8957f; } .hr-lbnick:disabled { opacity: 0.7; }
+.hr-lbrow { display: flex; gap: 0.7em; } .hr-lbrow .hr-btn.hr-lbbtn { flex: 1; font-size: 2.2em; height: 2em; }
+.hr-lbnote { font-size: 1.75em; font-weight: 500; color: #7a6a5a; line-height: 1.3; }
+.hr-lbform .hr-lbmsg { font-size: 2em; }
+.hr-rank { width: 78em; }
+.hr-ranksub { font-size: 1.9em; font-weight: 600; color: #7a5c42; margin-bottom: 0.5em; }
+.hr-rankbody { display: grid; grid-template-columns: 1fr; gap: 1.4em; } .hr-rank.posting .hr-rankbody { grid-template-columns: 1fr 1fr; }
+.hr-rankwrap { min-height: 12em; display: flex; flex-direction: column; justify-content: center; } .hr-rank.posting .hr-ranktable { grid-template-columns: 1fr; }
+.hr-rankmsg { font-size: 2.2em; font-weight: 700; color: #7a5c42; padding: 1em 0; } .hr-rankmsg.off { color: #b5331f; }
+.hr-ranktable { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.6em; }
+.hr-rankcol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.25em; }
+.hr-rankrow { display: flex; align-items: center; gap: 0.6em; padding: 0.12em 0.8em; border-radius: 0.9em; background: #fffdf6; border: 0.15em solid #ecd9b8; font-size: 1.85em; font-weight: 600; color: #3b2a48; min-width: 0; }
+.hr-rankno { width: 1.8em; flex: none; text-align: center; font-weight: 700; color: #8d7c66; }
+.hr-rankname { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hr-rankname em { font-style: normal; font-size: 0.8em; margin-left: 0.5em; padding: 0 0.45em; border-radius: 0.6em; background: #ee6c22; color: #fff; }
+.hr-rankscore { flex: none; font-weight: 700; color: #a86400; } .hr-rankscore .hr-coin { width: 0.9em; height: 0.9em; vertical-align: -0.1em; }
+.hr-rankrow.top1 { background: linear-gradient(#fff4c2, #ffd86b); border-color: #d18f00; } .hr-rankrow.top1 .hr-rankno { color: #a86400; }
+.hr-rankrow.top2 { background: linear-gradient(#f7f9fc, #dfe5ee); border-color: #a9b4c4; } .hr-rankrow.top3 { background: linear-gradient(#ffeedd, #f6cfa6); border-color: #c98a50; }
+.hr-rankrow.me { box-shadow: 0 0 0 0.16em #ee6c22; }
+.hr-rankfoot { display: flex; align-items: center; justify-content: space-between; gap: 1.2em; margin-top: 1em; }
+.hr-rankbest { font-size: 2em; font-weight: 700; color: #7a4a10; } .hr-rankbest .hr-coin { width: 1em; height: 1em; vertical-align: -0.12em; }
+.hr-rankfoot .hr-btn { font-size: 2.4em; width: auto; min-width: 7em; padding: 0 1em; }
+#ui:has(#rankPanel) #summary { display: none; }
+/* touch: 48 px buttons in the ranking line, paid for by tighter gaps in that summary only */
+.hr-mobile .hr-sum:has(#lbStrip) .hr-why, .hr-mobile .hr-sum:has(#lbStrip) .hr-goalbox { margin-top: 0.55em; }
+.hr-mobile .hr-sum:has(#lbStrip) .hr-chips { margin-top: 0.4em; } .hr-mobile .hr-sum:has(#lbStrip) .hr-btnrow { margin-top: 0.8em; }
+.hr-mobile .hr-lbstrip { margin-top: 0.45em; padding-top: 0; padding-bottom: 0; }
+/* touch + the ranking question: "why" and "next goal" share one row so the 48 px buttons still fit a landscape phone */
+.hr-mobile .hr-sum:has(#lbStrip.ask) .hr-why, .hr-mobile .hr-sum:has(#lbStrip.ask) .hr-goalbox { display: inline-flex; vertical-align: top; box-sizing: border-box; width: calc(50% - 0.5em); min-height: 6.4em; padding: 0.5em 0.9em; gap: 0.8em; }
+.hr-mobile .hr-sum:has(#lbStrip.ask) .hr-why { margin-right: 1em; }
+.hr-mobile .hr-sum:has(#lbStrip.ask) .hr-why > .hr-ico, .hr-mobile .hr-sum:has(#lbStrip.ask) .hr-goalbox > .hr-ico { width: 3em; height: 3em; }

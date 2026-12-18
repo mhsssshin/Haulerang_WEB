@@ -15,6 +15,10 @@ export interface PanelActions {
   openBoomerangs(): void;
   /** the summary's one rewarded offer (AGENTS §6): ad, coin alternative, or decline */
   offer(choice: 'ad' | 'coins' | 'decline'): void;
+  /** READY: the online ranking (ADR 0004) */
+  openRanking(): void;
+  /** the ranking strip for this run, placed above the button row (null = none) */
+  summaryExtra?(s: Summary): HTMLElement | null;
 }
 /** what the offer row shows; cooldownEndMs is on performance.now()'s clock */
 export type OfferView =
@@ -41,6 +45,7 @@ export class Panels {
   readonly workshopBtn: HTMLButtonElement;
   readonly ordersBtn: HTMLButtonElement;
   readonly boomBtn: HTMLButtonElement;
+  readonly rankBtn: HTMLButtonElement;
   /** READY bar, bottom right next to pause/mute: Orders + Workshop in one flex row (never overlap) */
   private readonly bar: HTMLElement;
   private ordersDone = 0;
@@ -50,7 +55,8 @@ export class Panels {
     this.ordersBtn = button('hr-btn alt hr-float', '', 'ordersBtn', () => act.openOrders());
     this.workshopBtn = button('hr-btn alt hr-float', this.tr('btn.workshop'), 'workshopBtn', () => act.openWorkshop());
     this.boomBtn = button('hr-btn alt hr-float', this.tr('btn.boomerangs'), 'boomerangBtn', () => act.openBoomerangs());
-    this.bar.appendChild(this.ordersBtn); this.bar.appendChild(this.boomBtn); this.bar.appendChild(this.workshopBtn);
+    this.rankBtn = button('hr-btn alt hr-float hr-rankbtn', this.tr('btn.ranking'), 'rankBtn', () => act.openRanking());
+    this.bar.appendChild(this.rankBtn); this.bar.appendChild(this.ordersBtn); this.bar.appendChild(this.boomBtn); this.bar.appendChild(this.workshopBtn);
     root.appendChild(this.bar);
     this.relabel();
   }
@@ -58,7 +64,7 @@ export class Panels {
   private tr(k: LocaleKey, p?: Record<string, string | number>): string { return t(this.locale, k, p); }
 
   /** language changed: relabel the READY button (open panels are rebuilt by the caller) */
-  relabel(): void { this.boomBtn.textContent = this.tr('btn.boomerangs'); this.workshopBtn.textContent = this.tr('btn.workshop'); this.ordersBtn.textContent = this.tr('btn.orders', { d: this.ordersDone }); }
+  relabel(): void { this.rankBtn.textContent = this.tr('btn.ranking'); this.boomBtn.textContent = this.tr('btn.boomerangs'); this.workshopBtn.textContent = this.tr('btn.workshop'); this.ordersBtn.textContent = this.tr('btn.orders', { d: this.ordersDone }); }
   setOrdersDone(n: number): void { this.ordersDone = n; this.relabel(); }
 
   /** `canBuy`: a red dot on the Workshop button while an upgrade is affordable; `canBuyBoom` the same for a new boomerang */
@@ -111,6 +117,8 @@ export class Panels {
       p.appendChild(chips);
     }
     if (offer) p.appendChild(this.offerRow(offer));
+    const extra = this.act.summaryExtra?.(s);
+    if (extra) p.appendChild(extra);
     const r = el('div', 'hr-btnrow');
     r.appendChild(button('hr-btn', this.tr('btn.throwAgain'), 'btnAgain', () => this.act.throwAgain()));
     r.appendChild(button('hr-btn alt', this.tr('btn.workshop'), 'btnWorkshop', () => this.act.openWorkshop()));

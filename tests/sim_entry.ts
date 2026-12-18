@@ -17,4 +17,5 @@ import './shop.test';
 import './adrules.test';
 import './adflow.test';
 import './retention.test';
+import './leaderboard.test';
 export { cases } from './lib/t';

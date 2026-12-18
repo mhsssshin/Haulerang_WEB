@@ -18,92 +18,18 @@ _아직 등록된 항목이 없습니다._
 
 _아직 등록된 항목이 없습니다._
 
-## 🏆 Supabase 공용 선택형 리더보드 연동 (`game_slug: 'haulerang'`)
-
-> **Claude Code 작업 지시**: 아래 스펙대로 이 게임에 **선택형 온라인 리더보드**를 구현한다. `public.leaderboards`는 로댕동 게임 여러 개가 함께 쓰는 공용 테이블이므로 `game_slug`는 항상 `'haulerang'`만 사용한다. 새 테이블·새 Supabase 프로젝트·비밀 키(`service_role`, `sb_secret_…`)는 만들거나 넣지 않는다.
-
-### 연결 정보
-
-| 항목 | 값 |
-| --- | --- |
-| Project URL | `https://waevdbksckdgdnazmtkl.supabase.co` |
-| REST Endpoint | `https://waevdbksckdgdnazmtkl.supabase.co/rest/v1/leaderboards` |
-| Publishable Key | `sb_publishable_B2SaieIHhmnwywknUGgorA_pkfm-Fwh` |
-
-- 모든 요청 헤더: `apikey: sb_publishable_B2SaieIHhmnwywknUGgorA_pkfm-Fwh`, `Authorization: Bearer sb_publishable_B2SaieIHhmnwywknUGgorA_pkfm-Fwh` (클라이언트 공개용 publishable 키).
-- 조회(GET): `?select=nickname,score,wave,created_at&game_slug=eq.haulerang&order=score.desc,created_at.asc&limit=20` (쿼리 값은 `URLSearchParams`로 인코딩).
-- 등록(POST): `Content-Type: application/json`, `Prefer: return=minimal`, 본문 `{"game_slug":"haulerang","mode":"default","nickname":"...","score":1234,"wave":0}` → 성공 시 HTTP 201. `id`·`created_at`은 보내지 않는다(DB 자동 생성).
-- 예시:
-
-```js
-const BASE = 'https://waevdbksckdgdnazmtkl.supabase.co/rest/v1/leaderboards';
-const KEY = 'sb_publishable_B2SaieIHhmnwywknUGgorA_pkfm-Fwh';
-const HEAD = { apikey: KEY, Authorization: `Bearer ${KEY}` };
-
-// Top 20
-const q = new URLSearchParams({
-  select: 'nickname,score,wave,created_at',
-  game_slug: 'eq.haulerang',
-  order: 'score.desc,created_at.asc',
-  limit: '20',
-});
-const res = await fetch(`${BASE}?${q}`, { headers: HEAD }); // 200 → [{ nickname, score, wave, created_at }, ...]
-
-// 등록
-await fetch(BASE, {
-  method: 'POST',
-  headers: { ...HEAD, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-  body: JSON.stringify({ game_slug: 'haulerang', mode: 'default', nickname, score, wave: 0 }),
-}); // 201 → 성공
-```
-
-### 테이블 스키마 (`public.leaderboards`)
-
-| 컬럼 | 타입 | 기본값 | 이 게임에서 |
-| --- | --- | --- | --- |
-| `id` | `int8` PK (auto-increment) | — | 자동 |
-| `created_at` | `timestamptz` | `now()` | 자동 |
-| `game_slug` | `text` | — | **`'haulerang'` 고정** |
-| `mode` | `text` | `'default'` | `'default'` 고정 |
-| `nickname` | `text` | — | 1~20자 (trim 후) |
-| `score` | `int8` | `0` | 런 점수 = `Summary.runBank` |
-| `wave` | `int4` | `0` | 웨이브 없음 → `0` |
-
-### RLS 권한
-
-- `SELECT`: `public` 허용 (누구나 조회)
-- `INSERT`: `public` 허용 (누구나 등록)
-- `UPDATE` / `DELETE`: 정책 없음 → **불가**. 등록한 행은 수정·삭제할 수 없으므로 런당 1회만 INSERT하고 클라이언트에서 입력을 검증한다.
-
-### 크레이지게임즈 심사 규정 (필수)
-
-1. **선택형 등록** — 런 종료(RUN_SUMMARY) 때만 등록 폼을 보여 주고, 원하는 유저만 닉네임(1~20자)을 입력해 등록하거나 **건너뛰기(Skip)** 할 수 있다. 닉네임을 입력해 제출하기 전에는 아무것도 전송하지 않는다. 마지막에 쓴 닉네임은 `localStorage`(예: `haulerang.lb.nick`)에 기억해 다음에 미리 채워 준다. 이메일·소셜 등 외부 로그인 UI는 넣지 않는다.
-2. **순위표 조회** — 타이틀(READY) 화면과 RUN_SUMMARY 결과 화면에서 Top 랭킹(`score` 내림차순)을 볼 수 있는 UI를 둔다. 데스크톱 1280×720, 모바일 세로(390×844)·가로(844×390)에서 레이아웃 겹침·넘침이 없어야 한다.
-3. **오프라인/오류 폴백** — CrazyGames `window.CrazyGames.SDK.game.isOfflineMode`가 `true`이거나(`init()` 이후 확정되는 불리언), 네트워크 단절(`navigator.onLine === false`), 요청 실패(비 2xx·타임아웃) 시 게임이 멈추거나 콘솔 에러를 내지 않고 **로컬 최고 기록만** 표시한다. 리더보드 요청 때문에 게임 루프·결과 화면이 기다리면 안 된다.
-4. **고지 문구** — 등록 폼 아래에 "닉네임과 점수만 선택적으로 저장됩니다." 같은 짧은 안내를 EN/KO로 넣는다.
-
-### 데이터 매핑
-
-- `game_slug`: `'haulerang'` / `mode`: `'default'` / `wave`: `0`
-- `score`: RUN_SUMMARY의 `Summary.runBank` — 그 런에서 은행에 넣은 코인 합계(정수, `Math.max(0, Math.round(...))`).
-- 로컬 최고 기록: `save.stats.bestRunBank`(이미 저장 중) — 오프라인 폴백과 "내 최고" 표시에 그대로 사용.
-- 등록 기회: RUN_SUMMARY에 들어온 런당 딱 1회. 같은 `summary`(런)에서 결과 화면이 다시 그려지거나 `throwAgain()`/`openWorkshop()` 후 돌아와도 두 번 등록할 수 없게 막는다(등록·건너뛰기한 `Summary` 객체 참조 또는 런 ID를 기억). READY에서 `openWorkshop()`으로 끝낸 런은 RUN_SUMMARY가 없으므로 등록을 묻지 않는다.
-- 검증: 닉네임은 `trim()` 후 1~20자(제어문자 제거, 20자 초과는 자르거나 거절), 빈 값이면 등록 버튼 비활성. 점수는 0 이상의 안전한 정수. 클라이언트 점수라 위조 가능하지만 서버 검증이 없으므로 별도 우회 시도 없이 주석으로 남긴다.
-
-### 구현 가이드 (이 저장소 기준)
-
-- **네트워크 모듈**: `src/leaderboard.ts`에 상수(`BASE`, `KEY`, `GAME_SLUG`), `fetchTop(limit = 20)`, `submitScore({ nickname, score })`, 오프라인 판정을 둔다. 모든 `fetch`는 `AbortController`로 3~4초 타임아웃을 걸고 `try/catch`로 감싸 실패 시 throw하지 않고 `{ ok: false }` 같은 값만 돌려준다(콘솔은 `console.warn` 한 줄까지만).
-- **오프라인 판정**: `src/sdk/sdkTypes.ts`의 `SdkLike.game`에 `isOfflineMode?: boolean`을 추가하고(값은 `SDK.init()` 후에만 유효), `CrazyGamesAdapter`에 `get offline()`을 노출한다. `offline || navigator.onLine === false || sdkEnv === 'stub'/'local'/'disabled'`이면 요청 자체를 하지 않고 로컬 기록만 보여 준다. `?nosdk=1` 테스트에서도 외부 요청이 나가지 않게 한다.
-- **순위표 UI**: `src/ui/Leaderboard.ts` DOM 컴포넌트를 `Panels.ts`·`Workshop.ts`와 같은 스타일로 추가.
-  - READY: 기존 플로팅 버튼(주문·공방·부메랑 상점) 옆에 "🏆 랭킹" 버튼 → 패널에 Top 20(순위·닉네임·점수), 내 로컬 최고(`save.stats.bestRunBank`), 닫기. 로딩 중 문구 / 실패 시 "지금은 불러올 수 없어요 · 내 최고 기록: N" 폴백.
-  - RUN_SUMMARY: 버튼 줄 근처에 등록 폼(닉네임 입력 `maxlength=20`, 저장된 닉네임 미리 채움, [등록] [건너뛰기], 고지 문구). 등록 성공 시 "등록 완료!" 표시 후 폼 닫기, 실패 시 "온라인 등록에 실패했어요. 기록은 기기에 남아 있어요." 후 건너뛰기와 똑같이 게임 진행에 지장 없이. 건너뛰기·등록 후 같은 런에서 폼이 다시 뜨지 않는다.
-- **문자열**: `src/game/data/locales.ts`의 `en`·`ko`에 키 추가(하드코딩 금지, AGENTS §3). 예: `lb.title`, `lb.rank`, `lb.nick`, `lb.submit`, `lb.skip`, `lb.notice`, `lb.loading`, `lb.offline`, `lb.sent`, `lb.fail`, `lb.myBest`, `lb.empty`.
-- **레이아웃**: 데스크톱 1280×720과 모바일 세로·가로 스크린샷 확인, 기존 `hr-*` 모달의 최대 높이·스크롤을 재사용해 겹침을 막는다.
-- **릴리스 체크 주의**: `scripts/zip_release.mjs`의 `pathProblems()`는 SDK URL과 w3.org 외의 모든 `https?://` 문자열을 오류로 잡는다. Supabase URL을 허용 목록에 추가해야 `npm run release`가 통과한다(예: `SDK_URL` 옆에 `const LEADERBOARD_URL = 'https://waevdbksckdgdnazmtkl.supabase.co/rest/v1/leaderboards'`를 두고 둘 다 허용). 번들에 URL 문자열이 쪼개지거나 중복 표기되지 않게 확인한다.
-- **테스트**: `npm test`에 단위 테스트 추가 — 닉네임 검증(1·20·21자, 공백만, 제어문자), 점수 정수화, 오프라인·타임아웃·비 2xx에서 throw 없음, 같은 런 중복 등록 방지. e2e에서 `?nosdk=1`일 때 외부 요청 0건인지, Skip으로 진행되는지, 실패 시 콘솔 에러 없이 폴백 문구가 뜨는지 확인. 기존 `npm test`·`test:e2e`·`typecheck` 전부 통과 유지.
-- **금지**: UPDATE/DELETE 요청, 다른 `game_slug` 사용, 테이블·RLS 변경, 로그인 UI, 등록 강제(스킵 불가), 게임 진행을 막는 동기 대기, 시작 시 자동 등록.
-
 ## ✅ 반영 완료 (Done)
+
+- **[P1] Supabase 공용 선택형 리더보드 (`game_slug: 'haulerang'`, 오너 요청 2026-12-18)** — 스펙(연결 정보·RLS·심사 규정·데이터 매핑)은 `docs/adr/0004-optional-online-leaderboard.md`로 옮김.
+  - ① 결과 화면: 코인을 번 런이면 한 줄로 "랭킹에 +N 올릴까요? [등록] [건너뛰기]"를 묻습니다. [등록]을 누르면 랭킹 패널에서 현재 Top 10 옆에 닉네임 입력란이 열립니다. 입력란은 1–20자이고 마지막 닉네임(`haulerang.lb.nick`)을 미리 채우며, 고지 문구와 건너뛰기가 있습니다. 등록하면 표가 Top 20으로 바뀌고 내 줄이 표시됩니다.
+  - ② READY의 [랭킹] 버튼: Top 20(2열×10)과 내 최고 기록을 보여 주며, 열려 있는 동안 gameplayStop입니다.
+  - ③ 한 런에 한 번만 등록(Summary 객체 기준): 다시 그리기, 보상 지급, 패널 왕복에도 두 번 묻지 않고, 실패하면 재시도하지 않습니다.
+  - ④ 요청 조건: CrazyGames 본 환경(`env==='crazygames'`, `isOfflineMode` 아님, `navigator.onLine` 참)에서만 요청합니다. 그 밖(`?nosdk=1`, 스텁, local, 다른 사이트)에서는 요청 없이 로컬 최고 기록만 보여 줍니다. 모든 요청은 3.5초 abort, throw 없음, 세션당 warn 1회입니다.
+  - ⑤ 입력 중 Space·M·P가 게임에 전달되지 않습니다.
+  - ⑥ 랭킹 코드와 CSS는 첫 프레임 뒤에 싣는 lazy 청크입니다(첫 시작 E25가 2.93–3.01초로 늘었던 것을 2.83–2.88초로 되돌림). 단일 파일 릴리스에도 인라인됩니다.
+  - ⑦ 터치 화면에서 등록 질문이 있을 때는 "이유"와 "다음 목표" 상자를 한 줄로 놓아 844×390에서도 스크롤이 없습니다.
+  - ⑧ 릴리스 검사와 E19는 이 URL 하나만 허용합니다.
+  - 검증: `npm test` 119/119(신규 단위 7개 + 도구 1개), e2e 49/49(신규 E29: 오프라인 무요청, 목 서버로 건너뛰기 무전송·POST 1회·본문/헤더, 500·중단 폴백, 4개 해상도 맞춤), 라이브 GET 200(CORS·키 확인; 공용 테이블이라 POST는 목으로만 검증). 세로 화면(390×844)은 게임 전체가 16:9로 레터박스되는 기존 동작이라 범위 밖입니다(플랫폼이 회전을 요청). (2026-12-18)
 
 - **[P2] 부메랑 상점 유물 칩 글자가 옆 칩 위로 넘쳐 겹침 (E28)** — 5칸 유물 칩이 `white-space: nowrap`이라 'Golden Weathervane'이 칩 밖으로 나와 이웃 칩 글자와 겹쳤고, e2e E28(800×450·1920×1080·800×450 mobile)이 실패했습니다. 칩 안쪽 글상자에 `min-width: 0`과 말줄임을 주고, 넓은 상점(컨테이너 950px 이상)에서는 이름이 두 줄로 감싸 보이게 했으며, 칩에 마우스를 올리면 전체 이름·효과가 툴팁으로 나옵니다. 검증: `npm test` 111/111, `ONLY='^E28$'` PASS(세 해상도 모두 `over:[]`·`painted:true`), 1280×720·800×450·844×390·390×844 스크린샷 확인. (2026-12-18)
 

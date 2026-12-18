@@ -65,6 +65,9 @@ src/
     icons.ts                    inline SVG icons of the panels
     Overlay.ts                  DOM modal host, focus/keyboard nav, equal-size button rows (shared CSS class)
     RunSummary.ts Workshop.ts BoomerangShop.ts (buy / equip + relic powers, own READY button) Pause.ts Settings.ts DailyBasket.ts Orders.ts Toasts.ts Spinner.ts
+    Leaderboard.ts              ranking (ADR 0004): Run Summary line "Post +N? [Post] [Skip]", Top 20 panel (READY button), nickname form beside the Top 10
+    rankingEntry.ts leaderboard.css  lazy chunk loaded after the first frame: creates Leaderboard + RankingUi, injects the CSS (no runtime imports from the entry)
+  leaderboard.ts                optional Supabase leaderboard: GET Top 20 / POST one row, 3.5 s abort, never throws; nickname/score cleaning; PostLedger (once per run)
   testing/
     hooks.ts                    window.__hr (only with ?test=1): state, step(n), stepExact(n) (store recording: pauses not counted), setSeed, giveCoins, setLevels, teleportBiome, render.stage / render.cover (store covers: fixed camera, pose, no HUD), sdk.calls, sdk.firstStartMs, forceAd…
 tests/
@@ -249,6 +252,7 @@ interface CrazyGamesAdapter {
   readonly locale: string;               // systemInfo.locale || navigator.language || 'en'
   readonly deviceType: 'desktop' | 'tablet' | 'mobile';
   readonly adsUnavailable: boolean;      // after adsDisabled/adblock or hasAdblock()
+  readonly offline: boolean;             // SDK.game.isOfflineMode (after init): the leaderboard sends nothing
   requestAd(type: AdType, hooks: { onStart?(): void; done(ok: boolean, code?: AdErrorCode): void }): void;
   restoreHappy(done: HappyReason[]): void;  // relics retrieved in earlier sessions (no second happytime)
   restoreCompletion(pct): void;          // re-report the saved completion once on load
