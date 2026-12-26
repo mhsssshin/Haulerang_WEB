@@ -424,6 +424,7 @@ export class Renderer {
   /** E9: the PB flag's label and the next distance marker planted in the field (a relic already stands there itself) */
   private worldGoal(g: Game): void {
     const s = g.save, r = readyGoals(s);
+    this.world.nextText = t(this.locale, 'space.next'); // E6
     this.world.bestText = s.bestM > 0 ? t(this.locale, 'world.best', { m: Math.round(s.bestM) }) : null;
     this.world.goal = r.milestone ? { m: r.milestone.atM, text: t(this.locale, 'world.marker', { coins: r.milestone.coins }) } : null;
   }

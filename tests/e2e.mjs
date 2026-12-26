@@ -756,6 +756,23 @@ export const cases = {
     }
     return [out.every((x) => /ok/.test(x) && !/BAD/.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
   },
+  async E46() { // E6 teaser: deep in space a turning black hole with a small NEXT? badge (render only) — none near the ground; 3 sizes
+    const out = [], errs = [];
+    for (const [vw, vh] of [[1280, 720], [844, 390], [390, 844]]) {
+      const p = await open({ init: seasonedSave, viewport: { width: vw, height: vh } });
+      await hookReady(p); await step(p, 2);
+      await holdSpace(p, 30); await step(p, 20); // a real flight first (the READY bar goes away)
+      await p.evaluate(() => window.__hr.render.stage({ m: 60, mass: 0.2 })); await step(p, 10);
+      const low = await p.evaluate(() => window.__hr.render.vfx.blackHole);
+      await p.evaluate(() => window.__hr.render.stage({ m: 900, mass: 0.2 })); await step(p, 30);
+      const deep = await p.evaluate(() => ({ bh: window.__hr.render.vfx.blackHole, space: window.__hr.render.vfx.space }));
+      await p.screenshot({ path: `${SHOTS}/e6_blackhole_${vw}x${vh}.png` });
+      const ok = low === 0 && deep.bh > 0.5 && p.errs.length === 0;
+      out.push(`${vw}x${vh} ${ok ? 'ok' : 'BAD'} low=${low} deep=${deep.bh.toFixed(2)} space=${deep.space.toFixed(2)}`);
+      errs.push(...p.errs); await p.ctx.close();
+    }
+    return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
+  },
   async E02b() { // (T11 part) closing the page mid-throw: the haul is never saved, the wallet is the value before the throw
     const p = await open({ init: () => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 120, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] })); } } });
     await hookReady(p); await step(p, 2);

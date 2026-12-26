@@ -65,6 +65,7 @@ src/
     BoomerangRenderer.ts        spinning V, spin blur by s, wobble by sag, haul stack (≤ 12 + "+N"), trail
     Camera.ts                   follows boomerang out and back, zoom 1.0 → 0.35 by distance or drawn height (E1), keeps hand in frame on return, shake
     (E5) WorldRenderer: space sky once the ground is out of view (baked night + starfield steps, curved Earth, planet, moon)
+    (E6 teaser) deep in space a turning black hole with a NEXT? badge (render only: no sim, no balance)
     SlotReels.ts                E13 the 3-reel panel over Pip (blur → thunk stops → gold matches, fades after launch)
     ItemQueueHud.ts             E7 the item queue bottom left (front slot = the touch item button), ItemIcons.ts icons + capsule
     LootHud.ts                  E12 the pocket: haul as icon × count chips + weight bar top right (blade stays clean, load aura)

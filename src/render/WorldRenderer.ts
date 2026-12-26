@@ -38,6 +38,8 @@ const PROPS: Record<number, readonly Prop[]> = {
 };
 const mod = (v: number, n: number): number => ((v % n) + n) % n;
 
+/** E6 teaser: the black hole fades in over the deepest part of the space sky */
+const BLACK_HOLE_FROM = 0.7;
 export class WorldRenderer {
   /** sky + sun glow per biome, baked opaque at backing resolution and kept: full-screen gradients are the costliest
    *  fills. First use of a bake costs tens of ms of raster, so warm() spends it on READY, never in flight */
@@ -52,6 +54,9 @@ export class WorldRenderer {
   labels = true;
   /** E9: text on the PB flag ("BEST 36 m") and the next goal planted in the field (marker or relic), set by Renderer */
   bestText: string | null = null;
+  /** E6 teaser: the "NEXT?" badge under the black hole (set by the Renderer from the locale) and how much of it shows */
+  nextText = 'NEXT?';
+  blackHole = 0;
   goal: { m: number; text: string } | null = null;
 
   constructor(private readonly makeCanvas: CanvasFactory = defaultFactory) {}
@@ -95,6 +100,26 @@ export class WorldRenderer {
     const mx = mod(W * 0.2 - cam.x * cam.z * 0.006, W + 200) - 100;
     c.fillStyle = '#eef0f6'; c.beginPath(); c.arc(mx, H * 0.3, 20, 0, Math.PI * 2); c.fill();
     c.fillStyle = 'rgba(150,155,175,0.6)'; c.beginPath(); c.arc(mx - 6, H * 0.3 - 4, 5, 0, Math.PI * 2); c.arc(mx + 7, H * 0.3 + 6, 3.5, 0, Math.PI * 2); c.fill();
+    this.blackHole = Math.max(0, Math.min(1, (a - BLACK_HOLE_FROM) / (1 - BLACK_HOLE_FROM)));
+    if (this.blackHole > 0) { // E6 teaser: deep in space a black hole turns far away, with a small NEXT? badge (render only)
+      const bx = mod(W * 0.34 - cam.x * cam.z * 0.004, W + 260) - 130, by = H * 0.4, R = 26; // below the hint pill's row
+      c.save(); c.globalAlpha = this.blackHole;
+      c.translate(bx, by);
+      for (let k = 0; k < 3; k++) { // the swirling disc
+        c.save(); c.rotate(t * (0.9 + k * 0.35) + k * 2.1); c.scale(1, 0.42);
+        c.strokeStyle = ['rgba(255,170,80,0.85)', 'rgba(197,140,255,0.8)', 'rgba(255,230,180,0.6)'][k] ?? '#fff'; c.lineWidth = 5 - k;
+        c.beginPath(); c.arc(0, 0, R * (1.55 + k * 0.35), 0.2, Math.PI * 1.55); c.stroke(); c.restore();
+      }
+      const g = c.createRadialGradient(0, 0, R * 0.6, 0, 0, R * 1.3);
+      g.addColorStop(0, '#000000'); g.addColorStop(0.75, '#05010c'); g.addColorStop(1, 'rgba(197,140,255,0)');
+      c.fillStyle = g; c.beginPath(); c.arc(0, 0, R * 1.3, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = 'rgba(255,220,170,0.9)'; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, R * 0.92, 0, Math.PI * 2); c.stroke();
+      c.font = `900 18px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      const tw = c.measureText(this.nextText).width + 18, ty = R * 2.3;
+      c.fillStyle = '#3b2a48'; c.strokeStyle = '#c58cff'; c.lineWidth = 2.5; c.beginPath(); c.roundRect(-tw / 2, ty - 13, tw, 26, 13); c.fill(); c.stroke();
+      c.fillStyle = '#f1e4ff'; c.fillText(this.nextText, 0, ty + 1);
+      c.restore();
+    }
     if (groundY > H + 40) { // the Earth's curved rim with its blue glow
       const R = 2600, lift = Math.min(110, 30 + (groundY - H) * 0.004), cy = H + R - lift;
       c.fillStyle = '#2f6fc9'; c.beginPath(); c.arc(W / 2, cy, R, Math.PI, Math.PI * 2); c.fill();
