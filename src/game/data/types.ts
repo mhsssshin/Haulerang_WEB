@@ -6,6 +6,8 @@ export interface TickInput {
   pressed: boolean;   // press began this tick (press edge)
   released: boolean;  // press ended this tick
   down: boolean;      // held at the end of this tick
+  /** E7: the item button was pressed this tick (fires the queue's front item; not the catch) */
+  use?: boolean;
 }
 
 export interface Tuning {
@@ -136,7 +138,8 @@ export type ObjectEffect =
   | { type: 'sagMul'; mul: number; ticks: number; liftVy: number }
   | { type: 'vxMul'; mul: number }
   | { type: 'gust'; vyImpulse: number; decaySec: number }
-  | { type: 'relic' };
+  | { type: 'relic' }
+  | { type: 'item' };
 export interface ObjectDef {
   kind: ObjectKind;
   /** 'band' = a vertical strip (gust zone): any height inside ±radiusPx of x */
@@ -182,7 +185,7 @@ export interface Loadout {
 
 export type ObjectKindT = ObjectKind;
 export type ObjectKind = 'apple' | 'pear' | 'melon' | 'gem' | 'goldenAcorn' | 'whirlFeather' | 'updraftRing'
-  | 'dandelionCloud' | 'kiteString' | 'gustZone' | 'relic' | 'star' | 'comet';
+  | 'dandelionCloud' | 'kiteString' | 'gustZone' | 'relic' | 'star' | 'comet' | 'capsule';
 export interface HaulItem { kind: ObjectKind; coins: number; effMass: number; atM: number; leg: 'out' | 'return' }
 export interface ThrowResult {
   seed: number;

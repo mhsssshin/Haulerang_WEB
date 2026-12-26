@@ -3,6 +3,9 @@ import { drawWalls, WALL_COLORS } from './WallRenderer';
 import { drawBouncers } from './BouncerRenderer';
 import { drawPipCam, PIP_CAM, type PipMood } from './PipCam';
 import { drawLootHud, chipXY, pocketCentre } from './LootHud';
+import { drawItemQueue, QUEUE_FRONT } from './ItemQueueHud';
+import { ITEM_TINT } from './ItemIcons';
+import { ITEMS } from '../game/data/items';
 import type { ObjectKind } from '../game/data/types';
 import { SPACE } from '../game/data/space';
 import { WALLS } from '../game/data/walls';
@@ -105,6 +108,9 @@ export class Renderer {
   /** E12: raw load (m / hover·s) for the weight bar and the aura; chip pop timers (negative = the item is still flying in) */
   load = 0;
   pocketShown = false;
+  /** E7: the item queue is on screen; its pop (1 → 0) when an item joins or fires */
+  queueShown = false;
+  private queuePop = 0;
   private pocketPop = new Map<ObjectKind, number>();
   /** E4: Pip cam mood now (null when hidden), seconds in it, and the timers of the short moods */
   pipMood: PipMood | null = null;
@@ -128,6 +134,21 @@ export class Renderer {
       if (st && e.type === 'turn') { // E1: the apex swing — a wind ring and a spray of sparks where it comes round
         const ty = altY(st.x, st.y);
         this.fx.ring(this.cam.sx(st.x), this.cam.sy(ty), '#ffffff'); this.fx.gust(st.x, ty, 1, '#eaf7ff', 14);
+      }
+      if (st && e.type === 'itemGet') { // E7: the capsule pops and its item zips to the queue (or it fizzles: no room)
+        const sx = this.cam.sx(st.x), sy = this.cam.sy(altY(st.x, st.y));
+        this.fx.ring(sx, sy, e.lost ? '#ffb3a7' : ITEM_TINT[e.item]);
+        if (e.lost) this.say('item.full', '#ffb3a7'); else { this.fx.coinStream(sx, sy, QUEUE_FRONT.x, QUEUE_FRONT.y, 4); this.queuePop = 1; }
+      }
+      if (st && e.type === 'itemUse') { // E7: each item fires with its own burst
+        const ty = altY(st.x, st.y), sx = this.cam.sx(st.x), sy = this.cam.sy(ty), col = ITEM_TINT[e.item];
+        this.fx.ring(sx, sy, col); this.fx.ring(QUEUE_FRONT.x, QUEUE_FRONT.y, col); this.queuePop = 1;
+        this.say(`item.${e.item}` as LocaleKey, col); this.cues.push('item');
+        if (e.item === 'rocket') { this.rocketT = 0.9; this.boostT = BOOST_SEC; this.boostMoodT = BOOST_MOOD_SEC; this.fx.speedBurst(st.x, ty, '#ffae2e', 16); this.cam.shake = Math.max(this.cam.shake, 10); }
+        else if (e.item === 'rescue') { this.boostT = BOOST_SEC; this.boostMoodT = BOOST_MOOD_SEC; this.fx.gust(st.x, ty, 1, '#9cf08a', 22); this.cam.shake = Math.max(this.cam.shake, 7); }
+        else if (e.item === 'mega') { this.fx.confettiBurst(sx, sy); this.cheerT = CHEER_SEC; }
+        else if (e.item === 'magnet') this.fx.speedBurst(st.x, ty, '#e8453c', 10);
+        else this.fx.gust(st.x, ty, 1, '#5cc8ff', 14);
       }
       if (st && e.type === 'pad') { // E10: BOING — the pad squashes, puffs, and the blade leaps
         this.padHit = { x: e.x, age: 0 }; this.boostMoodT = BOOST_MOOD_SEC;
@@ -308,7 +329,13 @@ export class Renderer {
       this.load = load;
       this.overload = g.state === 'FLIGHT' ? Math.max(0, Math.min(1, (load - OVERLOAD_WARN) / (1 - OVERLOAD_WARN))) : 0;
       if (this.overload > 0 && dtSec > 0 && this.trailTick % Math.max(2, Math.round(9 - 6 * this.overload)) === 0) this.fx.sweat(bx, ay);
-      drawBoomerang(c, this.cam.sx(bx), this.cam.sy(ay), this.angle, { z: this.cam.z * (1 + 0.45 * tf + boost), s: st.s, sagPx: st.sagPx, model: g.save.models.equipped, t: this.time, aura: st.haul.length > 0 ? this.load : 0 }); // E12: clean blade, the haul is in the pocket
+      if (st.magnetTicks > 0 && g.state === 'FLIGHT') { // E7: the magnet's reach, a pulsing dashed ring
+        const rr = st.stats.pickupRadiusPx * ITEMS.magnetMul * (st.megaTicks > 0 ? ITEMS.megaMul : 1) * this.cam.z;
+        c.save(); c.setLineDash([10, 10]); c.lineDashOffset = -this.time * 60; c.strokeStyle = `rgba(232,69,60,${0.45 + 0.25 * Math.sin(this.time * 10)})`; c.lineWidth = 4;
+        c.beginPath(); c.arc(this.cam.sx(bx), this.cam.sy(ay), rr, 0, Math.PI * 2); c.stroke(); c.restore();
+      }
+      const mega = st.megaTicks > 0 && g.state === 'FLIGHT' ? Math.min(1, st.megaTicks / 20) : 0; // E7: the blade doubles (shrinks back over the last ticks)
+      drawBoomerang(c, this.cam.sx(bx), this.cam.sy(ay), this.angle, { z: this.cam.z * (1 + 0.45 * tf + boost) * (1 + mega), s: st.s, sagPx: st.sagPx, model: g.save.models.equipped, t: this.time, aura: st.haul.length > 0 ? this.load : 0 }); // E12: clean blade, the haul is in the pocket
       if (st.stats.twinPx > 0 && st.phase !== 'STALL' && g.state === 'FLIGHT') { // the twin weaves round the first blade
         c.globalAlpha = 0.85;
         drawBoomerang(c, this.cam.sx(bx), this.cam.sy(altY(bx, twinY(st, st.flightTicks - 1 + alpha, by))), -this.angle, { z: this.cam.z * 0.85, s: st.s, sagPx: 0, model: g.save.models.equipped, t: this.time });
@@ -366,6 +393,9 @@ export class Renderer {
     if (coach) { const b = drawCoach(c, coach, this.time); hudRects.push({ id: 'coach', ...b }); }
     this.pipCam(c, g, st ? this.cam.sx(bx) : PIP_CAM.x, dtSec);
     this.pocket(c, g, dtSec);
+    if (this.queuePop > 0) this.queuePop = Math.max(0, this.queuePop - dtSec * 4);
+    this.queueShown = !!st && g.state === 'FLIGHT' && st.queue.length > 0;
+    if (st && this.queueShown) drawItemQueue(c, { queue: st.queue, t: this.time, key: t(this.locale, this.mobile ? 'item.key.mobile' : 'item.key.desktop'), pop: this.queuePop }); // E7
     this.pullTip(c, g, dtSec);
     if (g.coach && flying && st && st.haul.length > 0) drawKeepBubble(c, t(this.locale, 'coach.keep'), this.time);
   }

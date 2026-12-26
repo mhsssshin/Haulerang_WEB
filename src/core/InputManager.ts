@@ -3,7 +3,7 @@
 // only on the real-time input timeline, not on the frame rate. Keys are read by KeyboardEvent.code (layout
 // independent); Escape and Ctrl/Cmd+W are never bound; Space/arrows never scroll; no context menu.
 
-export interface TickInput { pressed: boolean; released: boolean; down: boolean }
+export interface TickInput { pressed: boolean; released: boolean; down: boolean; use?: boolean }
 export type KeyAction = 'button' | 'pause' | 'mute';
 export type UiAction = 'pause' | 'mute';
 
@@ -15,6 +15,7 @@ export const PREVENT_DEFAULT_CODES: readonly string[] = ['Space', 'ArrowUp', 'Ar
 export function keyAction(code: string): KeyAction | null { return Object.prototype.hasOwnProperty.call(KEY_MAP, code) ? KEY_MAP[code] ?? null : null; }
 
 interface RawEvent { t: number; down: boolean; src: string }
+const USE_SRC = 'use';
 
 /** Pure queue: push timestamped source up/down events, drain one TickInput per tick boundary. */
 export class InputQueue {
@@ -28,13 +29,17 @@ export class InputQueue {
     this.q.splice(i, 0, { t, down, src });
   }
 
+  /** E7: the item button (an edge of its own: never the catch, never held) */
+  pushUse(t: number): void { this.push(t, true, USE_SRC); }
+
   /** Consume every event before `boundaryMs` into this tick's input. */
   drainForTick(boundaryMs: number): TickInput {
-    let pressed = false, released = false;
+    let pressed = false, released = false, use = false;
     let n = 0;
     for (const e of this.q) {
       if (e.t >= boundaryMs) break;
       n++;
+      if (e.src === USE_SRC) { use = true; continue; }
       const wasDown = this.held.size > 0;
       if (e.down) this.held.add(e.src); else this.held.delete(e.src);
       const isDown = this.held.size > 0;
@@ -42,7 +47,7 @@ export class InputQueue {
       if (wasDown && !isDown) released = true;
     }
     if (n) this.q.splice(0, n);
-    return { pressed, released, down: this.held.size > 0 };
+    return use ? { pressed, released, down: this.held.size > 0, use } : { pressed, released, down: this.held.size > 0 };
   }
 
   /** release every held source (window blur, ad start): no stuck button */
@@ -60,6 +65,8 @@ export interface InputTargets {
 export class InputManager {
   readonly queue = new InputQueue();
   onAction: (a: UiAction) => void = () => undefined;
+  /** E7: a pointer press on the item button (decided by main from the canvas layout) is `use`, never the button */
+  useHit: ((e: PointerEvent) => boolean) | null = null;
   enabled = true;
   private detachFns: Array<() => void> = [];
 
@@ -83,7 +90,9 @@ export class InputManager {
     on(playArea, 'pointerdown', (e: PointerEvent) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       e.preventDefault();
-      if (this.enabled) this.queue.push(e.timeStamp, true, 'ptr:' + e.pointerId);
+      if (!this.enabled) return;
+      if (this.useHit?.(e)) { this.queue.pushUse(e.timeStamp); return; }
+      this.queue.push(e.timeStamp, true, 'ptr:' + e.pointerId);
     }, { passive: false });
     const up = (e: PointerEvent): void => { this.queue.push(e.timeStamp, false, 'ptr:' + e.pointerId); };
     on(win, 'pointerup', up);

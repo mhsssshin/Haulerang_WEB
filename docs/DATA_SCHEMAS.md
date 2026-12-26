@@ -267,6 +267,16 @@ bouncerIn(seed, chunk): { x; kind } | null   // hash32('bouncer', seed, chunk): 
 // ThrowState.padsUsed; SimEvent { type: 'pad'; x; kind }
 ```
 
+## Active items (E7, `src/game/data/items.ts`, `src/game/sim/Items.ts`)
+```ts
+type ItemId = 'rocket' | 'magnet' | 'mega' | 'slowmo' | 'rescue';
+ITEMS = { queueMax: 3, capsulesPerChunk: 0.55, capsuleMinXPx: 300, rocketV0: 0.3, rocketVy: 1700, magnetMul: 3, magnetTicks: 150,
+          megaMul: 2, megaTicks: 300, slowmoSec: 1.6, rescueVy: 2200, rescueTicks: 120 }
+// ObjectKind += 'capsule' (effect { type: 'item' }, no coins, no mass); item = itemFor(seed, id)
+// ThrowState += queue: ItemId[], magnetTicks, megaTicks;  TickInput += use?: boolean (the item button edge)
+// SimEvent += { type: 'itemGet', item, lost } | { type: 'itemUse', item }
+```
+
 ## Space (E5, `src/game/data/space.ts`, `src/game/sim/Lift.ts`)
 ```ts
 SPACE = { altPx: 1500, skyFromPx: 250, skyFadePx: 600, starsPerChunk: 2.2, firstChunk: 1, cometEvery: 3, marginPx: 60, bandMinPx: 420, bandArcMul: 1.1 }

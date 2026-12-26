@@ -37,6 +37,7 @@ src/
       Catch.ts                  ticksToHand, judgeCatch(state, levels) → perfect|good|whiff, assist
       ChunkSpawner.ts           chunkContent(seed, chunkIndex, ctx) → ObjectSpawn[] ; pool bookkeeping
       Pickup.ts                 circle vs object, haul add (mass × massMul), helper/hazard effects, relic
+      Items.ts                  E7 active items: FIFO queue of 3, itemFor(seed, id), useItem, pickupRadius (magnet / mega)
       Predict.ts                predictArrival(state, levels, maxTicks) on a cloned state (used by render ghost + bots)
     meta/
       Economy.ts                bank(result, ctx), upgradeCost(id, lv), dynamic prices
@@ -62,6 +63,7 @@ src/
     BoomerangRenderer.ts        spinning V, spin blur by s, wobble by sag, haul stack (≤ 12 + "+N"), trail
     Camera.ts                   follows boomerang out and back, zoom 1.0 → 0.35 by distance or drawn height (E1), keeps hand in frame on return, shake
     (E5) WorldRenderer: space sky once the ground is out of view (baked night + starfield steps, curved Earth, planet, moon)
+    ItemQueueHud.ts             E7 the item queue bottom left (front slot = the touch item button), ItemIcons.ts icons + capsule
     LootHud.ts                  E12 the pocket: haul as icon × count chips + weight bar top right (blade stays clean, load aura)
     PipCam.ts                   E4 Pip's live reaction cam (bottom right, canvas-drawn, 6 moods: fly/boost/combo/heavy/cheer/miss)
     Altitude.ts                 E1 display altitude: altY(x, y) = y + liftPx(x)·clamp(y / hand.y) — a 45° launch, a high swing, a dive home;

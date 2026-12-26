@@ -667,6 +667,43 @@ export const cases = {
     }
     return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
   },
+  async E43() { // E7: the active-item queue — bottom left, no HUD overlap; Space on the way out fires the front item; on the way home Space is still the catch and a tap on the slot fires it; 3 sizes
+    const out = [], errs = [];
+    const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    for (const [vw, vh, mob] of [[1280, 720, false], [844, 390, true], [390, 844, true]]) {
+      const p = await open({ init: seasonedSave, viewport: { width: vw, height: vh }, query: DEFAULT_QUERY + (mob ? '&device=mobile' : '') });
+      await hookReady(p); await step(p, 2);
+      await holdSpace(p, 36); await step(p, 20);
+      await p.evaluate(() => window.__hr.render.stage({ m: 40, vx: 900, haul: ['apple', 'pear'], queue: ['rocket', 'magnet', 'mega'] }));
+      await step(p, 3);
+      const v0 = await p.evaluate(() => window.__hr.render.vfx);
+      const boxes = await p.evaluate(() => window.__hr.render.hudBoxes);
+      const q = boxes.find((b) => b.id === 'itemQueue');
+      const clash = q ? boxes.filter((b) => b !== q && hit(q, b)).map((b) => b.id) : ['missing'];
+      const inside = q && q.x >= 0 && q.y >= 0 && q.x + q.w <= 1280 && q.y + q.h <= 720;
+      await p.screenshot({ path: `${SHOTS}/e7_queue_${vw}x${vh}.png` });
+      // Space on the way out: the front fires, the rest move up
+      await p.keyboard.down('Space'); await step(p, 1); await p.keyboard.up('Space'); await step(p, 4);
+      const v1 = await p.evaluate(() => window.__hr.render.vfx);
+      await p.screenshot({ path: `${SHOTS}/e7_use_${vw}x${vh}.png` });
+      // on the way home: Space never spends the item; a tap on the front slot does
+      await p.evaluate(() => window.__hr.render.stage({ m: 30, returning: true, queue: ['slowmo', 'rescue'] }));
+      await step(p, 2);
+      await p.keyboard.down('Space'); await step(p, 1); await p.keyboard.up('Space'); await step(p, 2);
+      const v2 = await p.evaluate(() => window.__hr.render.vfx);
+      let v3 = v2;
+      if (v2.queue.length === 2) { // the press above may have caught/whiffed; restage for the tap
+        await p.evaluate(() => window.__hr.render.stage({ m: 30, returning: true, queue: ['slowmo', 'rescue'] })); await step(p, 2);
+        const r = await p.evaluate(() => { const c = document.querySelector('canvas').getBoundingClientRect(); return { x: c.left + (92 / 1280) * c.width, y: c.top + ((720 - 104) / 720) * c.height }; });
+        await p.mouse.click(r.x, r.y); await step(p, 3);
+        v3 = await p.evaluate(() => window.__hr.render.vfx);
+      }
+      const ok = v0.queueShown && clash.length === 0 && inside && v1.queue.join() === 'magnet,mega' && v2.queue.join() === 'slowmo,rescue' && v3.queue.join() === 'rescue' && p.errs.length === 0;
+      out.push(`${vw}x${vh} ${ok ? 'ok' : 'BAD'} shown=${v0.queueShown} clash=${clash.join(',')} afterSpace=${v1.queue.join('+')} returnSpace=${v2.queue.join('+')} tap=${v3.queue.join('+')}`);
+      errs.push(...p.errs); await p.ctx.close();
+    }
+    return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
+  },
   async E02b() { // (T11 part) closing the page mid-throw: the haul is never saved, the wallet is the value before the throw
     const p = await open({ init: () => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 120, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] })); } } });
     await hookReady(p); await step(p, 2);

@@ -244,6 +244,17 @@ how punishing haul is; `goodTicks` table for catch difficulty.
 | `skilled` | 100 % no sooner than 60 min |
 | Determinism | each profile run twice with the same seeds → identical report hash |
 
+## 7h. Active items (E7, 2026-12-27) — 19/19, report hash `c678c9585f9c98a7`
+Item capsules (0.55 per 100 m chunk from 30 m, in the fruit band, their own hash appended after the object stream) load a
+FIFO queue of 3; a 4th is lost. The item is a pure function of (throw seed, capsule id): rocket (+30 % of v0 on the way
+out, +1,700 px/s up), magnet (pickup radius × 3 for 150 ticks), mega (× 2 for 300 ticks), slow-mo (render 0.3× for 1.6 s,
+the sim untouched), lift-up (+2,200 px/s up and the updraft sag relief for 120 ticks). Controls: the item button (the front
+slot, bottom left) fires on either leg; Space/a press fires it on the way **out** while the queue holds one (then it is not
+Comet's rocket or Froggy's hop); on the way **home** a press is always the catch. The bots fire items whenever their stretch
+press lands on a queued item (a fair stand-in for a player who presses on the way out). Measured: reasonable relics
+6.3 / 23.4 / 39.1 / 74.7 / 124.1 min, catch 0.79; casual relic 1 14.3, catch 0.65; skilled 100 % 61.2 min (floor 60 —
+the tightest margin now). Not in this pass: a starting slot bought in the Workshop (spec ①'s meta half) and Swap (⑤, P2).
+
 ## 7g. Space (E5, 2026-12-27) — 19/19, report hash `eb7ff1fef436e9e9`
 From 1,500 px of *drawn* height (E1 lift included), gold stars (2.2 per chunk, 7 coins) and comets (≤ 1 per 3 chunks,
 25 coins) hang in a band above the sky (their own hash, appended after the object stream; none in misty chunks).

@@ -15,6 +15,8 @@ export const OBJECTS: Readonly<Record<ObjectKind, ObjectDef>> = {
   // E5: space loot, only in the band above SPACE.altPx (drawn) — light, so a high flight is not punished for it
   star: { kind: 'star', shape: 'circle', radiusPx: 18, coins: 7, mass: 0.012, effect: { type: 'haul' }, hazard: false, stacksOnBlade: true },
   comet: { kind: 'comet', shape: 'circle', radiusPx: 22, coins: 25, mass: 0.03, effect: { type: 'haul' }, hazard: false, stacksOnBlade: true },
+  // E7: an item capsule — loads the active-item queue (no coins, no mass)
+  capsule: { kind: 'capsule', shape: 'circle', radiusPx: 24, coins: 0, mass: 0, effect: { type: 'item' }, hazard: false, stacksOnBlade: false },
   relic: { kind: 'relic', shape: 'circle', radiusPx: 24, coins: 0, mass: 0.15, effect: { type: 'relic' }, hazard: false, stacksOnBlade: true },
 };
 

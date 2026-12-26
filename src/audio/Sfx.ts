@@ -49,6 +49,7 @@ export class Sfx {
   /** E5: sounds the renderer finds (space entry, re-entry) */
   cue(name: string): void {
     if (name === 'space') { this.tone(220, 440, 1.2, 'sine', 0.14); this.tone(330, 660, 1.4, 'sine', 0.1, 0.1); for (let i = 0; i < 5; i++) this.tone(1760 + i * 220, 1760 + i * 220, 0.18, 'triangle', 0.05, 0.15 + i * 0.09); }
+    else if (name === 'item') { this.tone(520, 1040, 0.16, 'square', 0.08); this.tone(780, 1560, 0.2, 'triangle', 0.12, 0.06); } // E7: an arcade "pow-wing"
     else if (name === 'reentry') { this.burst(1.1, 'lowpass', 1800, 300, 0.5); this.tone(160, 90, 0.9, 'sawtooth', 0.06); }
   }
 
@@ -72,6 +73,7 @@ export class Sfx {
           else { this.burst(0.6, 'bandpass', 2200, 140, 0.85); this.tone(300, 60, 0.45, 'sine', 0.35); }
           break;
         case 'hazard': if (e.kind === 'gustZone') break; this.burst(0.22, 'lowpass', 600, 150, 0.5); this.tone(140, 70, 0.2, 'sine', 0.3); break;
+        case 'itemGet': if (e.lost) this.tone(300, 200, 0.15, 'square', 0.06); else { this.tone(660, 990, 0.08, 'triangle', 0.16); this.tone(990, 1480, 0.1, 'triangle', 0.12, 0.07); } break; // E7
         case 'relicSnag': this.tone(660, 990, 0.18, 'triangle', 0.25); this.tone(990, 1320, 0.2, 'triangle', 0.2, 0.1); break;
         case 'kink': this.burst(0.3, 'bandpass', 700, 3000, 0.6); this.tone(520, 1040, 0.16, 'triangle', 0.22); this.tone(780, 1560, 0.18, 'triangle', 0.18, 0.09); break;
         case 'bounce': this.tone(150, 520, 0.16, 'sine', 0.5); this.tone(300, 760, 0.12, 'triangle', 0.2, 0.05); break;

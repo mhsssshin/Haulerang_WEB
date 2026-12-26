@@ -1,4 +1,5 @@
 // World objects (the same painted sprites as the haul stack). Draws the sim's active pool (read-only).
+import { drawCapsule } from './ItemIcons';
 import { altY } from './Altitude';
 import { LOGICAL_W as W, LOGICAL_H as H } from '../config';
 import type { Spawn } from '../game/sim/ChunkSpawner';
@@ -64,6 +65,7 @@ export function drawObjects(c: CanvasRenderingContext2D, cam: Camera, objs: read
       continue;
     }
     const y = cam.sy(altY(o.x, o.y)) + ky, r = o.r * k;
+    if (o.kind === 'capsule') { halo(c, x, y, r * (2.2 + 0.3 * Math.sin(t * 6 + o.id)), 0.9); drawCapsule(c, x, y, r, t); continue; } // E7
     if (o.kind === 'star' || o.kind === 'comet') { halo(c, x, y, r * (2.3 + 0.25 * Math.sin(t * 5 + o.id)), 0.9); drawItem(c, o.kind, x, y, r); continue; } // E5
     if (o.kind === 'apple' || o.kind === 'pear' || o.kind === 'melon' || o.kind === 'gem' || o.kind === 'goldenAcorn') {
       halo(c, x, y, r * 1.9, 0.8);

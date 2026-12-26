@@ -1,5 +1,6 @@
 // Pickup (PRD §5.6): the boomerang is a circle of pickupRadius(Snag) swept along its path this tick (no tunnelling
 // at 3,000 px/s); objects are circles or vertical bands. Both legs pick; a snagged id never comes back this throw.
+import { loadItem, itemFor, pickupRadius } from './Items';
 import { TUNING } from '../data/tuning';
 import { OBJECTS } from '../data/objects';
 import { WIND_OF_DAY } from '../data/windOfDay';
@@ -75,6 +76,7 @@ export function applyObject(st: ThrowState, o: Spawn, ev: SimEvent[]): void {
     case 'gust':
       ev.push({ type: 'gust', sign: takeGust(st, gustKick(o.gustSign * e.vyImpulse * (WIND_OF_DAY[st.windOfDay].mods.gustMul ?? 1), st.x)), x: o.x });
       break;
+    case 'item': loadItem(st, itemFor(st.seed, o.id), ev); return; // E7
     case 'relic': {
       const r = RELIC_ORDER[st.relics.length];
       if (!r) break;
@@ -98,7 +100,7 @@ export function stepPickup(st: ThrowState, ax: number, ay: number, ev: SimEvent[
   const lo = Math.min(ci - 1, Math.floor((Math.min(ax, st.x) - 100) / L)), hi = Math.max(ci + 1, Math.floor((Math.max(ax, st.x) + 100) / L));
   // geometry first (cheap), the snagged list only on a hit; the pool size = objects in range − snagged in range
   let total = 0;
-  const R = st.stats.pickupRadiusPx, y1 = st.y;
+  const R = pickupRadius(st), y1 = st.y; // E7: magnet / mega widen it
   const twin = st.stats.twinPx > 0, t0 = twin ? twinY(st, st.flightTicks - 1, ay) : 0, t1 = twin ? twinY(st) : 0; // the twin only collects
   for (let c = lo; c <= hi; c++) {
     const objs = chunkCached(st.seed, c, { relicsRetrieved: st.relics.length });

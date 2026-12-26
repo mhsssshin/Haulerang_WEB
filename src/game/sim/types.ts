@@ -1,6 +1,7 @@
 // Sim state and I/O (DATA_SCHEMAS sim I/O, ARCHITECTURE §3.2). ThrowState is plain data: cloneable for Predict,
 // hashable for determinism tests, never holds functions or references into data tables.
 import type { Loadout, TickInput, HaulItem, ObjectKind } from '../data/types';
+import type { ItemId } from '../data/items';
 import type { RelicId, WindOfDayIdT } from '../data/ids';
 
 export type { Loadout, TickInput };
@@ -60,6 +61,10 @@ export interface ThrowState {
   wallsBroken: number;
   /** E10: ground bouncer saves used this throw */
   padsUsed: number;
+  /** E7: the active-item queue (front fires first) and the timed effects running */
+  queue: ItemId[];
+  magnetTicks: number;
+  megaTicks: number;
   /** T05: catch judge + vertical */
   whiffLock: number;
   sagPx: number;
@@ -77,6 +82,8 @@ export type SimEvent =
   | { type: 'turn'; distanceM: number }
   | { type: 'wall'; index: number; broke: boolean; needPct: number }
   | { type: 'pad'; x: number; kind: 'cushion' | 'cart' }
+  | { type: 'itemGet'; item: ItemId; lost: boolean }
+  | { type: 'itemUse'; item: ItemId }
   /** model behaviours firing: second bend, ground bounce, rocket, second chance */
   | { type: 'kink' } | { type: 'bounce' } | { type: 'rocket' } | { type: 'loop' }
   /** hop in the air, hazard shrugged off, lucky item */
