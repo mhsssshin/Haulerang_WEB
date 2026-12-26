@@ -47,6 +47,14 @@
 - [ ] **[P2] D3. 리스팅 첫 2줄을 훅으로** — `store_assets/listing.md` 설명 첫 줄(`Haulerang is a one-button throwing game about greed and good timing.`) 대신 "Only what you catch on the way back is banked — the more you haul, the harder it flies home."를 앞세운다(짧은 설명에 이미 있는 문장).
 - 참고(트렌드, 2026-12-26 확인): 12-22~24 `GamePix`에 `Boomerang Orchard Catch`(과일·바람·데일리 오차드·부메랑 해금)·`Boomerang Return Catch`(캐치 콤보)가, itch.io·aigamemaker.art에도 `Boomerang Ranger`(12-14)·`MANY HAPPY RETURNS`·`Boomerang Bend`가 나왔다. "던지고 잡기" 겹침이 커졌으니 커버·설명은 '잡기'가 아니라 **짐의 무게 때문에 돌아오지 못하는 탐욕**을 전면에 낸다.
 
+### E. 부메랑 궤적·연출 — "갔다 오는 느낌" 제거 [MH: Claude Code]
+
+- [ ] **E1. [P1] 부메랑 회전 반경·감아 돌기 개편 ("갔다 오는 느낌" 제거)** — 2026-12-26 MH: "각도 조정은 빼고", "부메랑 답게 조금더 회전반경이 드라마틱 하면 좋을 것 같은데", "지금은 그냥 갔다 오는 느낌이야". `src/game/sim/GlideLine.ts` `yTarget()`은 `OUT`·`RETURN` 모두 같은 `arcPx(maxX) × sin((π/2)·x/maxX)` 곡선을 되짚고(`returnArcMul` 0.6이라 귀환 고도가 오히려 더 낮음), 각도 조작 없이(원버튼 단순성·Heavy Haul 처짐 기믹 유지) 갈 때(`OUT`)는 낮고 빠르게 → 정점(`vx ≈ 0`)에서 크게 위로 감아 돌며 3D처럼 꺾임 → 돌아올 때(`RETURN`)는 높은 호를 그리며 내리꽂히는 부메랑 특유의 큰 타원 회전 궤적과 시각적 임팩트 확보(커버·30fps 프리뷰 영상의 훅 장면으로도 활용).
+  - ① 궤적 분리(`src/game/sim/GlideLine.ts`, `src/game/data/tuning.ts`): `OUT` 고도 계수는 낮추고 `RETURN`의 `returnArcMul`(현재 0.6)·`arcCapPx`(현재 900)를 키워 갈 때/올 때 고도 차가 한눈에 갈리도록 조정. 단, 히트박스·`Predict`·밸런스 봇 `19/19`가 깨지면 수치 되돌림/미세조정.
+  - ② 정점 감아 돌기 연출(`src/render/BoomerangRenderer.ts`, `src/render/Fx.ts`): `vx`가 `0`을 통과하는 턴 구간에서 **가짜 3D 원근(크기 팽창→수축, 뱅크 기울기)** + **넓은 곡선 리본 트레일(잔상)**을 그려 물리 히트박스를 해치지 않으면서 큰 3D 타원 회전으로 보이게 함.
+  - ③ 카메라·사운드 피드백(`src/render/Camera.ts`, `src/audio/Sfx.ts`): 정점 턴 순간 짧은 줌아웃·스윕/바람 가르기 효과음 강조(과한 정지로 흐름 끊지 않게 짧게).
+  - 완료 기준: `npm test`, `npm run test:e2e`, `npm run balance` 19/19 통과, 실플레이 화면에서 왕복이 아닌 타원 회전으로 명확히 구분됨. (발견 2026-12-26)
+
 ## 🐛 버그 / 품질 저하 (Bugs & Quality Issues)
 
 - **[P1] 업로드 전 오너 확인 3건** — 에이전트가 할 수 없는 것만 남음: ① 실기기(Android Chrome·iOS Safari) 15분 점검(`docs/QA_CHECKLIST.md` §D), ② Poki "Koala Bros Bash"(부메랑+과일) 유사성 육안 확인(`store_assets/listing.md` 이름 재확인 로그), ③ T17 2차 튜닝에서 에이전트가 정한 기획 기본값 검토(`docs/BALANCE.md` §7a: Fetch 광고 보상 200%(PRD D2), 귀환 당김 2배·질량 무관, PERFECT 코인 ×1.2, 연쇄 ×(1+0.08n) 상한 2.0, 유물 질량 0.15 등 — 각각 데이터 한 줄이라 되돌리면 `npm run balance`가 영향을 보여 줌). → 세 가지 확인 후 업로드. (발견 2026-12-15)
