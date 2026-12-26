@@ -10,7 +10,7 @@ import { FRAMES } from './atlas';
 /** items drawn on the blade; beyond this a "+N" tag (PRD §14) */
 export const STACK_MAX = 12;
 
-export function drawBoomerang(c: CanvasRenderingContext2D, x: number, y: number, angle: number, opts: { z: number; s: number; sagPx: number; model: ModelId; t: number; haul?: readonly ObjectKind[] }): void {
+export function drawBoomerang(c: CanvasRenderingContext2D, x: number, y: number, angle: number, opts: { z: number; s: number; sagPx: number; model: ModelId; t: number; haul?: readonly ObjectKind[]; aura?: number }): void {
   const n = opts.haul?.length ?? 0;
   // never below a readable size; a loaded blade is drawn bigger so its stack reads at 821×462
   const r = Math.max(n > 0 ? 34 : 24, 36 * opts.z);
@@ -18,6 +18,13 @@ export function drawBoomerang(c: CanvasRenderingContext2D, x: number, y: number,
   c.save();
   c.translate(x, y + wob);
   c.lineJoin = 'round';
+  if (opts.aura !== undefined && opts.aura > 0.02) { // E12: the pocket dimension's glow deepens with the load, flaring orange once it sags
+    const a = Math.min(1.2, opts.aura), hot = a >= 1, R = r * (1.25 + 0.55 * a + (hot ? 0.08 * Math.sin(opts.t * 20) : 0));
+    const g = c.createRadialGradient(0, 0, r * 0.3, 0, 0, R);
+    g.addColorStop(0, hot ? 'rgba(255,170,60,0.55)' : `rgba(190,120,255,${(0.2 + 0.35 * a).toFixed(3)})`);
+    g.addColorStop(1, hot ? 'rgba(255,80,40,0)' : 'rgba(120,60,220,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(0, 0, R, 0, Math.PI * 2); c.fill();
+  }
   const f = FRAMES[opts.model], bladeH = opts.model === 'triWing' ? r * 2.2 : r * 2.4 * f[3] / f[2];
   // spin blur: trailing ghosts, more and stronger when spinning fast
   const ghosts = opts.s > 0.6 ? 3 : opts.s > 0.3 ? 2 : 1;

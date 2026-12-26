@@ -1,13 +1,15 @@
 // Pooled particles (AGENTS §5: ≤ 300 live): snag pops, PERFECT ring, coin stream to the wallet, dropped-haul
 // scatter, stall sputter. Render-only: driven by sim events, never feeds the sim. World particles are stored in
 // world px (the camera moves under them), UI particles in logical screen px.
+import type { ObjectKind } from '../game/data/types';
+import { drawItem } from './Items';
 export const MAX_PARTICLES = 300;
 /** E3: the snag pop stops growing after this many hits in a row */
 export const SNAG_COMBO_CAP = 8;
 /** E3: share of its speed a scattered coin keeps on each bounce */
 const BOUNCE_KEEP = 0.55;
 
-export type ParticleKind = 'spark' | 'coin' | 'ring' | 'puff' | 'petal' | 'star' | 'streak' | 'shard';
+export type ParticleKind = 'spark' | 'coin' | 'ring' | 'puff' | 'petal' | 'star' | 'streak' | 'shard' | 'item';
 interface P {
   alive: boolean; kind: ParticleKind; world: boolean;
   x: number; y: number; vx: number; vy: number; g: number;
@@ -16,10 +18,12 @@ interface P {
   tx: number; ty: number;
   /** E3: world particles that bounce off the ground (y = 0) instead of falling through it */
   bounce: boolean;
+  /** E12: the item an 'item' particle shows */
+  item: ObjectKind;
 }
 
 export class Fx {
-  private readonly pool: P[] = Array.from({ length: MAX_PARTICLES }, () => ({ alive: false, kind: 'spark', world: true, x: 0, y: 0, vx: 0, vy: 0, g: 0, life: 1, age: 0, size: 1, color: '#fff', tx: 0, ty: 0, bounce: false }));
+  private readonly pool: P[] = Array.from({ length: MAX_PARTICLES }, () => ({ alive: false, kind: 'spark', world: true, x: 0, y: 0, vx: 0, vy: 0, g: 0, life: 1, age: 0, size: 1, color: '#fff', tx: 0, ty: 0, bounce: false, item: 'apple' }));
   private next = 0;
   /** deterministic jitter (render only; no Math.random needed) */
   private seed = 1;
@@ -39,7 +43,7 @@ export class Fx {
   }
   private emit(o: Partial<P> & { kind: ParticleKind; x: number; y: number }): void {
     const p = this.take();
-    Object.assign(p, { alive: true, world: true, vx: 0, vy: 0, g: 0, life: 0.6, age: 0, size: 6, color: '#fff', tx: 0, ty: 0, bounce: false }, o);
+    Object.assign(p, { alive: true, world: true, vx: 0, vy: 0, g: 0, life: 0.6, age: 0, size: 6, color: '#fff', tx: 0, ty: 0, bounce: false, item: 'apple' }, o);
   }
 
   /** a snag: a pop that grows with the combo (E3: n = hits in a row, 1 = a lone snag), gold flakes from 3 on */
@@ -64,6 +68,15 @@ export class Fx {
   /** E5: breaking into space — a burst of twinkling stardust (world px) */
   stardust(wx: number, wy: number, n = 36): void {
     for (let i = 0; i < n; i++) { const a = this.rnd() * Math.PI * 2, sp = 120 + this.rnd() * 420; this.emit({ kind: 'star', x: wx, y: wy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.9 + this.rnd() * 0.6, size: 6 + this.rnd() * 6, color: i % 3 ? '#fff3b0' : i % 2 ? '#c9b6ff' : '#9fe8ff' }); }
+  }
+  /** E12: a snagged item zips from the blade into its pocket chip (screen px), with a portal ring where it vanished */
+  itemFly(sx: number, sy: number, tx: number, ty: number, kind: ObjectKind): void {
+    this.emit({ kind: 'ring', world: false, x: sx, y: sy, life: 0.35, size: 10, color: '#c79bff' });
+    this.emit({ kind: 'item', world: false, x: sx, y: sy, vx: (this.rnd() - 0.5) * 260, vy: -260 - this.rnd() * 120, life: 0.85, size: 13, color: '#fff', tx, ty, item: kind });
+  }
+  /** E12: a miss — the pocket bursts and its items tumble down the screen (screen px) */
+  spill(sx: number, sy: number, kinds: readonly ObjectKind[]): void {
+    for (let i = 0; i < Math.min(18, kinds.length); i++) this.emit({ kind: 'item', world: false, x: sx + (this.rnd() - 0.5) * 120, y: sy, vx: (this.rnd() - 0.5) * 420, vy: -200 - this.rnd() * 260, g: 1100, life: 1.3, size: 13, color: '#fff', tx: -1, ty: -1, item: kinds[i] as ObjectKind });
   }
   /** E3: an overloaded blade sweats (world px) */
   sweat(wx: number, wy: number): void { this.emit({ kind: 'puff', x: wx + (this.rnd() - 0.5) * 30, y: wy + 14, vx: (this.rnd() - 0.5) * 120, vy: 90 + this.rnd() * 60, g: -700, life: 0.55, size: 4, color: '#8fd8ff' }); }
@@ -101,7 +114,7 @@ export class Fx {
       if (!p.alive) continue;
       p.age += dt;
       if (p.age >= p.life) { p.alive = false; continue; }
-      if (p.kind === 'coin' && !p.world) {
+      if ((p.kind === 'coin' && !p.world) || (p.kind === 'item' && p.tx >= 0)) {
         // home in on the wallet after a short burst
         const k = Math.min(1, Math.max(0, (p.age - 0.25) / 0.5));
         p.x += p.vx * dt * (1 - k) + (p.tx - p.x) * k * Math.min(1, dt * 10);
@@ -127,6 +140,7 @@ export class Fx {
         case 'puff': c.fillStyle = p.color; c.beginPath(); c.arc(x, y, p.size * s * (1.4 - f * 0.4), 0, Math.PI * 2); c.fill(); break;
         case 'streak': c.strokeStyle = p.color; c.lineWidth = p.size; c.lineCap = 'round'; c.beginPath(); c.moveTo(x, y); c.lineTo(x - p.vx * 0.07 * s, y + p.vy * 0.07 * s); c.stroke(); c.lineCap = 'butt'; break;
         case 'petal': c.fillStyle = p.color; c.beginPath(); c.ellipse(x, y, p.size * s, p.size * s * 0.5, p.age * 6, 0, Math.PI * 2); c.fill(); break;
+        case 'item': { const k = p.tx >= 0 ? 1 - 0.4 * Math.max(0, (p.age / p.life - 0.6) / 0.4) : 1; c.globalAlpha = p.tx >= 0 ? 1 : f; drawItem(c, p.item, x, y, p.size * k); break; }
         case 'shard': c.save(); c.translate(x, y); c.rotate(p.age * 9 + p.size); c.fillStyle = p.color; c.strokeStyle = 'rgba(40,30,50,0.5)'; c.lineWidth = 1.5; c.fillRect(-p.size * s * 0.7, -p.size * s * 0.4, p.size * s * 1.4, p.size * s * 0.8); c.strokeRect(-p.size * s * 0.7, -p.size * s * 0.4, p.size * s * 1.4, p.size * s * 0.8); c.restore(); break;
         case 'star': c.fillStyle = p.color; c.fillRect(x - p.size * s * 0.5, y - 1.5, p.size * s, 3); c.fillRect(x - 1.5, y - p.size * s * 0.5, 3, p.size * s); break;
         default: c.fillStyle = p.color; c.beginPath(); c.arc(x, y, p.size * s * f + 1, 0, Math.PI * 2); c.fill();

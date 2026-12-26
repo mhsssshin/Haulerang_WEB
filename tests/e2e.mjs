@@ -641,6 +641,32 @@ export const cases = {
     }
     return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
   },
+  async E42() { // E12: the haul lives in a pocket — icon × count chips and a weight bar top right (no overlap), items fly in, the pocket spills on a miss; 3 sizes
+    const out = [], errs = [];
+    const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    for (const [vw, vh] of [[1280, 720], [844, 390], [390, 844]]) {
+      const p = await open({ init: seasonedSave, viewport: { width: vw, height: vh } });
+      await hookReady(p); await step(p, 2);
+      await holdSpace(p, 36); await step(p, 30); // a real flight: round buttons as in play
+      await p.evaluate(() => window.__hr.render.stage({ m: 12, vx: 200, haul: ['apple', 'apple', 'apple', 'pear', 'melon', 'gem', 'star', 'comet'] }));
+      await step(p, 3);
+      await p.evaluate(() => window.__hr.render.inject([{ type: 'snag', kind: 'melon', coins: 8, leg: 'out' }]));
+      await step(p, 12);
+      const v = await p.evaluate(() => window.__hr.render.vfx);
+      const boxes = await p.evaluate(() => window.__hr.render.hudBoxes);
+      const pocket = boxes.find((b) => b.id === 'pocket');
+      const clash = pocket ? boxes.filter((b) => b !== pocket && hit(pocket, b)).map((b) => b.id) : ['missing'];
+      const inside = pocket && pocket.x >= 0 && pocket.y >= 0 && pocket.x + pocket.w <= vw && pocket.y + pocket.h <= vh;
+      await p.screenshot({ path: `${SHOTS}/e12_pocket_${vw}x${vh}.png` });
+      await p.evaluate(() => window.__hr.game.forceEnd('ground')); await step(p, 10);
+      await p.screenshot({ path: `${SHOTS}/e12_spill_${vw}x${vh}.png` });
+      const fx = await p.evaluate(() => window.__hr.render.particles);
+      const ok = v.pocket && clash.length === 0 && inside && fx > 0 && p.errs.length === 0;
+      out.push(`${vw}x${vh} ${ok ? 'ok' : 'BAD'} pocket=${v.pocket} clash=${clash.join(',')} box=${pocket ? [pocket.x, pocket.y, pocket.w, pocket.h].map(Math.round).join(',') : '-'} fx=${fx}`);
+      errs.push(...p.errs); await p.ctx.close();
+    }
+    return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
+  },
   async E02b() { // (T11 part) closing the page mid-throw: the haul is never saved, the wallet is the value before the throw
     const p = await open({ init: () => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 120, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] })); } } });
     await hookReady(p); await step(p, 2);

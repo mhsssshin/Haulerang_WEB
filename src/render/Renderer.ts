@@ -2,6 +2,8 @@
 import { drawWalls, WALL_COLORS } from './WallRenderer';
 import { drawBouncers } from './BouncerRenderer';
 import { drawPipCam, PIP_CAM, type PipMood } from './PipCam';
+import { drawLootHud, chipXY, pocketCentre } from './LootHud';
+import type { ObjectKind } from '../game/data/types';
 import { SPACE } from '../game/data/space';
 import { WALLS } from '../game/data/walls';
 import { TUNING } from '../game/data/tuning';
@@ -100,6 +102,10 @@ export class Renderer {
   spaceVisits = 0;
   private reentryT = 0;
   private cues: string[] = [];
+  /** E12: raw load (m / hover·s) for the weight bar and the aura; chip pop timers (negative = the item is still flying in) */
+  load = 0;
+  pocketShown = false;
+  private pocketPop = new Map<ObjectKind, number>();
   /** E4: Pip cam mood now (null when hidden), seconds in it, and the timers of the short moods */
   pipMood: PipMood | null = null;
   private pipAge = 0;
@@ -144,6 +150,7 @@ export class Renderer {
         this.combo = this.time - this.comboAt < COMBO_SEC ? this.combo + 1 : 1; this.comboAt = this.time;
         this.fx.snagPop(st.x, altY(st.x, st.y), e.kind === 'whirlFeather' || e.kind === 'updraftRing' ? '#9fe3ff' : this.combo >= 3 ? '#ffd23f' : '#ffe066', this.combo);
         this.popT = POP_SEC;
+        { const [tx, ty] = chipXY(e.kind); this.fx.itemFly(this.cam.sx(st.x), this.cam.sy(altY(st.x, st.y)), tx, ty, e.kind); this.pocketPop.set(e.kind, -0.6); } // E12: into the pocket (the chip pops when it lands)
         if (this.combo >= 3) this.say('fx.combo', '#ffd23f', { n: String(this.combo) });
       }
       if (st && e.type === 'hazard' && e.kind !== 'gustZone') this.fx.hazardPuff(st.x, altY(st.x, st.y));
@@ -174,9 +181,13 @@ export class Renderer {
         else this.fx.ring(hx, hy, '#ffffff');
         const coins = st.haul.reduce((a, h) => a + h.coins, 0) + Math.round(st.maxX / 100);
         this.fx.coinStream(hx, hy, WALLET_XY[0], WALLET_XY[1], Math.max(4, Math.min(40, coins)));
+        if (st.haul.length > 0) { const [px, py] = pocketCentre(); this.fx.coinStream(px, py, WALLET_XY[0], WALLET_XY[1], Math.min(30, 6 + st.haul.length * 2)); } // E12: the pocket pours out
         this.walletDelay = 0.55;
       }
-      if (st && e.type === 'missed') { const n = st.haul.reduce((a, h) => a + h.coins, 0); if (n > 0) this.fx.scatter(st.x, altY(st.x, Math.max(10, st.y)), n); }
+      if (st && e.type === 'missed') {
+        const n = st.haul.reduce((a, h) => a + h.coins, 0); if (n > 0) this.fx.scatter(st.x, altY(st.x, Math.max(10, st.y)), n);
+        if (st.haul.length > 0) { const [px, py] = pocketCentre(); this.fx.spill(px, py, st.haul.map((h) => h.kind)); } // E12: the pocket bursts
+      }
       if (e.type === 'hazard') this.cam.shake = Math.max(this.cam.shake, 3);
       else if (e.type === 'throw') {
         this.gusts.length = 0; this.rocketT = 0; this.resetJuice(); this.poseFlash = { pose: 'throw', age: 0 };
@@ -200,6 +211,16 @@ export class Renderer {
     const w = LOGICAL_W, h = LOGICAL_H, a = 0.25 + 0.25 * Math.sin(this.time * 10), b = 12;
     c.fillStyle = `rgba(255,70,60,${a.toFixed(3)})`;
     c.fillRect(0, 0, w, b); c.fillRect(0, h - b, w, b); c.fillRect(0, b, b, h - 2 * b); c.fillRect(w - b, b, b, h - 2 * b);
+  }
+  /** E12: the pocket panel (icon × count chips + weight bar) while the blade is out */
+  private pocket(c: CanvasRenderingContext2D, g: Game, dtSec: number): void {
+    for (const [k, a] of this.pocketPop) this.pocketPop.set(k, a + dtSec);
+    const st = g.st;
+    if (!st || g.state !== 'FLIGHT') { this.pocketShown = false; return; }
+    const counts = new Map<ObjectKind, number>();
+    for (const h of st.haul) counts.set(h.kind, (counts.get(h.kind) ?? 0) + 1);
+    drawLootHud(c, { counts: [...counts], load: this.load, t: this.time, pop: this.pocketPop });
+    this.pocketShown = true;
   }
   /** E4: Pip's reaction cam while the blade is out (FLIGHT, MISSED): pick the mood, draw it, add its box to the HUD */
   private pipCam(c: CanvasRenderingContext2D, g: Game, bladeSx: number, dtSec: number): void {
@@ -226,7 +247,7 @@ export class Renderer {
   /** E5: sounds the renderer finds (not sim events): main hands them to the audio each frame */
   takeCues(): string[] { const q = this.cues; this.cues = []; return q; }
   /** a fresh throw's juice state: no combo, cheer, boost or squashed pad (a new throw, or a staged test scene) */
-  resetJuice(): void { this.combo = 0; this.comboAt = -99; this.cheerT = 0; this.boostMoodT = 0; this.padHit = null; this.inSpace = false; this.reentryT = 0; }
+  resetJuice(): void { this.pocketPop.clear(); this.combo = 0; this.comboAt = -99; this.cheerT = 0; this.boostMoodT = 0; this.padHit = null; this.inSpace = false; this.reentryT = 0; }
   /** the callout on screen now (test hook) */
   get calloutText(): string | null { return this.callout?.text ?? null; }
   private say(key: LocaleKey, color: string, vars?: Record<string, string>): void { this.callout = { text: t(this.locale, key, vars), color, age: 0 }; }
@@ -284,9 +305,10 @@ export class Renderer {
         + (this.popT > 0 ? Math.sin((1 - this.popT / POP_SEC) * Math.PI) * Math.min(0.12 + 0.03 * this.combo, 0.36) : 0); // E3: each snag swells it
       // E3: overload tell — the load against what the spin can hold (the sim's sag threshold is m = H·s)
       const load = st.m / Math.max(1e-6, st.stats.hover * Math.max(st.s, 0.05));
+      this.load = load;
       this.overload = g.state === 'FLIGHT' ? Math.max(0, Math.min(1, (load - OVERLOAD_WARN) / (1 - OVERLOAD_WARN))) : 0;
       if (this.overload > 0 && dtSec > 0 && this.trailTick % Math.max(2, Math.round(9 - 6 * this.overload)) === 0) this.fx.sweat(bx, ay);
-      drawBoomerang(c, this.cam.sx(bx), this.cam.sy(ay), this.angle, { z: this.cam.z * (1 + 0.45 * tf + boost), s: st.s, sagPx: st.sagPx, model: g.save.models.equipped, t: this.time, haul: st.haul.map((h) => h.kind) });
+      drawBoomerang(c, this.cam.sx(bx), this.cam.sy(ay), this.angle, { z: this.cam.z * (1 + 0.45 * tf + boost), s: st.s, sagPx: st.sagPx, model: g.save.models.equipped, t: this.time, aura: st.haul.length > 0 ? this.load : 0 }); // E12: clean blade, the haul is in the pocket
       if (st.stats.twinPx > 0 && st.phase !== 'STALL' && g.state === 'FLIGHT') { // the twin weaves round the first blade
         c.globalAlpha = 0.85;
         drawBoomerang(c, this.cam.sx(bx), this.cam.sy(altY(bx, twinY(st, st.flightTicks - 1 + alpha, by))), -this.angle, { z: this.cam.z * 0.85, s: st.s, sagPx: 0, model: g.save.models.equipped, t: this.time });
@@ -298,7 +320,7 @@ export class Renderer {
     } else {
       // resting in the glove (READY, WINDUP pull-back, CAUGHT)
       const [ox, oy] = gloveOffset(pi);
-      const caughtHaul = g.state === 'CAUGHT' && st ? st.haul.map((h) => h.kind) : [];
+      const caughtHaul: ObjectKind[] = []; // E12: the haul lives in the pocket, never on the blade
       drawBoomerang(c, this.cam.sx(TUNING.hand.x + ox + 14 - 30 * pi.p), this.cam.sy(TUNING.hand.y + oy + 16 - 10 * pi.p), -0.5 - pi.p * 0.8, { z: this.cam.z, s: 0, sagPx: 0, model: g.save.models.equipped, t: this.time, haul: caughtHaul });
     }
 
@@ -343,6 +365,7 @@ export class Renderer {
     });
     if (coach) { const b = drawCoach(c, coach, this.time); hudRects.push({ id: 'coach', ...b }); }
     this.pipCam(c, g, st ? this.cam.sx(bx) : PIP_CAM.x, dtSec);
+    this.pocket(c, g, dtSec);
     this.pullTip(c, g, dtSec);
     if (g.coach && flying && st && st.haul.length > 0) drawKeepBubble(c, t(this.locale, 'coach.keep'), this.time);
   }

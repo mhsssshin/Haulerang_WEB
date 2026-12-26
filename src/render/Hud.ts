@@ -27,7 +27,7 @@ export interface HudRect { id: string; x: number; y: number; w: number; h: numbe
 export const hudRects: HudRect[] = [];
 const box = (id: string, x: number, y: number, w: number, h: number): void => { hudRects.push({ id, x, y, w, h }); };
 
-function pill(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, fill: string): void {
+export function pill(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, fill: string): void {
   c.fillStyle = fill; c.beginPath(); c.roundRect(x, y, w, h, h / 2); c.fill();
   // glossy top half (arcade capsule)
   c.fillStyle = 'rgba(255,255,255,0.16)'; c.beginPath(); c.roundRect(x + h * 0.2, y + 3, w - h * 0.4, h * 0.38, h * 0.19); c.fill();
@@ -50,7 +50,7 @@ function coinIcon(c: CanvasRenderingContext2D, x: number, y: number, r: number):
   c.strokeStyle = '#c98a00'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, r * 0.6, 0, Math.PI * 2); c.stroke();
   c.fillStyle = 'rgba(255,255,255,0.85)'; c.beginPath(); c.ellipse(x - r * 0.38, y - r * 0.42, r * 0.22, r * 0.12, -0.7, 0, Math.PI * 2); c.fill();
 }
-function outlined(c: CanvasRenderingContext2D, text: string, x: number, y: number, fill: string, lw = 7): void {
+export function outlined(c: CanvasRenderingContext2D, text: string, x: number, y: number, fill: string, lw = 7): void {
   c.lineJoin = 'round'; c.lineWidth = lw; c.strokeStyle = OUT; c.strokeText(text, x, y); c.fillStyle = fill; c.fillText(text, x, y);
 }
 
