@@ -11,13 +11,16 @@ import type { BiomeCore } from '../game/data/types';
 import { aspect, image, restoreArt, sprite, stand } from './Art';
 import type { SpriteName } from './atlas';
 import type { Camera } from './Camera';
+import { SPACE } from '../game/data/space';
 
 type Ctx = CanvasRenderingContext2D;
 export type CanvasFactory = (w: number, h: number) => { canvas: CanvasImageSource; ctx: Ctx } | null;
 
 /** tile sizes in logical px (layers.py) and where each sits relative to the ground line */
 /** E1 sky deepening: one step per SKY_LEVEL_PX of climb above the ground line, SKY_LEVEL_ALPHA darker at the top each */
-const SKY_LEVELS = 4, SKY_LEVEL_PX = 900, SKY_LEVEL_ALPHA = 0.11, HIGH_SKIES_KEPT = 6;
+const SKY_LEVELS = 4, SKY_LEVEL_PX = 900, SKY_LEVEL_ALPHA = 0.11, HIGH_SKIES_KEPT = 8;
+/** E5: space fades in over this many baked steps (stars, Milky Way and the night baked into the cached sky) */
+const SPACE_STEPS = 5;
 const TILE_W = 1280, FAR_H = 360, MID_H = 330, FAR_TOP = -414, MID_TOP = -295;
 const GROUND_W = 1024, GROUND_H = 176, GROUND_TOP = 30;
 /** below the strip, if the camera ever shows it: the deep soil colour per biome */
@@ -54,23 +57,74 @@ export class WorldRenderer {
   constructor(private readonly makeCanvas: CanvasFactory = defaultFactory) {}
 
   /** drop cached skies and tiles (context loss / resize / visibility) */
-  invalidate(): void { this.skies.clear(); this.highSkies.clear(); this.tiles.clear(); restoreArt(); }
+  invalidate(): void { this.skies.clear(); this.highSkies.clear(); this.tiles.clear(); this.stars = null; restoreArt(); }
+  /** E5: 0 → 1 how far into space the view is (test hook, Renderer) */
+  space = 0;
+  private stars: CanvasImageSource | null = null;
+
+  /** E5: one baked starfield with a Milky Way band (deterministic), composed into the space skies */
+  private starfield(c: Ctx): CanvasImageSource | null {
+    if (this.stars) return this.stars;
+    const k = Math.max(0.25, c.getTransform().a), made = this.makeCanvas(Math.ceil(W * k), Math.ceil(H * k));
+    if (!made) return null;
+    const s = made.ctx; s.setTransform(k, 0, 0, k, 0, 0);
+    const band = s.createLinearGradient(0, H * 0.85, W, H * 0.05);
+    band.addColorStop(0, 'rgba(160,140,255,0)'); band.addColorStop(0.45, 'rgba(190,170,255,0.16)'); band.addColorStop(0.55, 'rgba(255,230,250,0.2)'); band.addColorStop(1, 'rgba(160,140,255,0)');
+    s.fillStyle = band; s.fillRect(0, 0, W, H);
+    for (let i = 0; i < 520; i++) {
+      const h = hash32(77, i), x = h % W, y = (h >>> 11) % H, big = (h >>> 23) % 23 === 0;
+      const onBand = Math.abs((y - H * 0.85) + (x / W) * H * 0.8) < 90;
+      if (!onBand && i > 300) continue;
+      s.globalAlpha = 0.35 + ((h >>> 5) % 60) / 100; s.fillStyle = big ? '#fff6c8' : '#ffffff';
+      s.beginPath(); s.arc(x, y, big ? 2.2 : 0.6 + ((h >>> 17) % 10) / 10, 0, Math.PI * 2); s.fill();
+    }
+    s.globalAlpha = 1;
+    this.stars = made.canvas; this.rebuilds++;
+    return made.canvas;
+  }
+
+  /** E5: the curved Earth below once the ground has gone, a ringed planet and a moon drifting by (cheap paths) */
+  private spaceProps(c: Ctx, cam: Camera, groundY: number, t: number): void {
+    const a = this.space;
+    c.save();
+    c.globalAlpha = a;
+    const px = mod(W * 0.78 - cam.x * cam.z * 0.01, W + 300) - 150, py = H * 0.22;
+    c.fillStyle = '#e9b26b'; c.beginPath(); c.arc(px, py, 34, 0, Math.PI * 2); c.fill();
+    c.fillStyle = 'rgba(160,90,40,0.5)'; c.fillRect(px - 34, py - 6, 68, 6);
+    c.strokeStyle = 'rgba(255,230,190,0.85)'; c.lineWidth = 4; c.beginPath(); c.ellipse(px, py, 58, 14, -0.3, 0, Math.PI * 2); c.stroke();
+    const mx = mod(W * 0.2 - cam.x * cam.z * 0.006, W + 200) - 100;
+    c.fillStyle = '#eef0f6'; c.beginPath(); c.arc(mx, H * 0.3, 20, 0, Math.PI * 2); c.fill();
+    c.fillStyle = 'rgba(150,155,175,0.6)'; c.beginPath(); c.arc(mx - 6, H * 0.3 - 4, 5, 0, Math.PI * 2); c.arc(mx + 7, H * 0.3 + 6, 3.5, 0, Math.PI * 2); c.fill();
+    if (groundY > H + 40) { // the Earth's curved rim with its blue glow
+      const R = 2600, lift = Math.min(110, 30 + (groundY - H) * 0.004), cy = H + R - lift;
+      c.fillStyle = '#2f6fc9'; c.beginPath(); c.arc(W / 2, cy, R, Math.PI, Math.PI * 2); c.fill();
+      c.strokeStyle = 'rgba(140,210,255,0.8)'; c.lineWidth = 8; c.beginPath(); c.arc(W / 2, cy, R + 4, Math.PI * 1.3, Math.PI * 1.7); c.stroke();
+      c.fillStyle = 'rgba(255,255,255,0.5)';
+      for (let i = 0; i < 5; i++) { const x = mod(i * 290 - cam.x * cam.z * 0.02 + t * 6, W + 200) - 100; c.beginPath(); c.ellipse(x, H - lift * 0.5 + 10, 60, 10, 0, 0, Math.PI * 2); c.fill(); }
+    }
+    c.restore();
+  }
 
   draw(c: Ctx, cam: Camera, bestM: number, relicsRetrieved = 5, t = 0): void {
     const b = biomeAtM(Math.max(0, cam.x) / 10);
     const groundY = cam.sy(0), base = Math.min(groundY, H + 60);
     // E1: climbing (the ground far below the screen) sinks the hills by parallax, deepens the sky and streams clouds down
     const rise = Math.max(0, groundY - (H + 60));
-    const level = Math.min(SKY_LEVELS, Math.floor(rise / SKY_LEVEL_PX));
-    const sky = level > 0 ? this.highSkyFor(c, b, level) : this.skyFor(c, b);
+    // E5: the world height under the screen's bottom edge turns the sky to space (only once the ground is out of view)
+    this.space = Math.max(0, Math.min(1, ((groundY - H) / Math.max(0.05, cam.z) - SPACE.skyFromPx) / SPACE.skyFadePx));
+    const step = Math.round(this.space * SPACE_STEPS);
+    const level = step > 0 ? SKY_LEVELS : Math.min(SKY_LEVELS, Math.floor(rise / SKY_LEVEL_PX));
+    const sky = level > 0 ? this.highSkyFor(c, b, level, step) : this.skyFor(c, b);
     if (sky) c.drawImage(sky, 0, 0, W, H); else { c.fillStyle = b.palette.skyTop; c.fillRect(0, 0, W, H); }
-    this.cloudLayer(c, cam, b, t, rise);
-    this.strip(c, `far${b.id}`, cam.x * cam.z * 0.08, base + rise * 0.35 + FAR_TOP, FAR_H);
-    this.strip(c, `mid${b.id}`, cam.x * cam.z * 0.22, base + rise * 0.6 + MID_TOP, MID_H);
+    if (this.space > 0) this.spaceProps(c, cam, groundY, t);
+    if (this.space < 1) { c.save(); c.globalAlpha = 1 - this.space; this.cloudLayer(c, cam, b, t, rise, 1 - this.space); c.restore(); }
+    const sink = this.space * H; // E5: in space the hills drop away entirely
+    this.strip(c, `far${b.id}`, cam.x * cam.z * 0.08, base + rise * 0.35 + FAR_TOP + sink, FAR_H);
+    this.strip(c, `mid${b.id}`, cam.x * cam.z * 0.22, base + rise * 0.6 + MID_TOP + sink, MID_H);
     this.near(c, cam, groundY, t);
     this.ground(c, cam, groundY);
     this.marks(c, cam, groundY, bestM);
-    this.mist(c, cam, relicsRetrieved);
+    if (this.space < 1) { c.globalAlpha = 1 - this.space; this.mist(c, cam, relicsRetrieved); c.globalAlpha = 1; } // E5: no fog in space
   }
 
   private skyFor(c: Ctx, b: BiomeCore): CanvasImageSource | null {
@@ -84,8 +138,8 @@ export class WorldRenderer {
     return made.canvas;
   }
 
-  private highSkyFor(c: Ctx, b: BiomeCore, level: number): CanvasImageSource | null {
-    const key = `${b.id}:${level}`, hit = this.highSkies.get(key);
+  private highSkyFor(c: Ctx, b: BiomeCore, level: number, step = 0): CanvasImageSource | null {
+    const key = `${b.id}:${level}:${step}`, hit = this.highSkies.get(key);
     if (hit) { this.highSkies.delete(key); this.highSkies.set(key, hit); return hit; }
     const base = this.skyFor(c, b);
     const k = Math.max(0.25, c.getTransform().a), made = this.makeCanvas(Math.ceil(W * k), Math.ceil(H * k));
@@ -95,6 +149,13 @@ export class WorldRenderer {
     const g = made.ctx.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, `rgba(18,34,96,${(SKY_LEVEL_ALPHA * level).toFixed(3)})`); g.addColorStop(1, 'rgba(18,34,96,0)');
     made.ctx.fillStyle = g; made.ctx.fillRect(0, 0, W, H);
+    if (step > 0) { // E5: night falls over the sky, then the stars and the Milky Way come out
+      const a = step / SPACE_STEPS, n = made.ctx.createLinearGradient(0, 0, 0, H);
+      n.addColorStop(0, `rgba(4,6,20,${a.toFixed(3)})`); n.addColorStop(1, `rgba(16,22,58,${(a * 0.92).toFixed(3)})`);
+      made.ctx.fillStyle = n; made.ctx.fillRect(0, 0, W, H);
+      const stars = this.starfield(c);
+      if (stars) { made.ctx.globalAlpha = a; made.ctx.drawImage(stars, 0, 0, W, H); made.ctx.globalAlpha = 1; }
+    }
     this.highSkies.set(key, made.canvas);
     if (this.highSkies.size > HIGH_SKIES_KEPT) { const first = this.highSkies.keys().next().value; if (first !== undefined) this.highSkies.delete(first); }
     return made.canvas;
@@ -138,9 +199,9 @@ export class WorldRenderer {
   }
 
   /** painted clouds at very slow parallax with a gentle drift */
-  private cloudLayer(c: Ctx, cam: Camera, b: BiomeCore, t: number, rise = 0): void {
+  private cloudLayer(c: Ctx, cam: Camera, b: BiomeCore, t: number, rise = 0, fade = 1): void {
     const pad = 340, span = W + pad * 2, off = cam.x * cam.z * 0.04 + t * 8;
-    c.globalAlpha = b.id === 6 ? 0.5 : b.id === 4 ? 0.75 : 0.95;
+    c.globalAlpha = (b.id === 6 ? 0.5 : b.id === 4 ? 0.75 : 0.95) * fade;
     for (let i = 0; i < 6; i++) {
       const h = hash32(31, i), name = (['cloud0', 'cloud1', 'cloud2'] as const)[i % 3] as SpriteName;
       const tall = 52 + ((h >>> 3) % 62);

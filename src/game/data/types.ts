@@ -182,7 +182,7 @@ export interface Loadout {
 
 export type ObjectKindT = ObjectKind;
 export type ObjectKind = 'apple' | 'pear' | 'melon' | 'gem' | 'goldenAcorn' | 'whirlFeather' | 'updraftRing'
-  | 'dandelionCloud' | 'kiteString' | 'gustZone' | 'relic';
+  | 'dandelionCloud' | 'kiteString' | 'gustZone' | 'relic' | 'star' | 'comet';
 export interface HaulItem { kind: ObjectKind; coins: number; effMass: number; atM: number; leg: 'out' | 'return' }
 export interface ThrowResult {
   seed: number;

@@ -61,6 +61,10 @@ export class Fx {
   shatter(wx: number, wy: number, color: string, n = 26): void {
     for (let i = 0; i < n; i++) this.emit({ kind: 'shard', x: wx + (this.rnd() - 0.5) * 30, y: wy + (this.rnd() - 0.5) * 120, vx: 150 + this.rnd() * 650, vy: (this.rnd() - 0.3) * 700, g: -1300, life: 1.2 + this.rnd() * 0.5, size: 7 + this.rnd() * 9, color: i % 4 ? color : '#ffffff', bounce: true });
   }
+  /** E5: breaking into space — a burst of twinkling stardust (world px) */
+  stardust(wx: number, wy: number, n = 36): void {
+    for (let i = 0; i < n; i++) { const a = this.rnd() * Math.PI * 2, sp = 120 + this.rnd() * 420; this.emit({ kind: 'star', x: wx, y: wy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.9 + this.rnd() * 0.6, size: 6 + this.rnd() * 6, color: i % 3 ? '#fff3b0' : i % 2 ? '#c9b6ff' : '#9fe8ff' }); }
+  }
   /** E3: an overloaded blade sweats (world px) */
   sweat(wx: number, wy: number): void { this.emit({ kind: 'puff', x: wx + (this.rnd() - 0.5) * 30, y: wy + 14, vx: (this.rnd() - 0.5) * 120, vy: 90 + this.rnd() * 60, g: -700, life: 0.55, size: 4, color: '#8fd8ff' }); }
   hazardPuff(wx: number, wy: number): void {

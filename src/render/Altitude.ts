@@ -4,15 +4,8 @@
 // one mapping, so a snag still looks like a snag. The lift fades out below the hand height, so the ground stays at 0
 // and a sagging blade still visibly hits it. Render only: nothing here feeds the sim.
 import { TUNING } from '../game/data/tuning';
-
-/** the most the air is lifted far out (world px; 110 m) */
-export const LIFT_MAX_PX = 1100;
-/** lift slope at the hand: 45° from the lift alone (the glide line lags its arc for the first metres, so it adds little there) */
-export const LIFT_SLOPE = 1;
-
-export function liftPx(x: number): number {
-  return x <= 0 ? 0 : LIFT_MAX_PX * (1 - Math.exp(-LIFT_SLOPE * x / LIFT_MAX_PX));
-}
+import { liftPx } from '../game/sim/Lift';
+export { LIFT_MAX_PX, LIFT_SLOPE, liftPx } from '../game/sim/Lift';
 
 /** drawn height of a sim point (x, y): full lift from hand height up, fading to 0 at the ground */
 export function altY(x: number, y: number): number {

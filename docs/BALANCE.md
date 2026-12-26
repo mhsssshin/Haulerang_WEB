@@ -244,6 +244,17 @@ how punishing haul is; `goodTicks` table for catch difficulty.
 | `skilled` | 100 % no sooner than 60 min |
 | Determinism | each profile run twice with the same seeds → identical report hash |
 
+## 7g. Space (E5, 2026-12-27) — 19/19, report hash `eb7ff1fef436e9e9`
+From 1,500 px of *drawn* height (E1 lift included), gold stars (2.2 per chunk, 7 coins) and comets (≤ 1 per 3 chunks,
+25 coins) hang in a band above the sky (their own hash, appended after the object stream; none in misty chunks).
+A dev probe of drawn apex heights (p50 / p90) by all-upgrade level: L2 950 / 950, L3 1,180 / 1,520, L4 1,540 / 1,950,
+L6 2,500 / 2,800, L8 4,200 / 5,200, L10+ 6,900 / 9,800. So the first taste comes with an updraft around L3–4, space
+is routine by mid-game, and the late game flies deep through it. At 10 / 35 coins skilled reached 100 % at 59.8 min
+(18/19); 7 / 25 gives 19/19. Measured (reasonable): relics 6.3 / 23.4 / 39.1 / 77.9 / 125.2 min, catch 0.79; casual
+relic 1 14.3; skilled 100 % 61.6.
+Not met: "space within 3 minutes". A first-session player is at L1–2 (≤ 950 px). Bringing space down to that height
+would put the whole mid- and late-game in space and devalue it, so this is left for the owner to decide.
+
 ## 7f. Ground bouncers (E10, 2026-12-27) — 19/19, report hash `72ed35c4f7b2d254`
 A cloud cushion or a fruit cart in 18 % of the 100 m chunks up to 700 m (Orchard → Cliffs), from its own hash, so the
 object stream and the chunk goldens are unchanged. A ground contact within ±80 px of one leaps back up (gust +1,900 px/s),

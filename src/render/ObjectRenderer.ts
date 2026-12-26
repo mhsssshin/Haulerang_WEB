@@ -64,6 +64,7 @@ export function drawObjects(c: CanvasRenderingContext2D, cam: Camera, objs: read
       continue;
     }
     const y = cam.sy(altY(o.x, o.y)) + ky, r = o.r * k;
+    if (o.kind === 'star' || o.kind === 'comet') { halo(c, x, y, r * (2.3 + 0.25 * Math.sin(t * 5 + o.id)), 0.9); drawItem(c, o.kind, x, y, r); continue; } // E5
     if (o.kind === 'apple' || o.kind === 'pear' || o.kind === 'melon' || o.kind === 'gem' || o.kind === 'goldenAcorn') {
       halo(c, x, y, r * 1.9, 0.8);
       drawItem(c, o.kind, x, y, r);

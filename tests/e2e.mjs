@@ -620,6 +620,27 @@ export const cases = {
     }
     return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
   },
+  async E41() { // E5: breaking into space — the sky turns to night with stars and the curved Earth, "SPACE!", gold stars hang there; the burning re-entry on the way home; 3 sizes
+    const out = [], errs = [];
+    for (const [vw, vh] of [[1280, 720], [844, 390], [390, 844]]) {
+      const p = await open({ init: seasonedSave, viewport: { width: vw, height: vh } });
+      await hookReady(p); await step(p, 2);
+      await p.evaluate(() => window.__hr.render.stage({ m: 420 }));
+      let entry = null;
+      for (let i = 0; i < 30 && !entry; i++) { await step(p, 1); const v = await p.evaluate(() => window.__hr.render.vfx); if (/SPACE/.test(v.callout ?? '')) entry = v; }
+      await step(p, 20);
+      const sky = await p.evaluate(() => window.__hr.render.vfx.space);
+      await p.screenshot({ path: `${SHOTS}/e5_space_${vw}x${vh}.png` });
+      await p.evaluate(() => window.__hr.render.stage({ m: 460, returning: true }));
+      let reentry = null;
+      for (let i = 0; i < 400 && !reentry; i++) { await step(p, 1); const v = await p.evaluate(() => ({ ...window.__hr.render.vfx, state: window.__hr.game.state })); if (/Re-entry/.test(v.callout ?? '')) reentry = v; if (v.state !== 'FLIGHT') break; }
+      if (reentry) { await step(p, 8); await p.screenshot({ path: `${SHOTS}/e5_reentry_${vw}x${vh}.png` }); }
+      const ok = entry?.inSpace === true && entry?.pip === 'cheer' && sky > 0.3 && reentry && p.errs.length === 0;
+      out.push(`${vw}x${vh} ${ok ? 'ok' : 'BAD'} entry=${!!entry} pip=${entry?.pip} sky=${sky?.toFixed(2)} reentry=${!!reentry}`);
+      errs.push(...p.errs); await p.ctx.close();
+    }
+    return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
+  },
   async E02b() { // (T11 part) closing the page mid-throw: the haul is never saved, the wallet is the value before the throw
     const p = await open({ init: () => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 120, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] })); } } });
     await hookReady(p); await step(p, 2);

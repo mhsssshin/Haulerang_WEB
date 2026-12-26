@@ -12,9 +12,12 @@ export const OBJECTS: Readonly<Record<ObjectKind, ObjectDef>> = {
   dandelionCloud: { kind: 'dandelionCloud', shape: 'circle', radiusPx: 30, coins: 0, mass: 0, effect: { type: 'spinAdd', amount: -0.06 }, hazard: true, stacksOnBlade: false },
   kiteString: { kind: 'kiteString', shape: 'circle', radiusPx: 26, coins: 0, mass: 0, effect: { type: 'vxMul', mul: 0.85 }, hazard: true, stacksOnBlade: false },
   gustZone: { kind: 'gustZone', shape: 'band', radiusPx: 60, coins: 0, mass: 0, effect: { type: 'gust', vyImpulse: 1700, decaySec: 2.2 }, hazard: true, stacksOnBlade: false },
+  // E5: space loot, only in the band above SPACE.altPx (drawn) — light, so a high flight is not punished for it
+  star: { kind: 'star', shape: 'circle', radiusPx: 18, coins: 7, mass: 0.012, effect: { type: 'haul' }, hazard: false, stacksOnBlade: true },
+  comet: { kind: 'comet', shape: 'circle', radiusPx: 22, coins: 25, mass: 0.03, effect: { type: 'haul' }, hazard: false, stacksOnBlade: true },
   relic: { kind: 'relic', shape: 'circle', radiusPx: 24, coins: 0, mass: 0.15, effect: { type: 'relic' }, hazard: false, stacksOnBlade: true },
 };
 
 /** fixed order the spawner rolls kinds in (changing it changes every golden snapshot) */
 export const SPAWN_ORDER: readonly ObjectKind[] = ['apple', 'pear', 'melon', 'gem', 'goldenAcorn', 'whirlFeather', 'updraftRing', 'dandelionCloud', 'kiteString', 'gustZone'];
-export const HAUL_KINDS: readonly ObjectKind[] = ['apple', 'pear', 'melon', 'gem', 'goldenAcorn'];
+export const HAUL_KINDS: readonly ObjectKind[] = ['apple', 'pear', 'melon', 'gem', 'goldenAcorn', 'star', 'comet'];

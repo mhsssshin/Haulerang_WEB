@@ -7,6 +7,7 @@ import './engine.test';
 import './flight.test';
 import './walls.test';
 import './bouncers.test';
+import './space.test';
 import './catch.test';
 import './determinism.test';
 import './game.test';

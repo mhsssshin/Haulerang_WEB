@@ -2,6 +2,7 @@
 import { drawWalls, WALL_COLORS } from './WallRenderer';
 import { drawBouncers } from './BouncerRenderer';
 import { drawPipCam, PIP_CAM, type PipMood } from './PipCam';
+import { SPACE } from '../game/data/space';
 import { WALLS } from '../game/data/walls';
 import { TUNING } from '../game/data/tuning';
 import { ticksToHand } from '../game/sim/Catch';
@@ -10,7 +11,7 @@ import { drawCatchRing, drawCoach, drawKeepBubble, drawPowerGauge, drawPressHand
 import { catchWindow } from '../game/sim/Catch';
 import type { LocaleId, HintId } from '../game/data/ids';
 import type { Game } from '../game/Game';
-import type { SimEvent } from '../game/sim/types';
+import type { SimEvent, ThrowState } from '../game/sim/types';
 import type { ProgressEvents } from '../game/meta/Progress';
 import { WIND_OF_DAY } from '../game/data/windOfDay';
 import { RELIC_ORDER, biomeAtM, relicBonus } from '../game/data/biomes';
@@ -48,6 +49,8 @@ const COMBO_SEC = 1.1;
 const POP_SEC = 0.22;
 /** E4: Pip cam — a cheer (PERFECT, relic, smash) and a boost (updraft, pad) last this long; a combo mood this long after a snag */
 const CHEER_SEC = 1.4;
+/** E5: the burning re-entry trail lasts this long (real s) */
+const REENTRY_SEC = 1.3;
 const BOOST_MOOD_SEC = 1.1;
 const COMBO_MOOD_SEC = 0.9;
 /** E3: load (m / (hover·s)) where the sweat starts; at 1 the blade sags and the screen edge pulses red */
@@ -92,6 +95,11 @@ export class Renderer {
   private rocketT = 0;
   /** E2: seconds of the updraft squash-and-stretch left */
   private boostT = 0;
+  /** E5: the blade is in space now; space breaks this session (test hook); re-entry flames left; sounds for main */
+  inSpace = false;
+  spaceVisits = 0;
+  private reentryT = 0;
+  private cues: string[] = [];
   /** E4: Pip cam mood now (null when hidden), seconds in it, and the timers of the short moods */
   pipMood: PipMood | null = null;
   private pipAge = 0;
@@ -202,8 +210,23 @@ export class Renderer {
     drawPipCam(c, { mood, t: this.time, age: this.pipAge, gaze: Math.max(-1, Math.min(1, (bladeSx - PIP_CAM.x) / 420)) });
     hudRects.push({ id: 'pipCam', x: PIP_CAM.x - PIP_CAM.r - 5, y: PIP_CAM.y - PIP_CAM.r - 5, w: PIP_CAM.r * 2 + 10, h: PIP_CAM.r * 2 + 10 });
   }
+  /** E5: breaking into space (stardust, "SPACE!", a zero-g tone, Pip cheers) and the comic burning re-entry on the way home */
+  private spaceWatch(st: ThrowState, g: Game, bx: number, ay: number, dtSec: number): void {
+    if (g.state !== 'FLIGHT') return;
+    if (!this.inSpace && ay >= SPACE.altPx) {
+      this.inSpace = true; this.spaceVisits++;
+      this.fx.stardust(bx, ay); this.say('fx.space', '#c9b6ff'); this.cheerT = CHEER_SEC; this.cues.push('space');
+      this.cam.shake = Math.max(this.cam.shake, 6);
+    } else if (this.inSpace && ay < SPACE.altPx && st.phase !== 'OUT') {
+      this.inSpace = false; this.reentryT = REENTRY_SEC;
+      this.say('fx.reentry', '#ffae2e'); this.cues.push('reentry');
+    }
+    if (this.reentryT > 0) { this.reentryT -= dtSec; if (dtSec > 0) { this.fx.flame(bx + 20, ay + 18); this.fx.flame(bx + 6, ay + 4); } }
+  }
+  /** E5: sounds the renderer finds (not sim events): main hands them to the audio each frame */
+  takeCues(): string[] { const q = this.cues; this.cues = []; return q; }
   /** a fresh throw's juice state: no combo, cheer, boost or squashed pad (a new throw, or a staged test scene) */
-  resetJuice(): void { this.combo = 0; this.comboAt = -99; this.cheerT = 0; this.boostMoodT = 0; this.padHit = null; }
+  resetJuice(): void { this.combo = 0; this.comboAt = -99; this.cheerT = 0; this.boostMoodT = 0; this.padHit = null; this.inSpace = false; this.reentryT = 0; }
   /** the callout on screen now (test hook) */
   get calloutText(): string | null { return this.callout?.text ?? null; }
   private say(key: LocaleKey, color: string, vars?: Record<string, string>): void { this.callout = { text: t(this.locale, key, vars), color, age: 0 }; }
@@ -269,6 +292,7 @@ export class Renderer {
         drawBoomerang(c, this.cam.sx(bx), this.cam.sy(altY(bx, twinY(st, st.flightTicks - 1 + alpha, by))), -this.angle, { z: this.cam.z * 0.85, s: st.s, sagPx: 0, model: g.save.models.equipped, t: this.time });
         c.globalAlpha = 1;
       }
+      this.spaceWatch(st, g, bx, ay, dtSec);
       if (this.rocketT > 0) { this.rocketT -= dtSec; if (dtSec > 0) this.fx.flame(bx, ay); }
       if (st.phase === 'STALL' && (this.trailTick++ % 4 === 0)) this.fx.sputter(bx, ay);
     } else {

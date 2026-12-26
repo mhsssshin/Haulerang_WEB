@@ -180,6 +180,7 @@ async function boot(): Promise<void> {
         engine.renderTickScale = scale;
         renderer.modalOpen = !!uiRoot?.querySelector('.hr-panel, .hr-ws');
         renderer.draw(stage.begin('#000'), game, alpha, dt, scale, paused);
+        for (const q of renderer.takeCues()) sfx?.cue(q); // E5: space entry / re-entry
         if (sfx) {
           const st = game.st, flying = game.state === 'FLIGHT' && st && st.phase !== 'WINDUP';
           const winding = game.state === 'WINDUP' && st;

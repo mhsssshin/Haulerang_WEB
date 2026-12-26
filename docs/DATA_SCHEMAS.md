@@ -266,3 +266,11 @@ type BouncerKind = 'cushion' | 'cart'
 bouncerIn(seed, chunk): { x; kind } | null   // hash32('bouncer', seed, chunk): pure, outside the object stream
 // ThrowState.padsUsed; SimEvent { type: 'pad'; x; kind }
 ```
+
+## Space (E5, `src/game/data/space.ts`, `src/game/sim/Lift.ts`)
+```ts
+SPACE = { altPx: 1500, skyFromPx: 250, skyFadePx: 600, starsPerChunk: 2.2, firstChunk: 1, cometEvery: 3, marginPx: 60, bandMinPx: 420, bandArcMul: 1.1 }
+// ObjectKind += 'star' (coins 7, mass 0.012, r 18) | 'comet' (coins 25, mass 0.03, r 22); both in HAUL_KINDS, not in SPAWN_ORDER
+// band (sim y): lo = max(hand + 200, altPx − liftPx(x) + marginPx), hi = max(lo + bandMinPx, hand + arcPx(x) · bandArcMul)
+// liftPx moved to sim/Lift.ts (render/Altitude re-exports it): the one formula for drawn height
+```

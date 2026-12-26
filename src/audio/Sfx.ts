@@ -46,6 +46,12 @@ export class Sfx {
     s.connect(f).connect(g).connect(this.master); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
   }
 
+  /** E5: sounds the renderer finds (space entry, re-entry) */
+  cue(name: string): void {
+    if (name === 'space') { this.tone(220, 440, 1.2, 'sine', 0.14); this.tone(330, 660, 1.4, 'sine', 0.1, 0.1); for (let i = 0; i < 5; i++) this.tone(1760 + i * 220, 1760 + i * 220, 0.18, 'triangle', 0.05, 0.15 + i * 0.09); }
+    else if (name === 'reentry') { this.burst(1.1, 'lowpass', 1800, 300, 0.5); this.tone(160, 90, 0.9, 'sawtooth', 0.06); }
+  }
+
   onEvents(ev: readonly SimEvent[]): void {
     for (const e of ev) {
       switch (e.type) {

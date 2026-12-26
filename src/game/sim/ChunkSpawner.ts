@@ -5,6 +5,8 @@ import { OBJECTS, SPAWN_ORDER, HAUL_KINDS } from '../data/objects';
 import { biomeAtM, RELIC_ORDER } from '../data/biomes';
 import { mulberry32, hash32 } from '../../core/rng';
 import { arcPx } from './GlideLine';
+import { liftPx } from './Lift';
+import { SPACE } from '../data/space';
 import type { ObjectKind } from '../data/types';
 
 export interface ChunkCtx {
@@ -66,7 +68,24 @@ export function chunkContent(seed: number, chunkIndex: number, ctx: ChunkCtx): S
     const rx = next.atM * TUNING.pxPerM;
     if (rx >= x0 && rx < x0 + L) out.push({ id: chunkIndex * ID_STRIDE + RELIC_SLOT, kind: 'relic', x: rx, y: TUNING.hand.y + arcPx(rx) * 0.5, r: OBJECTS.relic.radiusPx, band: true, gustSign: 1 });
   }
+  if (chunkIndex >= SPACE.firstChunk && !misty) spaceLoot(seed, chunkIndex, x0, L, out, n);
   return out;
+}
+
+/** E5: gold stars (and now and then a comet) in the space band — drawn height ≥ SPACE.altPx — from their own hash */
+function spaceLoot(seed: number, chunkIndex: number, x0: number, L: number, out: Spawn[], n0: number): void {
+  const rnd = mulberry32(hash32(seed, chunkIndex, 'space'));
+  const e = SPACE.starsPerChunk, roll = rnd();
+  const stars = Math.floor(e) + (roll < e - Math.floor(e) ? 1 : 0);
+  const comet = chunkIndex % SPACE.cometEvery === hash32(seed, Math.floor(chunkIndex / SPACE.cometEvery), 'comet') % SPACE.cometEvery;
+  let n = n0;
+  for (let i = 0; i < stars + (comet ? 1 : 0); i++) {
+    const kind = i < stars ? 'star' : 'comet', rx = rnd(), ry = rnd();
+    const x = x0 + rx * L;
+    const lo = Math.max(TUNING.hand.y + 200, SPACE.altPx - liftPx(x) + SPACE.marginPx);
+    const hi = Math.max(lo + SPACE.bandMinPx, TUNING.hand.y + arcPx(x) * SPACE.bandArcMul);
+    out.push({ id: chunkIndex * ID_STRIDE + n++, kind, x, y: lo + ry * (hi - lo), r: OBJECTS[kind].radiusPx, band: false, gustSign: 1 });
+  }
 }
 
 // Memo of the pure function above: one numeric-keyed map per (seed, relics) context, the 8 most recent kept. The sim
