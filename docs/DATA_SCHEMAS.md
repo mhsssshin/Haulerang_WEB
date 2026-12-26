@@ -175,6 +175,9 @@ export interface OrderDef {
 }
 export interface OrderState { id: OrderId; progress: number; done: boolean; claimed: boolean }
 
+// ───────── distance markers (B1) ─────────
+export interface MilestoneDef { atM: number; coins: number }   // data/milestones.ts: 150/60, 200/90, 250/120
+
 // ───────── economy & ads ─────────
 export interface EconomyDef {
   coinPerM: number;                   // 0.4

@@ -145,6 +145,12 @@ export interface ObjectDef {
   stacksOnBlade: boolean;
 }
 
+/** IMPROVEMENTS B1: a one-time distance marker between relics, paid once when a caught throw first passes it */
+export interface MilestoneDef {
+  atM: number;
+  coins: number;
+}
+
 export interface EconomyDef {
   coinPerM: number; pbPerM: number; mistyMul: number;
   catchMul: { perfect: number; good: number };

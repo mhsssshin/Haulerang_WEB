@@ -40,7 +40,7 @@ src/
       Predict.ts                predictArrival(state, levels, maxTicks) on a cloned state (used by render ghost + bots)
     meta/
       Economy.ts                bank(result, ctx), upgradeCost(id, lv), dynamic prices
-      Run.ts                    streak, run totals, run end, PB
+      Run.ts                    streak, run totals, run end, PB, next relic / next distance marker (B1)
       Goals.ts                  READY goal card (A2): next relic or marker in metres, next Arm Power level in coins
       Progress.ts               relics, biome unlocks, models, completion %, best distance
       Orders.ts                 order pool, daily selection (seeded by day key), progress reducers
@@ -48,6 +48,7 @@ src/
       AdRules.ts                pure gating: midgame allowed?, Fetch eligible?, Double Run eligible?, cooldowns
     data/                       typed constants (DATA_SCHEMAS.md)
       tuning.ts biomes.ts objects.ts upgrades.ts models.ts trails.ts orders.ts windOfDay.ts economy.ts locales.ts
+      milestones.ts (B1 distance markers)
     Game.ts                     app state machine (§3), wires sim ↔ render ↔ ui ↔ sdk ↔ save
   render/
     Art.ts                      painted art store: decode / install a set, draw atlas sprites (ADR 0002)

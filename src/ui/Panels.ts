@@ -100,13 +100,15 @@ export class Panels {
     why.appendChild(txt); p.appendChild(why);
     const goalBox = el('div', 'hr-goalbox'); goalBox.appendChild(icon('star'));
     const gt = el('div', 'hr-goaltext');
-    const goal = el('div', 'hr-goal', s.nextGoal
+    const ms = s.nextMilestone ?? null;
+    const goal = el('div', 'hr-goal', ms ? this.tr('summary.nextMilestone', { m: ms.atM, coins: ms.coins, left: ms.toGoM }) : s.nextGoal
       ? this.tr('summary.nextGoal', { name: this.tr(s.nextGoal.nameKey as LocaleKey), m: s.nextGoal.atM, left: s.nextGoal.toGoM })
       : this.tr('summary.allRelics', { m: Math.round(s.runBestM) }));
     goal.id = 'sumGoal'; gt.appendChild(goal);
-    if (s.nextGoal) {
+    if (ms || s.nextGoal) {
       const bar = el('div', 'hr-obar'), fill = el('div', 'hr-ofill');
-      fill.style.width = `${Math.round(100 * Math.max(0.02, Math.min(1, 1 - s.nextGoal.toGoM / s.nextGoal.atM)))}%`;
+      const frac = ms ? 1 - ms.toGoM / Math.max(1, ms.atM - ms.fromM) : s.nextGoal ? 1 - s.nextGoal.toGoM / s.nextGoal.atM : 0;
+      fill.style.width = `${Math.round(100 * Math.max(0.02, Math.min(1, frac)))}%`;
       bar.appendChild(fill); gt.appendChild(bar);
     }
     goalBox.appendChild(gt); p.appendChild(goalBox);

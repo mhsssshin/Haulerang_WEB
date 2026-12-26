@@ -44,6 +44,10 @@ export interface Career {
   spendAtRelic: number[];
   /** levels owned when relic 5 came home */
   levelsAtRelic5: Record<string, number> | null;
+  /** B1: career minute the first boomerang (Featherlight) was bought (null = never); markers passed */
+  featherMin: number | null; milestones: number;
+  /** B1: first minute the wallet could pay for Featherlight (a player sees the shop's red dot then) */
+  featherAffordMin: number | null;
 }
 
 /** look-ahead (skilled): a clone stretches `more` ticks, then flies untouched to the hand x; safe = arrives inside reach − margin */
@@ -74,7 +78,7 @@ export function runCareer(p: Policy, seed: number, limitMin = 400): Career {
   const c: Career = {
     profile: p.name, seed, relicMin: [], relicThrows: [], allMaxMin: null, endMin: 0, throws: 0,
     catchByPhase: [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]], runLengths: [], durStart: [], durEnd: [], maxTicks: 0,
-    goalGaps: [], first: { m: 0, caught: false, bank: 0 }, ads: { offers: 0, watched: 0, fetchCoins: 0 }, misses: {}, distCurve: [], spendAtRelic: [], levelsAtRelic5: null,
+    goalGaps: [], first: { m: 0, caught: false, bank: 0 }, ads: { offers: 0, watched: 0, fetchCoins: 0 }, misses: {}, distCurve: [], spendAtRelic: [], levelsAtRelic5: null, featherMin: null, milestones: 0, featherAffordMin: null,
   };
   const allMax = (): boolean => UPGRADE_IDS.every((id) => s.upgrades[id] >= UPGRADE_MAX[id]);
   // play until everything is maxed AND the last relic is home (or the limit): both medians stay unbiased
@@ -138,7 +142,9 @@ export function runCareer(p: Policy, seed: number, limitMin = 400): Career {
       if (p.stretch) mem.stretch = Math.max(0, mem.stretch - p.stretch.down);
     }
     const relicsBefore = s.relics.length;
-    applyThrowProgress(s, r);
+    const prog = applyThrowProgress(s, r);
+    if (c.featherAffordMin === null && s.coins >= MODELS.featherlight.price) c.featherAffordMin = t / 60;
+    if (prog.milestones.length) { c.milestones += prog.milestones.length; goalThisRun = true; } // B1: a marker is a goal
     if (s.relics.length > relicsBefore) {
       c.relicMin.push(t / 60); c.relicThrows.push(c.throws); goalThisRun = true;
       c.spendAtRelic.push(+(spentOn(s.upgrades) / ALL_SPEND).toFixed(3));
@@ -169,7 +175,7 @@ export function runCareer(p: Policy, seed: number, limitMin = 400): Career {
       if (s.models.owned.includes(id) || MODELS[id].price > (cheapestNext(s.upgrades) ?? Infinity) * 1.5) continue;
       if (buyModel(s, id).ok) bought++;
     }
-    if (s.models.owned.includes('featherlight')) s.models.equipped = 'featherlight';
+    if (s.models.owned.includes('featherlight')) { s.models.equipped = 'featherlight'; if (c.featherMin === null) c.featherMin = t / 60; }
     if (bought) { t += 15; goalThisRun = true; }
     // Tailwind ad when it matters: the next relic is within 20 % of the bot's best distance
     const next = RELIC_ORDER[s.relics.length];

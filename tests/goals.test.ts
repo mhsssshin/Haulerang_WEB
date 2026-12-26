@@ -30,3 +30,36 @@ test('goals: Arm maxed → the cheapest other track; all relics home → no reli
   const max = lv(Object.fromEntries(UPGRADE_IDS.map((id) => [id, UPGRADES[id].maxLevel])));
   eq(readyGoals({ relics: [], bestM: 0, coins: 0, upgrades: max }).upgrade, null);
 });
+
+// ── B1: distance markers between relic 1 and relic 2 ──
+import { applyThrowProgress } from '../src/game/meta/Progress';
+import { nextMilestone } from '../src/game/meta/Run';
+import { MILESTONES } from '../src/game/data/milestones';
+import { defaultSave } from '../src/core/saveSchema';
+import { perBiomeMetres } from '../src/game/sim/Flight';
+import type { ThrowResult } from '../src/game/data/types';
+
+const caughtAt = (m: number, caught = true): ThrowResult => ({ seed: 1, endReason: caught ? 'caught' : 'ground', caught, clutch: false, distanceM: m, perBiomeM: perBiomeMetres(m * 10), haul: [], perfectThrow: false, stretchTicks: 0, spinAtEnd: 0.8, ticks: 300, quality: 'good' });
+
+test('milestones: markers sit between relic 1 and relic 2, ascending, paid once when a caught throw first passes them; misses pay none', () => {
+  eq(MILESTONES.map((m) => m.atM), [150, 200, 250]);
+  eq(MILESTONES.every((m) => m.atM > (RELIC_ORDER[0]?.atM ?? 0) && m.atM < (RELIC_ORDER[1]?.atM ?? 0)), true);
+  const s = defaultSave(); s.relics = ['kite']; s.bestM = 140; s.coins = 0;
+  eq(applyThrowProgress(s, caughtAt(260, false)).milestones, [], 'a miss passes nothing');
+  eq(s.coins, 0);
+  const p = applyThrowProgress(s, caughtAt(210));
+  eq([p.milestones.map((m) => m.atM), s.coins, s.bestM], [[150, 200], 150, 210]);
+  eq(applyThrowProgress(s, caughtAt(215)).milestones, [], 'never twice');
+  eq(applyThrowProgress(s, caughtAt(180)).milestones, [], 'a shorter throw re-pays nothing');
+  eq([applyThrowProgress(s, caughtAt(251)).milestones.map((m) => m.atM), s.coins], [[250], 270]);
+});
+
+test('milestones: the next marker is a goal only before the next relic; the bar starts at the previous step', () => {
+  eq(nextMilestone(1, 120), { atM: 150, coins: 60, toGoM: 30, fromM: 95 });
+  eq(nextMilestone(1, 160), { atM: 200, coins: 90, toGoM: 40, fromM: 150 });
+  eq(nextMilestone(1, 260), null, 'past the last marker: relic 2 is the goal');
+  eq(nextMilestone(0, 120), null, 'relic 1 not home yet: it is the goal');
+  eq(nextMilestone(2, 300), null, 'later biomes have no markers');
+  const g = readyGoals({ relics: ['kite'], bestM: 120, coins: 0, upgrades: lv() });
+  eq([g.milestone?.atM, g.milestone?.toGoM], [150, 30]); near(g.milestone?.frac ?? -1, 25 / 55, 1e-9);
+});

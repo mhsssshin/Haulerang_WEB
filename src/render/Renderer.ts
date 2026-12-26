@@ -121,6 +121,10 @@ export class Renderer {
       const def = RELIC_ORDER.find((r) => r.id === p.relic);
       if (def) this.banner = { text: t(this.locale, 'relic.retrieved', { name: t(this.locale, def.nameKey as LocaleKey) }), sub: t(this.locale, 'relic.power', { fx: t(this.locale, `${def.nameKey}.fx` as LocaleKey) }), age: 0 };
       this.fx.confetti(LOGICAL_W); this.cam.shake = Math.max(this.cam.shake, 8);
+    } else if (p.milestones.length > 0) { // B1: the furthest marker this throw passed, with all their coins
+      const last = p.milestones[p.milestones.length - 1], coins = p.milestones.reduce((a, m) => a + m.coins, 0);
+      if (last) this.banner = { text: t(this.locale, 'milestone.reached', { m: last.atM }), sub: t(this.locale, 'milestone.sub', { coins }), age: 0 };
+      this.fx.confetti(LOGICAL_W);
     } else if (p.pb) this.say('hud.pb', '#ffe066');
   }
   private toast: { text: string; age: number } | null = null;
@@ -213,7 +217,8 @@ export class Renderer {
   /** A2: the READY goal card — next relic (metres) and next Arm Power level (coins) */
   private goalLines(g: Game): { text: string; frac: number; done: boolean }[] {
     const tr = (k: LocaleKey, p?: Record<string, string | number>): string => t(this.locale, k, p), r = readyGoals(g.save), out = [];
-    out.push(r.relic
+    if (r.milestone) out.push({ text: tr('goal.milestone', { m: r.milestone.atM, left: r.milestone.toGoM, coins: r.milestone.coins }), frac: r.milestone.frac, done: false });
+    else out.push(r.relic
       ? { text: tr('goal.relic', { name: tr(r.relic.nameKey as LocaleKey), left: r.relic.leftM }), frac: r.relic.frac, done: false }
       : { text: tr('goal.best', { m: Math.round(r.bestM) }), frac: 1, done: false });
     if (r.upgrade) {

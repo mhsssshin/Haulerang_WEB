@@ -142,6 +142,16 @@ gust zone = vertical band ±60, relic 24.
 T17 retune: coinMul and sagMul above replace the v2.0 values (1.0 / 1.8 / 3.0 / 5.0 / 8.0 / 8.0 and sagMul 0.7 for 5–6); coinMul never
 drops with distance, so a further biome always pays at least as much per metre.
 
+### 4.5 Distance markers (IMPROVEMENTS B1, 2026-12-26, `data/milestones.ts`)
+Relic 1 (95 m) → relic 2 (290 m) took ~17 min with no goal in between. Three one-time markers cut it into ~2–3-min steps:
+
+| Marker | 150 m | 200 m | 250 m |
+|---|---|---|---|
+| Coins (once, first caught throw past it) | 60 | 90 | 120 |
+
+Paid by `applyThrowProgress` when `bestM` crosses the marker on a caught throw (no save field). While one lies before the next
+relic it replaces the relic line on the READY card and the summary goal. ≈ one meadow throw each: relic 2 moved 23.6 → 23.0 min.
+
 ### 4.4 Prototype reference (2026-12-12, light haul, no stretch, PERFECT-free p = 1, H = 1.0)
 Arm speed paired with a plausible Twist level; results are *distance m / round-trip s / arrival offset from hand px*:
 
@@ -232,6 +242,19 @@ how punishing haul is; `goodTicks` table for catch difficulty.
 | `casual` | still retrieves relic 1 by minute 15 |
 | `skilled` | 100 % no sooner than 60 min |
 | Determinism | each profile run twice with the same seeds → identical report hash |
+
+## 7c. Status 2026-12-26 (A1 first catch ≥ 40, B1 distance markers; 50 seeds) — 19/19
+| Target | Measured (`reasonable` unless named) | |
+|---|---|---|
+| Throw 1 (bank ≥ 40 = first upgrade affordable) / safe throw | every seed / arm 0–16 | ✅ |
+| Relic 1 / 2 / 3 / 4 / 5 | 6.3 / 23.0 / 39.5 / 74.7 / 127.8 min | ✅ |
+| All upgrades maxed (240–360) | 344 min | ✅ |
+| Casual relic 1 (≤ 15) / skilled 100 % (≥ 60) | 14.4 / 60.9 min | ✅ |
+| Markers reached (median, all profiles) | 3 of 3 | — |
+| Featherlight (250): affordable / bought by the bot | 7.2 / 16.6 min (skilled 3.2 / 12.6, casual 26.6 / 33.2) | — |
+
+A1 lifted the first catch from 20 to 40: relic 1 unchanged at 6.3 (floor 6.0), casual relic 1 14.7 → 14.4. The bots buy a boomerang
+only once it costs ≤ 1.5 × the next upgrade, so they hold Featherlight later than a player who follows the shop's red dot could.
 
 ## 7b. Status 2026-12-18 (boomerang shop, relic powers, higher level caps, strong gusts; report hash `9096a7e3ca720097`) — 19/19
 | Target | Measured (`reasonable` unless named) | |

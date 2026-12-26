@@ -2,6 +2,7 @@
 // the streak and ends the run (→ RUN_SUMMARY); going to the Workshop from READY ends it too, banked coins safe.
 // Never persisted (the streak dies with the tab — AGENTS §3).
 import { RELIC_ORDER } from '../data/biomes';
+import { MILESTONES } from '../data/milestones';
 import type { ThrowResult } from '../data/types';
 import type { RelicId, UpgradeId } from '../data/ids';
 import type { LocaleKey } from '../data/locales';
@@ -54,10 +55,22 @@ export interface Summary {
   cause: Cause;
   /** next relic and metres still to go past the best distance; null when all are home */
   nextGoal: { relic: RelicId; nameKey: string; atM: number; toGoM: number } | null;
+  /** B1: the next distance marker when it comes before the next relic (shown instead of the relic line) */
+  nextMilestone?: MilestoneGoal | null;
   affordable: UpgradeId[];
 }
 
 export function nextGoal(relicsRetrieved: number, bestM: number): Summary['nextGoal'] {
   const next = RELIC_ORDER[relicsRetrieved];
   return next ? { relic: next.id, nameKey: next.nameKey, atM: next.atM, toGoM: Math.max(0, Math.ceil(next.atM - bestM)) } : null;
+}
+
+export interface MilestoneGoal { atM: number; coins: number; toGoM: number; fromM: number }
+/** B1: the first marker past the best distance that still comes before the next relic; fromM = the previous step (bar start) */
+export function nextMilestone(relicsRetrieved: number, bestM: number): MilestoneGoal | null {
+  const relic = RELIC_ORDER[relicsRetrieved];
+  const m = MILESTONES.find((x) => x.atM > bestM);
+  if (!m || (relic && relic.atM <= m.atM) || !relic) return null;
+  const prev = [...MILESTONES].reverse().find((x) => x.atM <= bestM)?.atM ?? RELIC_ORDER[relicsRetrieved - 1]?.atM ?? 0;
+  return { atM: m.atM, coins: m.coins, toGoM: Math.max(0, Math.ceil(m.atM - bestM)), fromM: prev };
 }

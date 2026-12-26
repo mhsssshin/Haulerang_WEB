@@ -317,6 +317,36 @@ export const cases = {
     }
     return [out.every((x) => x.endsWith(' ok')) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
   },
+  async E31() { // B1: after relic 1 the summary's goal is the next distance marker (150 m)
+    const save = JSON.stringify({ v: 1, coins: 50, throwsTotal: 20, relics: ['kite'], bestM: 120, daily: { lastBasketDay: '2026-12-12', loginStreak: 2, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'], stats: { catches: 20 } });
+    const init = `if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', ${JSON.stringify(save)}); }`;
+    const out = [], errs = [];
+    for (const [vw, vh, extra] of [[1280, 720, ''], [844, 390, '&device=mobile'], [390, 844, '&device=mobile']]) {
+      const p = await open({ viewport: { width: vw, height: vh }, init, query: DEFAULT_QUERY + extra });
+      await hookReady(p); await step(p, 3);
+      const ready = await p.evaluate(() => window.__hr.render.hudBoxes.find((b) => b.id === 'goals') ? window.__hr.game.state : 'no goals');
+      await throwAnd(p, 'near');
+      for (let i = 0; i < 20 && !(await p.$('#summary')); i++) await step(p, 10);
+      const r = await p.evaluate(() => {
+        const m = document.getElementById('summary'); if (!m) return null;
+        const b = m.getBoundingClientRect();
+        const sc = [m, ...m.querySelectorAll('*')].filter((e) => e.scrollHeight > e.clientHeight + 1 && getComputedStyle(e).overflowY !== 'visible').map((e) => e.id || e.className);
+        const tm = document.getElementById('sumTomorrow');
+        return { goal: document.getElementById('sumGoal')?.textContent ?? '', tomorrow: tm?.textContent ?? '', tmFits: !!tm && tm.scrollWidth <= tm.clientWidth + 1, sc, inside: b.left >= -0.5 && b.top >= -0.5 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5 };
+      });
+      await p.screenshot({ path: `${SHOTS}/b1c2_summary_${vw}x${vh}.png` });
+      const bad = [];
+      if (ready !== 'READY') bad.push(`ready card: ${ready}`);
+      if (!r) bad.push('no summary');
+      else {
+        if (!/150 m marker/.test(r.goal)) bad.push(`goal "${r.goal}"`);
+        if (r.sc.length || !r.inside) bad.push(`fit ${JSON.stringify({ sc: r.sc, inside: r.inside })}`);
+      }
+      out.push(bad.length ? `${vw}x${vh}: ${bad.join(', ')}` : `${vw}x${vh} ok`);
+      errs.push(...p.errs); await p.ctx.close();
+    }
+    return [out.every((x) => x.endsWith(' ok')) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
+  },
   async E02b() { // (T11 part) closing the page mid-throw: the haul is never saved, the wallet is the value before the throw
     const p = await open({ init: () => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 120, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] })); } } });
     await hookReady(p); await step(p, 2);
