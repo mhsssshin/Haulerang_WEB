@@ -26,6 +26,10 @@ export class Sfx {
     let s = 22222; for (let i = 0; i < n; i++) { s = (s * 1103515245 + 12345) & 0x7fffffff; d[i] = s / 0x3fffffff - 1; }
   }
 
+  /** E3: snag combo (audio clock), so the chime climbs with hits in a row */
+  private combo = 0;
+  private comboAt = -99;
+
   setMuted(m: boolean): void { this.master.gain.setTargetAtTime(m ? 0 : 0.8, this.ctx.currentTime, 0.03); }
   get gain(): number { return this.master.gain.value; }
 
@@ -45,8 +49,18 @@ export class Sfx {
   onEvents(ev: readonly SimEvent[]): void {
     for (const e of ev) {
       switch (e.type) {
-        case 'throw': this.humStop(); this.burst(0.18, 'bandpass', 900, 2600, 0.5); if (e.perfect) this.tone(880, 1320, 0.14, 'triangle', 0.18); break;
-        case 'snag': this.tone(190, 90, 0.09, 'sine', 0.45); this.tone(620, 940, 0.06, 'triangle', 0.18, 0.02); break;
+        case 'throw':
+          this.humStop(); this.burst(0.18, 'bandpass', 900, 2600, 0.5); this.combo = 0;
+          if (e.perfect) { this.tone(880, 1320, 0.14, 'triangle', 0.18); this.tone(110, 55, 0.18, 'sine', 0.55); this.burst(0.3, 'highpass', 2000, 6000, 0.35, 0.03); } // E3: + a punchy thump and a shimmer
+          break;
+        case 'snag': { // E3: hits in a row climb the scale, a semitone a hit (up to an octave)
+          const now = this.ctx.currentTime;
+          this.combo = now - this.comboAt < 1.1 ? this.combo + 1 : 1; this.comboAt = now;
+          const up = 2 ** (Math.min(this.combo - 1, 12) / 12);
+          this.tone(190, 90, 0.09, 'sine', 0.45); this.tone(620 * up, 940 * up, 0.06, 'triangle', 0.18, 0.02);
+          if (this.combo >= 3) this.tone(1320 * up, 1320 * up, 0.12, 'triangle', 0.1, 0.05);
+          break;
+        }
         case 'gust':
           if (e.sign > 0) { this.burst(0.55, 'bandpass', 350, 3200, 0.75); this.tone(260, 780, 0.4, 'sine', 0.16); this.tone(420, 1500, 0.42, 'triangle', 0.1, 0.05); } // E2: + a cartoon slide-whistle up
           else { this.burst(0.6, 'bandpass', 2200, 140, 0.85); this.tone(300, 60, 0.45, 'sine', 0.35); }
@@ -66,9 +80,15 @@ export class Sfx {
         case 'caught':
           this.whooshStop();
           this.burst(0.06, 'highpass', 1800, 2400, 0.7); this.tone(320, 200, 0.1, 'sine', 0.4);
-          if (e.quality === 'perfect') for (const [i, f] of [523.25, 659.25, 783.99].entries()) this.tone(f, f, 0.45, 'triangle', 0.16, 0.03 + i * 0.015);
+          if (e.quality === 'perfect') { // E3: a short fanfare — the chord, then a run up to the octave
+            for (const [i, f] of [523.25, 659.25, 783.99].entries()) this.tone(f, f, 0.45, 'triangle', 0.16, 0.03 + i * 0.015);
+            for (const [i, f] of [783.99, 1046.5].entries()) this.tone(f, f, 0.32, 'square', 0.06, 0.2 + i * 0.1);
+          }
           break;
-        case 'missed': this.whooshStop(); this.tone(120, 48, 0.3, 'sine', 0.55); this.burst(0.2, 'lowpass', 400, 80, 0.35); break;
+        case 'missed': // E3: a comic tumble — the thud, then three springy boings
+          this.whooshStop(); this.tone(120, 48, 0.3, 'sine', 0.55); this.burst(0.2, 'lowpass', 400, 80, 0.35);
+          for (let i = 0; i < 3; i++) this.tone(300 - i * 50, 640 - i * 90, 0.12, 'sine', 0.18 - i * 0.04, 0.28 + i * 0.2);
+          break;
         default: break;
       }
     }

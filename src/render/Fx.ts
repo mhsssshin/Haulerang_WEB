@@ -2,6 +2,10 @@
 // scatter, stall sputter. Render-only: driven by sim events, never feeds the sim. World particles are stored in
 // world px (the camera moves under them), UI particles in logical screen px.
 export const MAX_PARTICLES = 300;
+/** E3: the snag pop stops growing after this many hits in a row */
+export const SNAG_COMBO_CAP = 8;
+/** E3: share of its speed a scattered coin keeps on each bounce */
+const BOUNCE_KEEP = 0.55;
 
 export type ParticleKind = 'spark' | 'coin' | 'ring' | 'puff' | 'petal' | 'star' | 'streak';
 interface P {
@@ -10,10 +14,12 @@ interface P {
   life: number; age: number; size: number; color: string;
   /** coin stream: target (screen px) */
   tx: number; ty: number;
+  /** E3: world particles that bounce off the ground (y = 0) instead of falling through it */
+  bounce: boolean;
 }
 
 export class Fx {
-  private readonly pool: P[] = Array.from({ length: MAX_PARTICLES }, () => ({ alive: false, kind: 'spark', world: true, x: 0, y: 0, vx: 0, vy: 0, g: 0, life: 1, age: 0, size: 1, color: '#fff', tx: 0, ty: 0 }));
+  private readonly pool: P[] = Array.from({ length: MAX_PARTICLES }, () => ({ alive: false, kind: 'spark', world: true, x: 0, y: 0, vx: 0, vy: 0, g: 0, life: 1, age: 0, size: 1, color: '#fff', tx: 0, ty: 0, bounce: false }));
   private next = 0;
   /** deterministic jitter (render only; no Math.random needed) */
   private seed = 1;
@@ -33,12 +39,26 @@ export class Fx {
   }
   private emit(o: Partial<P> & { kind: ParticleKind; x: number; y: number }): void {
     const p = this.take();
-    Object.assign(p, { alive: true, world: true, vx: 0, vy: 0, g: 0, life: 0.6, age: 0, size: 6, color: '#fff', tx: 0, ty: 0 }, o);
+    Object.assign(p, { alive: true, world: true, vx: 0, vy: 0, g: 0, life: 0.6, age: 0, size: 6, color: '#fff', tx: 0, ty: 0, bounce: false }, o);
   }
 
-  snagPop(wx: number, wy: number, color: string): void {
-    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + this.rnd(); this.emit({ kind: 'spark', x: wx, y: wy, vx: Math.cos(a) * 160, vy: Math.sin(a) * 160, life: 0.35, size: 5, color }); }
+  /** a snag: a pop that grows with the combo (E3: n = hits in a row, 1 = a lone snag), gold flakes from 3 on */
+  snagPop(wx: number, wy: number, color: string, n = 1): void {
+    const k = Math.min(n, SNAG_COMBO_CAP), m = 8 + 2 * k, sp = 160 + 22 * k;
+    for (let i = 0; i < m; i++) { const a = i / m * Math.PI * 2 + this.rnd(); this.emit({ kind: 'spark', x: wx, y: wy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.35 + 0.02 * k, size: 5 + 0.4 * k, color }); }
+    if (n >= 3) for (let i = 0; i < 2 * k; i++) this.emit({ kind: 'star', x: wx, y: wy, vx: (this.rnd() - 0.5) * 320, vy: 120 + this.rnd() * 260, g: -520, life: 0.7, size: 9, color: i % 2 ? '#ffd23f' : '#fff3b0' });
   }
+  /** E3: speed lines bursting out of a point (world px): the PERFECT launch, a booster */
+  speedBurst(wx: number, wy: number, color: string, n = 18): void {
+    for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + this.rnd() * 0.3, sp = 700 + this.rnd() * 500; this.emit({ kind: 'streak', x: wx, y: wy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.22 + this.rnd() * 0.12, size: 3 + this.rnd() * 2, color: i % 3 ? color : '#ffffff' }); }
+  }
+  /** E3: a perfect catch — confetti bursts up out of the glove (screen px) */
+  confettiBurst(sx: number, sy: number, n = 40): void {
+    const cols = ['#ffd23f', '#ff6b5e', '#6fd3ff', '#8ee06a', '#c79bff', '#ffffff'];
+    for (let i = 0; i < n; i++) { const a = -Math.PI * (0.15 + 0.7 * this.rnd()), sp = 320 + this.rnd() * 420; this.emit({ kind: 'petal', world: false, x: sx, y: sy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 620, life: 1.1 + this.rnd() * 0.5, size: 7 + this.rnd() * 5, color: cols[i % cols.length] as string }); }
+  }
+  /** E3: an overloaded blade sweats (world px) */
+  sweat(wx: number, wy: number): void { this.emit({ kind: 'puff', x: wx + (this.rnd() - 0.5) * 30, y: wy + 14, vx: (this.rnd() - 0.5) * 120, vy: 90 + this.rnd() * 60, g: -700, life: 0.55, size: 4, color: '#8fd8ff' }); }
   hazardPuff(wx: number, wy: number): void {
     for (let i = 0; i < 6; i++) this.emit({ kind: 'puff', x: wx + (this.rnd() - 0.5) * 30, y: wy + (this.rnd() - 0.5) * 30, vx: (this.rnd() - 0.5) * 60, vy: 30 + this.rnd() * 40, life: 0.7, size: 12, color: 'rgba(245,242,232,0.8)' });
   }
@@ -48,9 +68,9 @@ export class Fx {
   coinStream(sx: number, sy: number, tx: number, ty: number, n: number): void {
     for (let i = 0; i < Math.min(n, 40); i++) this.emit({ kind: 'coin', world: false, x: sx + (this.rnd() - 0.5) * 40, y: sy + (this.rnd() - 0.5) * 40, vx: (this.rnd() - 0.5) * 300, vy: -200 - this.rnd() * 200, life: 0.9 + i * 0.02, size: 9, color: '#ffd23f', tx, ty });
   }
-  /** dropped haul: coins fly off and fade (world px) */
+  /** dropped haul: coins burst up and bounce comically along the ground before they fade (world px, E3) */
   scatter(wx: number, wy: number, n: number): void {
-    for (let i = 0; i < Math.min(n, 40); i++) { const a = -Math.PI * (0.1 + 0.8 * this.rnd()); this.emit({ kind: 'coin', x: wx, y: wy, vx: Math.cos(a) * (120 + this.rnd() * 220), vy: -Math.sin(a) * (200 + this.rnd() * 260), g: -700, life: 1.1, size: 9, color: '#c9c3d2' }); }
+    for (let i = 0; i < Math.min(n, 40); i++) { const a = -Math.PI * (0.1 + 0.8 * this.rnd()); this.emit({ kind: 'coin', x: wx, y: wy, vx: Math.cos(a) * (140 + this.rnd() * 260), vy: -Math.sin(a) * (320 + this.rnd() * 380), g: -1100, life: 1.8, size: 9, color: i % 4 ? '#c9c3d2' : '#ffd23f', bounce: true }); }
   }
   /** wind burst when a gust takes the boomerang: streaks shoot up (+1) or down (−1) */
   gust(wx: number, wy: number, sign: 1 | -1, color: string, n = 22): void {
@@ -79,7 +99,10 @@ export class Fx {
         p.x += p.vx * dt * (1 - k) + (p.tx - p.x) * k * Math.min(1, dt * 10);
         p.y += p.vy * dt * (1 - k) + (p.ty - p.y) * k * Math.min(1, dt * 10);
         p.vy += 500 * dt;
-      } else { p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
+      } else {
+        p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+        if (p.bounce && p.world && p.y < 6 && p.vy < 0) { p.y = 6; p.vy = -p.vy * BOUNCE_KEEP; p.vx *= 0.8; } // E3: boing
+      }
     }
   }
 

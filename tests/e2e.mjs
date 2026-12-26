@@ -121,7 +121,7 @@ function e14(vw, vh) {
     await p.keyboard.press('Space'); await step(p, 3);
     const caught = await p.evaluate(() => ({ s: window.__hr.game.state, grade: window.__hr.game.lastResult?.grade ?? window.__hr.game.lastResult?.reason ?? null }));
     bad.push(...await hudCheck(p, 'CAUGHT', vw, vh)); await shot(p, 'caught');
-    await step(p, 40);
+    await step(p, 60); // E3: a PERFECT catch adds a 0.4 s slow-mo (render 0.6×) before READY
     await holdSpace(p, 36); await step(p, 20); await p.evaluate(() => window.__hr.game.forceEnd('stall')); await step(p, 6);
     bad.push(...await hudCheck(p, 'MISS', vw, vh)); await shot(p, 'miss');
     await step(p, 64);
@@ -514,6 +514,36 @@ export const cases = {
     const ok = samples.length > 20 && angle >= 35 && angle <= 60 && travel >= 300 && Math.min(...zs) < 0.8 && off === 0 && shots.out && shots.apex && shots.dive && errs.length === 0;
     return [ok, `samples=${samples.length} launch=${angle.toFixed(1)}° camTravel=${travel.toFixed(0)} px zoomMin=${Math.min(...zs).toFixed(2)} offscreen=${off} shots=${Object.keys(shots).join(',')} errors=${errs.join('|')}`];
   },
+  async E37() { // E3: casual VFX pass — overload sweat + red edge, snag combo badge, PERFECT launch/catch bursts, particles stay ≤ 300; 3 sizes
+    const out = [], errs = [];
+    for (const [vw, vh] of [[1280, 720], [844, 390], [390, 844]]) {
+      const p = await open({ init: seasonedSave, viewport: { width: vw, height: vh } });
+      await hookReady(p); await step(p, 2);
+      await p.evaluate(() => window.__hr.render.stage({ m: 60, mass: 99, haul: ['melon', 'melon', 'gem'] }));
+      await step(p, 4);
+      const heavy = await p.evaluate(() => window.__hr.render.vfx);
+      await p.screenshot({ path: `${SHOTS}/e3_overload_${vw}x${vh}.png` });
+      await p.evaluate(() => window.__hr.render.stage({ m: 60, mass: 0 }));
+      await step(p, 2);
+      await p.evaluate(() => { for (let i = 0; i < 5; i++) window.__hr.render.inject([{ type: 'snag', kind: 'apple', id: 900 + i, coins: 3 }]); });
+      await step(p, 3);
+      const combo = await p.evaluate(() => window.__hr.render.vfx);
+      await p.screenshot({ path: `${SHOTS}/e3_combo_${vw}x${vh}.png` });
+      await p.evaluate(() => { window.__hr.render.inject([{ type: 'throw', perfect: true, p: 1, v0: 1000 }]); window.__hr.render.inject([{ type: 'caught', quality: 'perfect', clutch: false, ticksToHand: 0 }]); });
+      await step(p, 4);
+      await p.screenshot({ path: `${SHOTS}/e3_perfect_${vw}x${vh}.png` });
+      // a storm: everything at once never passes the particle cap
+      let maxFx = 0;
+      for (let k = 0; k < 4; k++) {
+        await p.evaluate(() => { for (let i = 0; i < 12; i++) window.__hr.render.inject([{ type: 'snag', kind: 'gem', id: 950 + i, coins: 9 }]); window.__hr.render.inject([{ type: 'caught', quality: 'perfect', clutch: false, ticksToHand: 0 }, { type: 'throw', perfect: true, p: 1, v0: 1000 }]); });
+        await step(p, 1); maxFx = Math.max(maxFx, await p.evaluate(() => window.__hr.render.particles));
+      }
+      const ok = heavy.overload === 1 && combo.combo >= 5 && /\d/.test(combo.callout ?? "") && maxFx > 100 && maxFx <= 300 && p.errs.length === 0;
+      out.push(`${vw}x${vh} ${ok ? 'ok' : 'BAD'} overload=${heavy.overload.toFixed(2)} combo=${combo.combo} "${combo.callout}" maxFx=${maxFx}`);
+      errs.push(...p.errs); await p.ctx.close();
+    }
+    return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
+  },
   async E02b() { // (T11 part) closing the page mid-throw: the haul is never saved, the wallet is the value before the throw
     const p = await open({ init: () => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 120, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] })); } } });
     await hookReady(p); await step(p, 2);
@@ -568,7 +598,7 @@ export const cases = {
         // a catch (tap on time), then the READY Workshop button ends the run; banked coins stay
         await holdSpace(p, 36);
         let g = await G(p), n = 0; while (g.state === 'FLIGHT' && n++ < 2000) { if (g.phase === 'RETURN' && g.ttH !== null && g.ttH <= 1.5) await p.keyboard.press('Space'); await step(p, 1); g = await G(p); }
-        const caught = g.state; await step(p, 40);
+        const caught = g.state; await step(p, 60); // E3: a PERFECT catch adds a 0.4 s slow-mo (render 0.6×) before READY
         const c0 = await p.evaluate(() => ({ coins: window.__hr.game.coins, streak: window.__hr.game.streak }));
         await p.click('#workshopBtn'); await step(p, 2);
         const inWs = await p.evaluate(() => ({ state: window.__hr.game.state, coins: window.__hr.game.coins, streak: window.__hr.game.streak, calls: window.__hr.sdk.calls.slice(-3) }));
@@ -780,7 +810,7 @@ export const cases = {
     await hookReady(p); await step(p, 2);
     await holdSpace(p, 36);
     let g = await G(p), n = 0; while (g.state === 'FLIGHT' && n++ < 2000) { if (g.phase === 'RETURN' && g.ttH !== null && g.ttH <= 1.5) await p.keyboard.press('Space'); await step(p, 1); g = await G(p); }
-    await step(p, 40);
+    await step(p, 60); // E3: a PERFECT catch adds a 0.4 s slow-mo (render 0.6×) before READY
     await p.click('#workshopBtn'); await step(p, 1);
     await p.click('#buy_arm'); await p.click('#btnBack'); await step(p, 1);
     await p.click('#boomerangBtn'); await step(p, 1); await p.click('#model_triWing'); await p.click('#btnBoomBack'); await step(p, 1);

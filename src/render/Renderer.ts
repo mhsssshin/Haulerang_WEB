@@ -16,7 +16,7 @@ import { Fx } from './Fx';
 import { TRAILS } from '../game/data/trails';
 import { haulValue } from '../game/meta/Economy';
 import { perBiomeMetres } from '../game/sim/Flight';
-import { LOGICAL_W } from '../config';
+import { LOGICAL_W, LOGICAL_H } from '../config';
 import { WorldRenderer } from './WorldRenderer';
 import { drawThrower, gloveOffset, type Pose } from './ThrowerRenderer';
 import { drawBoomerang } from './BoomerangRenderer';
@@ -39,6 +39,11 @@ const WALLET_XY: [number, number] = [LOGICAL_W - 120, 60];
 const TRAIL_LEN = 26;
 /** E2: the updraft squash-and-stretch length (real seconds) */
 const BOOST_SEC = 0.35;
+/** E3: snags closer together than this (real s) build a combo; the blade swell per snag lasts POP_SEC */
+const COMBO_SEC = 1.1;
+const POP_SEC = 0.22;
+/** E3: load (m / (hover·s)) where the sweat starts; at 1 the blade sags and the screen edge pulses red */
+const OVERLOAD_WARN = 0.75;
 /** a gust zone keeps blowing this long after it fired (the sim drops it at once) */
 const GUST_AFTER_SEC = 0.9;
 /** gust speed (px/s) above which the boomerang trails wind streaks */
@@ -79,6 +84,12 @@ export class Renderer {
   private rocketT = 0;
   /** E2: seconds of the updraft squash-and-stretch left */
   private boostT = 0;
+  /** E3: snags in a row (each within COMBO_SEC of the last), when the last one hit, and the blade's pop left */
+  combo = 0;
+  private comboAt = -99;
+  private popT = 0;
+  /** E3: 0..1 how overloaded the blade is right now (sweat from WARN, red edge pulse once it sags) */
+  overload = 0;
   /** seconds the tooltip with this text has been up (pop-in) */
   private tip = { text: '', age: 0 };
 
@@ -89,7 +100,12 @@ export class Renderer {
         const ty = altY(st.x, st.y);
         this.fx.ring(this.cam.sx(st.x), this.cam.sy(ty), '#ffffff'); this.fx.gust(st.x, ty, 1, '#eaf7ff', 14);
       }
-      if (st && e.type === 'snag') this.fx.snagPop(st.x, altY(st.x, st.y), e.kind === 'whirlFeather' || e.kind === 'updraftRing' ? '#9fe3ff' : '#ffe066');
+      if (st && e.type === 'snag') { // E3: hits in a row grow the pop, the blade and the badge
+        this.combo = this.time - this.comboAt < COMBO_SEC ? this.combo + 1 : 1; this.comboAt = this.time;
+        this.fx.snagPop(st.x, altY(st.x, st.y), e.kind === 'whirlFeather' || e.kind === 'updraftRing' ? '#9fe3ff' : this.combo >= 3 ? '#ffd23f' : '#ffe066', this.combo);
+        this.popT = POP_SEC;
+        if (this.combo >= 3) this.say('fx.combo', '#ffd23f', { n: String(this.combo) });
+      }
       if (st && e.type === 'hazard' && e.kind !== 'gustZone') this.fx.hazardPuff(st.x, altY(st.x, st.y));
       if (st && e.type === 'kink') {
         this.fx.gust(st.x, altY(st.x, st.y), 1, '#8fd4ff', 16); this.fx.ring(this.cam.sx(st.x), this.cam.sy(altY(st.x, st.y)), '#8fd4ff');
@@ -114,14 +130,23 @@ export class Renderer {
       }
       if (st && e.type === 'caught') {
         const hx = this.cam.sx(TUNING.hand.x), hy = this.cam.sy(TUNING.hand.y);
-        if (e.quality === 'perfect') this.fx.ring(hx, hy, '#ffd23f'); else this.fx.ring(hx, hy, '#ffffff');
+        if (e.quality === 'perfect') { this.fx.ring(hx, hy, '#ffd23f'); this.fx.ring(hx, hy, '#ffffff'); this.fx.confettiBurst(hx, hy, 40); } // E3: + confetti (main adds a short slow-mo)
+        else this.fx.ring(hx, hy, '#ffffff');
         const coins = st.haul.reduce((a, h) => a + h.coins, 0) + Math.round(st.maxX / 100);
         this.fx.coinStream(hx, hy, WALLET_XY[0], WALLET_XY[1], Math.max(4, Math.min(40, coins)));
         this.walletDelay = 0.55;
       }
       if (st && e.type === 'missed') { const n = st.haul.reduce((a, h) => a + h.coins, 0); if (n > 0) this.fx.scatter(st.x, altY(st.x, Math.max(10, st.y)), n); }
       if (e.type === 'hazard') this.cam.shake = Math.max(this.cam.shake, 3);
-      else if (e.type === 'throw') { this.gusts.length = 0; this.rocketT = 0; this.poseFlash = { pose: 'throw', age: 0 }; if (e.perfect) this.say('throw.perfect', '#ffd23f'); }
+      else if (e.type === 'throw') {
+        this.gusts.length = 0; this.rocketT = 0; this.combo = 0; this.poseFlash = { pose: 'throw', age: 0 };
+        if (e.perfect) { // E3: a PERFECT launch hits hard — speed lines, a gold ring, a jolt (main adds the hit-stop)
+          this.say('throw.perfect', '#ffd23f');
+          this.fx.speedBurst(TUNING.hand.x + 20, TUNING.hand.y, '#ffd23f', 22);
+          this.fx.ring(this.cam.sx(TUNING.hand.x), this.cam.sy(TUNING.hand.y), '#ffd23f');
+          this.cam.shake = Math.max(this.cam.shake, 7);
+        }
+      }
       else if (e.type === 'caught') {
         this.say(e.clutch ? 'catch.clutch' : e.quality === 'perfect' ? 'catch.perfect' : 'catch.good', e.quality === 'perfect' ? '#ffd23f' : '#ffffff');
         this.cam.shake = e.quality === 'perfect' ? 8 : 4;
@@ -130,6 +155,14 @@ export class Renderer {
       else if (e.type === 'missed') this.say(`miss.${e.reason}` as LocaleKey, '#ff7a6b');
     }
   }
+  /** E3: the blade is sagging — four thin red bars pulse at the screen edges (cheap: no full-screen fill, E24) */
+  private redEdge(c: CanvasRenderingContext2D): void {
+    const w = LOGICAL_W, h = LOGICAL_H, a = 0.25 + 0.25 * Math.sin(this.time * 10), b = 12;
+    c.fillStyle = `rgba(255,70,60,${a.toFixed(3)})`;
+    c.fillRect(0, 0, w, b); c.fillRect(0, h - b, w, b); c.fillRect(0, b, b, h - 2 * b); c.fillRect(w - b, b, b, h - 2 * b);
+  }
+  /** the callout on screen now (test hook) */
+  get calloutText(): string | null { return this.callout?.text ?? null; }
   private say(key: LocaleKey, color: string, vars?: Record<string, string>): void { this.callout = { text: t(this.locale, key, vars), color, age: 0 }; }
 
   onProgress(p: ProgressEvents): void {
@@ -178,7 +211,13 @@ export class Renderer {
       // E1: the apex swing reads as a wide 3D turn: the blade grows towards the viewer while it comes round
       const tf = st.phase === 'STALL' ? 0 : turnFactor(st.vx, st.v0);
       if (this.boostT > 0) this.boostT = Math.max(0, this.boostT - dtSec);
-      const boost = this.boostT > 0 ? Math.sin((1 - this.boostT / BOOST_SEC) * Math.PI) * 0.4 : 0; // E2: pops up and settles
+      if (this.popT > 0) this.popT = Math.max(0, this.popT - dtSec);
+      const boost = (this.boostT > 0 ? Math.sin((1 - this.boostT / BOOST_SEC) * Math.PI) * 0.4 : 0) // E2: pops up and settles
+        + (this.popT > 0 ? Math.sin((1 - this.popT / POP_SEC) * Math.PI) * Math.min(0.12 + 0.03 * this.combo, 0.36) : 0); // E3: each snag swells it
+      // E3: overload tell — the load against what the spin can hold (the sim's sag threshold is m = H·s)
+      const load = st.m / Math.max(1e-6, st.stats.hover * Math.max(st.s, 0.05));
+      this.overload = g.state === 'FLIGHT' ? Math.max(0, Math.min(1, (load - OVERLOAD_WARN) / (1 - OVERLOAD_WARN))) : 0;
+      if (this.overload > 0 && dtSec > 0 && this.trailTick % Math.max(2, Math.round(9 - 6 * this.overload)) === 0) this.fx.sweat(bx, ay);
       drawBoomerang(c, this.cam.sx(bx), this.cam.sy(ay), this.angle, { z: this.cam.z * (1 + 0.45 * tf + boost), s: st.s, sagPx: st.sagPx, model: g.save.models.equipped, t: this.time, haul: st.haul.map((h) => h.kind) });
       if (st.stats.twinPx > 0 && st.phase !== 'STALL' && g.state === 'FLIGHT') { // the twin weaves round the first blade
         c.globalAlpha = 0.85;
@@ -210,6 +249,7 @@ export class Renderer {
 
     this.fx.update(dtSec);
     this.fx.draw(c, (x) => this.cam.sx(x), (y) => this.cam.sy(y), this.cam.z);
+    if (this.overload >= 1 && flying && !this.coverShot) this.redEdge(c); else this.overload = flying ? this.overload : 0;
     if (this.banner) { this.banner.age += dtSec; if (this.banner.age > 3.6) this.banner = null; }
     if (this.callout) { this.callout.age += dtSec; if (this.callout.age > 2.2) this.callout = null; }
     if (this.toast) { this.toast.age += dtSec; if (this.toast.age > 3) this.toast = null; }

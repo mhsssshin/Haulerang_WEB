@@ -128,6 +128,9 @@ async function boot(): Promise<void> {
   };
   /** hit-stop left, in rendered frame seconds (frame time, so ?manual=1 stepping sees it too) */
   let hitStopLeft = 0;
+  /** E3: real seconds of the PERFECT-catch slow-mo left (render 0.6×, after the hit-stop) */
+  let catchSlowLeft = 0;
+  const CATCH_SLOW_SEC = 0.4;
   /** relic slow-mo left (real seconds): render 0.3× for 0.8 s (BALANCE Tuning.slowMo) */
   let relicSlowLeft = 0;
   const game = new Game(data, runSeed, {
@@ -150,7 +153,9 @@ async function boot(): Promise<void> {
     onEvents: (ev, g) => {
       renderer.onEvents(ev, g);
       sfx?.onEvents(ev);
-      if (ev.some((e) => e.type === 'caught')) hitStopLeft = 4 * FIXED_DT; // hit-stop 4 ticks (render)
+      const caught = ev.find((e) => e.type === 'caught');
+      if (caught) { hitStopLeft = 4 * FIXED_DT; if (caught.type === 'caught' && caught.quality === 'perfect') catchSlowLeft = CATCH_SLOW_SEC; } // hit-stop 4 ticks (render); E3: + a short slow-mo fanfare
+      else if (ev.some((e) => e.type === 'throw' && e.perfect)) hitStopLeft = 3 * FIXED_DT; // E3: the PERFECT launch lands with a beat
       else if (ev.some((e) => e.type === 'gust' && e.sign > 0)) hitStopLeft = 3 * FIXED_DT; // E2: a beat before the updraft launches it
     },
   }, windOfDayFor(day), day);
@@ -168,6 +173,7 @@ async function boot(): Promise<void> {
         if (fullArt || deepArt) swapArt();
         // render tick scale: hit-stop 0, catch cam 0.6, else 1 (sim results never depend on it — T05 tests)
         let scale: TickScale = game.catchCamActive() ? (TUNING.catchCamScale as TickScale) : 1;
+        if (catchSlowLeft > 0) { scale = 0.6; catchSlowLeft -= dt; }
         if (relicSlowLeft > 0) { scale = TUNING.slowMo.relicScale as TickScale; relicSlowLeft -= dt; }
         if (hitStopLeft > 0) { scale = 0; hitStopLeft -= dt; }
         engine.renderTickScale = scale;
