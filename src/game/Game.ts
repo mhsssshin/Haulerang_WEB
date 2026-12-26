@@ -13,6 +13,7 @@ import type { HintId, WindOfDayIdT } from './data/ids';
 import { applyThrowProgress, type ProgressEvents } from './meta/Progress';
 import { bank, affordable, type Bank } from './meta/Economy';
 import { newRun, runCatch, runMiss, missCause, nextGoal, nextMilestone, type RunState, type Summary } from './meta/Run';
+import { tomorrowPreview } from './meta/Daily';
 import { ensureOrdersDay, applyOrderThrow, payOrder, progressOf, type OrderPay } from './meta/Orders';
 import { chunkCached, isMistyBiome } from './sim/ChunkSpawner';
 import { biomeAtM, relicBonus } from './data/biomes';
@@ -235,7 +236,7 @@ export class Game {
     if (!r.caught) {
       this.summary = {
         runBank: this.run.bank, dropped: b.dropped, bestStreak: this.run.bestStreak, distanceM: r.distanceM, runBestM: this.run.bestM,
-        cause: missCause(r), nextGoal: nextGoal(s.relics.length, s.bestM), nextMilestone: nextMilestone(s.relics.length, s.bestM), affordable: affordable(s.upgrades, s.coins),
+        cause: missCause(r), nextGoal: nextGoal(s.relics.length, s.bestM), nextMilestone: nextMilestone(s.relics.length, s.bestM), affordable: affordable(s.upgrades, s.coins), tomorrow: tomorrowPreview(s),
       };
       this.endRun();
     }

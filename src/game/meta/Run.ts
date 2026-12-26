@@ -4,7 +4,7 @@
 import { RELIC_ORDER } from '../data/biomes';
 import { MILESTONES } from '../data/milestones';
 import type { ThrowResult } from '../data/types';
-import type { RelicId, UpgradeId } from '../data/ids';
+import type { RelicId, TrailId, UpgradeId } from '../data/ids';
 import type { LocaleKey } from '../data/locales';
 
 export interface RunState {
@@ -57,6 +57,8 @@ export interface Summary {
   nextGoal: { relic: RelicId; nameKey: string; atM: number; toGoM: number } | null;
   /** B1: the next distance marker when it comes before the next relic (shown instead of the relic line) */
   nextMilestone?: MilestoneGoal | null;
+  /** C2: tomorrow's basket (+ strip gift) on the first day and the day before a gift */
+  tomorrow?: { coins: number; day: number; gift: TrailId | null } | null;
   affordable: UpgradeId[];
 }
 

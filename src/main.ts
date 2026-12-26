@@ -22,7 +22,7 @@ import { Pause } from './ui/Pause';
 import { AdUi } from './ui/AdUi';
 import { OrdersPanel } from './ui/Orders';
 import { DailyBasket } from './ui/DailyBasket';
-import { visitDay, basketClaimable, claimBasket } from './game/meta/Daily';
+import { visitDay, basketClaimable, claimBasketGift } from './game/meta/Daily';
 import { basketCoins } from './game/meta/Economy';
 import { ensureOrdersDay, rerollOrders, progressOf } from './game/meta/Orders';
 import { TRAILS } from './game/data/trails';
@@ -396,10 +396,12 @@ async function boot(): Promise<void> {
     if (!uiRoot || !basketClaimable(game.save.daily, day)) return;
     const coins = basketCoins(game.save.upgrades, game.save.daily.loginStreak);
     const done = (mul: 1 | 2): void => {
-      const got = claimBasket(game.save, day, mul);
+      const { coins: got, gift } = claimBasketGift(game.save, day, mul);
       save.flush();
       basket?.remove(); basket = null; setOverlay(null);
-      if (got) adUi?.toast(t(renderer.locale, 'basket.claimed', { n: got }));
+      const lines = got ? [t(renderer.locale, 'basket.claimed', { n: got })] : [];
+      if (gift) lines.push(t(renderer.locale, 'basket.giftToast', { name: t(renderer.locale, TRAILS[gift].nameKey as LocaleKey) })); // C2
+      if (lines.length) adUi?.toast(lines.join(' · '));
     };
     basket = new DailyBasket(uiRoot, renderer.locale, coins, game.save.daily.loginStreak, adFlow.unavailable, {
       // 2× only after adFinished; an adError keeps the basket open (Claim 1× still there)

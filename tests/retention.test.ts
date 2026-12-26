@@ -160,3 +160,27 @@ test('orders (C1): the free reroll only brings orders the player can do now', ()
   assert(s.orders.active.every((a) => { const d = ORDER_BY_ID[a.id]; return !!d && orderOffered(d, p); }), JSON.stringify(s.orders.active));
   eq(new Set(s.orders.active.map((a) => a.id)).size, 3);
 });
+
+// ── C2: strip gifts on days 3 and 7, tomorrow preview on the first day and before a gift ──
+import { claimBasketGift, stripGift, tomorrowPreview } from '../src/game/meta/Daily';
+
+test('daily (C2): day 3 and day 7 of the strip unlock a trail with the basket, once; an owned trail adds nothing', () => {
+  eq([1, 2, 3, 4, 5, 6, 7].map(stripGift), [null, null, 'petals', null, null, null, 'sparkle']);
+  const s = defaultSave(); s.daily.loginStreak = 3; s.daily.lastBasketDay = '2026-12-19';
+  const c = claimBasketGift(s, '2026-12-20', 1);
+  eq([c.gift, s.trails.owned.includes('petals')], ['petals', true]); assert(c.coins > 0, 'coins too');
+  eq(claimBasketGift(s, '2026-12-20', 1), { coins: 0, gift: null }, 'once a day');
+  s.daily.loginStreak = 3; eq(claimBasketGift(s, '2026-12-21', 1).gift, null, 'already owned');
+  s.daily.loginStreak = 7; eq(claimBasketGift(s, '2026-12-22', 2).gift, 'sparkle');
+});
+
+test('daily (C2): the summary previews tomorrow on the first day and the day before a gift, never otherwise', () => {
+  const s = defaultSave(); visitDay(s.daily, '2026-12-20');
+  const t1 = tomorrowPreview(s);
+  eq([t1?.day, t1?.gift, t1?.coins], [2, null, basketCoins(s.upgrades, 2)], 'first day: basket + day 2');
+  claimBasketGift(s, '2026-12-20', 1); // a claimed day with no gift tomorrow → no line
+  eq(tomorrowPreview(s), null);
+  s.daily.loginStreak = 2; eq(tomorrowPreview(s)?.gift, 'petals', 'day 2 → petals tomorrow');
+  s.trails.owned.push('petals'); eq(tomorrowPreview(s), null, 'owned gift → no line');
+  s.daily.loginStreak = 6; eq([tomorrowPreview(s)?.day, tomorrowPreview(s)?.gift], [7, 'sparkle']);
+});

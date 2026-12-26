@@ -317,7 +317,7 @@ export const cases = {
     }
     return [out.every((x) => x.endsWith(' ok')) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
   },
-  async E31() { // B1: after relic 1 the summary's goal is the next distance marker (150 m)
+  async E31() { // B1 + C2: after relic 1 the summary's goal is the next distance marker; the day before a strip gift it previews tomorrow
     const save = JSON.stringify({ v: 1, coins: 50, throwsTotal: 20, relics: ['kite'], bestM: 120, daily: { lastBasketDay: '2026-12-12', loginStreak: 2, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'], stats: { catches: 20 } });
     const init = `if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', ${JSON.stringify(save)}); }`;
     const out = [], errs = [];
@@ -340,12 +340,38 @@ export const cases = {
       if (!r) bad.push('no summary');
       else {
         if (!/150 m marker/.test(r.goal)) bad.push(`goal "${r.goal}"`);
+        if (!/Tomorrow: basket \+\d+ coins \+ Petals trail · day 3/.test(r.tomorrow) || !r.tmFits) bad.push(`tomorrow "${r.tomorrow}" fits=${r.tmFits}`);
         if (r.sc.length || !r.inside) bad.push(`fit ${JSON.stringify({ sc: r.sc, inside: r.inside })}`);
       }
       out.push(bad.length ? `${vw}x${vh}: ${bad.join(', ')}` : `${vw}x${vh} ok`);
       errs.push(...p.errs); await p.ctx.close();
     }
     return [out.every((x) => x.endsWith(' ok')) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
+  },
+  async E32() { // C2: the basket strip marks the day-3 and day-7 gifts; claiming on day 3 unlocks the Petals trail (saved, toast)
+    const out = [], errs = []; let claim = null;
+    for (const [vw, vh, extra] of [[1280, 720, ''], [844, 390, '&device=mobile'], [390, 844, '&device=mobile']]) {
+      const p = await open({ viewport: { width: vw, height: vh }, init: adSave({ daily: { lastBasketDay: '2026-12-11', loginStreak: 2, lastSeenDay: '2026-12-11' } }), query: DEFAULT_QUERY + extra });
+      await hookReady(p); await step(p, 2);
+      const r = await p.evaluate(() => {
+        const m = document.getElementById('basketPanel'); if (!m) return null;
+        const b = m.getBoundingClientRect(), g3 = document.getElementById('basketGift3'), g7 = document.getElementById('basketGift7');
+        const sc = [m, ...m.querySelectorAll('*')].filter((e) => e.scrollHeight > e.clientHeight + 1 && getComputedStyle(e).overflowY !== 'visible').map((e) => e.id || e.className);
+        return { g3: g3?.dataset.gift ?? null, g7: g7?.dataset.gift ?? null, today: !!g3?.classList.contains('today'), sc, inside: b.left >= -0.5 && b.top >= -0.5 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5 };
+      });
+      await p.screenshot({ path: `${SHOTS}/c2_basket_gift_${vw}x${vh}.png` });
+      if (vw === 1280) {
+        await p.click('#basketClaim'); await step(p, 2);
+        claim = await p.evaluate(() => ({ owned: window.__hr.save.data.trails.owned, toast: document.getElementById('toast')?.textContent ?? '' }));
+      }
+      const bad = [];
+      if (!r) bad.push('no basket');
+      else if (r.g3 !== 'Petals' || r.g7 !== 'Sparkle' || !r.today || r.sc.length || !r.inside) bad.push(JSON.stringify(r));
+      out.push(bad.length ? `${vw}x${vh}: ${bad.join(', ')}` : `${vw}x${vh} ok`);
+      errs.push(...p.errs); await p.ctx.close();
+    }
+    const claimed = !!claim && claim.owned.includes('petals') && /Petals trail unlocked/.test(claim.toast);
+    return [out.every((x) => x.endsWith(' ok')) && claimed && errs.length === 0, `${out.join(' | ')} claim=${JSON.stringify(claim)} errors=${errs.join('|')}`];
   },
   async E33() { // C1: a first-day account (no relic, short best) gets only orders it can do, with a starter order; panel fits
     const save = JSON.stringify({ v: 1, coins: 30, throwsTotal: 4, bestM: 28, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'], stats: { catches: 4 } });

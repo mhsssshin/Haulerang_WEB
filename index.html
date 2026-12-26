@@ -83,6 +83,8 @@
     .hr-strip { display: flex; gap: 0.5em; justify-content: center; margin: 0.6em 0 0.2em; }
     .hr-day { width: 2.4em; height: 2.4em; border-radius: 50%; border: 0.15em solid #2f2338; display: grid; place-items: center; font-size: 1.75em; font-weight: 900; background: #e4dfd2; color: #6b6275; }
     .hr-day.on { background: #ffd23f; color: #2f2338; }
+    .hr-day.gift { position: relative; border-color: #c2307a; } .hr-day.gift::after { content: attr(data-gift); position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 0.15em; font-size: 0.72em; font-weight: 800; white-space: nowrap; color: #c2307a; } #basketStrip:has(.gift) { margin-bottom: 1.5em; }
+    .hr-tomorrow { margin-top: 0.3em; font-size: 1.75em; font-weight: 700; color: #b3470e; }
     .hr-basket .hr-offer { min-width: 44em; }
     .hr-spin { position: absolute; inset: 0; background: rgba(20,14,28,0.55); display: grid; place-items: center; z-index: 20; cursor: progress; }
     .hr-spin-wheel { width: 4.5em; height: 4.5em; border-radius: 50%; border: 0.55em solid rgba(255,248,232,0.35); border-top-color: #fff8e8; animation: hrspin 0.9s linear infinite; }

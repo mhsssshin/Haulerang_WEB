@@ -111,6 +111,13 @@ export class Panels {
       fill.style.width = `${Math.round(100 * Math.max(0.02, Math.min(1, frac)))}%`;
       bar.appendChild(fill); gt.appendChild(bar);
     }
+    if (s.tomorrow) { // C2: what tomorrow's visit brings (first day, or the day before a strip gift)
+      const tm = s.tomorrow;
+      const line = el('div', 'hr-tomorrow', tm.gift
+        ? this.tr('summary.tomorrowGift', { n: tm.coins, d: tm.day, trail: this.tr(`trail.${tm.gift}` as LocaleKey) })
+        : this.tr('summary.tomorrow', { n: tm.coins, d: tm.day }));
+      line.id = 'sumTomorrow'; gt.appendChild(line);
+    }
     goalBox.appendChild(gt); p.appendChild(goalBox);
     if (s.affordable.length > 0) {
       const chips = el('div', 'hr-chips'); chips.id = 'sumBuy';

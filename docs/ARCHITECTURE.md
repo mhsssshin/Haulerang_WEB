@@ -48,7 +48,7 @@ src/
       AdRules.ts                pure gating: midgame allowed?, Fetch eligible?, Double Run eligible?, cooldowns
     data/                       typed constants (DATA_SCHEMAS.md)
       tuning.ts biomes.ts objects.ts upgrades.ts models.ts trails.ts orders.ts windOfDay.ts economy.ts locales.ts
-      milestones.ts (B1 distance markers)
+      milestones.ts (B1 distance markers) dailyStrip.ts (C2 strip gifts)
     Game.ts                     app state machine (§3), wires sim ↔ render ↔ ui ↔ sdk ↔ save
   render/
     Art.ts                      painted art store: decode / install a set, draw atlas sprites (ADR 0002)
