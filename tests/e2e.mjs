@@ -544,6 +544,30 @@ export const cases = {
     }
     return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
   },
+  async E38() { // E8: the 100 m wall — a fast blade smashes it (rubble, "SMASH!"), a slow one bounces off and is told the speed it lacked; 3 sizes
+    const out = [], errs = [];
+    for (const [vw, vh] of [[1280, 720], [844, 390], [390, 844]]) {
+      const p = await open({ init: seasonedSave, viewport: { width: vw, height: vh } });
+      await hookReady(p); await step(p, 2);
+      const res = {};
+      for (const [name, vx] of [['smash', 2600], ['block', 160]]) {
+        await p.evaluate((v) => window.__hr.render.stage({ m: 97, vx: v }), vx);
+        await p.screenshot({ path: `${SHOTS}/e8_wall_before_${vw}x${vh}.png` });
+        let seen = null;
+        for (let i = 0; i < 120 && !seen; i++) {
+          await step(p, 1);
+          const v = await p.evaluate(() => ({ ...window.__hr.render.vfx, x: window.__hr.game.x }));
+          if ((name === 'smash' ? /SMASH/ : /speed/).test(v.callout ?? '')) seen = v;
+        }
+        if (seen) { await step(p, 6); await p.screenshot({ path: `${SHOTS}/e8_wall_${name}_${vw}x${vh}.png` }); }
+        res[name] = seen;
+      }
+      const ok = res.smash?.walls === 1 && /SMASH/.test(res.smash.callout) && res.block?.walls === 0 && /Need \+\d+% speed/.test(res.block.callout) && res.block.x <= 1000 && p.errs.length === 0;
+      out.push(`${vw}x${vh} ${ok ? 'ok' : 'BAD'} ${JSON.stringify(res)}`);
+      errs.push(...p.errs); await p.ctx.close();
+    }
+    return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
+  },
   async E02b() { // (T11 part) closing the page mid-throw: the haul is never saved, the wallet is the value before the throw
     const p = await open({ init: () => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 120, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] })); } } });
     await hookReady(p); await step(p, 2);

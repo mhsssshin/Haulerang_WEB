@@ -1,4 +1,6 @@
 // Frame composition for the M1 slice: world → Pip → boomerang → ghost → HUD. Reads Game state, never writes it.
+import { drawWalls, WALL_COLORS } from './WallRenderer';
+import { WALLS } from '../game/data/walls';
 import { TUNING } from '../game/data/tuning';
 import { ticksToHand } from '../game/sim/Catch';
 import { t, type LocaleKey } from '../game/data/locales';
@@ -100,6 +102,17 @@ export class Renderer {
         const ty = altY(st.x, st.y);
         this.fx.ring(this.cam.sx(st.x), this.cam.sy(ty), '#ffffff'); this.fx.gust(st.x, ty, 1, '#eaf7ff', 14);
       }
+      if (st && e.type === 'wall') { // E8: smash through, or bounce off with the speed it lacked
+        const w = WALLS[e.index], wy = altY(st.x, st.y);
+        if (w && e.broke) {
+          this.fx.shatter(w.atM * 10, wy, WALL_COLORS[w.id], 28); this.fx.speedBurst(st.x, wy, '#ffffff', 16);
+          this.fx.ring(this.cam.sx(st.x), this.cam.sy(wy), '#ffffff'); this.cam.shake = Math.max(this.cam.shake, 14); this.boostT = BOOST_SEC;
+          this.say('wall.smash', '#ffd23f');
+        } else if (w) {
+          this.fx.hazardPuff(st.x, wy); this.fx.ring(this.cam.sx(st.x), this.cam.sy(wy), '#ff9a7a'); this.cam.shake = Math.max(this.cam.shake, 8); this.boostT = BOOST_SEC;
+          this.say('wall.need', '#ffb3a7', { n: String(e.needPct) });
+        }
+      }
       if (st && e.type === 'snag') { // E3: hits in a row grow the pop, the blade and the badge
         this.combo = this.time - this.comboAt < COMBO_SEC ? this.combo + 1 : 1; this.comboAt = this.time;
         this.fx.snagPop(st.x, altY(st.x, st.y), e.kind === 'whirlFeather' || e.kind === 'updraftRing' ? '#9fe3ff' : this.combo >= 3 ? '#ffd23f' : '#ffe066', this.combo);
@@ -192,6 +205,7 @@ export class Renderer {
     this.worldGoal(g);
     this.world.draw(c, this.cam, g.save.bestM, g.save.relics.length, this.time);
     if (st && (g.state === 'FLIGHT' || g.state === 'MISSED')) drawObjects(c, this.cam, activeObjects(st, this.cam.x), this.time, st.stats.pickupRadiusPx > 0 && MODELS[g.save.models.equipped].mods.pickupMul ? { x: bx, y: by, r: st.stats.pickupRadiusPx } : null);
+    drawWalls(c, this.cam, st && (g.state === 'FLIGHT' || g.state === 'MISSED' || g.state === 'CAUGHT') ? st.wallsBroken : 0, this.time); // E8
     this.wind(c, g, bx, ay, dtSec);
     this.trail(c, g, bx, ay, dtSec);
 

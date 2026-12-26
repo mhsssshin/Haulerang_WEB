@@ -244,6 +244,16 @@ how punishing haul is; `goodTicks` table for catch difficulty.
 | `skilled` | 100 % no sooner than 60 min |
 | Determinism | each profile run twice with the same seeds → identical report hash |
 
+## 7e. Break walls (E8, 2026-12-27) — 19/19, report hash `5833775a90730774`
+Walls at 100 m (fence), 250 m (clouds) and 500 m (glass) on the out leg. At the wall the sim asks how far the blade would
+still fly, `vx² / (2·turnAcc)`. At least `minRemM` (12 / 20 / 30 m) smashes the wall. Less, and the blade rebounds
+(`vx = −0.3·vx`) and turns home at the wall, with "Need +X% speed!", where X = √(2·a·minRem) / vx − 1. So a wall costs at
+most `minRemM` of distance, and only to throws that were about to turn anyway.
+The planned speed kick on a smash was dropped. Remaining distance grows with v², so the kick compounds over three walls:
+8 % gave relic 4 at 53.9 min, skilled 100 % at 39 min and 16/19; 2 % gave skilled 56.7 min. `WALL_BOOST` stays in data at
+0, and the hit-stop, shards and callout are the reward.
+Measured (reasonable): relics 6.3 / 23.4 / 40.6 / 76.8 / 125.3 min, all max 336, catch 0.79; casual relic 1 14.3; skilled 100 % 61.4.
+
 ## 7d. Status 2026-12-27 (E2: no downdrafts, PERFECT 1.17; report hash `c2e54e6f7b67d5be`) — 19/19
 | Target | Measured (`reasonable` unless named) | |
 |---|---|---|

@@ -250,3 +250,11 @@ export interface ThrowResult {
 - Every locale key used in data exists in `en`; `ko` (if enabled) has the same key set.
 - Order ids unique; targets > 0; rewards > 0.
 - `JSON.stringify(defaultSave).length ≤ 16384`.
+
+## Break walls (E8, `src/game/data/walls.ts`)
+```ts
+interface WallDef { id: 'fence' | 'clouds' | 'glass'; atM: number; minRemM: number }
+// WALLS = fence 100 m / 12, clouds 250 m / 20, glass 500 m / 30; WALL_BOOST 0; WALL_REBOUND 0.3
+// ThrowState.wallsBroken: walls smashed this throw (createThrow sets it to WALLS.length for an empty world)
+// SimEvent { type: 'wall'; index; broke; needPct }
+```

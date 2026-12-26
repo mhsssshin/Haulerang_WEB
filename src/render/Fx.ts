@@ -7,7 +7,7 @@ export const SNAG_COMBO_CAP = 8;
 /** E3: share of its speed a scattered coin keeps on each bounce */
 const BOUNCE_KEEP = 0.55;
 
-export type ParticleKind = 'spark' | 'coin' | 'ring' | 'puff' | 'petal' | 'star' | 'streak';
+export type ParticleKind = 'spark' | 'coin' | 'ring' | 'puff' | 'petal' | 'star' | 'streak' | 'shard';
 interface P {
   alive: boolean; kind: ParticleKind; world: boolean;
   x: number; y: number; vx: number; vy: number; g: number;
@@ -56,6 +56,10 @@ export class Fx {
   confettiBurst(sx: number, sy: number, n = 40): void {
     const cols = ['#ffd23f', '#ff6b5e', '#6fd3ff', '#8ee06a', '#c79bff', '#ffffff'];
     for (let i = 0; i < n; i++) { const a = -Math.PI * (0.15 + 0.7 * this.rnd()), sp = 320 + this.rnd() * 420; this.emit({ kind: 'petal', world: false, x: sx, y: sy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 620, life: 1.1 + this.rnd() * 0.5, size: 7 + this.rnd() * 5, color: cols[i % cols.length] as string }); }
+  }
+  /** E8: a wall smashes — chunks fly on and tumble down, bouncing off the ground (world px) */
+  shatter(wx: number, wy: number, color: string, n = 26): void {
+    for (let i = 0; i < n; i++) this.emit({ kind: 'shard', x: wx + (this.rnd() - 0.5) * 30, y: wy + (this.rnd() - 0.5) * 120, vx: 150 + this.rnd() * 650, vy: (this.rnd() - 0.3) * 700, g: -1300, life: 1.2 + this.rnd() * 0.5, size: 7 + this.rnd() * 9, color: i % 4 ? color : '#ffffff', bounce: true });
   }
   /** E3: an overloaded blade sweats (world px) */
   sweat(wx: number, wy: number): void { this.emit({ kind: 'puff', x: wx + (this.rnd() - 0.5) * 30, y: wy + 14, vx: (this.rnd() - 0.5) * 120, vy: 90 + this.rnd() * 60, g: -700, life: 0.55, size: 4, color: '#8fd8ff' }); }
@@ -119,6 +123,7 @@ export class Fx {
         case 'puff': c.fillStyle = p.color; c.beginPath(); c.arc(x, y, p.size * s * (1.4 - f * 0.4), 0, Math.PI * 2); c.fill(); break;
         case 'streak': c.strokeStyle = p.color; c.lineWidth = p.size; c.lineCap = 'round'; c.beginPath(); c.moveTo(x, y); c.lineTo(x - p.vx * 0.07 * s, y + p.vy * 0.07 * s); c.stroke(); c.lineCap = 'butt'; break;
         case 'petal': c.fillStyle = p.color; c.beginPath(); c.ellipse(x, y, p.size * s, p.size * s * 0.5, p.age * 6, 0, Math.PI * 2); c.fill(); break;
+        case 'shard': c.save(); c.translate(x, y); c.rotate(p.age * 9 + p.size); c.fillStyle = p.color; c.strokeStyle = 'rgba(40,30,50,0.5)'; c.lineWidth = 1.5; c.fillRect(-p.size * s * 0.7, -p.size * s * 0.4, p.size * s * 1.4, p.size * s * 0.8); c.strokeRect(-p.size * s * 0.7, -p.size * s * 0.4, p.size * s * 1.4, p.size * s * 0.8); c.restore(); break;
         case 'star': c.fillStyle = p.color; c.fillRect(x - p.size * s * 0.5, y - 1.5, p.size * s, 3); c.fillRect(x - 1.5, y - p.size * s * 0.5, 3, p.size * s); break;
         default: c.fillStyle = p.color; c.beginPath(); c.arc(x, y, p.size * s * f + 1, 0, Math.PI * 2); c.fill();
       }

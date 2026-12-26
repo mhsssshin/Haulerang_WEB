@@ -156,6 +156,7 @@ async function boot(): Promise<void> {
       const caught = ev.find((e) => e.type === 'caught');
       if (caught) { hitStopLeft = 4 * FIXED_DT; if (caught.type === 'caught' && caught.quality === 'perfect') catchSlowLeft = CATCH_SLOW_SEC; } // hit-stop 4 ticks (render); E3: + a short slow-mo fanfare
       else if (ev.some((e) => e.type === 'throw' && e.perfect)) hitStopLeft = 3 * FIXED_DT; // E3: the PERFECT launch lands with a beat
+      else if (ev.some((e) => e.type === 'wall' && e.broke)) hitStopLeft = 5 * FIXED_DT; // E8: the smash freezes for a beat
       else if (ev.some((e) => e.type === 'gust' && e.sign > 0)) hitStopLeft = 3 * FIXED_DT; // E2: a beat before the updraft launches it
     },
   }, windOfDayFor(day), day);

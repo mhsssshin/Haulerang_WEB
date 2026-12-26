@@ -200,3 +200,11 @@ export interface ThrowResult {
   ticks: number;
   missDetail?: { sagPx: number; reachPx: number; ticksToHand?: number; whiffTicksToHand?: number };
 }
+
+/** E8: a break wall on the out leg (data/walls.ts) */
+export interface WallDef {
+  id: 'fence' | 'clouds' | 'glass';
+  atM: number;
+  /** smashed only if the blade would still fly at least this far past it (vx² / 2·turnAcc) */
+  minRemM: number;
+}

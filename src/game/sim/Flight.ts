@@ -2,6 +2,7 @@
 // T04: wind-up, launch, OUT with stretch/spin/stall, turn. T05: glide line, ground, catch judge, assist, result.
 import { TUNING } from '../data/tuning';
 import { BIOMES } from '../data/biomes';
+import { WALLS, WALL_BOOST, WALL_REBOUND } from '../data/walls';
 import type { Loadout } from '../data/types';
 import type { BiomeId } from '../data/ids';
 import { resolveStats } from './stats';
@@ -25,7 +26,7 @@ export function createThrow(seed: number, loadout: Loadout, opts: ThrowOpts = {}
     phase: 'WINDUP', tick: 0, flightTicks: 0, windTicks: 0, p: 0, perfect: false, v0: 0,
     x: TUNING.hand.x, y: TUNING.hand.y, vx: 0, vy: 0, s: 1, m: 1, maxX: 0,
     stretching: false, stretchTicks: 0, windAx: 0,
-    endReason: null, quality: null, turned: false, kinked: false, bounced: 0, rocketed: false, looped: false, windRides: 0, hopped: 0, snowed: 0,
+    endReason: null, quality: null, turned: false, kinked: false, bounced: 0, rocketed: false, looped: false, windRides: 0, hopped: 0, snowed: 0, wallsBroken: opts.world === false ? WALLS.length : 0, // E8: an empty world has no walls either
     whiffLock: 0, sagPx: 0, gustVy: 0, updraftTicks: 0, lastTicksToHand: null, whiffTicksToHand: null,
   };
 }
@@ -56,6 +57,23 @@ function launch(st: ThrowState, ev: SimEvent[]): void {
   st.x = TUNING.hand.x; st.y = TUNING.hand.y; st.maxX = st.x;
   st.phase = 'OUT';
   ev.push({ type: 'throw', p, perfect: st.perfect, v0: st.v0, s0: st.s });
+}
+
+/** E8: the out leg meets the next break wall. Momentum to spare (it would still fly minRemM past) smashes it and adds
+ *  WALL_BOOST of speed; otherwise it rebounds and turns home here (`needPct` = more speed it would have needed). */
+function stepWall(st: ThrowState, stretch: boolean, ev: SimEvent[]): void {
+  const w = WALLS[st.wallsBroken];
+  if (!w || st.x < w.atM * TUNING.pxPerM) return;
+  const a = turnAcc(st, stretch), need = Math.sqrt(2 * a * w.minRemM * TUNING.pxPerM), vx = Math.max(0, st.vx);
+  if (vx >= need) {
+    st.wallsBroken++;
+    st.vx = Math.min(TUNING.maxVx, vx * (1 + WALL_BOOST));
+    ev.push({ type: 'wall', index: st.wallsBroken - 1, broke: true, needPct: 0 });
+  } else {
+    st.x = w.atM * TUNING.pxPerM - 1; st.maxX = Math.min(st.maxX, st.x);
+    st.vx = -vx * WALL_REBOUND;
+    ev.push({ type: 'wall', index: st.wallsBroken, broke: false, needPct: Math.max(1, Math.ceil((need / Math.max(1, vx) - 1) * 100)) });
+  }
 }
 
 /** Advance one tick. Returns the events of this tick (mutates only `st`). */
@@ -90,6 +108,7 @@ export function stepThrow(st: ThrowState, input: TickInput): SimEvent[] {
     const ax = st.x, ay = st.y;
     stepBiomeWind(st, ev);
     stepHorizontal(st, stretch);
+    if (st.phase === 'OUT') stepWall(st, stretch, ev);
     // out of spin on either leg → STALL (a RETURN with no spin left has no pull and would hang until the cap)
     if (st.s <= TUNING.stallSpin) {
       st.phase = 'STALL';
