@@ -4,6 +4,8 @@ import { drawBouncers } from './BouncerRenderer';
 import { drawPipCam, PIP_CAM, type PipMood } from './PipCam';
 import { drawLootHud, chipXY, pocketCentre } from './LootHud';
 import { drawItemQueue, QUEUE_FRONT } from './ItemQueueHud';
+import { drawSlotReels } from './SlotReels';
+import { SLOT, type SlotSymbol } from '../game/data/slot';
 import { ITEM_TINT } from './ItemIcons';
 import { ITEMS } from '../game/data/items';
 import type { ObjectKind } from '../game/data/types';
@@ -65,6 +67,8 @@ const GUST_AFTER_SEC = 0.9;
 /** gust speed (px/s) above which the boomerang trails wind streaks */
 const GUST_TRAIL_VY = 350;
 
+/** E13: the slot panel lingers this long after the launch, fading */
+const SLOT_LINGER_SEC = 0.7;
 export class Renderer {
   readonly cam = new Camera();
   readonly fx = new Fx();
@@ -108,6 +112,9 @@ export class Renderer {
   /** E12: raw load (m / hover·s) for the weight bar and the aura; chip pop timers (negative = the item is still flying in) */
   load = 0;
   pocketShown = false;
+  /** E13: the slot's last line (screen-locked, fading after the launch) and its box (tests) */
+  private slotShown: { reels: readonly SlotSymbol[]; x: number; y: number; age: number } | null = null;
+  slotBox: { x: number; y: number; w: number; h: number } | null = null;
   /** E7: the item queue is on screen; its pop (1 → 0) when an item joins or fires */
   queueShown = false;
   private queuePop = 0;
@@ -212,8 +219,14 @@ export class Renderer {
       if (e.type === 'hazard') this.cam.shake = Math.max(this.cam.shake, 3);
       else if (e.type === 'throw') {
         this.gusts.length = 0; this.rocketT = 0; this.resetJuice(); this.poseFlash = { pose: 'throw', age: 0 };
+        if (e.match === 'triple') { // E13: three alike — a gold blast (777 = fever)
+          this.say(e.mul !== undefined && e.mul >= 1.35 ? 'slot.fever' : 'slot.triple', '#ffd23f');
+          this.fx.confettiBurst(this.cam.sx(TUNING.hand.x), this.cam.sy(TUNING.hand.y + 120));
+        }
+        if (st && st.queue.length > 0 && e.match) { this.fx.coinStream(this.cam.sx(TUNING.hand.x), this.cam.sy(TUNING.hand.y), QUEUE_FRONT.x, QUEUE_FRONT.y, 6); this.queuePop = 1; } // E13: starting items into the queue
         if (e.perfect) { // E3: a PERFECT launch hits hard — speed lines, a gold ring, a jolt (main adds the hit-stop)
-          this.say('throw.perfect', '#ffd23f'); this.cheerT = CHEER_SEC;
+          if (e.match !== 'triple') this.say('throw.perfect', '#ffd23f');
+          this.cheerT = CHEER_SEC;
           this.fx.speedBurst(TUNING.hand.x + 20, TUNING.hand.y, '#ffd23f', 22);
           this.fx.ring(this.cam.sx(TUNING.hand.x), this.cam.sy(TUNING.hand.y), '#ffd23f');
           this.cam.shake = Math.max(this.cam.shake, 7);
@@ -312,7 +325,7 @@ export class Renderer {
     else if (g.state === 'MISSED') pose = 'miss';
     if (this.poseFlash) { this.poseFlash.age += dtSec; if (this.poseFlash.age < 0.25 && g.state === 'FLIGHT') pose = this.poseFlash.pose; }
     if (this.coverShot?.pose) pose = this.coverShot.pose;
-    const pi = { pose, p: st && g.state === 'WINDUP' ? windP(st.windTicks) : 0, t: this.time };
+    const pi = { pose, p: st && g.state === 'WINDUP' ? (st.reels ? Math.min(1, st.windTicks / SLOT.stopTicks[2]) : windP(st.windTicks)) : 0, t: this.time }; // E13: the slot pulls back over its 0.4 s
     drawThrower(c, this.cam, pi);
 
     // boomerang: in flight, or resting in the glove while caught
@@ -360,7 +373,15 @@ export class Renderer {
 
     if (!this.modalOpen && !this.coverShot) {
       const hx = this.cam.sx(TUNING.hand.x), hy = this.cam.sy(TUNING.hand.y);
-      if (g.state === 'WINDUP') drawPowerGauge(c, this.cam.sx(-70), this.cam.sy(250), pi.p);
+      if (g.state === 'WINDUP' && st?.reels) { // E13: the power slot over Pip's head (stays a moment after the launch, fading)
+        // right of the coach bubble over Pip's head
+        const b = drawSlotReels(c, this.cam.sx(350), this.cam.sy(330), { reels: st.reels, ticks: st.windTicks, t: this.time });
+        this.slotShown = { reels: st.reels, x: b.x + b.w / 2, y: b.y, age: 0 }; this.slotBox = b;
+      } else if (g.state === 'WINDUP') drawPowerGauge(c, this.cam.sx(-70), this.cam.sy(250), pi.p);
+      else if (this.slotShown && this.slotShown.age < SLOT_LINGER_SEC) {
+        const s = this.slotShown; s.age += dtSec;
+        this.slotBox = drawSlotReels(c, s.x, s.y, { reels: s.reels, ticks: 99, t: this.time, alpha: 1 - s.age / SLOT_LINGER_SEC });
+      } else this.slotBox = null;
       if (g.state === 'READY' && g.pullTip) drawPressHand(c, hx + 190, hy + 70, this.time);
       if (g.coach === 'catch' && st) { const tt = ticksToHand(st); drawCatchRing(c, hx, hy, tt, tt <= catchWindow(st).goodTicks); }
     }
@@ -429,7 +450,7 @@ export class Renderer {
   /** "pull back and let go" beside Pip: first thing a player sees, gold when the gauge is in the PERFECT zone */
   private pullTip(c: CanvasRenderingContext2D, g: Game, dt: number): void {
     if (!g.pullTip || this.banner) { this.tip.text = ''; return; }
-    const tr = (k: LocaleKey): string => t(this.locale, k), p = g.state === 'WINDUP' && g.st ? windP(g.st.windTicks) : null, hot = p !== null && p >= TUNING.perfectThreshold;
+    const tr = (k: LocaleKey): string => t(this.locale, k), p = g.state === 'WINDUP' && g.st ? windP(g.st.windTicks) : null, hot = p !== null && !g.st?.reels && p >= TUNING.perfectThreshold; // E13: the slot has no gold zone
     const title = tr(p === null ? 'coach.pull' : hot ? 'hint.releaseToThrow' : 'coach.keepHolding');
     const sub = tr(p !== null ? 'coach.releaseSub' : this.mobile ? 'coach.holdSub.mobile' : 'coach.holdSub.desktop');
     const id = p === null ? 'hold' : 'release';
@@ -447,7 +468,7 @@ export class Renderer {
     const steps = [tr('coach.step.hold'), tr('coach.step.release'), tr('coach.step.catch')] as const;
     switch (s) {
       case 'hold': return { steps, active: 0, done: 0, stepsOnly: true, title: tr('hint.holdToThrow'), sub: tr(this.mobile ? 'coach.holdSub.mobile' : 'coach.holdSub.desktop') };
-      case 'release': return { steps, active: 1, done: 1, stepsOnly: true, title: tr(g.st && windP(g.st.windTicks) >= TUNING.perfectThreshold ? 'hint.releaseToThrow' : 'coach.keepHolding'), sub: tr('coach.releaseSub') };
+      case 'release': return { steps, active: 1, done: 1, stepsOnly: true, title: tr(g.st && !g.st.reels && windP(g.st.windTicks) >= TUNING.perfectThreshold ? 'hint.releaseToThrow' : 'coach.keepHolding'), sub: tr('coach.releaseSub') };
       case 'fly': return { steps, active: -1, done: 2, title: tr('coach.fly'), sub: tr('coach.flySub') };
       case 'catch': return { steps, active: 2, done: 2, title: tr('hint.tapToCatch'), sub: tr('coach.catchSub') };
     }

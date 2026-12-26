@@ -18,16 +18,16 @@ export function career(profile: string, seed: number): Career {
   return runCareer(p, seed);
 }
 
-/** BALANCE §7 "safe throw": each Arm level with Twist ≥ round(arm × 10/12), no haul, p = 1, no stretch → caught GOOD */
+/** BALANCE §7 "safe throw": each Arm level with Twist ≥ round(arm × 10/12), no haul, no stretch, the strongest slot line
+ *  (E13: 7 7 7, × 1.35 — stricter than the old full pull × 1.15) → caught GOOD */
 export function safeThrows(): Array<{ arm: number; twist: number; caught: boolean; quality: string | null }> {
   const IDLE: TickInput = { pressed: false, released: false, down: false };
   const out: Array<{ arm: number; twist: number; caught: boolean; quality: string | null }> = [];
   for (let arm = 0; arm <= 16; arm++) {
     const twist = Math.round(arm * 10 / 12);
-    const st = createThrow(1, { levels: { arm, twist, aerofoil: 0, grip: 0, snag: 0, counterweight: 0 }, model: 'woodie', streak: 0, tailwind: false, windOfDay: 'calm', relics: [], bestM: 0, throwIndex: 50, assistSetting: false }, { world: false });
-    stepThrow(st, { pressed: true, released: false, down: true });
-    for (let i = 1; i < 36; i++) stepThrow(st, { pressed: false, released: false, down: true });
-    stepThrow(st, { pressed: false, released: true, down: false });
+    const st = createThrow(1, { levels: { arm, twist, aerofoil: 0, grip: 0, snag: 0, counterweight: 0 }, model: 'woodie', streak: 0, tailwind: false, windOfDay: 'calm', relics: [], bestM: 0, throwIndex: 50, assistSetting: false }, { world: false, reels: ['seven', 'seven', 'seven'] });
+    stepThrow(st, { pressed: true, released: true, down: false });
+    while (st.phase === 'WINDUP') stepThrow(st, IDLE);
     let pressed = false, n = 0;
     while (!isOver(st) && n++ < 6000) {
       const tth = st.phase === 'RETURN' ? ticksToHand(st) : Infinity;

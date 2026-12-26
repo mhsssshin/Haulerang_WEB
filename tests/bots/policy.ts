@@ -11,6 +11,7 @@ export interface BotMemory {
 export interface Policy {
   name: string;
   /** wind-up ticks held before release (power peaks at 36) */
+  /** classic wind-up release tick (unused since the E13 power slot; kept for the policy record) */
   releaseTick(rnd: () => number): number;
   /** catch press offset in ticks to hand (0 = exactly at the hand); null = never press */
   pressOffset(rnd: () => number): number;

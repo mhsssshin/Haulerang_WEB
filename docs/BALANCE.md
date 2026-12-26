@@ -244,6 +244,20 @@ how punishing haul is; `goodTicks` table for catch difficulty.
 | `skilled` | 100 % no sooner than 60 min |
 | Determinism | each profile run twice with the same seeds → identical report hash |
 
+## 7i. Power slot launch (E13, 2026-12-27) — 19/19, report hash `180fd942574f949a`
+The hold-and-release wind-up is replaced in play by a 0.4 s three-reel slot (one tap; reels stop on ticks 8 / 16 / 24 and
+the throw leaves on the last). Reels come from the throw seed; six symbols (7, fire, rocket, magnet, star, clover).
+v0 = armSpeed × `basePower` 0.92 × line multiplier × streak × model × wind; spin is always full. Lines: no match ×1.0
+(the floor, 55.6 %); two alike (41.7 %) ×1.15 + that symbol's item (7 and fire ×1.2, no item); three alike (2.8 %)
+×1.2 + two items (fire ×1.3 + slow-mo; 7 7 7 ×1.35 + rocket + mega). Mean multiplier 1.076 ≈ the old reasonable wind-up
+(1.079); two alike or better counts as a PERFECT throw. The timing skill moves to items in flight (E7).
+First pass at basePower 1.0: 14/19 — reasonable relic 5 at 94 min, skilled 100 % at 55 (every throw a full pull plus
+the starting items, and distance grows faster than speed). 0.90: 18/19 (relic 5 130.8). 0.92: 19/19 — reasonable relics
+7.1 / 25.4 / 40.2 / 71.4 / 125.2, catch 0.79; casual relic 1 11.7, catch 0.65; skilled 100 % 68.9; ads 19 % sooner.
+The bots tap and wait (their old releaseTick is unused). The safe-throw sweep now uses the strongest line (7 7 7, ×1.35),
+stricter than the old full pull (×1.15), and still passes for Arm 0–16. The classic wind-up stays in the sim (no `slot`
+option) for the physics and determinism tests.
+
 ## 7h. Active items (E7, 2026-12-27) — 19/19, report hash `c678c9585f9c98a7`
 Item capsules (0.55 per 100 m chunk from 30 m, in the fruit band, their own hash appended after the object stream) load a
 FIFO queue of 3; a 4th is lost. The item is a pure function of (throw seed, capsule id): rocket (+30 % of v0 on the way

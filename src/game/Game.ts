@@ -121,7 +121,7 @@ export class Game {
     const st = this.st;
     this.hint = null;
     if (this.state === 'READY') { this.hint = this.seen('holdToWind') ? null : 'holdToWind'; return; }
-    if (this.state === 'WINDUP') { this.hint = this.seen('releaseToThrow') ? null : 'releaseToThrow'; return; }
+    if (this.state === 'WINDUP') return; // E13: the slot spins itself — nothing to release
     if (this.state === 'MISSED') { if (this.pinned?.id === 'heavyHaul') this.hint = 'heavyHaul'; return; }
     if (this.state !== 'FLIGHT' || !st) return;
     const p = this.pinned;
@@ -183,7 +183,7 @@ export class Game {
           const s = this.save;
           // C3: a Daily Run throw's seed depends only on the day and the throw's place in the run
           const seed = this.dailyRun !== null ? hash32('dailyRun', this.dailyRun, this.run.throws) : hash32(this.runSeed, s.throwsTotal);
-          this.st = createThrow(seed, this.loadout());
+          this.st = createThrow(seed, this.loadout(), { slot: true }); // E13: the power slot launch
           this.prevX = this.st.x; this.prevY = this.st.y;
           this.ghost = null; this.lastResult = null;
           this.setState('WINDUP');

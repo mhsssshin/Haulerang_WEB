@@ -6,10 +6,13 @@ import { WALLS, WALL_BOOST, WALL_REBOUND } from '../data/walls';
 import { BOUNCER } from '../data/bouncers';
 import { bouncerAt } from './Bouncers';
 import { useItem } from './Items';
+import { reelsFor, payOf, matchOf, type Reels } from './Slot';
+import { SLOT } from '../data/slot';
+import { ITEMS } from '../data/items';
 import type { Loadout } from '../data/types';
 import type { BiomeId } from '../data/ids';
 import { resolveStats } from './stats';
-import { power, isPerfect, spinAtLaunch, launchSpeed } from './WindUp';
+import { power, isPerfect, spinAtLaunch, launchSpeed, slotLaunchSpeed } from './WindUp';
 import { stepHorizontal, stepStall } from './Horizontal';
 import { stepVertical, gustKick } from './GlideLine';
 import { turnAcc } from './Horizontal';
@@ -19,7 +22,8 @@ import { stepBiomeWind } from './Wind';
 import type { ThrowState, TickInput, SimEvent, EndReason, CatchQuality } from './types';
 import type { ThrowResult } from '../data/types';
 
-export interface ThrowOpts { world?: boolean }
+/** world: false = an empty world (physics tests); slot: the E13 power slot launch (the game and the bots); reels: a fixed line (tests) */
+export interface ThrowOpts { world?: boolean; slot?: boolean; reels?: Reels }
 
 export function createThrow(seed: number, loadout: Loadout, opts: ThrowOpts = {}): ThrowState {
   return {
@@ -27,6 +31,7 @@ export function createThrow(seed: number, loadout: Loadout, opts: ThrowOpts = {}
     throwIndex: loadout.throwIndex, assistSetting: loadout.assistSetting, relics: [...loadout.relics], windOfDay: loadout.windOfDay,
     world: opts.world ?? true, snagged: [], haul: [], relic: null, activeObjects: 0, maxActiveObjects: 0,
     phase: 'WINDUP', tick: 0, flightTicks: 0, windTicks: 0, p: 0, perfect: false, v0: 0,
+    reels: opts.reels ? [...opts.reels] : opts.slot ? reelsFor(seed >>> 0) : null,
     x: TUNING.hand.x, y: TUNING.hand.y, vx: 0, vy: 0, s: 1, m: 1, maxX: 0,
     stretching: false, stretchTicks: 0, windAx: 0,
     endReason: null, quality: null, turned: false, kinked: false, bounced: 0, rocketed: false, looped: false, windRides: 0, hopped: 0, snowed: 0, wallsBroken: opts.world === false ? WALLS.length : 0, padsUsed: opts.world === false ? BOUNCER.perThrow : 0, // E8/E10: an empty world has no walls or pads
@@ -53,6 +58,7 @@ function endCatch(st: ThrowState, quality: CatchQuality, assisted: boolean, ev: 
 }
 
 function launch(st: ThrowState, ev: SimEvent[]): void {
+  if (st.reels) { launchSlot(st, st.reels, ev); return; }
   const p = power(st.windTicks);
   st.p = p; st.perfect = isPerfect(p);
   st.v0 = launchSpeed(st.stats, p);
@@ -61,6 +67,19 @@ function launch(st: ThrowState, ev: SimEvent[]): void {
   st.x = TUNING.hand.x; st.y = TUNING.hand.y; st.maxX = st.x;
   st.phase = 'OUT';
   ev.push({ type: 'throw', p, perfect: st.perfect, v0: st.v0, s0: st.s });
+}
+
+/** E13: the slot's line sets the multiplier and loads its starting items; full pull, full spin */
+function launchSlot(st: ThrowState, reels: Reels, ev: SimEvent[]): void {
+  const pay = payOf(reels), m = matchOf(reels);
+  st.p = 1; st.perfect = m.match !== 'none';
+  st.v0 = slotLaunchSpeed(st.stats, pay.mul);
+  st.s = spinAtLaunch(1);
+  st.vx = Math.min(TUNING.maxVx, st.v0); st.vy = 0;
+  st.x = TUNING.hand.x; st.y = TUNING.hand.y; st.maxX = st.x;
+  st.phase = 'OUT';
+  for (const it of pay.items) if (st.queue.length < ITEMS.queueMax) st.queue.push(it);
+  ev.push({ type: 'throw', p: 1, perfect: st.perfect, v0: st.v0, s0: st.s, match: m.match, mul: pay.mul });
 }
 
 /** E8: the out leg meets the next break wall. Momentum to spare (it would still fly minRemM past) smashes it and adds
@@ -86,6 +105,13 @@ export function stepThrow(st: ThrowState, input: TickInput): SimEvent[] {
   if (isOver(st)) return ev;
   st.tick++;
   if (st.phase === 'WINDUP') {
+    if (st.reels) { // E13: one tap spins; the reels stop on their ticks and the last stop launches (release ignored)
+      st.windTicks++;
+      const i = (SLOT.stopTicks as readonly number[]).indexOf(st.windTicks), sym = st.reels[i];
+      if (i >= 0 && sym) ev.push({ type: 'reelStop', i, sym });
+      if (st.windTicks >= SLOT.stopTicks[2]) launch(st, ev);
+      return ev;
+    }
     // held ticks so far decide the power; a release (or a press-and-release in one tick) launches
     if (input.released || !input.down) { launch(st, ev); return ev; }
     st.windTicks++;

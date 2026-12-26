@@ -1,4 +1,5 @@
 import { WALLS } from '../game/data/walls';
+import type { SlotSymbol } from '../game/data/slot';
 import type { ItemId } from '../game/data/items';
 import { bouncerIn } from '../game/sim/Bouncers';
 import type { SimEvent } from '../game/sim/types';
@@ -127,6 +128,9 @@ export function installHooks(b: BootInfo): void {
       get summary(): unknown { return b.game.summary; },
       get lastBank(): unknown { return b.game.lastBank; },
       get run(): unknown { return { ...b.game.run }; },
+      /** E13: the slot while it spins (wind ticks so far), and a test-only fixed line for the spin in progress */
+      get windTicks(): number | null { return b.game.st?.windTicks ?? null; },
+      forceReels(r: SlotSymbol[]): void { const st = b.game.st; if (st && st.phase === 'WINDUP' && r.length === 3) st.reels = [r[0] ?? 'fire', r[1] ?? 'fire', r[2] ?? 'fire']; },
       /** test-only: end the current flight next tick with this reason (and sag), through the real finish path */
       forceEnd(reason: 'ground' | 'stall', sagPx?: number): void {
         const st = b.game.st; if (!st || b.game.state !== 'FLIGHT') return;
@@ -136,6 +140,8 @@ export function installHooks(b: BootInfo): void {
     },
     render: {
       get layout(): unknown { return { ...b.stage.layout }; },
+      /** E13: the slot panel's box (logical px) while it shows */
+      get slotBox(): unknown { return b.renderer.slotBox ? { ...b.renderer.slotBox } : null; },
       /** E1: the camera (world centre, zoom) and the blade's on-screen position in logical px */
       get cam(): { x: number; y: number; z: number; bx: number | null; by: number | null; ay: number | null } {
         const st = b.game.st, cam = b.renderer.cam;

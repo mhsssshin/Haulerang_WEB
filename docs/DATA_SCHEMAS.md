@@ -267,6 +267,17 @@ bouncerIn(seed, chunk): { x; kind } | null   // hash32('bouncer', seed, chunk): 
 // ThrowState.padsUsed; SimEvent { type: 'pad'; x; kind }
 ```
 
+## Power slot (E13, `src/game/data/slot.ts`, `src/game/sim/Slot.ts`)
+```ts
+type SlotSymbol = 'seven' | 'fire' | 'rocket' | 'magnet' | 'star' | 'clover';
+interface SlotPay { mul: number; items: readonly ItemId[] }
+SLOT = { stopTicks: [8, 16, 24], basePower: 0.92, none: { mul: 1.0, items: [] } }
+SLOT_PAIR: Record<SlotSymbol, SlotPay>    // 7 / fire ×1.2; rocket / magnet / star / clover ×1.15 + rocket / magnet / mega / rescue
+SLOT_TRIPLE: Record<SlotSymbol, SlotPay>  // 7 ×1.35 + rocket, mega; fire ×1.3 + slowmo; others ×1.2 + two of their item
+// ThrowOpts += slot?: boolean (the game, the bots), reels?: [s, s, s] (tests);  ThrowState += reels: Reels | null
+// SimEvent += { type: 'reelStop', i, sym };  'throw' += match?: 'none' | 'pair' | 'triple', mul?
+```
+
 ## Active items (E7, `src/game/data/items.ts`, `src/game/sim/Items.ts`)
 ```ts
 type ItemId = 'rocket' | 'magnet' | 'mega' | 'slowmo' | 'rescue';

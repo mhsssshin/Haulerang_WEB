@@ -2,6 +2,8 @@
 // hashable for determinism tests, never holds functions or references into data tables.
 import type { Loadout, TickInput, HaulItem, ObjectKind } from '../data/types';
 import type { ItemId } from '../data/items';
+import type { SlotSymbol } from '../data/slot';
+import type { Reels, SlotMatch } from './Slot';
 import type { RelicId, WindOfDayIdT } from '../data/ids';
 
 export type { Loadout, TickInput };
@@ -46,6 +48,8 @@ export interface ThrowState {
   /** ticks since launch (cap counts these) */
   flightTicks: number;
   windTicks: number;
+  /** E13: the power slot's reels (null = the classic hold-and-release wind-up, kept for physics tests) */
+  reels: Reels | null;
   p: number; perfect: boolean; v0: number;
   x: number; y: number; vx: number; vy: number;
   s: number; m: number; maxX: number;
@@ -77,7 +81,8 @@ export interface ThrowState {
 
 export type SimEvent =
   | { type: 'windTick'; p: number }
-  | { type: 'throw'; p: number; perfect: boolean; v0: number; s0: number }
+  | { type: 'throw'; p: number; perfect: boolean; v0: number; s0: number; match?: SlotMatch; mul?: number }
+  | { type: 'reelStop'; i: number; sym: SlotSymbol }
   | { type: 'stretchStart' } | { type: 'stretchEnd' }
   | { type: 'turn'; distanceM: number }
   | { type: 'wall'; index: number; broke: boolean; needPct: number }

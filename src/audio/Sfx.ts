@@ -56,8 +56,10 @@ export class Sfx {
   onEvents(ev: readonly SimEvent[]): void {
     for (const e of ev) {
       switch (e.type) {
+        case 'reelStop': this.tone(180 + e.i * 60, 120 + e.i * 40, 0.07, 'square', 0.12); this.burst(0.05, 'lowpass', 1200, 400, 0.3); break; // E13: a reel thunks home
         case 'throw':
           this.humStop(); this.burst(0.18, 'bandpass', 900, 2600, 0.5); this.combo = 0;
+          if (e.match === 'triple') this.fanfare(); // E13: three alike
           if (e.perfect) { this.tone(880, 1320, 0.14, 'triangle', 0.18); this.tone(110, 55, 0.18, 'sine', 0.55); this.burst(0.3, 'highpass', 2000, 6000, 0.35, 0.03); } // E3: + a punchy thump and a shimmer
           break;
         case 'snag': { // E3: hits in a row climb the scale, a semitone a hit (up to an octave)

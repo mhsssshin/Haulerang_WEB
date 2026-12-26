@@ -1,4 +1,5 @@
 import { test, eq, assert } from './lib/t';
+import { SLOT } from '../src/game/data/slot';
 import { Game, CAUGHT_TICKS, COACH_THROWS, MISSED_TICKS } from '../src/game/Game';
 import { defaultSave } from '../src/core/saveSchema';
 import { cameraTarget, ZOOM_MIN } from '../src/render/Camera';
@@ -16,12 +17,14 @@ function newGame(over: Partial<ReturnType<typeof defaultSave>> = {}): { g: Game;
 }
 function throwOnce(g: Game, held = 36): void { g.step(PRESS); for (let i = 1; i < held; i++) g.step(HOLD); g.step(RELEASE); }
 
-test('game: READY → WINDUP on the press → FLIGHT on release → CAUGHT (assist) → READY after 36 ticks', () => {
+test('game: READY → WINDUP on the press → the slot spins 0.4 s (a release changes nothing) → FLIGHT → CAUGHT (assist) → READY', () => {
   const { g, ev } = newGame();
   eq([g.state, g.hint], ['READY', 'holdToWind']);
-  g.step(PRESS); eq([g.state, g.hint], ['WINDUP', 'releaseToThrow']);
-  for (let i = 1; i < 36; i++) g.step(HOLD);
-  g.step(RELEASE); eq(g.state, 'FLIGHT'); eq(g.save.throwsTotal, 1);
+  g.step(PRESS); eq([g.state, g.hint], ['WINDUP', null]); // E13: nothing to release — the reels stop on their own
+  g.step(RELEASE); eq(g.state, 'WINDUP', 'a release does not launch');
+  for (let i = 2; i < SLOT.stopTicks[2]; i++) g.step(IDLE);
+  eq(g.state, 'FLIGHT', 'launched on the last reel, 24 ticks (0.4 s) after the press'); eq(g.save.throwsTotal, 1);
+  eq(ev.filter((e) => e.type === 'reelStop').length, 3, 'three reel stops');
   let tapHint = 0, n = 0;
   while (g.state === 'FLIGHT' && n++ < 2000) { g.step(IDLE); if (g.hint === 'tapToCatch') tapHint++; }
   eq(g.state, 'CAUGHT'); assert(tapHint > 0, 'tap hint on the first return');
@@ -125,7 +128,9 @@ test('pull tooltip: up for every player until the first throw of a session, long
     const seen = [g.pullTip];
     g.step({ pressed: true, released: false, down: true }); seen.push(g.pullTip);
     for (let i = 0; i < 20; i++) g.step({ pressed: false, released: false, down: true });
-    g.step({ pressed: false, released: true, down: false }); seen.push(g.pullTip);
+    g.step({ pressed: false, released: true, down: false });
+    while (g.state === 'WINDUP') g.step({ pressed: false, released: false, down: false }); // E13: the slot launches itself
+    seen.push(g.pullTip);
     g.st = null; g.state = 'READY'; seen.push(g.pullTip);
     return seen;
   };

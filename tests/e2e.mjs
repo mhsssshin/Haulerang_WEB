@@ -40,7 +40,11 @@ const hookReady = (p) => p.waitForFunction(() => window.__hr && window.__hr.read
 // ── M1 helpers: drive the one button in ?manual=1 (each step = one frame of one tick) ──
 const step = (p, n) => p.evaluate((k) => window.__hr.step(k), n);
 const G = (p) => p.evaluate(() => { const g = window.__hr.game; return { state: g.state, phase: g.phase, x: g.x, y: g.y, ttH: g.ticksToHand, ghost: g.ghost, ghostDrawn: g.ghostDrawn, hint: g.hint, result: g.lastResult, streak: g.streak }; });
-async function holdSpace(p, ticks) { await p.keyboard.down('Space'); await step(p, ticks); await p.keyboard.up('Space'); await step(p, 1); }
+async function holdSpace(p, ticks) {
+  await p.keyboard.down('Space'); await step(p, ticks); await p.keyboard.up('Space'); await step(p, 1);
+  // E13: the power slot launches itself 24 ticks after the press — a shorter hold waits for it (held longer = a stretch)
+  for (let i = 0; i < 40 && (await p.evaluate(() => window.__hr.game.state)) === 'WINDUP'; i++) await step(p, 1);
+}
 /** a save that skips the tutorial assist (lifetime throws ≥ 10) */
 const seasonedSave = () => { localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 120, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] })); };
 
@@ -201,14 +205,14 @@ export const cases = {
     const ready = await G(p);
     const calls = await p.evaluate(() => window.__hr.sdk.calls);
     await p.screenshot({ path: `${SHOTS}/m1_ready_1280x720.png` });
-    await p.keyboard.down('Space'); await step(p, 30);
+    await p.keyboard.down('Space'); await step(p, 12); // E13: mid-spin (the slot launches itself on tick 24)
     const wind = await G(p);
     await p.screenshot({ path: `${SHOTS}/m1_windup_1280x720.png` });
     await p.keyboard.up('Space'); await step(p, 50);
     const out = await G(p);
     await p.screenshot({ path: `${SHOTS}/m1_out_1280x720.png` });
     await p.ctx.close();
-    const ok = ready.state === 'READY' && ready.hint === 'HOLD TO THROW' && calls.at(-1) === 'gameplayStart' && wind.state === 'WINDUP'
+    const ok = ready.state === 'READY' && ready.hint === 'TAP TO THROW' && calls.at(-1) === 'gameplayStart' && wind.state === 'WINDUP'
       && out.state === 'FLIGHT' && out.phase === 'OUT' && out.x > 50 && !out.ghostDrawn && p.errs.length === 0;
     return [ok, `ready=${ready.state} hint="${ready.hint}" lastCall=${calls.at(-1)} windup=${wind.state} hint2="${wind.hint}" after release=${out.state}/${out.phase} x=${out.x?.toFixed(0)} ghostInOut=${out.ghostDrawn} errors=${p.errs.join('|')}`];
   },
@@ -280,7 +284,8 @@ export const cases = {
       if (i === 0) await p.screenshot({ path: `${SHOTS}/m1_caught_1280x720.png` });
       const coins = await p.evaluate(() => window.__hr.game.coins);
       per.push({ state: g.state, reason: g.result?.endReason, hints: [...hints], streak: g.streak, coins });
-      await step(p, 40);
+      await step(p, 40); // + a PERFECT catch's slow-mo: wait for READY before the next press
+      for (let k = 0; k < 60 && (await G(p)).state !== 'READY'; k++) await step(p, 2);
       if (i === 0) { // A1: back in READY after the first catch, the Workshop is affordable and pulses under its tag
         per.nudge = await p.evaluate(() => { const b = document.getElementById('workshopBtn'); const r = b?.getBoundingClientRect(); return { on: !!b?.classList.contains('hr-nudge'), dot: !!b?.classList.contains('hr-dot'), tag: b?.dataset.nudge ?? '', visible: !!r && r.width > 0 && getComputedStyle(document.getElementById('readyBar')).display !== 'none' }; });
         await p.screenshot({ path: `${SHOTS}/a1_first_upgrade_nudge_1280x720.png` });
@@ -704,6 +709,27 @@ export const cases = {
     }
     return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
   },
+  async E44() { // E13: the power slot — one tap spins, three reels stop and the throw leaves within 0.4 s (24 ticks); 7 7 7 = fever callout + starting items in the E7 queue; reels clear of the HUD; 3 sizes
+    const out = [], errs = [];
+    for (const [vw, vh, mob] of [[1280, 720, false], [844, 390, true], [390, 844, true]]) {
+      const p = await open({ init: seasonedSave, viewport: { width: vw, height: vh }, query: DEFAULT_QUERY + (mob ? '&device=mobile' : '') });
+      await hookReady(p); await step(p, 2);
+      await p.keyboard.down('Space'); await step(p, 1); await p.keyboard.up('Space');
+      await p.evaluate(() => window.__hr.game.forceReels(['seven', 'seven', 'seven'])); // force the line (the seed picks it in play)
+      await step(p, 9);
+      const mid = await p.evaluate(() => ({ s: window.__hr.game.state, w: window.__hr.game.windTicks, box: window.__hr.render.slotBox }));
+      await p.screenshot({ path: `${SHOTS}/e13_spin_${vw}x${vh}.png` });
+      let n = 10, s = mid.s;
+      while (s === 'WINDUP' && n < 40) { await step(p, 1); n++; s = await p.evaluate(() => window.__hr.game.state); }
+      await step(p, 4);
+      const v = await p.evaluate(() => window.__hr.render.vfx);
+      await p.screenshot({ path: `${SHOTS}/e13_fever_${vw}x${vh}.png` });
+      const ok = mid.s === 'WINDUP' && s === 'FLIGHT' && n <= 25 && /7 7 7|피버/.test(v.callout ?? '') && v.queue.join() === 'rocket,mega' && mid.box && mid.box.x >= 0 && mid.box.x + mid.box.w <= 1280 && p.errs.length === 0;
+      out.push(`${vw}x${vh} ${ok ? "ok" : "BAD"} mid=${mid.s}/${mid.w} s=${s} errs=${p.errs.length} launchTick=${n} callout="${v.callout}" queue=${v.queue.join('+')} box=${mid.box ? [mid.box.x, mid.box.y, mid.box.w].map(Math.round).join(',') : '-'}`);
+      errs.push(...p.errs); await p.ctx.close();
+    }
+    return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
+  },
   async E02b() { // (T11 part) closing the page mid-throw: the haul is never saved, the wallet is the value before the throw
     const p = await open({ init: () => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 120, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] })); } } });
     await hookReady(p); await step(p, 2);
@@ -843,7 +869,10 @@ export const cases = {
     await p.click('#model_frog'); await step(p, 1);
     const bought = await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('haulerang_save_v1')); return { coins: d.coins, m: d.models }; });
     await p.click('#model_woodie'); await p.click('#model_frog'); await p.click('#btnBoomBack'); await step(p, 1);
-    await holdSpace(p, 36); await step(p, 12); await p.keyboard.press('Space'); await step(p, 3);
+    // E13: a no-match line, so the queue is empty and the press on the way out is Froggy's hop (not a starting item)
+    await p.keyboard.down('Space'); await step(p, 1); await p.evaluate(() => window.__hr.game.forceReels(['seven', 'fire', 'star']));
+    await step(p, 35); await p.keyboard.up('Space'); await step(p, 1);
+    await step(p, 12); await p.keyboard.press('Space'); await step(p, 3);
     const hop = await p.evaluate(() => ({ state: window.__hr.game.state, hopped: window.__hr.game.hopped, tip: window.__hr.game.pullTip }));
     await p.reload(); await hookReady(p);
     const re = await p.evaluate(() => window.__hr.save.data.models.equipped);
@@ -995,7 +1024,7 @@ export const cases = {
     await p.click('#pauseBtn'); await p.click('#btnSettings'); await p.click('#lang_auto');
     const back = await p.evaluate(() => document.getElementById('btnSettingsBack').textContent);
     await p.ctx.close();
-    const ok2 = fr.hint === 'HOLD TO THROW' && en.hint === 'HOLD TO THROW' && ko.hint !== 'HOLD TO THROW' && ko.pause === '일시정지' && over === ko.hint && back === 'Back' && [fr, ko, en].every((x) => x.e.length === 0) && p.errs.length === 0;
+    const ok2 = fr.hint === 'TAP TO THROW' && en.hint === 'TAP TO THROW' && ko.hint !== 'TAP TO THROW' && ko.pause === '일시정지' && over === ko.hint && back === 'Back' && [fr, ko, en].every((x) => x.e.length === 0) && p.errs.length === 0;
     return [ok2, `fr=${fr.hint}/${fr.pause} ko=${ko.hint}/${ko.pause} en=${en.hint} override(ko on fr-FR)=${over} → auto: ${back} errors=${p.errs.join('|')}`];
   },
   async E13() { // (T13) mobile layout from the device type only: desktop with touch → desktop layout; ?device=mobile → ≥ 48 px buttons, no overlap with the hand or HUD

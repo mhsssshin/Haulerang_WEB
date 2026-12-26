@@ -23,7 +23,6 @@ import type { Policy, BotMemory } from './policy';
 const IDLE: TickInput = { pressed: false, released: false, down: false };
 const HOLD: TickInput = { pressed: false, released: false, down: true };
 const PRESS: TickInput = { pressed: true, released: false, down: true };
-const RELEASE: TickInput = { pressed: false, released: true, down: false };
 const TAP: TickInput = { pressed: true, released: true, down: false };
 export const CAP_TICKS = 5400;
 const AD_SEC = 30;
@@ -87,11 +86,11 @@ export function runCareer(p: Policy, seed: number, limitMin = 400): Career {
       levels: { ...s.upgrades }, model: s.models.equipped, streak: run.streak, tailwind: s.tailwindThrowsLeft > 0,
       windOfDay: 'calm', relics: [...s.relics], bestM: s.bestM, throwIndex: s.throwsTotal, assistSetting: s.settings.assist,
     };
-    const st = createThrow(hash32(runSeed, s.throwsTotal), lo);
-    const hold = p.releaseTick(rnd);
-    stepThrow(st, PRESS);
-    for (let i = 1; i < hold; i++) stepThrow(st, HOLD);
-    stepThrow(st, RELEASE);
+    // E13: one tap spins the power slot; the throw leaves on the last reel (0.4 s). The old wind-up timing skill
+    // (releaseTick) is gone with it — the line is the seed's.
+    const st = createThrow(hash32(runSeed, s.throwsTotal), lo, { slot: true });
+    stepThrow(st, TAP);
+    while (st.phase === 'WINDUP') stepThrow(st, IDLE);
     s.throwsTotal++; if (s.tailwindThrowsLeft > 0) s.tailwindThrowsLeft--;
     // flight: adaptive stretch in OUT, one catch press in RETURN (an optional early whiff first)
     const press = p.pressOffset(rnd);
