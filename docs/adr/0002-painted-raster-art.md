@@ -17,6 +17,9 @@ to draw per frame. Until now the game had no image files at all.
   release keeps working.
 - Two sets: a half-size one in the entry chunk (first frame, first throws) and the full one in a lazy chunk (`artFull.ts`),
   fetched after the first frame and swapped in only between flights. If it fails to load, the half-size set stays.
+- 2026-12-26 (IMPROVEMENTS A3): the entry chunk keeps only the half-size atlas and biomes 1–2; the half-size biomes 3–6
+  (`artLiteDeep.ts`) are a small lazy chunk fetched right after the first frame and installed between flights unless the
+  full set is already in. A throw starts in biome 1 and biome 3 is ≥ 300 m out, so nothing visible waits for it.
 - The runtime stays Canvas 2D with zero dependencies. `sim/`, balance and rules are untouched.
 
 ## Consequences

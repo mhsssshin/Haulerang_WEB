@@ -57,7 +57,9 @@ async function boot(): Promise<void> {
   const sdk = new CrazyGamesAdapter(host);
   sdk.loadingStart();
   const lite = decodeArt(ART_LITE); // decodes while the SDK starts
-  const latin = loadLatin();
+  // A3: the Latin font no longer holds the first frame: the boot screen still covers the game for its fill + fade
+  // (420 ms, ui/BootScreen) and canvas text is drawn every frame, so it is picked up when it lands (~0.1 s at 4× CPU)
+  void loadLatin();
   const koWait = new Promise<void>((r) => { window.setTimeout(r, KO_FONT_WAIT_MS); }); // counted from here, beside the SDK start
   if (pickLocale(navigator.language) === 'ko') void loadKorean(); // a guess; the real locale comes with the SDK and the save
   await sdk.init();
@@ -84,7 +86,6 @@ async function boot(): Promise<void> {
   const renderer = new Renderer();
   renderer.locale = pickLocale(sdk.locale, data.settings.locale);
   renderer.mobile = sdk.deviceType !== 'desktop';
-  await latin;
   // Korean text waits for its font, but not for long: after that it swaps in when it arrives
   if (renderer.locale === 'ko') await Promise.race([loadKorean(), koWait]);
   // offscreen caches are rebuilt after context loss, resize and a return to the tab (AGENTS §5)
@@ -117,10 +118,12 @@ async function boot(): Promise<void> {
   const perf = { frames: 0, renderMs: 0, maxRenderMs: 0, samples: new Float32Array(8192) };
   let paused = false;
   // full-size art: fetched behind the first frame, swapped in only between flights (the swap re-bakes the backdrops)
-  let fullArt: ArtSet | null = null, artSettled = false;
+  // A3: the half-size biomes 3–6 (deepArt) also arrive behind the first frame; the full set, once in, wins over them
+  let fullArt: ArtSet | null = null, deepArt: ArtSet | null = null, artSettled = false, fullIn = false;
   const swapArt = (): void => {
-    if (!fullArt || game.state === 'WINDUP' || game.state === 'FLIGHT') return;
-    installArt(fullArt); fullArt = null; artSettled = true;
+    if ((!fullArt && !deepArt) || game.state === 'WINDUP' || game.state === 'FLIGHT') return;
+    if (fullArt) { installArt(fullArt); fullArt = null; artSettled = true; fullIn = true; } else if (deepArt && !fullIn) installArt(deepArt);
+    deepArt = null;
     renderer.world.invalidate();
   };
   /** hit-stop left, in rendered frame seconds (frame time, so ?manual=1 stepping sees it too) */
@@ -160,7 +163,7 @@ async function boot(): Promise<void> {
       render: (alpha, dt) => {
         if (stage.contextLost) return;
         const t0 = performance.now();
-        if (fullArt) swapArt();
+        if (fullArt || deepArt) swapArt();
         // render tick scale: hit-stop 0, catch cam 0.6, else 1 (sim results never depend on it — T05 tests)
         let scale: TickScale = game.catchCamActive() ? (TUNING.catchCamScale as TickScale) : 1;
         if (relicSlowLeft > 0) { scale = TUNING.slowMo.relicScale as TickScale; relicSlowLeft -= dt; }
@@ -422,6 +425,7 @@ async function boot(): Promise<void> {
       panels.rankBtn.style.display = '';
     }, () => undefined);
   }
+  import('./render/artLiteDeep').then((m) => decodeArt(m.default)).then((set) => { if (!fullIn) { deepArt = set; swapArt(); } }, () => undefined);
   // offline or blocked: the half-size set simply stays
   import('./render/artFull').then((m) => decodeArt(m.default)).then((set) => { fullArt = set; swapArt(); }, () => { artSettled = true; });
   // the title is the live READY screen (AGENTS §6); a returning player's daily basket comes first (gameplay stopped)

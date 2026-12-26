@@ -51,7 +51,7 @@ src/
     Game.ts                     app state machine (§3), wires sim ↔ render ↔ ui ↔ sdk ↔ save
   render/
     Art.ts                      painted art store: decode / install a set, draw atlas sprites (ADR 0002)
-    artLite.ts artFull.ts       WebP data URIs: half size (entry chunk) and full size (lazy chunk); only main.ts imports them
+    artLite.ts artLiteDeep.ts artFull.ts  WebP data URIs: half size atlas + biomes 1–2 (entry chunk), half size biomes 3–6 and full size (lazy chunks, A3); only main.ts imports them
     atlas.ts                    generated frame table (scripts/art/build.py)
     Coach.ts                    first-throws coach: three steps, power gauge (always on in WINDUP), closing catch ring, "keep it" bubble
     WorldRenderer.ts            baked sky, painted parallax strips per biome, ground, relic post, PB flag, misty overlay
