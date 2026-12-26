@@ -140,6 +140,7 @@ export class Renderer {
     this.world.labels = !this.coverShot?.noHud;
     // idle on READY: prepare the biomes this player can reach, one every 8th frame, so flights never stall on a bake
     if (g.state === 'READY' && this.readyFrames++ % 8 === 7) this.world.warm(c, biomeAtM(g.save.bestM).id + 1);
+    this.worldGoal(g);
     this.world.draw(c, this.cam, g.save.bestM, g.save.relics.length, this.time);
     if (st && (g.state === 'FLIGHT' || g.state === 'MISSED')) drawObjects(c, this.cam, activeObjects(st, this.cam.x), this.time, st.stats.pickupRadiusPx > 0 && MODELS[g.save.models.equipped].mods.pickupMul ? { x: bx, y: by, r: st.stats.pickupRadiusPx } : null);
     this.wind(c, g, bx, by, dtSec);
@@ -213,6 +214,13 @@ export class Renderer {
     if (coach) { const b = drawCoach(c, coach, this.time); hudRects.push({ id: 'coach', ...b }); }
     this.pullTip(c, g, dtSec);
     if (g.coach && flying && st && st.haul.length > 0) drawKeepBubble(c, t(this.locale, 'coach.keep'), this.time);
+  }
+
+  /** E9: the PB flag's label and the next distance marker planted in the field (a relic already stands there itself) */
+  private worldGoal(g: Game): void {
+    const s = g.save, r = readyGoals(s);
+    this.world.bestText = s.bestM > 0 ? t(this.locale, 'world.best', { m: Math.round(s.bestM) }) : null;
+    this.world.goal = r.milestone ? { m: r.milestone.atM, text: t(this.locale, 'world.marker', { coins: r.milestone.coins }) } : null;
   }
 
   /** A2: the READY goal card — next relic (metres) and next Arm Power level (coins) */

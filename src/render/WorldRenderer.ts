@@ -43,6 +43,9 @@ export class WorldRenderer {
   rebuilds = 0;
   /** distance numbers and sign text (off only for staged, text-free shots, T19) */
   labels = true;
+  /** E9: text on the PB flag ("BEST 36 m") and the next goal planted in the field (marker or relic), set by Renderer */
+  bestText: string | null = null;
+  goal: { m: number; text: string } | null = null;
 
   constructor(private readonly makeCanvas: CanvasFactory = defaultFactory) {}
 
@@ -206,7 +209,20 @@ export class WorldRenderer {
     }
     if (bestM > 0) {
       const x = cam.sx(bestM * 10), tall = 118;
-      if (x > -90 && x < W + 40) stand(c, 'flag', x + tall * aspect('flag') * 0.36, groundY + 5, tall);
+      if (x > -90 && x < W + 40) {
+        stand(c, 'flag', x + tall * aspect('flag') * 0.36, groundY + 5, tall);
+        if (this.labels && this.bestText) tag(c, this.bestText, x, groundY - tall - 14, '#ffd23f', '#4a2c16');
+      }
+    }
+    const goal = this.goal;
+    if (goal && this.labels) { // E9: a pole with a pennant and the goal's name, so "just past that pole" is on screen
+      const x = cam.sx(goal.m * 10), tall = 150;
+      if (x > -200 && x < W + 200) {
+        c.fillStyle = '#6e4423'; c.fillRect(x - 4, groundY - tall + 5, 8, tall);
+        c.fillStyle = '#e85d4a'; c.beginPath(); c.moveTo(x + 4, groundY - tall + 6); c.lineTo(x + 52, groundY - tall + 24); c.lineTo(x + 4, groundY - tall + 42); c.closePath(); c.fill();
+        c.strokeStyle = '#4a2812'; c.lineWidth = 3; c.stroke();
+        tag(c, goal.text, x, groundY - tall - 16, '#fff3d6', '#4a2812');
+      }
     }
   }
 
@@ -221,6 +237,17 @@ export class WorldRenderer {
     g.addColorStop(0, 'rgba(240,244,250,0)'); g.addColorStop(1, 'rgba(240,244,250,0.55)');
     c.fillStyle = g; c.fillRect(x0, 0, W - x0, H);
   }
+}
+
+/** a rounded label centred on x with its bottom at y */
+function tag(c: Ctx, text: string, x: number, y: number, fill: string, ink: string): void {
+  c.save();
+  c.font = `800 24px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  const w = c.measureText(text).width + 26, h = 38;
+  c.fillStyle = fill; c.strokeStyle = ink; c.lineWidth = 3;
+  c.beginPath(); c.roundRect(x - w / 2, y - h, w, h, 14); c.fill(); c.stroke();
+  c.fillStyle = ink; c.fillText(text, x, y - h / 2 + 1);
+  c.restore();
 }
 
 function groundName(biomeId: number): string { return `ground${Math.min(5, biomeId)}`; }

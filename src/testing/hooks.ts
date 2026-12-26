@@ -117,6 +117,8 @@ export function installHooks(b: BootInfo): void {
       get dailyRun(): string | null { return b.game.dailyRun; },
       get dailyOffered(): boolean { return b.game.dailyRunOffered; },
       get goals(): string[] { return b.renderer.goalLines(b.game).map((g) => g.text); },
+      /** E9: the PB flag label and the goal planted in the field */
+      get world(): unknown { return { best: b.renderer.world.bestText, goal: b.renderer.world.goal }; },
       get summary(): unknown { return b.game.summary; },
       get lastBank(): unknown { return b.game.lastBank; },
       get run(): unknown { return { ...b.game.run }; },

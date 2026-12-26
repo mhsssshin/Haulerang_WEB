@@ -467,6 +467,27 @@ export const cases = {
     }
     return [out.every((x) => x.endsWith(' ok')) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
   },
+  async E35() { // E9: the PB flag says "BEST n m" and the next distance marker stands in the field (relics show themselves); seen in flight
+    const out = [], errs = [];
+    for (const [save, want] of [[{ relics: [], bestM: 40 }, { best: 'BEST 40 m', m: 95, text: null }], [{ relics: ['kite'], bestM: 120 }, { best: 'BEST 120 m', m: 150, text: '+60 coins' }]]) {
+      const p = await open({ init: adSave(save) });
+      await hookReady(p); await step(p, 3);
+      const w = await p.evaluate(() => window.__hr.game.world);
+      const ok = w.best === want.best && (want.text === null ? w.goal === null : w.goal?.m === want.m && w.goal?.text === want.text);
+      // fly past the goal and catch a frame with the pole on screen
+      await holdSpace(p, 36);
+      let shot = false;
+      for (let i = 0; i < 900 && !shot; i += 6) {
+        await step(p, 6);
+        const x = await p.evaluate(() => window.__hr.game.x);
+        if (x === null) break;
+        if (x / 10 >= want.m - 25) { await p.screenshot({ path: `${SHOTS}/e9_world_goal_${want.m}m_1280x720.png` }); shot = true; }
+      }
+      out.push(ok && shot ? `${want.m} ok` : `${want.m}: ${JSON.stringify({ w, shot })}`);
+      errs.push(...p.errs); await p.ctx.close();
+    }
+    return [out.every((x) => x.endsWith(' ok')) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
+  },
   async E02b() { // (T11 part) closing the page mid-throw: the haul is never saved, the wallet is the value before the throw
     const p = await open({ init: () => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 120, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] })); } } });
     await hookReady(p); await step(p, 2);
