@@ -1,6 +1,7 @@
 // App state machine (ARCHITECTURE §3.1): READY → WINDUP → FLIGHT → CAUGHT → READY (streak kept), or MISSED →
 // RUN_SUMMARY → READY | WORKSHOP; READY → WORKSHOP ends the run. A catch banks (meta/Economy), a miss drops the haul. Pure of the DOM and the clock: the shell feeds it
 // one TickInput per tick and reads `view` to draw.
+import { discover, type CodexFind } from './meta/Codex';
 import { createThrow, stepThrow, isOver, throwResult } from './sim/Flight';
 import { predictArrival, type Prediction } from './sim/Predict';
 import { ticksToHand } from './sim/Catch';
@@ -39,6 +40,8 @@ export interface GameHooks {
   onOrders?(paid: OrderPay[], game: Game): void;
   /** today's wind goal was just met by this throw and paid (C3): toast after the catch/miss */
   onWindGoal?(coins: number, game: Game): void;
+  /** E11: first finds this throw (their bonus is in the wallet already) */
+  onCodex?(find: CodexFind, game: Game): void;
 }
 
 /** the throw-long contextual hints (T16, PRD §10): first seen → pinned for that throw while its condition holds */
@@ -260,6 +263,7 @@ export class Game {
     if (windPaid) s.coins += windPaid;
     if (!r.caught && missCause(r).key === 'cause.heavy' && !this.seen('heavyHaul')) { this.pinned = { id: 'heavyHaul', seed: st.seed }; this.markSeen('heavyHaul'); }
     const prog = applyThrowProgress(s, r);
+    const codex = discover(s, r); // E11: first finds pay their bonus
     if (!r.caught) {
       this.summary = {
         runBank: this.run.bank, dropped: b.dropped, bestStreak: this.run.bestStreak, distanceM: r.distanceM, runBestM: this.run.bestM,
@@ -272,6 +276,7 @@ export class Game {
     this.ghost = null;
     this.hooks.onSaveDirty();
     this.hooks.onProgress?.(prog, this);
+    if (codex.found.length) this.hooks.onCodex?.(codex, this); // first: a later toast this throw carries it on
     if (paid.length) this.hooks.onOrders?.(paid, this);
     if (windPaid) this.hooks.onWindGoal?.(windPaid, this);
   }

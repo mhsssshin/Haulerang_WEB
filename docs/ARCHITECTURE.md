@@ -48,6 +48,7 @@ src/
       Orders.ts                 order pool, daily selection (seeded by day key, gated by stage + a starter before relic 2 — C1), progress reducers
       Daily.ts                  basket, login streak, wind of the day (seeded by day key)
       WindGoal.ts               wind-of-the-day goal (C3): progress per throw, paid once per UTC day
+      Codex.ts                  E11 first finds: discover(save, result) — caught haul kinds + retrieved relics, one-off bonus
       AdRules.ts                pure gating: midgame allowed?, Fetch eligible?, Double Run eligible?, cooldowns
     data/                       typed constants (DATA_SCHEMAS.md)
       tuning.ts biomes.ts objects.ts upgrades.ts models.ts trails.ts orders.ts windOfDay.ts economy.ts locales.ts
@@ -77,6 +78,7 @@ src/
     icons.ts                    inline SVG icons of the panels
     Overlay.ts                  DOM modal host, focus/keyboard nav, equal-size button rows (shared CSS class)
     RunSummary.ts Workshop.ts BoomerangShop.ts (buy / equip + relic powers, own READY button) Pause.ts Settings.ts DailyBasket.ts Orders.ts Toasts.ts Spinner.ts
+    Codex.ts (E11 silhouette codex panel: found in colour, the rest silhouettes, the mystery locked; READY button from 3 throws)
     Leaderboard.ts              ranking (ADR 0004): Run Summary line "Post +N? [Post] [Skip]", Top 20 panel (READY button), nickname form beside the Top 10
     rankingEntry.ts leaderboard.css  lazy chunk loaded after the first frame: creates Leaderboard + RankingUi, injects the CSS (no runtime imports from the entry)
   leaderboard.ts                optional Supabase leaderboard: GET Top 20 / POST one row, 3.5 s abort, never throws; nickname/score cleaning; PostLedger (once per run)

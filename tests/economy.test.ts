@@ -90,14 +90,15 @@ function play(g: Game, catchIt: boolean): void {
 
 test('run: catches bank into the wallet with the streak; a miss banks 0, resets the streak and opens RUN_SUMMARY with the dropped haul', () => {
   const states: string[] = [];
-  const g = new Game(defaultSave(), 7, { onSaveDirty: () => undefined, onEvents: () => undefined, onStateChange: (s) => states.push(s) });
+  let cx = 0; // E11: first-find bonuses go to the wallet, not the run bank
+  const g = new Game(defaultSave(), 7, { onSaveDirty: () => undefined, onEvents: () => undefined, onStateChange: (s) => states.push(s), onCodex: (f) => { cx += f.coins; } });
   play(g, true); eq(g.state, 'CAUGHT');
   const first = g.lastBank?.bank ?? 0;
-  assert(first >= 40, `first catch pays ≥ 40 (${first})`); eq([g.save.coins, g.streak], [first, 1]);
+  assert(first >= 40, `first catch pays ≥ 40 (${first})`); eq([g.save.coins, g.streak], [first + cx, 1]);
   for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE);
   play(g, true); eq(g.state, 'CAUGHT');
   const second = g.lastBank; eq(second?.streakMul, 1.08, 'streak 1 → ×1.08 on the second catch');
-  eq(g.save.coins, first + (second?.bank ?? 0)); eq(g.run.bank, g.save.coins);
+  eq(g.save.coins, first + (second?.bank ?? 0) + cx); eq(g.run.bank, g.save.coins - cx);
   for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE);
   for (let k = 0; k < 2; k++) { play(g, true); for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE); }
   const before = g.save.coins;
@@ -107,7 +108,7 @@ test('run: catches bank into the wallet with the streak; a miss banks 0, resets 
   for (let i = 0; i < MISSED_TICKS; i++) g.step(IDLE);
   eq(g.state, 'RUN_SUMMARY');
   const s = g.summary;
-  eq([s?.runBank, s?.dropped, s?.bestStreak, g.save.runsTotal, g.save.stats.bestRunBank], [before, g.lastBank?.dropped, 4, 1, before]);
+  eq([s?.runBank, s?.dropped, s?.bestStreak, g.save.runsTotal, g.save.stats.bestRunBank], [before - cx, g.lastBank?.dropped, 4, 1, before - cx]);
   for (let i = 0; i < 30; i++) g.step(PRESS);
   eq(g.state, 'RUN_SUMMARY', 'presses never leave the summary (buttons do)');
   g.throwAgain(); eq([g.state, g.run.throws, g.streak], ['READY', 0, 0]);
@@ -115,7 +116,8 @@ test('run: catches bank into the wallet with the streak; a miss banks 0, resets 
 });
 
 test('run: the Workshop from READY ends the run (streak 0) and keeps banked coins; never from FLIGHT', () => {
-  const g = new Game({ ...defaultSave(), throwsTotal: 20, stats: { ...defaultSave().stats, catches: 20 } }, 7, { onSaveDirty: () => undefined, onEvents: () => undefined });
+  let cx = 0; // E11: first-find bonuses go to the wallet, not the run bank
+  const g = new Game({ ...defaultSave(), throwsTotal: 20, stats: { ...defaultSave().stats, catches: 20 } }, 7, { onSaveDirty: () => undefined, onEvents: () => undefined, onCodex: (f) => { cx += f.coins; } });
   play(g, true); for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE);
   play(g, true); for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE);
   const coins = g.save.coins; eq([g.state, g.streak], ['READY', 2]);
@@ -126,7 +128,7 @@ test('run: the Workshop from READY ends the run (streak 0) and keeps banked coin
   for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE);
   const coins2 = g.save.coins; assert(coins2 > coins, 'third catch banked');
   eq(g.openWorkshop(), true);
-  eq([g.state, g.streak, g.save.coins, g.save.runsTotal, g.save.stats.bestRunBank], ['WORKSHOP', 0, coins2, 1, coins2]);
+  eq([g.state, g.streak, g.save.coins, g.save.runsTotal, g.save.stats.bestRunBank], ['WORKSHOP', 0, coins2, 1, coins2 - cx]);
   g.closeWorkshop(); eq(g.state, 'READY');
   eq(g.openWorkshop(), true, 'READY with no throws this run: opens without counting a run'); eq(g.save.runsTotal, 1);
   near(g.loadout().streak, 0, 0);

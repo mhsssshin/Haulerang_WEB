@@ -17,6 +17,8 @@ export interface PanelActions {
   offer(choice: 'ad' | 'coins' | 'decline'): void;
   /** READY: the online ranking (ADR 0004) */
   openRanking(): void;
+  /** E11 */
+  openCodex(): void;
   /** READY: start today's Daily Run (C3) */
   startDaily(): void;
   /** the ranking strip for this run, placed above the button row (null = none) */
@@ -47,6 +49,8 @@ export class Panels {
   readonly workshopBtn: HTMLButtonElement;
   readonly ordersBtn: HTMLButtonElement;
   readonly boomBtn: HTMLButtonElement;
+  /** E11: the codex (from CODEX_MIN_THROWS lifetime throws) */
+  readonly codexBtn: HTMLButtonElement;
   readonly rankBtn: HTMLButtonElement;
   /** C3: top left under the distance HUD, only while today's Daily Run is on offer */
   readonly dailyBtn: HTMLButtonElement;
@@ -60,7 +64,8 @@ export class Panels {
     this.workshopBtn = button('hr-btn alt hr-float', this.tr('btn.workshop'), 'workshopBtn', () => act.openWorkshop());
     this.boomBtn = button('hr-btn alt hr-float', this.tr('btn.boomerangs'), 'boomerangBtn', () => act.openBoomerangs());
     this.rankBtn = button('hr-btn alt hr-float hr-rankbtn', this.tr('btn.ranking'), 'rankBtn', () => act.openRanking());
-    this.bar.appendChild(this.rankBtn); this.bar.appendChild(this.ordersBtn); this.bar.appendChild(this.boomBtn); this.bar.appendChild(this.workshopBtn);
+    this.codexBtn = button('hr-btn alt hr-float', this.tr('btn.codex'), 'codexBtn', () => act.openCodex());
+    this.bar.appendChild(this.codexBtn); this.bar.appendChild(this.rankBtn); this.bar.appendChild(this.ordersBtn); this.bar.appendChild(this.boomBtn); this.bar.appendChild(this.workshopBtn);
     root.appendChild(this.bar);
     this.dailyBtn = button('hr-btn hr-float hr-dailybtn', this.tr('daily.btn'), 'dailyBtn', () => act.startDaily());
     this.dailyBtn.style.display = 'none';
@@ -71,12 +76,13 @@ export class Panels {
   private tr(k: LocaleKey, p?: Record<string, string | number>): string { return t(this.locale, k, p); }
 
   /** language changed: relabel the READY button (open panels are rebuilt by the caller) */
-  relabel(): void { this.rankBtn.textContent = this.tr('btn.ranking'); this.boomBtn.textContent = this.tr('btn.boomerangs'); this.workshopBtn.textContent = this.tr('btn.workshop'); this.dailyBtn.textContent = this.tr('daily.btn'); this.ordersBtn.textContent = this.tr('btn.orders', { d: this.ordersDone }); }
+  relabel(): void { this.codexBtn.textContent = this.tr('btn.codex'); this.rankBtn.textContent = this.tr('btn.ranking'); this.boomBtn.textContent = this.tr('btn.boomerangs'); this.workshopBtn.textContent = this.tr('btn.workshop'); this.dailyBtn.textContent = this.tr('daily.btn'); this.ordersBtn.textContent = this.tr('btn.orders', { d: this.ordersDone }); }
   setOrdersDone(n: number): void { this.ordersDone = n; this.relabel(); }
 
   /** `canBuy`: a red dot on the Workshop button while an upgrade is affordable; `canBuyBoom` the same for a new boomerang */
   /** `nudge` (A1): no upgrade bought yet and one is affordable → the button pulses under a "upgrade → farther" tag */
-  showReadyButton(on: boolean, canBuy = false, canBuyBoom = false, nudge = false, daily = false): void {
+  showReadyButton(on: boolean, canBuy = false, canBuyBoom = false, nudge = false, daily = false, codex = false): void {
+    this.codexBtn.style.display = codex ? '' : 'none';
     this.dailyBtn.style.display = on && daily ? '' : 'none';
     this.boomBtn.classList.toggle('hr-dot', canBuyBoom); this.bar.style.display = on ? '' : 'none'; this.workshopBtn.classList.toggle('hr-dot', canBuy);
     this.workshopBtn.classList.toggle('hr-nudge', nudge);

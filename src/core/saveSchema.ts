@@ -6,6 +6,7 @@ import {
   TAILWIND_MAX_THROWS, type RelicId, type UpgradeId, type ModelId, type TrailId, type LocaleId, type HintId,
 } from '../game/data/ids';
 import { parseDayKey } from './dayKey';
+import { CODEX_IDS, type CodexId } from '../game/data/codex';
 
 export const SAVE_VERSION = 1;
 export const SAVE_MAX_BYTES = 16384;
@@ -23,6 +24,8 @@ export interface SaveV1 {
   throwsTotal: number;
   runsTotal: number;
   hintsSeen: HintId[];
+  /** E11: codex entries found (a save from before E11 gets its retrieved relics here on load) */
+  codex: CodexId[];
   orders: { day: string | null; active: OrderState[]; rerolledToday: boolean };
   daily: {
     lastBasketDay: string | null; loginStreak: number; lastSeenDay: string | null;
@@ -41,7 +44,7 @@ export function defaultSave(): SaveV1 {
     upgrades: { arm: 0, twist: 0, aerofoil: 0, grip: 0, snag: 0, counterweight: 0 },
     models: { owned: [DEFAULT_MODEL], equipped: DEFAULT_MODEL },
     trails: { owned: [DEFAULT_TRAIL], equipped: DEFAULT_TRAIL },
-    tailwindThrowsLeft: 0, throwsTotal: 0, runsTotal: 0, hintsSeen: [],
+    tailwindThrowsLeft: 0, throwsTotal: 0, runsTotal: 0, hintsSeen: [], codex: [],
     orders: { day: null, active: [], rerolledToday: false },
     daily: { lastBasketDay: null, loginStreak: 0, lastSeenDay: null, dailyRunDay: null, windGoal: { day: null, progress: 0, done: false } },
     settings: { muted: false, locale: 'auto', catchCam: true, assist: false },
@@ -124,6 +127,7 @@ export function sanitize(input: unknown): SaveV1 {
     throwsTotal: num(o['throwsTotal'], 0, 0, BIG),
     runsTotal: num(o['runsTotal'], 0, 0, BIG),
     hintsSeen: idList(o['hintsSeen'], HINT_IDS),
+    codex: [...new Set<CodexId>([...idList(o['codex'], CODEX_IDS.filter((id) => id !== 'mystery')), ...relics])],
     orders: { day: day(ord['day']), active, rerolledToday: bool(ord['rerolledToday'], false) },
     daily: {
       lastBasketDay: day(da['lastBasketDay']), loginStreak: num(da['loginStreak'], 0, 0, 10000), lastSeenDay: day(da['lastSeenDay']),

@@ -244,6 +244,13 @@ how punishing haul is; `goodTicks` table for catch difficulty.
 | `skilled` | 100 % no sooner than 60 min |
 | Determinism | each profile run twice with the same seeds → identical report hash |
 
+## 7j. Silhouette codex (E11, 2026-12-27) — 19/19, report hash `ecaf09f1259f5d69`
+13 entries: apple 10, pear 10, melon 15, gem 20, golden acorn 25, gold star 25, comet 40 (found when they come home
+in a caught haul), relics 50 each (once retrieved), and a locked "?" (the E6 teaser, 0). A first find pays its one-off
+bonus into the wallet (not the run bank), the same call in Game.finish and the bots. 385 coins in all, most of it in
+the first minutes. Measured: reasonable relics 6.9 / 24.1 / 39.4 / 73.2 / 120.0 min, catch 0.79; casual relic 1 11.1,
+catch 0.65; skilled 100 % 68.0.
+
 ## 7i. Power slot launch (E13, 2026-12-27) — 19/19, report hash `180fd942574f949a`
 The hold-and-release wind-up is replaced in play by a 0.4 s three-reel slot (one tap; reels stop on ticks 8 / 16 / 24 and
 the throw leaves on the last). Reels come from the throw seed; six symbols (7, fire, rocket, magnet, star, clover).

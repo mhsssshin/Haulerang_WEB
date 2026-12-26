@@ -1,5 +1,7 @@
 // Boot (ARCHITECTURE §1): loadingStart → SDK.init → Save.load (read before write) → Engine.start → loadingStop.
 // The title is the live READY screen: one press-and-release throws (PRD §11).
+import { CodexPanel } from './ui/Codex';
+import { CODEX, CODEX_MIN_THROWS } from './game/data/codex';
 import { FIXED_DT, LOGICAL_W, LOGICAL_H } from './config';
 import { CrazyGamesAdapter, browserHost, type HappyReason } from './sdk/CrazyGamesAdapter';
 import { SaveManager, pickBackend } from './core/SaveManager';
@@ -137,6 +139,9 @@ async function boot(): Promise<void> {
   let relicSlowLeft = 0;
   /** E7: the slow-mo item (real seconds left, render 0.3×) */
   let itemSlowLeft = 0;
+  /** E11: this throw's codex toast, carried on by an orders / wind-goal toast of the same throw (one toast at a time) */
+  let codexNote: { text: string; throwN: number } | null = null;
+  const withCodex = (text: string): string => (codexNote && codexNote.throwN === game.save.throwsTotal ? `${text} · ${codexNote.text}` : text);
   const game = new Game(data, runSeed, {
     onSaveDirty: () => save.save(),
     onProgress: (p) => {
@@ -146,11 +151,16 @@ async function boot(): Promise<void> {
       renderer.onProgress(p);
     },
     onStateChange: (s) => onState(s),
-    onWindGoal: (coins) => { adUi?.toast(t(renderer.locale, 'windGoal.toast', { n: coins })); save.flush(); },
+    onWindGoal: (coins) => { adUi?.toast(withCodex(t(renderer.locale, 'windGoal.toast', { n: coins }))); save.flush(); },
+    onCodex: (f) => { // E11: one toast for the throw's first finds
+      const names = f.found.map((id) => t(renderer.locale, (CODEX.find((e) => e.id === id)?.nameKey ?? 'codex.mystery') as LocaleKey)).join(', ');
+      codexNote = { text: t(renderer.locale, 'codex.toast', { names, n: f.coins }), throwN: game.save.throwsTotal };
+      adUi?.toast(codexNote.text); save.flush();
+    },
     onOrders: (paid) => {
       // one toast for everything this throw finished; trails unlock in the Workshop at once
       const lines = paid.map((p) => (p.trail ? t(renderer.locale, 'orders.toastTrail', { name: t(renderer.locale, TRAILS[p.trail].nameKey as LocaleKey) }) : t(renderer.locale, 'orders.toastCoins', { n: p.coins })));
-      adUi?.toast(lines.join(' · '));
+      adUi?.toast(withCodex(lines.join(' · ')));
       panels?.setOrdersDone(game.save.orders.active.filter((a) => a.done).length);
       save.flush();
     },
@@ -209,14 +219,15 @@ async function boot(): Promise<void> {
   // gameplayStart on READY/FLIGHT (+ resume), gameplayStop on RUN_SUMMARY / WORKSHOP / PAUSED (AGENTS §6)
   const inMenu = (s: AppState): boolean => s === 'RUN_SUMMARY' || s === 'WORKSHOP';
   /** READY overlays (T16): the orders panel and the daily basket stop gameplay like a menu */
-  let overlay: 'orders' | 'basket' | 'boomerangs' | 'ranking' | null = null;
+  let overlay: 'orders' | 'basket' | 'boomerangs' | 'ranking' | 'codex' | null = null;
   /** gameplay is live (AGENTS §6: gameplayStart/Stop only on these changes) */
   const live = (s: AppState): boolean => !paused && !inMenu(s) && overlay === null;
-  let ordersOpen: () => void = () => undefined, boomOpen: () => void = () => undefined, rankOpen: () => void = () => undefined;
+  let ordersOpen: () => void = () => undefined, boomOpen: () => void = () => undefined, rankOpen: () => void = () => undefined, codexOpen: () => void = () => undefined;
   // optional online ranking (ADR 0004), a lazy chunk loaded after boot (below); requests only on CrazyGames proper
   let ranking: RankingUi | null = null, leaderboard: Leaderboard | null = null;
   const panels = uiRoot ? new Panels(uiRoot, renderer.locale, {
     openRanking: () => rankOpen(),
+    openCodex: () => codexOpen(),
     startDaily: () => {
       // C3: one try a day on the day's shared seeds; the run so far ends like opening the Workshop
       if (overlay !== null || !game.startDailyRun()) return;
@@ -301,7 +312,7 @@ async function boot(): Promise<void> {
   /** A1: until the first upgrade is bought, an affordable Workshop pulses with a one-line "upgrade → farther" tag */
   function firstUpgradeNudge(): boolean { return canBuy() && Object.values(game.save.upgrades).every((lv) => lv === 0); }
   /** the READY bar (+ red dots, the A1 nudge) and the C3 Daily Run button */
-  function readyButtons(on: boolean): void { panels?.showReadyButton(on, canBuy(), canBuyModel(game.save), firstUpgradeNudge(), game.dailyRunOffered); }
+  function readyButtons(on: boolean): void { panels?.showReadyButton(on, canBuy(), canBuyModel(game.save), firstUpgradeNudge(), game.dailyRunOffered, game.save.throwsTotal >= CODEX_MIN_THROWS); }
   function onState(s: AppState): void {
     sdk.setPlaying(live(s));
     readyButtons(s === 'READY' && game.save.throwsTotal > 0 && overlay === null);
@@ -407,6 +418,13 @@ async function boot(): Promise<void> {
     setOverlay('orders');
   };
   ordersOpen = showOrders;
+  // E11: the codex from READY (a menu: gameplayStop while open)
+  let codexPanel: CodexPanel | null = null;
+  codexOpen = (): void => {
+    if (!uiRoot || game.state !== 'READY' || overlay) return;
+    codexPanel = new CodexPanel(uiRoot, renderer.locale, game.save, { back: () => { codexPanel?.remove(); codexPanel = null; setOverlay(null); } });
+    setOverlay('codex');
+  };
   // boomerang shop: bought = equipped, saved at once
   let boomShop: BoomerangShop | null = null;
   boomOpen = (): void => {

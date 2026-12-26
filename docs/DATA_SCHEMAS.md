@@ -267,6 +267,15 @@ bouncerIn(seed, chunk): { x; kind } | null   // hash32('bouncer', seed, chunk): 
 // ThrowState.padsUsed; SimEvent { type: 'pad'; x; kind }
 ```
 
+## Codex (E11, `src/game/data/codex.ts`, `src/game/meta/Codex.ts`)
+```ts
+type CodexId = 'apple' | 'pear' | 'melon' | 'gem' | 'goldenAcorn' | 'star' | 'comet' | RelicId | 'mystery';
+interface CodexEntry { id: CodexId; group: 'orchard' | 'sky' | 'relic' | 'mystery'; coins: number; nameKey: string; draw: ObjectKind | 'mystery' }
+CODEX: CodexEntry[]  // 7 loot kinds, 5 relics, the mystery (never findable yet);  CODEX_MIN_THROWS = 3 (the button)
+// SaveV1 += codex: CodexId[]  — sanitize keeps known ids (not 'mystery'), deduped, ∪ relics (a pre-E11 save loads
+// with its retrieved relics found, no bonus); discover(save, result) → { found, coins } after applyThrowProgress
+```
+
 ## Power slot (E13, `src/game/data/slot.ts`, `src/game/sim/Slot.ts`)
 ```ts
 type SlotSymbol = 'seven' | 'fire' | 'rocket' | 'magnet' | 'star' | 'clover';

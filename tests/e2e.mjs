@@ -730,6 +730,32 @@ export const cases = {
     }
     return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
   },
+  async E45() { // E11: the codex — no button on the first throws; from READY a 7 × 2 card grid (found in colour, the rest silhouettes, the mystery locked) that fits without scroll; old relics count as found; 3 sizes
+    const out = [], errs = [];
+    const save = (n, codex) => `if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', ${JSON.stringify(JSON.stringify({ v: 1, coins: 50, throwsTotal: n, relics: ['kite'], codex, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] }))}); }`;
+    { const p = await open({ init: save(1, []) }); await hookReady(p); await step(p, 2); await p.keyboard.down('Space'); await step(p, 1); await p.keyboard.up('Space'); for (let i = 0; i < 400 && (await G(p)).state !== 'READY'; i++) await step(p, 2);
+      const vis = await p.evaluate(() => { const b = document.getElementById('codexBtn'); return !!b && getComputedStyle(b).display !== 'none'; });
+      out.push(`first throws: button=${vis ? 'BAD' : 'ok'}`); errs.push(...p.errs); await p.ctx.close(); }
+    for (const [vw, vh] of [[1280, 720], [844, 390], [390, 844]]) {
+      const p = await open({ init: save(20, ['apple', 'star']), viewport: { width: vw, height: vh } });
+      await hookReady(p); await step(p, 2);
+      const vis = await p.evaluate(() => { const b = document.getElementById('codexBtn'); return !!b && getComputedStyle(b).display !== 'none'; });
+      await p.screenshot({ path: `${SHOTS}/e11_ready_${vw}x${vh}.png` });
+      await p.click('#codexBtn'); await step(p, 2);
+      const v = await p.evaluate(() => {
+        const pn = document.getElementById('codexPanel'); if (!pn) return null; const r = pn.getBoundingClientRect();
+        return { cards: pn.querySelectorAll('.hr-cxcard').length, found: [...pn.querySelectorAll('.hr-cxcard.found')].map((e) => e.id.slice(6)), title: pn.querySelector('h2')?.textContent,
+          inside: r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1, scroll: pn.scrollHeight > pn.clientHeight + 2, calls: window.__hr.sdk.calls.slice(-1) };
+      });
+      await sleep(p, 450); await p.screenshot({ path: `${SHOTS}/e11_codex_${vw}x${vh}.png` }); // after the panel's fade-in
+      await p.click('#btnCodexBack'); await step(p, 2);
+      const back = await p.evaluate(() => !document.getElementById('codexPanel') && window.__hr.game.state === 'READY');
+      const ok = vis && v && v.cards === 13 && v.found.join() === 'apple,star,kite' && v.inside && !v.scroll && v.calls[0] === 'gameplayStop' && back && p.errs.length === 0;
+      out.push(`${vw}x${vh} ${ok ? 'ok' : 'BAD'} btn=${vis} ${v ? `cards=${v.cards} found=${v.found.join('+')} title="${v.title}" inside=${v.inside} scroll=${v.scroll} call=${v.calls[0]}` : 'no panel'} back=${back}`);
+      errs.push(...p.errs); await p.ctx.close();
+    }
+    return [out.every((x) => /ok/.test(x) && !/BAD/.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
+  },
   async E02b() { // (T11 part) closing the page mid-throw: the haul is never saved, the wallet is the value before the throw
     const p = await open({ init: () => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 120, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] })); } } });
     await hookReady(p); await step(p, 2);

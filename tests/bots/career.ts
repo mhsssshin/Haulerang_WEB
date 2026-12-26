@@ -1,6 +1,7 @@
 // One simulated career (BALANCE §8): the real sim + meta, one TickInput per tick from a bot policy, the same banking
 // and progress path as Game.finish, a shop visit at every run end. Wall clock = sim seconds + 6 s per throw,
 // + 5 s per Run Summary, + 15 s per Workshop visit that buys, + 30 s per rewarded ad watched.
+import { discover } from '../../src/game/meta/Codex';
 import { createThrow, stepThrow, isOver, throwResult } from '../../src/game/sim/Flight';
 import { ticksToHand } from '../../src/game/sim/Catch';
 import { cloneThrow } from '../../src/game/sim/Predict';
@@ -142,6 +143,7 @@ export function runCareer(p: Policy, seed: number, limitMin = 400): Career {
     }
     const relicsBefore = s.relics.length;
     const prog = applyThrowProgress(s, r);
+    discover(s, r); // E11: first-find bonuses, as Game.finish
     if (c.featherAffordMin === null && s.coins >= MODELS.featherlight.price) c.featherAffordMin = t / 60;
     if (prog.milestones.length) { c.milestones += prog.milestones.length; goalThisRun = true; } // B1: a marker is a goal
     if (s.relics.length > relicsBefore) {
