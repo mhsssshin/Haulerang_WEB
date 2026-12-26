@@ -9,7 +9,7 @@ export const MODELS: Readonly<Record<ModelId, ModelDef>> = {
   featherlight: def('featherlight', 250, { massMul: 0.85, turnMul: 0.875 }),
   triWing: def('triWing', 900, { decayMul: 0.90, armMul: 0.95, kinkV0: 0.42 }),
   frog: def('frog', 1800, { hops: 3 }),
-  magnet: def('magnet', 3200, { pickupMul: 2 }),
+  magnet: def('magnet', 3200, { pickupMul: 2.2 }), // E2: 2 → 2.2, so it stays clearly ahead of Woodie with updrafts only
   shell: def('shell', 5000, { shield: true }),
   bouncy: def('bouncy', 7500, { bounces: 3 }),
   clover: def('clover', 11000, { luckyMul: 5 }),

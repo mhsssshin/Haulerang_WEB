@@ -48,7 +48,7 @@ export class Sfx {
         case 'throw': this.humStop(); this.burst(0.18, 'bandpass', 900, 2600, 0.5); if (e.perfect) this.tone(880, 1320, 0.14, 'triangle', 0.18); break;
         case 'snag': this.tone(190, 90, 0.09, 'sine', 0.45); this.tone(620, 940, 0.06, 'triangle', 0.18, 0.02); break;
         case 'gust':
-          if (e.sign > 0) { this.burst(0.55, 'bandpass', 350, 3200, 0.75); this.tone(260, 780, 0.4, 'sine', 0.16); }
+          if (e.sign > 0) { this.burst(0.55, 'bandpass', 350, 3200, 0.75); this.tone(260, 780, 0.4, 'sine', 0.16); this.tone(420, 1500, 0.42, 'triangle', 0.1, 0.05); } // E2: + a cartoon slide-whistle up
           else { this.burst(0.6, 'bandpass', 2200, 140, 0.85); this.tone(300, 60, 0.45, 'sine', 0.35); }
           break;
         case 'hazard': if (e.kind === 'gustZone') break; this.burst(0.22, 'lowpass', 600, 150, 0.5); this.tone(140, 70, 0.2, 'sine', 0.3); break;

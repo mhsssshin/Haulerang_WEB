@@ -152,3 +152,14 @@ test('updraft ring: lifts on the way out, only holds the sag on the way home', (
   applyObject(st, ring, ev); near(st.gustVy, gustKick(1200, st.x), 1e-9); assert(ev.some((e) => e.type === 'gust' && e.sign === 1), 'gust event');
   st.phase = 'RETURN'; st.gustVy = 0; ev.length = 0; applyObject(st, ring, ev); eq([st.gustVy, st.updraftTicks, ev.filter((e) => e.type === 'gust').length], [0, 90, 0]);
 });
+
+test('spawner (E2): no downdrafts anywhere; updrafts keep their old share (about half the gust rolls)', () => {
+  let up = 0, rolls = 0;
+  for (let seed = 1; seed <= 80; seed++) for (let c = 0; c <= 30; c++) {
+    for (const o of chunkContent(seed, c, { relicsRetrieved: 5 })) if (o.kind === 'gustZone') { up++; assert(o.gustSign === 1, `downdraft at seed ${seed} chunk ${c}`); }
+    const b = biomeAtM(c * 100), g = b.spawn.perChunk.gustZone ?? 0;
+    if (c * 1000 >= 400) rolls += g;
+  }
+  assert(up > 0, 'updrafts exist');
+  assert(up < rolls * 0.75 && up > rolls * 0.25, `updrafts ${up} vs expected rolls ${rolls.toFixed(0)}: about half survive`);
+});

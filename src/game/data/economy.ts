@@ -3,7 +3,7 @@ import type { EconomyDef } from './types';
 
 export const ECONOMY: EconomyDef = {
   coinPerM: 0.4, pbPerM: 0.2, mistyMul: 0.25,
-  catchMul: { perfect: 1.2, good: 1.0 },
+  catchMul: { perfect: 1.17, good: 1.0 },
   clutch: { spinBelow: 0.25, mul: 1.25 },
   streak: { step: 0.08, cap: 2.0 },
   firstCatchMin: 40, // ≥ the cheapest upgrade (arm Lv1 = 36): throw → upgrade → farther inside the first minute (IMPROVEMENTS A1)

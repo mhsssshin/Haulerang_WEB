@@ -21,11 +21,11 @@ test('economy: BALANCE §5 distance-only reference table (GOOD, streak 0, all re
   for (const [m, coins] of table) eq(bank(inp(res(m))).bank, coins, `${m} m`);
 });
 
-test('economy: PERFECT ×1.2, clutch ×1.25, streak ×(1 + 0.08·n) capped at 2, wind coinMul, items, misty ×0.25, first catch ≥ the cheapest upgrade (A1), PB only when caught', () => {
+test('economy: PERFECT ×1.17 (E2 retune), clutch ×1.25, streak ×(1 + 0.08·n) capped at 2, wind coinMul, items, misty ×0.25, first catch ≥ the cheapest upgrade (A1), PB only when caught', () => {
   // 100 m all in the Orchard: 100 × 0.4 × 0.65 = 26 (BALANCE §4.3/§5, T17 retune)
-  eq(bank(inp(res(100, { quality: 'perfect' }))).bank, 31);
+  eq(bank(inp(res(100, { quality: 'perfect' }))).bank, Math.round(26 * 1.17));
   eq(bank(inp(res(100, { clutch: true }))).bank, 33);
-  eq(bank(inp(res(100, { quality: 'perfect', clutch: true }), { streak: 2 })).bank, Math.round(26 * 1.2 * 1.25 * 1.16));
+  eq(bank(inp(res(100, { quality: 'perfect', clutch: true }), { streak: 2 })).bank, Math.round(26 * 1.17 * 1.25 * 1.16));
   const sm = [0, 1, 5, 10, 12, 13, 20].map(streakMul), want = [1, 1.08, 1.4, 1.8, 1.96, 2, 2];
   sm.forEach((x, i) => near(x, want[i] ?? NaN, 1e-12, `streak ${i}: cap 2.0 from 12.5`));
   eq(bank(inp(res(100), { streak: 25 })).bank, 52);

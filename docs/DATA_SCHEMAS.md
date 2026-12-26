@@ -51,7 +51,7 @@ export interface Tuning {
   maxActiveObjects: number;           // 120
   noHazardBeforeM: number;            // 40
   gustFarMul: number; gustFarPx: number; gustMaxVy: number;   // 1.2, 2500, 4500
-  gustReturnDecayMul: number; gustCushionPx: readonly [number, number]; // 3, [40, 120]
+  gustReturnDecayMul: number; windRideLiftMul: number; gustCushionPx: readonly [number, number]; // 3, 6 (E2), [40, 120] (cushion only matters for test fixtures since E2)
   slowMo: { relicScale: number; relicRealSec: number };  // 0.3, 0.8 (render only)
 }
 

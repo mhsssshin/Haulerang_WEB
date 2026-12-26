@@ -196,9 +196,9 @@ test('Comet: one rocket per throw, only on a new press in flight; Phantom: one l
   }
 });
 
-test('Windrider: every gust lifts and speeds up, at most windRideMax times; other boomerangs are pushed down', () => {
+test('Windrider (E2): every gust lifts it higher (× 1 + windRideLiftMul × windRide) and speeds it up, at most windRideMax times; others take gusts as they come', () => {
   const st = launched(loadout({ levels: LV(6), model: 'windrider' }), 36, 1, false).st, v = st.vx, push = 0.05 * st.v0;
-  eq(takeGust(st, -1000), 1); near(st.gustVy, 1000, 1e-9); near(st.vx, v + push, 1e-9);
+  eq(takeGust(st, -1000), 1); near(st.gustVy, 1000 * (1 + TUNING.windRideLiftMul * 0.05), 1e-9); near(st.vx, v + push, 1e-9);
   for (let i = 0; i < 20; i++) takeGust(st, -1000);
   near(st.vx, Math.min(TUNING.maxVx, v + push * TUNING.windRideMax), 1e-6);
   const w = launched(loadout({ levels: LV(6) }), 36, 1, false).st, wv = w.vx; eq([takeGust(w, -1000), w.gustVy, w.vx], [-1, -1000, wv]);

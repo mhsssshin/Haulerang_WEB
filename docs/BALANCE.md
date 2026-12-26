@@ -50,7 +50,7 @@ paste the before/after report lines in the commit body.
 | Featherlight | 250 | flies 10 % farther (8–13 % by Arm level), loot × 0.85 mass | `massMul 0.85, turnMul 0.875` |
 | Tri-Wing | 900 | bends twice: at the first turn it hooks up and dashes out again | `kinkV0 0.42, decayMul 0.90, armMul 0.95` (`kinkLiftVy` 900, needs spin ≥ 0.3) |
 | Froggy | 1,800 | a new press on the way out hops, 3 × per throw | `hops 3` (`hopVy` 1,100, `hopV0` 0.06 of v0) |
-| Magno | 3,200 | pulls loot in: pickup radius × 2 | `pickupMul 2` |
+| Magno | 3,200 | pulls loot in: pickup radius × 2.2 (E2: was 2) | `pickupMul 2.2` |
 | Shelly | 5,000 | hazards and downdrafts do nothing | `shield` |
 | Bouncy | 7,500 | bounces off the ground, 3 × per throw | `bounces 3` (`bounceVy` 1,500) |
 | Clover | 11,000 | 1 item in 5 is lucky and pays × 5 | `luckyMul 5` (`luckyOneIn` 5, a pure function of seed and item id) |
@@ -58,7 +58,7 @@ paste the before/after report lines in the commit body.
 | Snowflake | 24,000 | + 3 % of v0 per item on the way out, up to 12 items | `snowV0 0.03` (`snowMax` 12) |
 | Twins | 35,000 | a second blade weaves ± 130 px and collects too (never snags hazards) | `twinPx 130` (`twinRate` 0.11 rad/tick) |
 | Pidge | 50,000 | steers itself to the glove height on the way home | `homing 0.16` of the gap per tick |
-| Windrider | 75,000 | every gust, down too, lifts and adds 5 % of v0, up to 6 × | `windRide 0.05` (`windRideMax` 6) |
+| Windrider | 75,000 | rides every updraft 30 % higher (E2: `windRideLiftMul` 6 × 0.05) and adds 5 % of v0, up to 6 × | `windRide 0.05` (`windRideMax` 6) |
 | Comet | 110,000 | one press on the way out fires a rocket: + 35 % of v0 | `rocketV0 0.35` |
 | Phantom | 160,000 | a missed return loops round once for a second chance | `loopBack` (`loopPx` 420, `loopSpin` 0.5) |
 
@@ -102,7 +102,7 @@ Star Lantern spin burn × 0.87 (lasts 15 % longer).
 | updraftRing | 0 | 0 | sag × 0.4 for 90 ticks; on the way out also a lift of 1,200 px/s (scaled like a gust) | biome 4 (rare from 2) |
 | dandelionCloud | 0 | 0 | spin −0.06 | ≥ 40 m |
 | kiteString | 0 | 0 | vx × 0.85 | biome 4 |
-| gustZone | 0 | 0 | vertical impulse ±1,700 px/s (seeded) × (1 + 1.2 × min(1, x / 2,500 px)), cap 4,500; dies out in 2.2 s (5 time constants), 3 × faster in RETURN | biome 2 |
+| gustZone | 0 | 0 | updraft only since E2 (the half that blew down is no longer spawned): vertical impulse +1,700 px/s × (1 + 1.2 × min(1, x / 2,500 px)), cap 4,500; dies out in 2.2 s (5 time constants), 3 × faster in RETURN | biome 2 |
 | relic | 0 | 0.15 (T17; was 0.25) | unlock on catch | one per biome |
 Mass is multiplied by `massMul × model.massMul` when picked up. `m = 1 + Σ effective mass`.
 Relics (T08): only the **next** relic stands in the world (relic b + 1 appears once relic b is retrieved); it is a band, so
@@ -177,7 +177,7 @@ itemCoins     = Σ haul coins
 pbBonus       = max(0, distanceM − bestM) × 0.2           // only when caught
 base          = distanceCoins + itemCoins + pbBonus
 bank          = round(base × catchMul × clutchMul × streakMul × windOfDay.coinMul × relic coin bonus)
-catchMul      = PERFECT 1.2 | GOOD 1.0      clutchMul = s < 0.25 ? 1.25 : 1      // T17: PERFECT was 1.5
+catchMul      = PERFECT 1.17 | GOOD 1.0     clutchMul = s < 0.25 ? 1.25 : 1      // T17: PERFECT was 1.5; E2: 1.2 → 1.17
 streakMul     = min(1 + 0.08 × streak, 2.0) // streak = consecutive catches before this one, this run (T17: was 0.2, cap 3.0)
 first catch ever = max(bank, 40)   (A1 2026-12-26: ≥ arm Lv1 cost 36, so throw → upgrade → farther fits the first minute)
 miss          → bank 0, streak 0, run ends
@@ -243,6 +243,21 @@ how punishing haul is; `goodTicks` table for catch difficulty.
 | `casual` | still retrieves relic 1 by minute 15 |
 | `skilled` | 100 % no sooner than 60 min |
 | Determinism | each profile run twice with the same seeds → identical report hash |
+
+## 7d. Status 2026-12-27 (E2: no downdrafts, PERFECT 1.17; report hash `c2e54e6f7b67d5be`) — 19/19
+| Target | Measured (`reasonable` unless named) | |
+|---|---|---|
+| Relic 1 / 2 / 3 / 4 / 5 | 6.3 / 23.5 / 40.8 / 78.5 / 122.9 min | ✅ |
+| All upgrades maxed (240–360) | 339 min | ✅ |
+| Catch rate reasonable / casual / skilled | 0.79 / 0.65 / 0.97 | ✅ |
+| Casual relic 1 (≤ 15) / skilled 100 % (≥ 60) | 14.3 / 61.1 min | ✅ |
+| `ads` vs `noAds` to 100 % | 108.6 vs 125.0 min (13 % sooner) | ✅ |
+
+Why: with downdrafts gone, flipping them into updrafts doubled the updrafts and broke two targets (casual catch > 65 %,
+skilled 100 % at 57.8 min), so the downdraft half is simply not spawned and updrafts keep their old count. That still
+left skilled at 58.3 min (fewer downdraft misses, fewer wasted throws); PERFECT 1.2 → 1.17 hits precise players most and
+brings it to 61.1 (1.15 overshot: reasonable relic 5 129.5–130.1). Cloud Isles pay was tried at 8.0 and put back.
+The E1 display altitude does not touch the sim (hash unchanged by E1).
 
 ## 7c. Status 2026-12-26 (A1 first catch ≥ 40, B1 distance markers; 50 seeds) — 19/19
 | Target | Measured (`reasonable` unless named) | |

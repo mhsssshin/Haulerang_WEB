@@ -24,10 +24,10 @@ export function gustKick(base: number, x: number): number {
   const v = base * (1 + TUNING.gustFarMul * Math.min(1, Math.max(0, x) / TUNING.gustFarPx));
   return Math.max(-TUNING.gustMaxVy, Math.min(TUNING.gustMaxVy, v));
 }
-/** a gust of `vy` takes the boomerang. A Windrider turns every one into lift and, on the way out, into speed. */
+/** a gust of `vy` takes the boomerang. A Windrider rides every one higher (E2: ×(1 + windRideLiftMul × windRide)) and, on the way out, faster. */
 export function takeGust(st: ThrowState, vy: number): 1 | -1 {
   if (st.stats.windRide > 0) {
-    vy = Math.abs(vy);
+    vy = Math.abs(vy) * (1 + TUNING.windRideLiftMul * st.stats.windRide);
     if (st.phase === 'OUT' && st.windRides < TUNING.windRideMax) { st.windRides++; st.vx = Math.min(TUNING.maxVx, st.vx + st.stats.windRide * Math.min(TUNING.maxVx, st.v0)); }
   }
   st.gustVy = vy;

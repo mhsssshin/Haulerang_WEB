@@ -151,6 +151,7 @@ async function boot(): Promise<void> {
       renderer.onEvents(ev, g);
       sfx?.onEvents(ev);
       if (ev.some((e) => e.type === 'caught')) hitStopLeft = 4 * FIXED_DT; // hit-stop 4 ticks (render)
+      else if (ev.some((e) => e.type === 'gust' && e.sign > 0)) hitStopLeft = 3 * FIXED_DT; // E2: a beat before the updraft launches it
     },
   }, windOfDayFor(day), day);
   const engine = new Engine(

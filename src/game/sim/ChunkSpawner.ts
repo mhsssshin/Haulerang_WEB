@@ -54,9 +54,10 @@ export function chunkContent(seed: number, chunkIndex: number, ctx: ChunkCtx): S
       if (misty && isCoin) continue;
       if (x < SPAWN_MIN_X_PX) continue;
       if (def.hazard && x < TUNING.noHazardBeforeM * TUNING.pxPerM) continue;
+      if (def.effect.type === 'gust' && rs < 0.5) continue; // E2: the half that blew down is gone; updrafts keep their old count
       const lo = TUNING.hand.y + table.bandAboveHandPx[0];
       const hi = TUNING.hand.y + table.bandAboveHandPx[1] * arcPx(x);
-      out.push({ id: chunkIndex * ID_STRIDE + n++, kind, x, y: lo + ry * Math.max(0, hi - lo), r: def.radiusPx, band: def.shape === 'band', gustSign: rs < 0.5 ? -1 : 1 });
+      out.push({ id: chunkIndex * ID_STRIDE + n++, kind, x, y: lo + ry * Math.max(0, hi - lo), r: def.radiusPx, band: def.shape === 'band', gustSign: 1 }); // E2: updrafts only
     }
   }
   // the next relic (and only that one) stands at its distance; it is snagged by passing it at any height (PRD §9)

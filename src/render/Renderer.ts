@@ -37,6 +37,8 @@ const HINT_KEYS: Record<HintId, LocaleKey> = {
 /** where the wallet coin sits on screen (coin stream target) */
 const WALLET_XY: [number, number] = [LOGICAL_W - 120, 60];
 const TRAIL_LEN = 26;
+/** E2: the updraft squash-and-stretch length (real seconds) */
+const BOOST_SEC = 0.35;
 /** a gust zone keeps blowing this long after it fired (the sim drops it at once) */
 const GUST_AFTER_SEC = 0.9;
 /** gust speed (px/s) above which the boomerang trails wind streaks */
@@ -75,6 +77,8 @@ export class Renderer {
   private gustTick = 0;
   /** seconds of Comet exhaust left */
   private rocketT = 0;
+  /** E2: seconds of the updraft squash-and-stretch left */
+  private boostT = 0;
   /** seconds the tooltip with this text has been up (pop-in) */
   private tip = { text: '', age: 0 };
 
@@ -98,9 +102,15 @@ export class Renderer {
       if (st && e.type === 'lucky') { this.fx.ring(this.cam.sx(st.x), this.cam.sy(altY(st.x, st.y)), '#ffe066'); this.say('fx.lucky', '#ffe066'); }
       if (st && e.type === 'loop') { this.fx.ring(this.cam.sx(st.x), this.cam.sy(altY(st.x, st.y)), '#c9b6ff'); this.say('fx.loop', '#d8c9ff'); }
       if (st && e.type === 'gust') {
-        this.fx.gust(st.x, altY(st.x, st.y), e.sign, e.sign > 0 ? WIND_UP : WIND_DOWN);
+        const gy = altY(st.x, st.y);
+        this.fx.gust(st.x, gy, e.sign, e.sign > 0 ? WIND_UP : WIND_DOWN, e.sign > 0 ? 40 : 22);
         this.gusts.push({ x: e.x, sign: e.sign, age: 0 }); if (this.gusts.length > 4) this.gusts.shift();
-        this.cam.shake = Math.max(this.cam.shake, 7);
+        this.cam.shake = Math.max(this.cam.shake, e.sign > 0 ? 11 : 7);
+        if (e.sign > 0) { // E2: an arcade booster — squash, a double wind ring, a callout
+          this.boostT = BOOST_SEC;
+          this.fx.ring(this.cam.sx(st.x), this.cam.sy(gy), '#ffffff'); this.fx.ring(this.cam.sx(st.x), this.cam.sy(gy), WIND_UP);
+          if (!this.callout) this.say('fx.boost', '#9fe3ff');
+        }
       }
       if (st && e.type === 'caught') {
         const hx = this.cam.sx(TUNING.hand.x), hy = this.cam.sy(TUNING.hand.y);
@@ -167,7 +177,9 @@ export class Renderer {
       this.angle += dtSec * timeScale * (6 + 26 * st.s);
       // E1: the apex swing reads as a wide 3D turn: the blade grows towards the viewer while it comes round
       const tf = st.phase === 'STALL' ? 0 : turnFactor(st.vx, st.v0);
-      drawBoomerang(c, this.cam.sx(bx), this.cam.sy(ay), this.angle, { z: this.cam.z * (1 + 0.45 * tf), s: st.s, sagPx: st.sagPx, model: g.save.models.equipped, t: this.time, haul: st.haul.map((h) => h.kind) });
+      if (this.boostT > 0) this.boostT = Math.max(0, this.boostT - dtSec);
+      const boost = this.boostT > 0 ? Math.sin((1 - this.boostT / BOOST_SEC) * Math.PI) * 0.4 : 0; // E2: pops up and settles
+      drawBoomerang(c, this.cam.sx(bx), this.cam.sy(ay), this.angle, { z: this.cam.z * (1 + 0.45 * tf + boost), s: st.s, sagPx: st.sagPx, model: g.save.models.equipped, t: this.time, haul: st.haul.map((h) => h.kind) });
       if (st.stats.twinPx > 0 && st.phase !== 'STALL' && g.state === 'FLIGHT') { // the twin weaves round the first blade
         c.globalAlpha = 0.85;
         drawBoomerang(c, this.cam.sx(bx), this.cam.sy(altY(bx, twinY(st, st.flightTicks - 1 + alpha, by))), -this.angle, { z: this.cam.z * 0.85, s: st.s, sagPx: 0, model: g.save.models.equipped, t: this.time });

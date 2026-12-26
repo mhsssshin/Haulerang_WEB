@@ -38,7 +38,7 @@ export interface Tuning {
   hopVy: number; hopV0: number; luckyOneIn: number; snowMax: number;
   /** gusts: × (1 + gustFarMul) at gustFarPx and beyond (the camera zooms out), capped at gustMaxVy; they die out
    *  gustReturnDecayMul × faster on the way home; a downdraft fades to nothing between these two heights */
-  gustFarMul: number; gustFarPx: number; gustMaxVy: number; gustReturnDecayMul: number; gustCushionPx: readonly [number, number];
+  gustFarMul: number; gustFarPx: number; gustMaxVy: number; gustReturnDecayMul: number; windRideLiftMul: number; gustCushionPx: readonly [number, number];
   slowMo: { relicScale: number; relicRealSec: number };
 }
 
