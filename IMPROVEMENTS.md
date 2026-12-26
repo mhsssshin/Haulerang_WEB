@@ -6,6 +6,47 @@
 - `P1` 심사 반려·이탈로 이어지는 것 / `P2` 체감 품질 / `P3` 있으면 좋은 것
 - 확실한 근거가 있는 사실만 적고, 직접 확인하지 않은 추정은 "확인 필요"로 표시합니다. 같은 내용은 중복으로 적지 않습니다.
 
+## 🎯 17점 올인 체크리스트 (2026-12-26 확정 · 2027-01-10 제출)
+
+> 2026-12-26 MH 확정: "D 든 M 이든 17점이 목표야", "1월 10일까지 시간이 있어 17점을 더 잘 뚫을 수 있는 게임 하나 선정해서 그 게임에 올인할거야" → `Haulerang` 하나에 15일 올인(`Bistro Empire`는 백업). 2027-01-04부터 Full Launch 기준 16→17점, 2027-01-10부터 신규 제출은 동시 1슬롯.
+> Basic Launch는 4지표(평균 플레이타임·D1·1분+ 전환·CTR)를 기기별 5점씩 20점으로 매긴다 → 17점은 **한 기기에서 4·4·4·5 또는 5·4·4·4**. 컷라인은 `Chroma Frontier`(Strategy, 2026-12-26 대시보드) 실측에서 읽은 값이며 Arcade 컷은 다를 수 있다(추정). 12-26 기준 `Chroma Frontier`는 데스크톱 08/20 · 모바일 08/20(합계 16/20)으로 14점에 못 미친다.
+
+| 지표 | Chroma 실측 데스크톱 / 모바일 (현재 점수, 다음 컷) | 17점 목표(추정) | Haulerang 현 상태 (코드·문서 근거) |
+| --- | --- | --- | --- |
+| 평균 플레이타임 | 8m24s 2점(3점 11m1s) / 9m44s 3점(4점 11m53s) | D 11~15분+ · M 12~15분+ | `docs/BALANCE.md §7b` 봇(50시드): 유물 1·2·3 = 6.3 / 23.8 / 40.2분, 올맥스 349분 |
+| D1 리텐션 | 2.70% 2점(3점 3.85%) / 0.00% 1점(3점 5.00%, 4점 7.14%) | 10~15%+ | 데일리 바구니·주문 3종·오늘의 바람·Top 20 랭킹 (`main.ts`, `meta/Daily.ts`, `meta/Orders.ts`) |
+| 1분+ 전환 | 53.03% 2점(3점 60.24%) / 32.28% 2점(3점 36.25%) | D 70%+ · M 50%+ | 부팅 2.7~2.9초(한도 3초), 첫 3투척 자동 캐치, 첫 캐치 20코인·최저 강화 36코인 |
+| CTR | 0.60% 2점(3점 0.69%) / 2.05% 2점(3점 2.21%) | D 1.0%+ · M 3.0%+ | `store_assets/cover_*` 키아트(12-17), 프리뷰 2편 16.9초(12-18 재인코딩) |
+
+**역할**: 코드·밸런스·배포 = MH(Claude Code) / 커버·프리뷰 영상·리스팅 문구 = 로롱. 출시 전 기존 열린 P1 `업로드 전 오너 확인 3건`(실기기 15분 점검 포함)을 함께 처리한다. 모든 코드 항목은 `npm test`, `npm run test:e2e`, 밸런스를 건드리면 `npm run balance`(19/19)로 검증한다.
+
+### A. 전환율(1분+) — 목표 모바일 50%+ · 데스크톱 70%+ [MH: Claude Code]
+
+- [ ] **[P1] A1. 첫 60초 안에 첫 업그레이드 경험을 보장** — 첫 캐치 보장치 20코인(`src/game/data/economy.ts` `firstCatchMin: 20`) vs 최저 업그레이드 36코인(`src/game/data/upgrades.ts` arm Lv0→1). 2026-12-26 프리뷰 실플레이: 첫 투척 6.6 m 캐치 = +20코인 → 공방 6칸 전부 비활성. → 첫 캐치 때 1회 한정 '첫 강화 반값/무료' 쿠폰 또는 첫 투척 보상 상향으로 1분 안에 "던지기 → 강화 → 더 멀리" 사이클을 보여 준다. `npm run balance`의 `Relic 1 6–10분`(현재 6.3, 하한 6.0)과 `casual relic 1 ≤ 15분`을 깨지 않을 때만 채택.
+- [ ] **[P1] A2. READY 화면에 '다음 목표' 상시 표시** — `nextGoal()`(`src/game/meta/Run.ts`)은 RUN_SUMMARY의 `#sumGoal`에만 있고 READY에는 없다(READY 화면: 3단계 코치·손가락·`오늘의 바람` 한 줄뿐). → READY HUD에 `다음 유물 {이름}까지 {left} m` 칩과 `팔 힘 Lv1까지 N코인` 진행 바를 고정 표시해 1분을 넘길 이유를 화면에 둔다.
+- [ ] **[P1] A3. 콜드 로드 3초 이하 고정** — `src/main.ts` boot 순서: `sdk.init()` → ART_LITE decode → `await latin` → 한국어 폰트 250ms 상한 → `engine.start()` → `loadingStop()`. 문서 실측 2.7~2.9초(한도 3초)로 여유 0.1초. 2026-12-26 원격 브라우저 프리뷰(`mhsssshin.github.io/preview/haulerang/`): ~1초에 로딩 화면, 5초 안에 READY. → `await latin`을 첫 프레임 뒤로 미루거나 ART_LITE를 줄여 4× CPU·저속망 T18 조건 재측정. 검증: e2e E25.
+- [ ] **[P2] A4. 첫 세션 중간광고 하한 유지(낮추지 말 것)** — `src/game/meta/AdRules.ts` `midgameAllowed`: 세션 180초·첫 세션 3런 이상·Fetch 제안 없는 요약에서만 요청. 이 하한을 낮추면 1분+ 전환과 D1을 직접 깎는다.
+
+### B. 평균 플레이타임 — 목표 12분+ [MH: Claude Code]
+
+- [ ] **[P1] B1. 유물1(6.3분)~유물2(23.8분) 17분 공백을 2~3분 목표로 쪼갠다** — `docs/BALANCE.md §7b` reasonable 봇: 유물 1·2·3 = 6.3 / 23.8 / 40.2분. `src/game/data/biomes.ts`: 유물 1 = 95 m, 유물 2 = 290 m. 12분 목표 플레이어는 유물 1을 잡은 뒤 다음 이정표 없이 6분을 더 던진다. → 바이옴 2(100~300 m)에 150·200·250 m 이정표(코인·배지·트레일)를 넣거나 유물 2 거리를 조정하고 `npm run balance` 19/19 재통과. 첫 부메랑 Featherlight(250코인, `src/game/data/models.ts`)가 초반 10분 안에 손에 들어오는지 봇 지출 로그로 확인.
+- [ ] **[P2] B2. 미스 1회 = 런 종료 규칙 완화 검토** — `runMiss()`(`src/game/meta/Run.ts`)가 연쇄 0·런 종료(RUN_SUMMARY). casual 캐치율 0.65·중위 런 3투척(`BALANCE §7b`). → 세션 1회 한정 '다시 잡기' 또는 첫 미스 1회 구제(짐 절반 회수). 밸런스 19/19를 깨지 않는 선에서.
+- [ ] **[P2] B3. 세션 마일스톤** — 한 세션 5분·10분 누적 시 소형 보상(코인/바구니 +)을 READY·요약에 표시(선택).
+
+### C. D1 리텐션 — 목표 10~15%+ [MH: Claude Code]
+
+- [ ] **[P1] C1. 데일리 주문을 진행도에 맞춰 해금** — `src/game/meta/Orders.ts` `ordersForDay(day)`는 UTC 날짜 키만으로 18개 중 3개를 뽑는다. `src/game/data/orders.ts`에는 보석(`gems2`/`gems3`, 보석은 `biomes.ts` 바이옴 3부터), `stretch150/250`, `runBank800`, `clutch3` 같은 후반용 주문이 섞여 첫날 계정에도 뜬다(무료 리롤 1회뿐). → `relics.length`·`bestM` 기준 후보 필터 + 초반에는 `catches10`·`dist200`·`runBank300` 중 최소 1개 보장. 검증: `npm test`(orders 테스트), 초반 세이브 시뮬레이션.
+- [ ] **[P1] C2. 첫 세션 끝에 '내일' 예고** — `src/main.ts`는 `throwsTotal > 0 && basketClaimable`일 때만 다음 방문에 `DailyBasket`을 띄운다. RUN_SUMMARY·READY에는 내일 바구니 예고가 없다. → 첫날 RUN_SUMMARY 하단에 `내일 피크닉 바구니 +{basketCoins(levels, streak+1)}코인 · 연속 2일째` 한 줄. 7일 스트립(`meta/Daily.ts` `STRIP_DAYS`) 3일·7일 칸에는 `src/game/data/trails.ts`의 petals/sparkle/rainbow(지금은 주문 보상으로만 존재) 같은 확정 보상.
+- [ ] **[P1] C3. '오늘만의 판' (데일리 시드 + 오늘 순위)** — `src/game/data/windOfDay.ts` 5종(잔잔·순풍 ×1.08·돌풍 ×1.15코인·상승기류·이슬 과일 ×1.2)은 READY 하단 한 줄이 전부라 재방문 동기가 약하다. → ① 오늘의 바람에 1줄 목표 보상 ② 같은 날 같은 시드의 `Daily Run` 한 판 + 오늘 Top 20(`src/leaderboard.ts`·`docs/adr/0004`: `game_slug 'haulerang'`, `mode 'daily'`는 marbleworks가 이미 쓰는 컬럼). CrazyGames 가이드(`monetizing-word`, `rewarded-ads-deep-dive`)도 "Daily Challenge Unlock"·메인 화면 "Daily Ad Reward" 버튼을 D1 핵심 배치로 꼽는다.
+- [ ] **[P2] C4. 재방문 저장 확인** — `src/core/SaveManager.ts` SDK.data → localStorage → 메모리(300ms 디바운스). 기존 P1 실기기 15분 점검에 "새로고침·탭 닫기 → 다음날 재방문" 시나리오 포함.
+
+### D. CTR — 목표 모바일 3.0%+ · 데스크톱 1.0%+ [로롱: 커버·프리뷰·문구]
+
+- [ ] **[P1] D1. 250px·120px에서 읽히는 커버 2안** — 2026-12-26 120px 축소 확인: 제목 `Haulerang`(7글자 스타일 폰트)이 흐릿하고, 사과·배·멜론·보석 10여 개가 화면을 채워 시선이 흩어진다. 얼굴·부메랑을 키우고 과일을 3~4개로 줄인 2안을 만들어 120px·250px 가독성 비교. 계획서 `docs/STORE_ASSETS_PLAN.md §5`의 아트 실험은 Full Launch 이후라 Basic Launch에는 교체 반영만 가능(아트는 Published 즉시 반영).
+- [ ] **[P1] D2. 프리뷰 영상에 '미스 = 짐 흩어짐'과 '유물 슬로모' 컷 추가** — 현재 16.9초 영상(12-18 재인코딩)은 `docs/STORE_ASSETS_PLAN.md §6`대로 의도적 미스/흩어짐·유물 슬로모가 빠져 "잡아야 은행"이라는 규칙이 영상에 안 보인다. → 0~3초 던져서 과일→캐치(+코인), 3~6초 무거운 짐→처짐→미스 흩어짐, 6~11초 유물 회수 슬로모, 11~16초 강화 후 장거리, 16~20초 공방. 30fps 실플레이, 16:9 + 2:3(1080×1620), 무음 H.264 yuv420p. `npm run preview_video && npm run store:check`.
+- [ ] **[P2] D3. 리스팅 첫 2줄을 훅으로** — `store_assets/listing.md` 설명 첫 줄(`Haulerang is a one-button throwing game about greed and good timing.`) 대신 "Only what you catch on the way back is banked — the more you haul, the harder it flies home."를 앞세운다(짧은 설명에 이미 있는 문장).
+- 참고(트렌드, 2026-12-26 확인): 12-22~24 `GamePix`에 `Boomerang Orchard Catch`(과일·바람·데일리 오차드·부메랑 해금)·`Boomerang Return Catch`(캐치 콤보)가, itch.io·aigamemaker.art에도 `Boomerang Ranger`(12-14)·`MANY HAPPY RETURNS`·`Boomerang Bend`가 나왔다. "던지고 잡기" 겹침이 커졌으니 커버·설명은 '잡기'가 아니라 **짐의 무게 때문에 돌아오지 못하는 탐욕**을 전면에 낸다.
+
 ## 🐛 버그 / 품질 저하 (Bugs & Quality Issues)
 
 - **[P1] 업로드 전 오너 확인 3건** — 에이전트가 할 수 없는 것만 남음: ① 실기기(Android Chrome·iOS Safari) 15분 점검(`docs/QA_CHECKLIST.md` §D), ② Poki "Koala Bros Bash"(부메랑+과일) 유사성 육안 확인(`store_assets/listing.md` 이름 재확인 로그), ③ T17 2차 튜닝에서 에이전트가 정한 기획 기본값 검토(`docs/BALANCE.md` §7a: Fetch 광고 보상 200%(PRD D2), 귀환 당김 2배·질량 무관, PERFECT 코인 ×1.2, 연쇄 ×(1+0.08n) 상한 2.0, 유물 질량 0.15 등 — 각각 데이터 한 줄이라 되돌리면 `npm run balance`가 영향을 보여 줌). → 세 가지 확인 후 업로드. (발견 2026-12-15)
