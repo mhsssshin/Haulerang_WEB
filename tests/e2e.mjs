@@ -281,12 +281,17 @@ export const cases = {
       const coins = await p.evaluate(() => window.__hr.game.coins);
       per.push({ state: g.state, reason: g.result?.endReason, hints: [...hints], streak: g.streak, coins });
       await step(p, 40);
+      if (i === 0) { // A1: back in READY after the first catch, the Workshop is affordable and pulses under its tag
+        per.nudge = await p.evaluate(() => { const b = document.getElementById('workshopBtn'); const r = b?.getBoundingClientRect(); return { on: !!b?.classList.contains('hr-nudge'), dot: !!b?.classList.contains('hr-dot'), tag: b?.dataset.nudge ?? '', visible: !!r && r.width > 0 && getComputedStyle(document.getElementById('readyBar')).display !== 'none' }; });
+        await p.screenshot({ path: `${SHOTS}/a1_first_upgrade_nudge_1280x720.png` });
+      }
     }
     const save = await p.evaluate(() => { window.__hr.save.flush(); return window.__hr.save.data; });
     await p.ctx.close();
-    const ok = per.every((r) => r.state === 'CAUGHT' && r.reason === 'caught') && per[0].coins >= 20 && per[1].coins > per[0].coins && per[0].hints.join() === 'TAP TO CATCH!' && per[1].hints.length === 0 && per[2].hints.length === 0
+    const ok = per.every((r) => r.state === 'CAUGHT' && r.reason === 'caught') && per[0].coins >= 40 && per[1].coins > per[0].coins
+      && per.nudge?.on && per.nudge.dot && per.nudge.visible && per.nudge.tag.length > 0 && per[0].hints.join() === 'TAP TO CATCH!' && per[1].hints.length === 0 && per[2].hints.length === 0
       && save.throwsTotal === 3 && save.hintsSeen.includes('tapToCatch') && save.stats.catches === 3 && p.errs.length === 0;
-    return [ok, `throws=${JSON.stringify(per)} saved throws=${save.throwsTotal} catches=${save.stats.catches} hints=${save.hintsSeen} errors=${p.errs.join('|')}`];
+    return [ok, `nudge=${JSON.stringify(per.nudge)} throws=${JSON.stringify(per)} saved throws=${save.throwsTotal} catches=${save.stats.catches} hints=${save.hintsSeen} errors=${p.errs.join('|')}`];
   },
   async E02b() { // (T11 part) closing the page mid-throw: the haul is never saved, the wallet is the value before the throw
     const p = await open({ init: () => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 120, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] })); } } });

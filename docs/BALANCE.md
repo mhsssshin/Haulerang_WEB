@@ -169,7 +169,7 @@ base          = distanceCoins + itemCoins + pbBonus
 bank          = round(base × catchMul × clutchMul × streakMul × windOfDay.coinMul × relic coin bonus)
 catchMul      = PERFECT 1.2 | GOOD 1.0      clutchMul = s < 0.25 ? 1.25 : 1      // T17: PERFECT was 1.5
 streakMul     = min(1 + 0.08 × streak, 2.0) // streak = consecutive catches before this one, this run (T17: was 0.2, cap 3.0)
-first catch ever = max(bank, 20)
+first catch ever = max(bank, 40)   (A1 2026-12-26: ≥ arm Lv1 cost 36, so throw → upgrade → farther fits the first minute)
 miss          → bank 0, streak 0, run ends
 droppedHaul   = round((distanceCoins + itemCoins) × streakMul × windOfDay.coinMul)   // T11: no PB, no catch bonuses;
                 the grey HUD value during flight; Fetch price base
@@ -216,7 +216,7 @@ how punishing haul is; `goodTicks` table for catch difficulty.
 ## 7. Targets (`reasonable` profile, no ads, unless stated)
 | Metric | Target |
 |---|---|
-| Throw 1 | ≥ 20 m, caught (assist), bank ≥ 20 |
+| Throw 1 | ≥ 20 m, caught (assist), bank ≥ 40 (first upgrade affordable) |
 | "Safe throw" | for every Arm level 0–16 with Twist ≥ round(arm × 10/12) and no haul, a p = 1 unstretched throw is caught with GOOD timing (arrival inside reach) |
 | Relic 1 (95 m) | 6–10 min (incl. 6 s READY/summary overhead per throw, 15 s per Workshop visit) |
 | Relic 2 (290 m) | 18–28 min |

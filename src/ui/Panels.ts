@@ -68,7 +68,12 @@ export class Panels {
   setOrdersDone(n: number): void { this.ordersDone = n; this.relabel(); }
 
   /** `canBuy`: a red dot on the Workshop button while an upgrade is affordable; `canBuyBoom` the same for a new boomerang */
-  showReadyButton(on: boolean, canBuy = false, canBuyBoom = false): void { this.boomBtn.classList.toggle('hr-dot', canBuyBoom); this.bar.style.display = on ? '' : 'none'; this.workshopBtn.classList.toggle('hr-dot', canBuy); }
+  /** `nudge` (A1): no upgrade bought yet and one is affordable → the button pulses under a "upgrade → farther" tag */
+  showReadyButton(on: boolean, canBuy = false, canBuyBoom = false, nudge = false): void {
+    this.boomBtn.classList.toggle('hr-dot', canBuyBoom); this.bar.style.display = on ? '' : 'none'; this.workshopBtn.classList.toggle('hr-dot', canBuy);
+    this.workshopBtn.classList.toggle('hr-nudge', nudge);
+    if (nudge) this.workshopBtn.dataset.nudge = this.tr('nudge.firstUpgrade'); else delete this.workshopBtn.dataset.nudge;
+  }
 
   showSummary(s: Summary, levels: Readonly<Record<UpgradeId, number>>, offer: OfferView | null = null): void {
     this.hideSummary();

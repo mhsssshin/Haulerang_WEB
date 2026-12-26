@@ -183,7 +183,7 @@ export interface EconomyDef {
   catchMul: Record<CatchQuality, number>;   // perfect 1.2, good 1.0
   clutch: { spinBelow: number; mul: number }; // 0.25, 1.25
   streak: { step: number; cap: number };      // 0.08, 2.0
-  firstCatchMin: number;              // 20
+  firstCatchMin: number;              // 40 (A1: ≥ cheapest upgrade, arm Lv1 = 36)
   tailwind: { v0Mul: number; throws: number; priceFraction: number; priceMin: number };  // 1.25, 3, 0.35, 120
   fetch: { recoverFraction: number; minDroppedAbs: number; minDroppedFraction: number;
            priceFraction: number; priceMin: number; cooldownSec: number };   // 2.0 (ad pays ×2), 60, 0.25, 0.6, 80, 300

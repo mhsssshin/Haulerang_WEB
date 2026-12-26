@@ -6,7 +6,7 @@ export const ECONOMY: EconomyDef = {
   catchMul: { perfect: 1.2, good: 1.0 },
   clutch: { spinBelow: 0.25, mul: 1.25 },
   streak: { step: 0.08, cap: 2.0 },
-  firstCatchMin: 20,
+  firstCatchMin: 40, // ≥ the cheapest upgrade (arm Lv1 = 36): throw → upgrade → farther inside the first minute (IMPROVEMENTS A1)
   tailwind: { v0Mul: 1.25, throws: 3, priceFraction: 0.35, priceMin: 120 },
   fetch: { recoverFraction: 2.0, minDroppedAbs: 60, minDroppedFraction: 0.25, priceFraction: 0.6, priceMin: 80, cooldownSec: 300 },
   doubleRun: { minRunBank: 100, skipRuns: 2 },

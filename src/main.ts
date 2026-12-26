@@ -264,9 +264,11 @@ async function boot(): Promise<void> {
   const shopDone = (ok: boolean): void => { if (ok) { save.flush(); renderer.world.invalidate(); } workshop?.render(); };
   let ctxSet = false;
   function canBuy(): boolean { return affordable(game.save.upgrades, game.save.coins).length > 0; }
+  /** A1: until the first upgrade is bought, an affordable Workshop pulses with a one-line "upgrade → farther" tag */
+  function firstUpgradeNudge(): boolean { return canBuy() && Object.values(game.save.upgrades).every((lv) => lv === 0); }
   function onState(s: AppState): void {
     sdk.setPlaying(live(s));
-    panels?.showReadyButton(s === 'READY' && game.save.throwsTotal > 0 && overlay === null, canBuy(), canBuyModel(game.save));
+    panels?.showReadyButton(s === 'READY' && game.save.throwsTotal > 0 && overlay === null, canBuy(), canBuyModel(game.save), firstUpgradeNudge());
     if (pause) pause.button.style.display = inMenu(s) ? 'none' : '';
     if (s === 'RUN_SUMMARY' && game.summary) {
       const sm = game.summary;
@@ -355,7 +357,7 @@ async function boot(): Promise<void> {
     input.enabled = o === null && !adFlow.busy;
     if (o) input.queue.releaseAll(performance.now());
     if (pause) pause.button.style.display = o || inMenu(game.state) ? 'none' : '';
-    panels?.showReadyButton(o === null && game.state === 'READY' && game.save.throwsTotal > 0, canBuy(), canBuyModel(game.save));
+    panels?.showReadyButton(o === null && game.state === 'READY' && game.save.throwsTotal > 0, canBuy(), canBuyModel(game.save), firstUpgradeNudge());
     if (booted || live(game.state)) sdk.setPlaying(live(game.state));
   };
   const showOrders = (): void => {
@@ -426,7 +428,7 @@ async function boot(): Promise<void> {
   if (game.save.throwsTotal > 0 && basketClaimable(game.save.daily, day)) showBasket();
   if (live(game.state)) sdk.setPlaying(true);
   booted = true;
-  panels?.showReadyButton(game.save.throwsTotal > 0 && overlay === null, canBuy(), canBuyModel(game.save));
+  panels?.showReadyButton(game.save.throwsTotal > 0 && overlay === null, canBuy(), canBuyModel(game.save), firstUpgradeNudge());
   const redraw = (): void => { engine.frame(vclock); };
   if (test) installHooks({ ranking: () => ranking, leaderboard: () => leaderboard, artSettled: () => artSettled && !document.getElementById('boot'), adFlow, adSession, audio, getSfx: () => sfx, sdk, save, day, engine, input, tickLog, actions, manualFrame, manualExact, redraw, game, renderer, stage, perf });
 }

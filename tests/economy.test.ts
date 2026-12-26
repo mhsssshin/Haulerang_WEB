@@ -21,7 +21,7 @@ test('economy: BALANCE §5 distance-only reference table (GOOD, streak 0, all re
   for (const [m, coins] of table) eq(bank(inp(res(m))).bank, coins, `${m} m`);
 });
 
-test('economy: PERFECT ×1.2, clutch ×1.25, streak ×(1 + 0.08·n) capped at 2, wind coinMul, items, misty ×0.25, first catch ≥ 20, PB only when caught', () => {
+test('economy: PERFECT ×1.2, clutch ×1.25, streak ×(1 + 0.08·n) capped at 2, wind coinMul, items, misty ×0.25, first catch ≥ the cheapest upgrade (A1), PB only when caught', () => {
   // 100 m all in the Orchard: 100 × 0.4 × 0.65 = 26 (BALANCE §4.3/§5, T17 retune)
   eq(bank(inp(res(100, { quality: 'perfect' }))).bank, 31);
   eq(bank(inp(res(100, { clutch: true }))).bank, 33);
@@ -32,9 +32,12 @@ test('economy: PERFECT ×1.2, clutch ×1.25, streak ×(1 + 0.08·n) capped at 2,
   eq(bank(inp(res(100), { windOfDay: 'gusty' })).bank, 30, 'gusty coinMul 1.15');
   eq(bank(inp(res(100, { haul: [{ kind: 'apple', coins: 3, effMass: 0.04, atM: 20, leg: 'out' }, { kind: 'gem', coins: 30, effMass: 0.1, atM: 60, leg: 'out' }] }))).bank, 59);
   eq(bank(inp(res(200), { relicsRetrieved: 0 })).bank, Math.round(26 + 168 * 0.25), 'Meadows misty before the kite');
-  eq(bank(inp(res(10), { firstCatchEver: true })).bank, 20, 'first catch ever pays at least 20');
+  // A1 (IMPROVEMENTS 2026-12-26): the first catch ever pays at least firstCatchMin (40), which buys the cheapest upgrade
+  const zero = Object.fromEntries(UPGRADE_IDS.map((id) => [id, 0])) as Record<(typeof UPGRADE_IDS)[number], number>;
+  eq(bank(inp(res(10), { firstCatchEver: true })).bank, 40, 'first catch ever pays at least 40');
+  assert(40 >= (cheapestNext(zero) ?? Infinity), 'the first-catch floor affords the cheapest upgrade');
   eq(bank(inp(res(10), { firstCatchEver: false })).bank, 3);
-  eq(bank(inp(res(100, { quality: 'perfect' }), { firstCatchEver: true })).bank, 31, 'the minimum never lowers a bank');
+  { const big = res(300, { quality: 'perfect' }); const plain = bank(inp(big)).bank; assert(plain > 40, `fixture above the floor (${plain})`); eq(bank(inp(big, { firstCatchEver: true })).bank, plain, 'the minimum never lowers a bank'); }
   const pb = bank(inp(res(150), { bestM: 100 }));
   eq([pb.pb, pb.bank], [10, Math.round(26 + 50 * 0.4 * 4.2 + 10)]);
   const miss = bank(inp(res(150, { caught: false, endReason: 'ground', quality: undefined }), { bestM: 100, streak: 3, firstCatchEver: true }));
@@ -90,7 +93,7 @@ test('run: catches bank into the wallet with the streak; a miss banks 0, resets 
   const g = new Game(defaultSave(), 7, { onSaveDirty: () => undefined, onEvents: () => undefined, onStateChange: (s) => states.push(s) });
   play(g, true); eq(g.state, 'CAUGHT');
   const first = g.lastBank?.bank ?? 0;
-  assert(first >= 20, `first catch pays ≥ 20 (${first})`); eq([g.save.coins, g.streak], [first, 1]);
+  assert(first >= 40, `first catch pays ≥ 40 (${first})`); eq([g.save.coins, g.streak], [first, 1]);
   for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE);
   play(g, true); eq(g.state, 'CAUGHT');
   const second = g.lastBank; eq(second?.streakMul, 1.08, 'streak 1 → ×1.08 on the second catch');
