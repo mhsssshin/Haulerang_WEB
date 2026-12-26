@@ -8,6 +8,8 @@ export interface CamInput { flying: boolean; returning: boolean; bx: number; by:
 export const ZOOM_MIN = 0.35;
 /** distance (world px) at which the zoom reaches ZOOM_MIN */
 export const ZOOM_SPAN_PX = 2500;
+/** E1: drawn height above the hand (world px) at which the zoom reaches ZOOM_MIN: a high climb opens the sky */
+export const ALT_ZOOM_SPAN_PX = 2200;
 /** screen fraction where the hand sits when the camera rests */
 export const HAND_SCREEN_X = 0.22;
 /** ground line at this screen fraction when the boomerang is low */
@@ -23,7 +25,8 @@ export function cameraTarget(c: CamInput): CamTarget {
   let z = 1, x: number;
   if (!c.flying) x = (0.5 - HAND_SCREEN_X) * W;
   else {
-    z = 1 - (1 - ZOOM_MIN) * Math.min(1, Math.max(0, c.bx) / ZOOM_SPAN_PX);
+    const far = Math.min(1, Math.max(0, c.bx) / ZOOM_SPAN_PX), high = Math.min(1, Math.max(0, c.by - 120) / ALT_ZOOM_SPAN_PX);
+    z = 1 - (1 - ZOOM_MIN) * Math.max(far, high);
     if (c.returning && c.ticksToHand !== null && c.ticksToHand <= 90) {
       // hand and boomerang both in frame: hand at 15 % from the left, boomerang inside 88 %
       const needed = (0.73 * W) / Math.max(1, c.bx);

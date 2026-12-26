@@ -488,6 +488,32 @@ export const cases = {
     }
     return [out.every((x) => x.endsWith(' ok')) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
   },
+  async E36() { // E1: the throw leaves at ~45°, the camera rides up and down (zooming out high), the apex swing and the dive home stay on screen
+    const p = await open({ init: adSave({ relics: ['kite'], bestM: 150 }) });
+    await hookReady(p); await step(p, 2);
+    await holdSpace(p, 34);
+    const samples = [], shots = {};
+    let x0 = null, y0 = null, climb = null, prevPhase = null;
+    for (let i = 0; i < 1600; i += 3) {
+      await step(p, 3);
+      const s = await p.evaluate(() => ({ st: window.__hr.game.state, ph: window.__hr.game.phase, x: window.__hr.game.x, y: window.__hr.game.y, cam: window.__hr.render.cam }));
+      if (s.st !== 'FLIGHT' || s.x === null) break;
+      samples.push(s);
+      if (x0 === null) { x0 = s.x; y0 = s.cam.ay; }
+      if (climb === null && s.x - x0 > 250) climb = { dx: s.x - x0, dy: s.cam.ay - y0 };   // drawn world px: the camera's own climb does not count
+      if (!shots.out && s.x > 900) { shots.out = 1; await p.screenshot({ path: `${SHOTS}/e1_climb_1280x720.png` }); }
+      if (!shots.apex && prevPhase === 'OUT' && s.ph === 'RETURN') { shots.apex = 1; await step(p, 4); await p.screenshot({ path: `${SHOTS}/e1_apex_1280x720.png` }); }
+      if (!shots.dive && s.ph === 'RETURN' && s.x < 700) { shots.dive = 1; await p.screenshot({ path: `${SHOTS}/e1_dive_1280x720.png` }); }
+      prevPhase = s.ph;
+    }
+    const camYs = samples.map((s) => s.cam.y), zs = samples.map((s) => s.cam.z);
+    const off = samples.filter((s) => s.cam.by < -40 || s.cam.by > 760 || s.cam.bx < -40 || s.cam.bx > 1320).length;
+    const travel = Math.max(...camYs) - Math.min(...camYs);
+    const angle = climb ? Math.atan2(climb.dy, climb.dx) * 180 / Math.PI : 0;
+    const errs = p.errs; await p.ctx.close();
+    const ok = samples.length > 20 && angle >= 35 && angle <= 60 && travel >= 300 && Math.min(...zs) < 0.8 && off === 0 && shots.out && shots.apex && shots.dive && errs.length === 0;
+    return [ok, `samples=${samples.length} launch=${angle.toFixed(1)}° camTravel=${travel.toFixed(0)} px zoomMin=${Math.min(...zs).toFixed(2)} offscreen=${off} shots=${Object.keys(shots).join(',')} errors=${errs.join('|')}`];
+  },
   async E02b() { // (T11 part) closing the page mid-throw: the haul is never saved, the wallet is the value before the throw
     const p = await open({ init: () => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 120, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] })); } } });
     await hookReady(p); await step(p, 2);

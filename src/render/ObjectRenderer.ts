@@ -1,4 +1,5 @@
 // World objects (the same painted sprites as the haul stack). Draws the sim's active pool (read-only).
+import { altY } from './Altitude';
 import { LOGICAL_W as W, LOGICAL_H as H } from '../config';
 import type { Spawn } from '../game/sim/ChunkSpawner';
 import type { Camera } from './Camera';
@@ -49,7 +50,7 @@ export function drawObjects(c: CanvasRenderingContext2D, cam: Camera, objs: read
     if (x < -120 || x > W + 120) continue;
     if (o.kind === 'relic') {
       // a post with the relic on top, glowing so it reads at any zoom
-      const gy = cam.sy(0), y = cam.sy(o.y), r = Math.max(18, o.r * cam.z * 1.2);
+      const gy = cam.sy(0), y = cam.sy(altY(o.x, o.y)), r = Math.max(18, o.r * cam.z * 1.2);
       c.lineCap = 'round';
       c.strokeStyle = '#6e4423'; c.lineWidth = 9; c.beginPath(); c.moveTo(x, gy + 2); c.lineTo(x, y); c.stroke();
       c.strokeStyle = '#b57b45'; c.lineWidth = 3; c.beginPath(); c.moveTo(x - 2, gy + 1); c.lineTo(x - 2, y); c.stroke();
@@ -62,7 +63,7 @@ export function drawObjects(c: CanvasRenderingContext2D, cam: Camera, objs: read
       drawWindColumn(c, x, o.r * cam.z, o.gustSign, t);
       continue;
     }
-    const y = cam.sy(o.y) + ky, r = o.r * k;
+    const y = cam.sy(altY(o.x, o.y)) + ky, r = o.r * k;
     if (o.kind === 'apple' || o.kind === 'pear' || o.kind === 'melon' || o.kind === 'gem' || o.kind === 'goldenAcorn') {
       halo(c, x, y, r * 1.9, 0.8);
       drawItem(c, o.kind, x, y, r);

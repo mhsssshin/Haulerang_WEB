@@ -60,6 +60,7 @@ export class Sfx {
         case 'block': this.tone(1500, 1100, 0.08, 'square', 0.12); this.tone(760, 700, 0.12, 'triangle', 0.25); break;
         case 'lucky': for (let i = 0; i < 4; i++) this.tone(880 * 2 ** (i * 4 / 12), 880 * 2 ** (i * 4 / 12), 0.1, 'triangle', 0.22, i * 0.05); break;
         case 'loop': this.tone(880, 440, 0.2, 'sine', 0.2); this.tone(440, 1100, 0.3, 'sine', 0.22, 0.18); break;
+        case 'turn': this.burst(0.32, 'bandpass', 700, 2600, 0.3); this.tone(520, 880, 0.22, 'sine', 0.08); break; // E1: the apex swish
         case 'stall': this.tone(420, 160, 0.4, 'sawtooth', 0.08); break;
         case 'whiff': this.burst(0.16, 'bandpass', 2400, 500, 0.45); break;
         case 'caught':

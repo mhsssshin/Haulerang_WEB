@@ -16,6 +16,8 @@ type Ctx = CanvasRenderingContext2D;
 export type CanvasFactory = (w: number, h: number) => { canvas: CanvasImageSource; ctx: Ctx } | null;
 
 /** tile sizes in logical px (layers.py) and where each sits relative to the ground line */
+/** E1 sky deepening: one step per SKY_LEVEL_PX of climb above the ground line, SKY_LEVEL_ALPHA darker at the top each */
+const SKY_LEVELS = 4, SKY_LEVEL_PX = 900, SKY_LEVEL_ALPHA = 0.11, HIGH_SKIES_KEPT = 6;
 const TILE_W = 1280, FAR_H = 360, MID_H = 330, FAR_TOP = -414, MID_TOP = -295;
 const GROUND_W = 1024, GROUND_H = 176, GROUND_TOP = 30;
 /** below the strip, if the camera ever shows it: the deep soil colour per biome */
@@ -37,6 +39,8 @@ export class WorldRenderer {
   /** sky + sun glow per biome, baked opaque at backing resolution and kept: full-screen gradients are the costliest
    *  fills. First use of a bake costs tens of ms of raster, so warm() spends it on READY, never in flight */
   private skies = new Map<number, CanvasImageSource>();
+  /** E1: skies deepened for height, baked in steps (a full-screen tint every frame halves the frame rate), a few kept */
+  private highSkies = new Map<string, CanvasImageSource>();
   private tiles = new Map<string, CanvasImageSource>();
 
   /** cache rebuilds (test hook: proves rebuild after context loss) */
@@ -50,16 +54,19 @@ export class WorldRenderer {
   constructor(private readonly makeCanvas: CanvasFactory = defaultFactory) {}
 
   /** drop cached skies and tiles (context loss / resize / visibility) */
-  invalidate(): void { this.skies.clear(); this.tiles.clear(); restoreArt(); }
+  invalidate(): void { this.skies.clear(); this.highSkies.clear(); this.tiles.clear(); restoreArt(); }
 
   draw(c: Ctx, cam: Camera, bestM: number, relicsRetrieved = 5, t = 0): void {
     const b = biomeAtM(Math.max(0, cam.x) / 10);
-    const sky = this.skyFor(c, b);
-    if (sky) c.drawImage(sky, 0, 0, W, H); else { c.fillStyle = b.palette.skyTop; c.fillRect(0, 0, W, H); }
-    this.cloudLayer(c, cam, b, t);
     const groundY = cam.sy(0), base = Math.min(groundY, H + 60);
-    this.strip(c, `far${b.id}`, cam.x * cam.z * 0.08, base + FAR_TOP, FAR_H);
-    this.strip(c, `mid${b.id}`, cam.x * cam.z * 0.22, base + MID_TOP, MID_H);
+    // E1: climbing (the ground far below the screen) sinks the hills by parallax, deepens the sky and streams clouds down
+    const rise = Math.max(0, groundY - (H + 60));
+    const level = Math.min(SKY_LEVELS, Math.floor(rise / SKY_LEVEL_PX));
+    const sky = level > 0 ? this.highSkyFor(c, b, level) : this.skyFor(c, b);
+    if (sky) c.drawImage(sky, 0, 0, W, H); else { c.fillStyle = b.palette.skyTop; c.fillRect(0, 0, W, H); }
+    this.cloudLayer(c, cam, b, t, rise);
+    this.strip(c, `far${b.id}`, cam.x * cam.z * 0.08, base + rise * 0.35 + FAR_TOP, FAR_H);
+    this.strip(c, `mid${b.id}`, cam.x * cam.z * 0.22, base + rise * 0.6 + MID_TOP, MID_H);
     this.near(c, cam, groundY, t);
     this.ground(c, cam, groundY);
     this.marks(c, cam, groundY, bestM);
@@ -74,6 +81,22 @@ export class WorldRenderer {
     made.ctx.setTransform(k, 0, 0, k, 0, 0);
     paintSky(made.ctx, b);
     this.skies.set(b.id, made.canvas); this.rebuilds++;
+    return made.canvas;
+  }
+
+  private highSkyFor(c: Ctx, b: BiomeCore, level: number): CanvasImageSource | null {
+    const key = `${b.id}:${level}`, hit = this.highSkies.get(key);
+    if (hit) { this.highSkies.delete(key); this.highSkies.set(key, hit); return hit; }
+    const base = this.skyFor(c, b);
+    const k = Math.max(0.25, c.getTransform().a), made = this.makeCanvas(Math.ceil(W * k), Math.ceil(H * k));
+    if (!made || !base) return base;
+    made.ctx.setTransform(k, 0, 0, k, 0, 0);
+    made.ctx.drawImage(base, 0, 0, W, H);
+    const g = made.ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, `rgba(18,34,96,${(SKY_LEVEL_ALPHA * level).toFixed(3)})`); g.addColorStop(1, 'rgba(18,34,96,0)');
+    made.ctx.fillStyle = g; made.ctx.fillRect(0, 0, W, H);
+    this.highSkies.set(key, made.canvas);
+    if (this.highSkies.size > HIGH_SKIES_KEPT) { const first = this.highSkies.keys().next().value; if (first !== undefined) this.highSkies.delete(first); }
     return made.canvas;
   }
 
@@ -115,14 +138,15 @@ export class WorldRenderer {
   }
 
   /** painted clouds at very slow parallax with a gentle drift */
-  private cloudLayer(c: Ctx, cam: Camera, b: BiomeCore, t: number): void {
+  private cloudLayer(c: Ctx, cam: Camera, b: BiomeCore, t: number, rise = 0): void {
     const pad = 340, span = W + pad * 2, off = cam.x * cam.z * 0.04 + t * 8;
     c.globalAlpha = b.id === 6 ? 0.5 : b.id === 4 ? 0.75 : 0.95;
     for (let i = 0; i < 6; i++) {
       const h = hash32(31, i), name = (['cloud0', 'cloud1', 'cloud2'] as const)[i % 3] as SpriteName;
       const tall = 52 + ((h >>> 3) % 62);
       const x = mod(i * 341 + (h % 180) - off * (0.7 + tall / 200), span) - pad;
-      sprite(c, name, x, H * (0.09 + ((h >>> 9) % 26) / 100), tall);
+      const y0 = H * (0.09 + ((h >>> 9) % 26) / 100);
+      sprite(c, name, x, rise > 0 ? mod(y0 + rise * (0.18 + tall / 600), H * 1.3) - H * 0.15 : y0, tall);
     }
     c.globalAlpha = 1;
     if (b.id === 6) { // jet stream: fast wind streaks

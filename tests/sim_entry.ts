@@ -20,4 +20,5 @@ import './retention.test';
 import './goals.test';
 import './leaderboard.test';
 import './dailyrun.test';
+import './altitude.test';
 export { cases } from './lib/t';

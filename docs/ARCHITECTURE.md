@@ -60,7 +60,9 @@ src/
     ThrowerRenderer.ts          Pip as a cut-out rig: body, tail, 4 faces, sleeve + glove; idle/wind-up/throw/catch/whiff/miss poses
     Items.ts ObjectRenderer.ts  pickups and hazards from the atlas
     BoomerangRenderer.ts        spinning V, spin blur by s, wobble by sag, haul stack (≤ 12 + "+N"), trail
-    Camera.ts                   follows boomerang out and back, zoom 1.0 → 0.35 by distance, keeps hand in frame on return, shake
+    Camera.ts                   follows boomerang out and back, zoom 1.0 → 0.35 by distance or drawn height (E1), keeps hand in frame on return, shake
+    Altitude.ts                 E1 display altitude: altY(x, y) = y + liftPx(x)·clamp(y / hand.y) — a 45° launch, a high swing, a dive home;
+                                the sim's glide line is untouched (balance, Predict, determinism), boomerang and loot share the mapping
     Fx.ts                       pooled particles ≤ 300: snag pops, catch ring, coin burst, dropped-haul scatter
     Hud.ts                      distance, haul (grey, locked) vs wallet (gold), spin ring, streak badge, relic bar, arrival ghost + reach band
   ui/
@@ -216,6 +218,15 @@ interface SaveV1 {
 - The in-flight haul is **never** saved (closing the tab mid-throw = the haul was not caught). Streak is not saved (a reload ends the run).
 
 ## 5. Rendering & layout
+
+**Display altitude (IMPROVEMENTS E1, 2026-12-27).** The throw reads as a ~45° climb, a wide swing at the turn and a
+diagonal dive home, and the camera rides up and down (zooming out with height). This is a render-space mapping,
+`render/Altitude.altY(x, y)`, applied to everything in the air: the boomerang, loot, relic posts, trails and effects.
+The sim keeps its glide line, so pickups, catches, balance (hash unchanged) and replays are exactly as tuned. The lift
+fades out below hand height, so the ground stays at y = 0 and a sagging blade still visibly hits it. While high, the
+hills sink by parallax, clouds stream down and the sky deepens in four baked steps (a per-frame full-screen tint halved
+the frame rate in E24). Near the turn (`turnFactor`) the blade is drawn up to 45 % bigger with a white swoosh ribbon,
+and the `turn` event adds a wind ring, sparks and a swish.
 - Logical canvas 1280×720; backing store = CSS size × min(DPR, cap) so backing ≤ 2560×1440.
 - Camera: OUT follows the boomerang with look-ahead; zoom `lerp(1.0, 0.35, clamp(maxX / 2500 px…))` smoothed; RETURN eases back so that the hand is on screen once `ticksToHand ≤ 90`.
 - The arrival ghost + reach band are drawn at the hand during RETURN (from `Predict` on a cloned state, ≤ 120 ticks, at most every 6 ticks to save CPU).

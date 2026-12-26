@@ -22,6 +22,7 @@ import { drawThrower, gloveOffset, type Pose } from './ThrowerRenderer';
 import { drawBoomerang } from './BoomerangRenderer';
 import { drawHud, drawGhost, hudRects } from './Hud';
 import { readyGoals } from '../game/meta/Goals';
+import { altY, turnFactor } from './Altitude';
 import { windGoalView } from '../game/meta/WindGoal';
 import { drawObjects, drawWindColumn, WIND_UP, WIND_DOWN } from './ObjectRenderer';
 import { updraftColumnX, UPDRAFT_COLUMN_HALF_PX } from '../game/sim/Wind';
@@ -80,20 +81,24 @@ export class Renderer {
   onEvents(ev: SimEvent[], g?: Game): void {
     const st = g?.st;
     for (const e of ev) {
-      if (st && e.type === 'snag') this.fx.snagPop(st.x, st.y, e.kind === 'whirlFeather' || e.kind === 'updraftRing' ? '#9fe3ff' : '#ffe066');
-      if (st && e.type === 'hazard' && e.kind !== 'gustZone') this.fx.hazardPuff(st.x, st.y);
+      if (st && e.type === 'turn') { // E1: the apex swing — a wind ring and a spray of sparks where it comes round
+        const ty = altY(st.x, st.y);
+        this.fx.ring(this.cam.sx(st.x), this.cam.sy(ty), '#ffffff'); this.fx.gust(st.x, ty, 1, '#eaf7ff', 14);
+      }
+      if (st && e.type === 'snag') this.fx.snagPop(st.x, altY(st.x, st.y), e.kind === 'whirlFeather' || e.kind === 'updraftRing' ? '#9fe3ff' : '#ffe066');
+      if (st && e.type === 'hazard' && e.kind !== 'gustZone') this.fx.hazardPuff(st.x, altY(st.x, st.y));
       if (st && e.type === 'kink') {
-        this.fx.gust(st.x, st.y, 1, '#8fd4ff', 16); this.fx.ring(this.cam.sx(st.x), this.cam.sy(st.y), '#8fd4ff');
+        this.fx.gust(st.x, altY(st.x, st.y), 1, '#8fd4ff', 16); this.fx.ring(this.cam.sx(st.x), this.cam.sy(altY(st.x, st.y)), '#8fd4ff');
         this.cam.shake = Math.max(this.cam.shake, 5); this.say('fx.kink', '#8fe3ff');
       }
       if (st && e.type === 'bounce') { this.fx.hazardPuff(st.x, 10); this.fx.ring(this.cam.sx(st.x), this.cam.sy(8), '#9cf08a'); this.cam.shake = Math.max(this.cam.shake, 6); this.say('fx.bounce', '#9cf08a'); }
-      if (st && e.type === 'rocket') { this.rocketT = 0.9; this.fx.ring(this.cam.sx(st.x), this.cam.sy(st.y), '#ffae2e'); this.cam.shake = Math.max(this.cam.shake, 9); this.say('fx.rocket', '#ffae2e'); }
-      if (st && e.type === 'hop') { this.fx.ring(this.cam.sx(st.x), this.cam.sy(st.y), '#9cf08a'); this.say('fx.hop', '#9cf08a'); }
-      if (st && e.type === 'block') { this.fx.ring(this.cam.sx(st.x), this.cam.sy(st.y), '#8fe3ff'); this.say('fx.block', '#8fe3ff'); }
-      if (st && e.type === 'lucky') { this.fx.ring(this.cam.sx(st.x), this.cam.sy(st.y), '#ffe066'); this.say('fx.lucky', '#ffe066'); }
-      if (st && e.type === 'loop') { this.fx.ring(this.cam.sx(st.x), this.cam.sy(st.y), '#c9b6ff'); this.say('fx.loop', '#d8c9ff'); }
+      if (st && e.type === 'rocket') { this.rocketT = 0.9; this.fx.ring(this.cam.sx(st.x), this.cam.sy(altY(st.x, st.y)), '#ffae2e'); this.cam.shake = Math.max(this.cam.shake, 9); this.say('fx.rocket', '#ffae2e'); }
+      if (st && e.type === 'hop') { this.fx.ring(this.cam.sx(st.x), this.cam.sy(altY(st.x, st.y)), '#9cf08a'); this.say('fx.hop', '#9cf08a'); }
+      if (st && e.type === 'block') { this.fx.ring(this.cam.sx(st.x), this.cam.sy(altY(st.x, st.y)), '#8fe3ff'); this.say('fx.block', '#8fe3ff'); }
+      if (st && e.type === 'lucky') { this.fx.ring(this.cam.sx(st.x), this.cam.sy(altY(st.x, st.y)), '#ffe066'); this.say('fx.lucky', '#ffe066'); }
+      if (st && e.type === 'loop') { this.fx.ring(this.cam.sx(st.x), this.cam.sy(altY(st.x, st.y)), '#c9b6ff'); this.say('fx.loop', '#d8c9ff'); }
       if (st && e.type === 'gust') {
-        this.fx.gust(st.x, st.y, e.sign, e.sign > 0 ? WIND_UP : WIND_DOWN);
+        this.fx.gust(st.x, altY(st.x, st.y), e.sign, e.sign > 0 ? WIND_UP : WIND_DOWN);
         this.gusts.push({ x: e.x, sign: e.sign, age: 0 }); if (this.gusts.length > 4) this.gusts.shift();
         this.cam.shake = Math.max(this.cam.shake, 7);
       }
@@ -104,7 +109,7 @@ export class Renderer {
         this.fx.coinStream(hx, hy, WALLET_XY[0], WALLET_XY[1], Math.max(4, Math.min(40, coins)));
         this.walletDelay = 0.55;
       }
-      if (st && e.type === 'missed') { const n = st.haul.reduce((a, h) => a + h.coins, 0); if (n > 0) this.fx.scatter(st.x, Math.max(10, st.y), n); }
+      if (st && e.type === 'missed') { const n = st.haul.reduce((a, h) => a + h.coins, 0); if (n > 0) this.fx.scatter(st.x, altY(st.x, Math.max(10, st.y)), n); }
       if (e.type === 'hazard') this.cam.shake = Math.max(this.cam.shake, 3);
       else if (e.type === 'throw') { this.gusts.length = 0; this.rocketT = 0; this.poseFlash = { pose: 'throw', age: 0 }; if (e.perfect) this.say('throw.perfect', '#ffd23f'); }
       else if (e.type === 'caught') {
@@ -136,15 +141,16 @@ export class Renderer {
     const flying = g.state === 'FLIGHT' && !!st;
     const bx = st ? g.prevX + (st.x - g.prevX) * alpha : TUNING.hand.x;
     const by = st ? g.prevY + (st.y - g.prevY) * alpha : TUNING.hand.y;
-    if (this.coverShot?.cam) this.cam.snap(this.coverShot.cam); else { this.cam.update(this.camTarget(g, alpha), dtSec); if (flying) this.cam.keepBelowTop(by); }
+    const ay = altY(bx, by); // E1: drawn height (the sim's glide line plus the display lift)
+    if (this.coverShot?.cam) this.cam.snap(this.coverShot.cam); else { this.cam.update(this.camTarget(g, alpha), dtSec); if (flying) this.cam.keepBelowTop(ay); }
     this.world.labels = !this.coverShot?.noHud;
     // idle on READY: prepare the biomes this player can reach, one every 8th frame, so flights never stall on a bake
     if (g.state === 'READY' && this.readyFrames++ % 8 === 7) this.world.warm(c, biomeAtM(g.save.bestM).id + 1);
     this.worldGoal(g);
     this.world.draw(c, this.cam, g.save.bestM, g.save.relics.length, this.time);
     if (st && (g.state === 'FLIGHT' || g.state === 'MISSED')) drawObjects(c, this.cam, activeObjects(st, this.cam.x), this.time, st.stats.pickupRadiusPx > 0 && MODELS[g.save.models.equipped].mods.pickupMul ? { x: bx, y: by, r: st.stats.pickupRadiusPx } : null);
-    this.wind(c, g, bx, by, dtSec);
-    this.trail(c, g, bx, by, dtSec);
+    this.wind(c, g, bx, ay, dtSec);
+    this.trail(c, g, bx, ay, dtSec);
 
     // Pip
     let pose: Pose = 'idle';
@@ -159,14 +165,16 @@ export class Renderer {
     // boomerang: in flight, or resting in the glove while caught
     if (st && (g.state === 'FLIGHT' || g.state === 'MISSED')) {
       this.angle += dtSec * timeScale * (6 + 26 * st.s);
-      drawBoomerang(c, this.cam.sx(bx), this.cam.sy(by), this.angle, { z: this.cam.z, s: st.s, sagPx: st.sagPx, model: g.save.models.equipped, t: this.time, haul: st.haul.map((h) => h.kind) });
+      // E1: the apex swing reads as a wide 3D turn: the blade grows towards the viewer while it comes round
+      const tf = st.phase === 'STALL' ? 0 : turnFactor(st.vx, st.v0);
+      drawBoomerang(c, this.cam.sx(bx), this.cam.sy(ay), this.angle, { z: this.cam.z * (1 + 0.45 * tf), s: st.s, sagPx: st.sagPx, model: g.save.models.equipped, t: this.time, haul: st.haul.map((h) => h.kind) });
       if (st.stats.twinPx > 0 && st.phase !== 'STALL' && g.state === 'FLIGHT') { // the twin weaves round the first blade
         c.globalAlpha = 0.85;
-        drawBoomerang(c, this.cam.sx(bx), this.cam.sy(twinY(st, st.flightTicks - 1 + alpha, by)), -this.angle, { z: this.cam.z * 0.85, s: st.s, sagPx: 0, model: g.save.models.equipped, t: this.time });
+        drawBoomerang(c, this.cam.sx(bx), this.cam.sy(altY(bx, twinY(st, st.flightTicks - 1 + alpha, by))), -this.angle, { z: this.cam.z * 0.85, s: st.s, sagPx: 0, model: g.save.models.equipped, t: this.time });
         c.globalAlpha = 1;
       }
-      if (this.rocketT > 0) { this.rocketT -= dtSec; if (dtSec > 0) this.fx.flame(bx, by); }
-      if (st.phase === 'STALL' && (this.trailTick++ % 4 === 0)) this.fx.sputter(bx, by);
+      if (this.rocketT > 0) { this.rocketT -= dtSec; if (dtSec > 0) this.fx.flame(bx, ay); }
+      if (st.phase === 'STALL' && (this.trailTick++ % 4 === 0)) this.fx.sputter(bx, ay);
     } else {
       // resting in the glove (READY, WINDUP pull-back, CAUGHT)
       const [ox, oy] = gloveOffset(pi);
@@ -281,7 +289,7 @@ export class Renderer {
   private camTarget(g: Game, alpha: number): CamTarget {
     const st = g.st, flying = g.state === 'FLIGHT' && !!st;
     const bx = st ? g.prevX + (st.x - g.prevX) * alpha : TUNING.hand.x;
-    const by = st ? g.prevY + (st.y - g.prevY) * alpha : TUNING.hand.y;
+    const by = altY(bx, st ? g.prevY + (st.y - g.prevY) * alpha : TUNING.hand.y);
     const tth = st && st.phase === 'RETURN' ? ticksToHand(st) : null;
     return cameraTarget({ flying, returning: st?.phase === 'RETURN', bx, by, maxX: st?.maxX ?? 0, ticksToHand: tth });
   }
@@ -309,8 +317,21 @@ export class Renderer {
   private trail(c: CanvasRenderingContext2D, g: Game, bx: number, by: number, dt: number): void {
     const kind = g.save.trails.equipped;
     const flying = g.state === 'FLIGHT' && g.st && g.st.phase !== 'WINDUP';
-    if (!flying || kind === 'none') { this.trailPts.length = 0; return; }
+    if (!flying) { this.trailPts.length = 0; return; }
     if (dt > 0) { this.trailPts.push([bx, by]); if (this.trailPts.length > TRAIL_LEN) this.trailPts.shift(); }
+    // E1: every blade draws a wide swoosh ribbon through the apex turn
+    const st = g.st, tf = st && st.phase !== 'STALL' ? turnFactor(st.vx, st.v0) : 0;
+    if (tf > 0.05 && this.trailPts.length > 2) {
+      c.lineCap = 'round'; c.lineJoin = 'round';
+      for (const [w, col, a] of [[26, '#ffffff', 0.22], [11, '#eaf7ff', 0.55]] as const) {
+        c.strokeStyle = col; c.globalAlpha = a * tf; c.lineWidth = w * Math.max(0.6, this.cam.z);
+        c.beginPath();
+        this.trailPts.forEach(([x, y], i) => { const sx = this.cam.sx(x), sy = this.cam.sy(y); if (i === 0) c.moveTo(sx, sy); else c.lineTo(sx, sy); });
+        c.stroke();
+      }
+      c.globalAlpha = 1;
+    }
+    if (kind === 'none') return;
     if (kind === 'petals' && dt > 0 && (this.trailTick++ % 3 === 0)) this.fx.trail(bx, by, 'petal', '#ffb7d0');
     if (kind === 'sparkle' && dt > 0 && (this.trailTick++ % 2 === 0)) this.fx.trail(bx, by, 'star', '#fff3a0');
     if (kind === 'rainbow' && this.trailPts.length > 2) {

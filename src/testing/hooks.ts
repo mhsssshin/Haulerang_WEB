@@ -1,4 +1,5 @@
 // window.__hr test hooks (ARCHITECTURE §1 testing/), installed only with ?test=1 (AGENTS §7). Grows with the game.
+import { altY } from '../render/Altitude';
 import type { CrazyGamesAdapter } from '../sdk/CrazyGamesAdapter';
 import type { SaveManager } from '../core/SaveManager';
 import type { Engine } from '../core/Engine';
@@ -131,6 +132,11 @@ export function installHooks(b: BootInfo): void {
     },
     render: {
       get layout(): unknown { return { ...b.stage.layout }; },
+      /** E1: the camera (world centre, zoom) and the blade's on-screen position in logical px */
+      get cam(): { x: number; y: number; z: number; bx: number | null; by: number | null; ay: number | null } {
+        const st = b.game.st, cam = b.renderer.cam;
+        return { x: cam.x, y: cam.y, z: cam.z, bx: st ? cam.sx(st.x) : null, by: st ? cam.sy(altY(st.x, st.y)) : null, ay: st ? altY(st.x, st.y) : null };
+      },
       get perf(): { frames: number; avgMs: number; maxMs: number; p95Ms: number } {
         const p = b.perf, n = Math.min(p.frames, p.samples.length);
         const sorted = Array.from(p.samples.subarray(0, n)).sort((x, y) => x - y);
