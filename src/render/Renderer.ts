@@ -1,5 +1,6 @@
 // Frame composition for the M1 slice: world → Pip → boomerang → ghost → HUD. Reads Game state, never writes it.
 import { drawWalls, WALL_COLORS } from './WallRenderer';
+import { drawBouncers } from './BouncerRenderer';
 import { WALLS } from '../game/data/walls';
 import { TUNING } from '../game/data/tuning';
 import { ticksToHand } from '../game/sim/Catch';
@@ -86,6 +87,8 @@ export class Renderer {
   private rocketT = 0;
   /** E2: seconds of the updraft squash-and-stretch left */
   private boostT = 0;
+  /** E10: the pad that bounced the blade this throw and how long ago (squash) */
+  private padHit: { x: number; age: number } | null = null;
   /** E3: snags in a row (each within COMBO_SEC of the last), when the last one hit, and the blade's pop left */
   combo = 0;
   private comboAt = -99;
@@ -101,6 +104,12 @@ export class Renderer {
       if (st && e.type === 'turn') { // E1: the apex swing — a wind ring and a spray of sparks where it comes round
         const ty = altY(st.x, st.y);
         this.fx.ring(this.cam.sx(st.x), this.cam.sy(ty), '#ffffff'); this.fx.gust(st.x, ty, 1, '#eaf7ff', 14);
+      }
+      if (st && e.type === 'pad') { // E10: BOING — the pad squashes, puffs, and the blade leaps
+        this.padHit = { x: e.x, age: 0 };
+        this.fx.hazardPuff(st.x, 12); this.fx.gust(st.x, 20, 1, e.kind === 'cart' ? '#ffd23f' : '#ffffff', 24);
+        this.fx.ring(this.cam.sx(st.x), this.cam.sy(10), '#9cf08a'); this.cam.shake = Math.max(this.cam.shake, 9); this.boostT = BOOST_SEC;
+        this.say('fx.pad', '#9cf08a');
       }
       if (st && e.type === 'wall') { // E8: smash through, or bounce off with the speed it lacked
         const w = WALLS[e.index], wy = altY(st.x, st.y);
@@ -152,7 +161,7 @@ export class Renderer {
       if (st && e.type === 'missed') { const n = st.haul.reduce((a, h) => a + h.coins, 0); if (n > 0) this.fx.scatter(st.x, altY(st.x, Math.max(10, st.y)), n); }
       if (e.type === 'hazard') this.cam.shake = Math.max(this.cam.shake, 3);
       else if (e.type === 'throw') {
-        this.gusts.length = 0; this.rocketT = 0; this.combo = 0; this.poseFlash = { pose: 'throw', age: 0 };
+        this.gusts.length = 0; this.rocketT = 0; this.combo = 0; this.padHit = null; this.poseFlash = { pose: 'throw', age: 0 };
         if (e.perfect) { // E3: a PERFECT launch hits hard — speed lines, a gold ring, a jolt (main adds the hit-stop)
           this.say('throw.perfect', '#ffd23f');
           this.fx.speedBurst(TUNING.hand.x + 20, TUNING.hand.y, '#ffd23f', 22);
@@ -205,6 +214,7 @@ export class Renderer {
     this.worldGoal(g);
     this.world.draw(c, this.cam, g.save.bestM, g.save.relics.length, this.time);
     if (st && (g.state === 'FLIGHT' || g.state === 'MISSED')) drawObjects(c, this.cam, activeObjects(st, this.cam.x), this.time, st.stats.pickupRadiusPx > 0 && MODELS[g.save.models.equipped].mods.pickupMul ? { x: bx, y: by, r: st.stats.pickupRadiusPx } : null);
+    if (st && g.state !== 'READY') { if (this.padHit) this.padHit.age += dtSec; drawBouncers(c, this.cam, st.seed, this.padHit); } // E10
     drawWalls(c, this.cam, st && (g.state === 'FLIGHT' || g.state === 'MISSED' || g.state === 'CAUGHT') ? st.wallsBroken : 0, this.time); // E8
     this.wind(c, g, bx, ay, dtSec);
     this.trail(c, g, bx, ay, dtSec);

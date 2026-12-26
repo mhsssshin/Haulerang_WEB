@@ -258,3 +258,11 @@ interface WallDef { id: 'fence' | 'clouds' | 'glass'; atM: number; minRemM: numb
 // ThrowState.wallsBroken: walls smashed this throw (createThrow sets it to WALLS.length for an empty world)
 // SimEvent { type: 'wall'; index; broke; needPct }
 ```
+
+## Ground bouncers (E10, `src/game/data/bouncers.ts`, `src/game/sim/Bouncers.ts`)
+```ts
+BOUNCER = { chance: 0.18, lastChunk: 6, minXPx: 300, widthPx: 160, vy: 1900, perThrow: 1 }
+type BouncerKind = 'cushion' | 'cart'
+bouncerIn(seed, chunk): { x; kind } | null   // hash32('bouncer', seed, chunk): pure, outside the object stream
+// ThrowState.padsUsed; SimEvent { type: 'pad'; x; kind }
+```

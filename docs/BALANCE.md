@@ -244,6 +244,13 @@ how punishing haul is; `goodTicks` table for catch difficulty.
 | `skilled` | 100 % no sooner than 60 min |
 | Determinism | each profile run twice with the same seeds → identical report hash |
 
+## 7f. Ground bouncers (E10, 2026-12-27) — 19/19, report hash `72ed35c4f7b2d254`
+A cloud cushion or a fruit cart in 18 % of the 100 m chunks up to 700 m (Orchard → Cliffs), from its own hash, so the
+object stream and the chunk goldens are unchanged. A ground contact within ±80 px of one leaps back up (gust +1,900 px/s),
+at most once a throw, then ground hits are misses again (Bouncy's own bounces come after). Rare and capped, so Heavy Haul
+still bites. Measured (reasonable): relics 6.3 / 23.4 / 40.6 / 76.8 / 125.7, catch 0.79; casual catch 0.65, relic 1 14.3;
+skilled 100 % 61.4. Changes from §7e are within noise.
+
 ## 7e. Break walls (E8, 2026-12-27) — 19/19, report hash `5833775a90730774`
 Walls at 100 m (fence), 250 m (clouds) and 500 m (glass) on the out leg. At the wall the sim asks how far the blade would
 still fly, `vx² / (2·turnAcc)`. At least `minRemM` (12 / 20 / 30 m) smashes the wall. Less, and the blade rebounds

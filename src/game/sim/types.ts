@@ -58,6 +58,8 @@ export interface ThrowState {
   kinked: boolean; bounced: number; rocketed: boolean; looped: boolean; windRides: number; hopped: number; snowed: number;
   /** E8: walls smashed this throw (the next one is WALLS[wallsBroken]) */
   wallsBroken: number;
+  /** E10: ground bouncer saves used this throw */
+  padsUsed: number;
   /** T05: catch judge + vertical */
   whiffLock: number;
   sagPx: number;
@@ -74,6 +76,7 @@ export type SimEvent =
   | { type: 'stretchStart' } | { type: 'stretchEnd' }
   | { type: 'turn'; distanceM: number }
   | { type: 'wall'; index: number; broke: boolean; needPct: number }
+  | { type: 'pad'; x: number; kind: 'cushion' | 'cart' }
   /** model behaviours firing: second bend, ground bounce, rocket, second chance */
   | { type: 'kink' } | { type: 'bounce' } | { type: 'rocket' } | { type: 'loop' }
   /** hop in the air, hazard shrugged off, lucky item */

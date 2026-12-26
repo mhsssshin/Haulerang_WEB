@@ -1,3 +1,5 @@
+import { WALLS } from '../game/data/walls';
+import { bouncerIn } from '../game/sim/Bouncers';
 import type { SimEvent } from '../game/sim/types';
 // window.__hr test hooks (ARCHITECTURE §1 testing/), installed only with ?test=1 (AGENTS §7). Grows with the game.
 import { altY } from '../render/Altitude';
@@ -160,9 +162,11 @@ export function installHooks(b: BootInfo): void {
       get vfx(): { combo: number; overload: number; callout: string | null; walls: number } { return { combo: b.renderer.combo, overload: b.renderer.overload, callout: b.renderer.calloutText, walls: b.game.st?.wallsBroken ?? 0 }; },
       /** E3 test-only: feed sim events to the renderer and audio as if the sim had sent them (no sim change) */
       inject: (ev: SimEvent[]): void => { b.renderer.onEvents(ev, b.game); },
+      /** E10: the ground bouncers of a throw seed (the staged throw uses 1234) */
+      pads: (seed: number): Array<{ x: number; kind: string }> => { const out = []; for (let k = 0; k < 8; k++) { const p = bouncerIn(seed, k); if (p) out.push(p); } return out; },
       get cacheRebuilds(): number { return b.renderer.world.rebuilds; },
       /** test-only staged scene: a throw in flight at `m` metres carrying `haul` (no input, no ticks) */
-      stage: (o: { m: number; haul?: ObjectKind[]; returning?: boolean; trail?: string; mass?: number; vx?: number }): void => {
+      stage: (o: { m: number; haul?: ObjectKind[]; returning?: boolean; trail?: string; mass?: number; vx?: number; slam?: boolean }): void => {
         const g = b.game;
         const st = createThrow(1234, { ...g.loadout(), relics: RELIC_ORDER.map((r) => r.id) });
         stepThrow(st, { pressed: true, released: false, down: true });
@@ -171,8 +175,10 @@ export function installHooks(b: BootInfo): void {
         st.y = 120 + Math.min(900, 0.18 * st.maxX) * (o.returning ? 0.5 : 1);
         for (const k of o.haul ?? []) st.haul.push({ kind: k, coins: 1, effMass: 0.01, atM: o.m, leg: 'out' });
         if (o.returning) st.phase = 'RETURN';
+        st.wallsBroken = WALLS.filter((w) => w.atM * 10 < st.x).length; // E8: a staged throw past a wall has smashed it
         if (o.mass !== undefined) st.m = o.mass;
         if (o.vx !== undefined) st.vx = o.vx;
+        if (o.slam) st.gustVy = -80000; // E10 test: hits the ground on the next tick
         if (o.trail) (g.save.trails as { equipped: string }).equipped = o.trail;
         g.st = st; g.prevX = st.x; g.prevY = st.y; (g as unknown as { state: string }).state = 'FLIGHT';
         b.renderer.snapCamera(g);

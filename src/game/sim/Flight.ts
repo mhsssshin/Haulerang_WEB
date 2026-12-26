@@ -3,6 +3,8 @@
 import { TUNING } from '../data/tuning';
 import { BIOMES } from '../data/biomes';
 import { WALLS, WALL_BOOST, WALL_REBOUND } from '../data/walls';
+import { BOUNCER } from '../data/bouncers';
+import { bouncerAt } from './Bouncers';
 import type { Loadout } from '../data/types';
 import type { BiomeId } from '../data/ids';
 import { resolveStats } from './stats';
@@ -26,7 +28,7 @@ export function createThrow(seed: number, loadout: Loadout, opts: ThrowOpts = {}
     phase: 'WINDUP', tick: 0, flightTicks: 0, windTicks: 0, p: 0, perfect: false, v0: 0,
     x: TUNING.hand.x, y: TUNING.hand.y, vx: 0, vy: 0, s: 1, m: 1, maxX: 0,
     stretching: false, stretchTicks: 0, windAx: 0,
-    endReason: null, quality: null, turned: false, kinked: false, bounced: 0, rocketed: false, looped: false, windRides: 0, hopped: 0, snowed: 0, wallsBroken: opts.world === false ? WALLS.length : 0, // E8: an empty world has no walls either
+    endReason: null, quality: null, turned: false, kinked: false, bounced: 0, rocketed: false, looped: false, windRides: 0, hopped: 0, snowed: 0, wallsBroken: opts.world === false ? WALLS.length : 0, padsUsed: opts.world === false ? BOUNCER.perThrow : 0, // E8/E10: an empty world has no walls or pads
     whiffLock: 0, sagPx: 0, gustVy: 0, updraftTicks: 0, lastTicksToHand: null, whiffTicksToHand: null,
   };
 }
@@ -131,10 +133,16 @@ export function stepThrow(st: ThrowState, input: TickInput): SimEvent[] {
       stepPickup(st, ax, ay, ev);
       if (st.y <= 0) {
         st.y = 0;
-        if (st.bounced >= st.stats.bounces) { endMiss(st, 'ground', ev); return ev; }
+        const pad = st.padsUsed < BOUNCER.perThrow ? bouncerAt(st.seed, st.x) : null;
+        if (pad) { // E10: a cushion or a cart under it — BOING, once per throw
+          st.padsUsed++; st.y = 1; st.gustVy = BOUNCER.vy;
+          ev.push({ type: 'pad', x: pad.x, kind: pad.kind });
+        } else if (st.bounced >= st.stats.bounces) { endMiss(st, 'ground', ev); return ev; }
+        else {
         st.bounced++;
         st.y = 1; st.gustVy = TUNING.bounceVy;
         ev.push({ type: 'bounce' });
+        }
       }
     }
     if (st.phase === 'RETURN') {

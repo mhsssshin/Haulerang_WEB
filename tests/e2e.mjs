@@ -568,6 +568,29 @@ export const cases = {
     }
     return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
   },
+  async E39() { // E10: a ground hit on a cushion/cart pad leaps back up with "BOING!" instead of ending the throw; 3 sizes
+    const out = [], errs = [];
+    for (const [vw, vh] of [[1280, 720], [844, 390], [390, 844]]) {
+      const p = await open({ init: seasonedSave, viewport: { width: vw, height: vh } });
+      await hookReady(p); await step(p, 2);
+      const pads = await p.evaluate(() => window.__hr.render.pads(1234));
+      const pad = pads[0];
+      let res = { pads: pads.length };
+      if (pad) {
+        await p.evaluate((x) => window.__hr.render.stage({ m: x / 10, vx: 6, returning: false, slam: true }), pad.x);
+        let seen = null;
+        for (let i = 0; i < 20 && !seen; i++) { await step(p, 1); const v = await p.evaluate(() => ({ ...window.__hr.render.vfx, state: window.__hr.game.state })); if (/BOING/.test(v.callout ?? '')) seen = v; }
+        await step(p, 8);
+        await p.screenshot({ path: `${SHOTS}/e10_pad_${pad.kind}_${vw}x${vh}.png` });
+        const after = await p.evaluate(() => window.__hr.game.state + ':' + (window.__hr.game.lastResult?.reason ?? '') + ':' + window.__hr.game.x);
+        res = { ...res, kind: pad.kind, seen: !!seen, state: seen?.state, after };
+      }
+      const ok = res.seen && res.state === 'FLIGHT' && /^FLIGHT/.test(res.after) && p.errs.length === 0;
+      out.push(`${vw}x${vh} ${ok ? 'ok' : 'BAD'} ${JSON.stringify(res)}`);
+      errs.push(...p.errs); await p.ctx.close();
+    }
+    return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
+  },
   async E02b() { // (T11 part) closing the page mid-throw: the haul is never saved, the wallet is the value before the throw
     const p = await open({ init: () => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 120, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] })); } } });
     await hookReady(p); await step(p, 2);

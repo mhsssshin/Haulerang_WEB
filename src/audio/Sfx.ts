@@ -74,6 +74,7 @@ export class Sfx {
         case 'block': this.tone(1500, 1100, 0.08, 'square', 0.12); this.tone(760, 700, 0.12, 'triangle', 0.25); break;
         case 'lucky': for (let i = 0; i < 4; i++) this.tone(880 * 2 ** (i * 4 / 12), 880 * 2 ** (i * 4 / 12), 0.1, 'triangle', 0.22, i * 0.05); break;
         case 'loop': this.tone(880, 440, 0.2, 'sine', 0.2); this.tone(440, 1100, 0.3, 'sine', 0.22, 0.18); break;
+        case 'pad': this.tone(110, 420, 0.22, 'sine', 0.55); this.tone(420, 900, 0.3, 'triangle', 0.18, 0.08); this.tone(900, 300, 0.25, 'sine', 0.1, 0.25); break; // E10: a cartoon BOING
         case 'wall': // E8: a crash and a tinkle, or a rubbery boing
           if (e.broke) { this.burst(0.5, 'highpass', 800, 5000, 0.9); this.tone(90, 40, 0.3, 'sine', 0.6); for (let i = 0; i < 4; i++) this.tone(1800 + i * 420, 1500 + i * 400, 0.09, 'triangle', 0.08, 0.06 + i * 0.05); }
           else { this.tone(170, 560, 0.2, 'sine', 0.5); this.tone(560, 220, 0.25, 'sine', 0.25, 0.18); this.burst(0.12, 'lowpass', 500, 120, 0.4); }
