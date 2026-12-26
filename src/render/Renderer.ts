@@ -21,6 +21,7 @@ import { WorldRenderer } from './WorldRenderer';
 import { drawThrower, gloveOffset, type Pose } from './ThrowerRenderer';
 import { drawBoomerang } from './BoomerangRenderer';
 import { drawHud, drawGhost, hudRects } from './Hud';
+import { readyGoals } from '../game/meta/Goals';
 import { drawObjects, drawWindColumn, WIND_UP, WIND_DOWN } from './ObjectRenderer';
 import { updraftColumnX, UPDRAFT_COLUMN_HALF_PX } from '../game/sim/Wind';
 import { OBJECTS } from '../game/data/objects';
@@ -202,10 +203,24 @@ export class Renderer {
       hint: coach ? null : this.hintText ?? (this.toast ? this.toast.text : null), callout: this.callout,
       banner: this.banner,
       footer: g.state === 'READY' ? t(this.locale, 'hud.wind', { name: t(this.locale, WIND_OF_DAY[g.windOfDay].nameKey as LocaleKey) }) : null, paused: null, // the PAUSED overlay is DOM (ui/Pause.ts)
+      goals: g.state === 'READY' && g.save.throwsTotal > 0 && !coach ? this.goalLines(g) : null,
     });
     if (coach) { const b = drawCoach(c, coach, this.time); hudRects.push({ id: 'coach', ...b }); }
     this.pullTip(c, g, dtSec);
     if (g.coach && flying && st && st.haul.length > 0) drawKeepBubble(c, t(this.locale, 'coach.keep'), this.time);
+  }
+
+  /** A2: the READY goal card — next relic (metres) and next Arm Power level (coins) */
+  private goalLines(g: Game): { text: string; frac: number; done: boolean }[] {
+    const tr = (k: LocaleKey, p?: Record<string, string | number>): string => t(this.locale, k, p), r = readyGoals(g.save), out = [];
+    out.push(r.relic
+      ? { text: tr('goal.relic', { name: tr(r.relic.nameKey as LocaleKey), left: r.relic.leftM }), frac: r.relic.frac, done: false }
+      : { text: tr('goal.best', { m: Math.round(r.bestM) }), frac: 1, done: false });
+    if (r.upgrade) {
+      const name = tr(`upgrade.${r.upgrade.id}` as LocaleKey), ready = r.upgrade.left === 0;
+      out.push({ text: tr(ready ? 'goal.upgradeReady' : 'goal.upgrade', { name, lv: r.upgrade.toLevel, n: r.upgrade.left }), frac: r.upgrade.frac, done: ready });
+    }
+    return out;
   }
 
   /** "pull back and let go" beside Pip: first thing a player sees, gold when the gauge is in the PERFECT zone */

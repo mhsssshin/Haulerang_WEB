@@ -18,6 +18,8 @@ export interface HudData {
   banner?: { text: string; sub: string; age: number } | null;
   /** small line bottom-left (wind of the day on READY) */
   footer: string | null;
+  /** A2: READY goal card under the wallet — two lines with a progress bar each (frac 0–1, done = gold) */
+  goals?: readonly { text: string; frac: number; done: boolean }[] | null;
 }
 
 /** logical-px boxes of the persistent HUD elements drawn last frame (T15 pairwise overlap check; transient callouts excluded) */
@@ -105,6 +107,7 @@ export function drawHud(c: CanvasRenderingContext2D, d: HudData): void {
   const hw = c.measureText(`${d.haulCoins}`).width;
   lockIcon(c, W - 40 - hw - 26, ry + 50, 1);
   box('haul', W - 40 - hw - 40, ry + 52 - (HUD_BODY_PX + 8) / 2, hw + 40, HUD_BODY_PX + 8);
+  if (d.goals && d.goals.length > 0) drawGoals(c, d.goals);
   // hint
   if (d.hint) {
     c.font = `800 ${HUD_BODY_PX + 6}px ${FONT}`; c.textAlign = 'center';
@@ -148,4 +151,22 @@ export function drawHud(c: CanvasRenderingContext2D, d: HudData): void {
     c.font = `900 72px ${FONT}`; c.textAlign = 'center';
     outlined(c, d.paused, W / 2, H / 2, '#fff', 10);
   }
+}
+
+/** A2: right-aligned card below the haul (y ≥ 184: clear of the coach chips and the top-centre hint pill) */
+function drawGoals(c: CanvasRenderingContext2D, goals: readonly { text: string; frac: number; done: boolean }[]): void {
+  const fs = HUD_BODY_PX, padX = 22, rowH = fs + 26, top = 184;
+  c.font = `700 ${fs}px ${FONT}`;
+  const w = Math.min(560, Math.max(260, ...goals.map((g) => c.measureText(g.text).width)) + padX * 2);
+  const x = W - 24 - w, h = goals.length * rowH + 18;
+  c.fillStyle = 'rgba(47,35,56,0.66)'; c.beginPath(); c.roundRect(x, top, w, h, 22); c.fill();
+  box('goals', x, top, w, h);
+  c.textAlign = 'left'; c.textBaseline = 'middle';
+  goals.forEach((g, i) => {
+    const y = top + 12 + i * rowH;
+    c.fillStyle = g.done ? '#ffe066' : '#ffffff'; c.fillText(g.text, x + padX, y + fs / 2 + 2, w - padX * 2);
+    const by = y + fs + 6, bw = w - padX * 2;
+    c.fillStyle = 'rgba(255,255,255,0.22)'; c.beginPath(); c.roundRect(x + padX, by, bw, 9, 4.5); c.fill();
+    c.fillStyle = g.done ? '#ffd23f' : '#7ee0ff'; c.beginPath(); c.roundRect(x + padX, by, Math.max(9, bw * Math.max(0, Math.min(1, g.frac))), 9, 4.5); c.fill();
+  });
 }

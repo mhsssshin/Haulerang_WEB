@@ -41,6 +41,7 @@ src/
     meta/
       Economy.ts                bank(result, ctx), upgradeCost(id, lv), dynamic prices
       Run.ts                    streak, run totals, run end, PB
+      Goals.ts                  READY goal card (A2): next relic or marker in metres, next Arm Power level in coins
       Progress.ts               relics, biome unlocks, models, completion %, best distance
       Orders.ts                 order pool, daily selection (seeded by day key), progress reducers
       Daily.ts                  basket, login streak, wind of the day (seeded by day key)

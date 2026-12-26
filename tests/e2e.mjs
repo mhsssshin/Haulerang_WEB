@@ -293,6 +293,30 @@ export const cases = {
       && save.throwsTotal === 3 && save.hintsSeen.includes('tapToCatch') && save.stats.catches === 3 && p.errs.length === 0;
     return [ok, `nudge=${JSON.stringify(per.nudge)} throws=${JSON.stringify(per)} saved throws=${save.throwsTotal} catches=${save.stats.catches} hints=${save.hintsSeen} errors=${p.errs.join('|')}`];
   },
+  async E30() { // A2: READY shows the goal card (next relic m to go + Arm Power coins to go) — inside, no overlap with the HUD, DOM bar or buttons
+    const out = [], errs = [];
+    for (const [vw, vh, extra] of [[1280, 720, ''], [844, 390, '&device=mobile'], [390, 844, '&device=mobile']]) {
+      const p = await open({ viewport: { width: vw, height: vh }, init: seasonedSave, query: DEFAULT_QUERY + extra });
+      await hookReady(p); await step(p, 3);
+      const r = await p.evaluate(() => {
+        const bs = window.__hr.render.hudBoxes, g = bs.find((b) => b.id === 'goals');
+        const dom = ['readyBar', 'pauseBtn', 'muteBtn'].map((id) => { const e = document.getElementById(id); if (!e || getComputedStyle(e).display === 'none') return null; const b = e.getBoundingClientRect(); return b.width > 0 ? { id, x: b.left, y: b.top, w: b.width, h: b.height } : null; }).filter(Boolean);
+        return { g, bs, dom, state: window.__hr.game.state };
+      });
+      const hit = (a, b) => a.x < b.x + b.w - 0.5 && b.x < a.x + a.w - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5;
+      const bad = [];
+      if (r.state !== 'READY' || !r.g) bad.push(`no goal card (state ${r.state})`);
+      else {
+        if (r.g.x < -0.5 || r.g.y < -0.5 || r.g.x + r.g.w > vw + 0.5 || r.g.y + r.g.h > vh + 0.5) bad.push('goal card outside');
+        bad.push(...overlaps(r.bs).map((o) => `hud ${o}`));
+        for (const d of r.dom) if (hit(r.g, d)) bad.push(`goals×${d.id}`);
+      }
+      await p.screenshot({ path: `${SHOTS}/a2_ready_goals_${vw}x${vh}.png` });
+      out.push(bad.length ? `${vw}x${vh}: ${bad.join(',')}` : `${vw}x${vh} ok`);
+      errs.push(...p.errs); await p.ctx.close();
+    }
+    return [out.every((x) => x.endsWith(' ok')) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
+  },
   async E02b() { // (T11 part) closing the page mid-throw: the haul is never saved, the wallet is the value before the throw
     const p = await open({ init: () => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 120, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] })); } } });
     await hookReady(p); await step(p, 2);
