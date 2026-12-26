@@ -45,6 +45,7 @@ src/
       Progress.ts               relics, biome unlocks, models, completion %, best distance
       Orders.ts                 order pool, daily selection (seeded by day key, gated by stage + a starter before relic 2 — C1), progress reducers
       Daily.ts                  basket, login streak, wind of the day (seeded by day key)
+      WindGoal.ts               wind-of-the-day goal (C3): progress per throw, paid once per UTC day
       AdRules.ts                pure gating: midgame allowed?, Fetch eligible?, Double Run eligible?, cooldowns
     data/                       typed constants (DATA_SCHEMAS.md)
       tuning.ts biomes.ts objects.ts upgrades.ts models.ts trails.ts orders.ts windOfDay.ts economy.ts locales.ts
@@ -201,7 +202,9 @@ interface SaveV1 {
   throwsTotal: number; runsTotal: number;     // assist gating, ad gating
   hintsSeen: HintId[];
   orders: { day: string | null; active: OrderState[]; rerolledToday: boolean };
-  daily: { lastBasketDay: string | null; loginStreak: number; lastSeenDay: string | null };
+  daily: { lastBasketDay: string | null; loginStreak: number; lastSeenDay: string | null;
+           dailyRunDay: string | null;                                    // C3: the day the Daily Run was started (one try a day)
+           windGoal: { day: string | null; progress: number; done: boolean } };  // C3: today's wind goal
   settings: { muted: boolean; locale: 'auto' | LocaleId; catchCam: boolean; assist: boolean };
   stats: { catches: number; perfects: number; misses: number; bestStreak: number; bestRunBank: number; stretchTicks: number };
 }

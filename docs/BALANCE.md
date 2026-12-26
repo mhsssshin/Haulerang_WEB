@@ -195,7 +195,7 @@ the game paid the bare haul): "Pip brings it back with interest". Fetch for coin
 
 Dynamic prices: Tailwind `max(120, round(0.35 × cheapestNext))` · Fetch (coins) `max(80, round(0.6 × droppedHaul))` ·
 Daily basket `round(0.6 × cheapestNext × (1 + 0.1 × min(loginStreak, 6)))`, plus a trail on strip days 3 (Petals) and 7 (Sparkle)
-when not owned (C2, `data/dailyStrip.ts`) · Orders reward `round(0.4 × cheapestNext)` or a trail.
+when not owned (C2, `data/dailyStrip.ts`) · Wind-of-the-day goal `max(20, round(0.5 × cheapestNext))` once a day (C3) · Orders reward `round(0.4 × cheapestNext)` or a trail.
 
 ## 6. Upgrade costs
 `cost(lv) = round(base × (lv + 1)^exp × geo^min(lv, lateFrom) × lateGeo^max(0, lv − lateFrom))`, lv = current level (cost of lv → lv+1).

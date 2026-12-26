@@ -60,6 +60,7 @@ test('milestones: the next marker is a goal only before the next relic; the bar 
   eq(nextMilestone(1, 260), null, 'past the last marker: relic 2 is the goal');
   eq(nextMilestone(0, 120), null, 'relic 1 not home yet: it is the goal');
   eq(nextMilestone(2, 300), null, 'later biomes have no markers');
+  eq(nextMilestone(2, 0), null, 'a save with relic 2 but no best (old or edited) shows no marker');
   const g = readyGoals({ relics: ['kite'], bestM: 120, coins: 0, upgrades: lv() });
   eq([g.milestone?.atM, g.milestone?.toGoM], [150, 30]); near(g.milestone?.frac ?? -1, 25 / 55, 1e-9);
 });

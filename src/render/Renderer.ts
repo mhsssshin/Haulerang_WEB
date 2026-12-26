@@ -22,6 +22,7 @@ import { drawThrower, gloveOffset, type Pose } from './ThrowerRenderer';
 import { drawBoomerang } from './BoomerangRenderer';
 import { drawHud, drawGhost, hudRects } from './Hud';
 import { readyGoals } from '../game/meta/Goals';
+import { windGoalView } from '../game/meta/WindGoal';
 import { drawObjects, drawWindColumn, WIND_UP, WIND_DOWN } from './ObjectRenderer';
 import { updraftColumnX, UPDRAFT_COLUMN_HALF_PX } from '../game/sim/Wind';
 import { OBJECTS } from '../game/data/objects';
@@ -215,8 +216,9 @@ export class Renderer {
   }
 
   /** A2: the READY goal card — next relic (metres) and next Arm Power level (coins) */
-  private goalLines(g: Game): { text: string; frac: number; done: boolean }[] {
+  goalLines(g: Game): { text: string; frac: number; done: boolean }[] {
     const tr = (k: LocaleKey, p?: Record<string, string | number>): string => t(this.locale, k, p), r = readyGoals(g.save), out = [];
+    if (g.dailyRun !== null) out.push({ text: tr('goal.daily', { n: g.run.bank }), frac: 1, done: true }); // C3: this run is the Daily Run
     if (r.milestone) out.push({ text: tr('goal.milestone', { m: r.milestone.atM, left: r.milestone.toGoM, coins: r.milestone.coins }), frac: r.milestone.frac, done: false });
     else out.push(r.relic
       ? { text: tr('goal.relic', { name: tr(r.relic.nameKey as LocaleKey), left: r.relic.leftM }), frac: r.relic.frac, done: false }
@@ -225,6 +227,10 @@ export class Renderer {
       const name = tr(`upgrade.${r.upgrade.id}` as LocaleKey), ready = r.upgrade.left === 0;
       out.push({ text: tr(ready ? 'goal.upgradeReady' : 'goal.upgrade', { name, lv: r.upgrade.toLevel, n: r.upgrade.left }), frac: r.upgrade.frac, done: ready });
     }
+    // C3: today's wind goal (paid once a day)
+    const w = windGoalView(g.save, g.windOfDay, g.day), what = tr(w.def.textKey as LocaleKey, { n: w.def.target });
+    out.push(w.done ? { text: tr('goal.windDone', { goal: what }), frac: 1, done: true }
+      : { text: tr('goal.wind', { goal: what, p: w.progress, t: w.def.target, n: w.coins }), frac: w.progress / w.def.target, done: false });
     return out;
   }
 

@@ -13,7 +13,8 @@ import type { HintId, WindOfDayIdT } from './data/ids';
 import { applyThrowProgress, type ProgressEvents } from './meta/Progress';
 import { bank, affordable, type Bank } from './meta/Economy';
 import { newRun, runCatch, runMiss, missCause, nextGoal, nextMilestone, type RunState, type Summary } from './meta/Run';
-import { tomorrowPreview } from './meta/Daily';
+import { tomorrowPreview, dayNumber } from './meta/Daily';
+import { ensureWindGoalDay, applyWindGoalThrow, windGoalCoins } from './meta/WindGoal';
 import { ensureOrdersDay, applyOrderThrow, payOrder, progressOf, type OrderPay } from './meta/Orders';
 import { chunkCached, isMistyBiome } from './sim/ChunkSpawner';
 import { biomeAtM, relicBonus } from './data/biomes';
@@ -36,6 +37,8 @@ export interface GameHooks {
   onStateChange?(state: AppState, game: Game): void;
   /** daily orders finished (and paid) by the throw that just ended (T16): toast after the catch/miss */
   onOrders?(paid: OrderPay[], game: Game): void;
+  /** today's wind goal was just met by this throw and paid (C3): toast after the catch/miss */
+  onWindGoal?(coins: number, game: Game): void;
 }
 
 /** the throw-long contextual hints (T16, PRD §10): first seen → pinned for that throw while its condition holds */
@@ -47,6 +50,8 @@ export const COACH_THROWS = 5;
 export type CoachStep = 'hold' | 'release' | 'fly' | 'catch';
 /** a relic counts as "in view" this far ahead of the boomerang (about one screen) */
 export const RELIC_VIEW_PX = 900;
+/** the Daily Run (C3) opens once the coach is over */
+export const DAILY_RUN_MIN_THROWS = COACH_THROWS;
 
 export class Game {
   state: AppState = 'READY';
@@ -69,6 +74,8 @@ export class Game {
   /** consecutive PERFECT catches (orders: perfectStreak); not saved, like the streak */
   perfectStreak = 0;
   private sessionThrows = 0;
+  /** C3: the day key while this run is the Daily Run (same seeds for everyone that day); dies with the run, never saved */
+  dailyRun: string | null = null;
 
   lastProgress: ProgressEvents | null = null;
 
@@ -143,6 +150,21 @@ export class Game {
     return (this.state === 'READY' || this.state === 'WINDUP') && (this.coach !== null || this.sessionThrows === 0);
   }
 
+  /** C3: the Daily Run can start now (READY, coach over, not played today) */
+  get dailyRunOffered(): boolean {
+    const s = this.save;
+    return this.state === 'READY' && this.dailyRun === null && s.throwsTotal >= DAILY_RUN_MIN_THROWS && s.daily.dailyRunDay !== this.day;
+  }
+  /** C3: READY → the Daily Run: the run so far ends (banked coins stay, like opening the Workshop), today's try is used */
+  startDailyRun(): boolean {
+    if (!this.dailyRunOffered) return false;
+    if (this.run.throws > 0) this.endRun();
+    this.dailyRun = this.day;
+    this.save.daily.dailyRunDay = this.day;
+    this.hooks.onSaveDirty();
+    return true;
+  }
+
   /** render-only: catch cam slows the tick rate near the hand (PRD §6.1), result unchanged */
   catchCamActive(): boolean {
     const st = this.st;
@@ -159,7 +181,9 @@ export class Game {
       case 'READY':
         if (input.pressed) {
           const s = this.save;
-          this.st = createThrow(hash32(this.runSeed, s.throwsTotal), this.loadout());
+          // C3: a Daily Run throw's seed depends only on the day and the throw's place in the run
+          const seed = this.dailyRun !== null ? hash32('dailyRun', this.dailyRun, this.run.throws) : hash32(this.runSeed, s.throwsTotal);
+          this.st = createThrow(seed, this.loadout());
           this.prevX = this.st.x; this.prevY = this.st.y;
           this.ghost = null; this.lastResult = null;
           this.setState('WINDUP');
@@ -231,12 +255,16 @@ export class Game {
     ensureOrdersDay(s.orders, this.day, progressOf(s));
     const paid: OrderPay[] = [];
     for (const id of applyOrderThrow(s.orders, { r, perfectStreak: this.perfectStreak, runBank: this.run.bank })) { const pay = payOrder(s, id); if (pay) paid.push(pay); }
+    ensureWindGoalDay(s.daily.windGoal, this.day);
+    const windPaid = applyWindGoalThrow(s.daily.windGoal, this.windOfDay, r, this.run.streak) ? windGoalCoins(s) : 0;
+    if (windPaid) s.coins += windPaid;
     if (!r.caught && missCause(r).key === 'cause.heavy' && !this.seen('heavyHaul')) { this.pinned = { id: 'heavyHaul', seed: st.seed }; this.markSeen('heavyHaul'); }
     const prog = applyThrowProgress(s, r);
     if (!r.caught) {
       this.summary = {
         runBank: this.run.bank, dropped: b.dropped, bestStreak: this.run.bestStreak, distanceM: r.distanceM, runBestM: this.run.bestM,
         cause: missCause(r), nextGoal: nextGoal(s.relics.length, s.bestM), nextMilestone: nextMilestone(s.relics.length, s.bestM), affordable: affordable(s.upgrades, s.coins), tomorrow: tomorrowPreview(s),
+        daily: this.dailyRun !== null ? { day: dayNumber(this.dailyRun) } : null,
       };
       this.endRun();
     }
@@ -245,6 +273,7 @@ export class Game {
     this.hooks.onSaveDirty();
     this.hooks.onProgress?.(prog, this);
     if (paid.length) this.hooks.onOrders?.(paid, this);
+    if (windPaid) this.hooks.onWindGoal?.(windPaid, this);
   }
 
   /** RUN_SUMMARY → READY: a new run */
@@ -264,6 +293,7 @@ export class Game {
     s.runsTotal++;
     s.stats.bestRunBank = Math.max(s.stats.bestRunBank, this.run.bank);
     this.run = newRun();
+    this.dailyRun = null;
     this.hooks.onSaveDirty();
   }
 

@@ -40,3 +40,10 @@
 .hr-mobile .hr-sum:has(#lbStrip.ask) .hr-why, .hr-mobile .hr-sum:has(#lbStrip.ask) .hr-goalbox { display: inline-flex; vertical-align: top; box-sizing: border-box; width: calc(50% - 0.5em); min-height: 6.4em; padding: 0.5em 0.9em; gap: 0.8em; }
 .hr-mobile .hr-sum:has(#lbStrip.ask) .hr-why { margin-right: 1em; }
 .hr-mobile .hr-sum:has(#lbStrip.ask) .hr-why > .hr-ico, .hr-mobile .hr-sum:has(#lbStrip.ask) .hr-goalbox > .hr-ico { width: 3em; height: 3em; }
+/* C3: Today / All time tabs beside the subtitle; hidden while the post form is up */
+.hr-rankhead { display: flex; align-items: center; justify-content: space-between; gap: 1em; margin-bottom: 0.5em; }
+.hr-rankhead .hr-ranksub { margin-bottom: 0; }
+.hr-ranktabs { display: flex; gap: 0.5em; flex: none; }
+.hr-ranktab { width: auto; height: 1.9em; font-size: 1.9em; padding: 0 0.8em; opacity: 0.75; }
+.hr-ranktab.on { opacity: 1; background: #ffd23f; }
+.hr-rank.posting .hr-ranktabs { display: none; }

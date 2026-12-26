@@ -97,7 +97,11 @@ export interface WindOfDayDef {
   id: WindOfDayIdT;
   nameKey: string;
   mods: Partial<{ v0Mul: number; gustMul: number; coinMul: number; sagMul: number; fruitValueMul: number }>;
+  /** C3: the day's one-line goal for this wind (paid once per UTC day, coins = rewardFraction × cheapest next) */
+  goal: WindGoalDef;
 }
+export type WindGoalMetric = 'catches' | 'streak' | 'itemsOneThrow';
+export interface WindGoalDef { metric: WindGoalMetric; target: number; textKey: string }
 export type RelicStat = 'sag' | 'v0' | 'reach' | 'coins' | 'spinDecay';
 export interface RelicDef {
   id: import('./ids').RelicId;

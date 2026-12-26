@@ -24,7 +24,13 @@ export interface SaveV1 {
   runsTotal: number;
   hintsSeen: HintId[];
   orders: { day: string | null; active: OrderState[]; rerolledToday: boolean };
-  daily: { lastBasketDay: string | null; loginStreak: number; lastSeenDay: string | null };
+  daily: {
+    lastBasketDay: string | null; loginStreak: number; lastSeenDay: string | null;
+    /** C3: the UTC day the Daily Run was started (one try a day) */
+    dailyRunDay: string | null;
+    /** C3: today's wind goal */
+    windGoal: { day: string | null; progress: number; done: boolean };
+  };
   settings: { muted: boolean; locale: 'auto' | LocaleId; catchCam: boolean; assist: boolean };
   stats: { catches: number; perfects: number; misses: number; bestStreak: number; bestRunBank: number; stretchTicks: number };
 }
@@ -37,7 +43,7 @@ export function defaultSave(): SaveV1 {
     trails: { owned: [DEFAULT_TRAIL], equipped: DEFAULT_TRAIL },
     tailwindThrowsLeft: 0, throwsTotal: 0, runsTotal: 0, hintsSeen: [],
     orders: { day: null, active: [], rerolledToday: false },
-    daily: { lastBasketDay: null, loginStreak: 0, lastSeenDay: null },
+    daily: { lastBasketDay: null, loginStreak: 0, lastSeenDay: null, dailyRunDay: null, windGoal: { day: null, progress: 0, done: false } },
     settings: { muted: false, locale: 'auto', catchCam: true, assist: false },
     stats: { catches: 0, perfects: 0, misses: 0, bestStreak: 0, bestRunBank: 0, stretchTicks: 0 },
   };
@@ -102,6 +108,7 @@ export function sanitize(input: unknown): SaveV1 {
     }
   }
   const da = obj(o['daily']);
+  const wg = obj(da['windGoal']);
   const se = obj(o['settings']);
   const loc = se['locale'];
   const st = obj(o['stats']);
@@ -118,7 +125,11 @@ export function sanitize(input: unknown): SaveV1 {
     runsTotal: num(o['runsTotal'], 0, 0, BIG),
     hintsSeen: idList(o['hintsSeen'], HINT_IDS),
     orders: { day: day(ord['day']), active, rerolledToday: bool(ord['rerolledToday'], false) },
-    daily: { lastBasketDay: day(da['lastBasketDay']), loginStreak: num(da['loginStreak'], 0, 0, 10000), lastSeenDay: day(da['lastSeenDay']) },
+    daily: {
+      lastBasketDay: day(da['lastBasketDay']), loginStreak: num(da['loginStreak'], 0, 0, 10000), lastSeenDay: day(da['lastSeenDay']),
+      dailyRunDay: day(da['dailyRunDay']),
+      windGoal: { day: day(wg['day']), progress: num(wg['progress'], 0, 0, 1000), done: bool(wg['done'], false) },
+    },
     settings: {
       muted: bool(se['muted'], d.settings.muted),
       locale: loc === 'auto' || (typeof loc === 'string' && (LOCALE_IDS as readonly string[]).includes(loc)) ? (loc as 'auto' | LocaleId) : 'auto',

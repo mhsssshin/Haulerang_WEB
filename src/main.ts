@@ -22,7 +22,7 @@ import { Pause } from './ui/Pause';
 import { AdUi } from './ui/AdUi';
 import { OrdersPanel } from './ui/Orders';
 import { DailyBasket } from './ui/DailyBasket';
-import { visitDay, basketClaimable, claimBasketGift } from './game/meta/Daily';
+import { visitDay, basketClaimable, claimBasketGift, dayNumber } from './game/meta/Daily';
 import { basketCoins } from './game/meta/Economy';
 import { ensureOrdersDay, rerollOrders, progressOf } from './game/meta/Orders';
 import { TRAILS } from './game/data/trails';
@@ -139,6 +139,7 @@ async function boot(): Promise<void> {
       renderer.onProgress(p);
     },
     onStateChange: (s) => onState(s),
+    onWindGoal: (coins) => { adUi?.toast(t(renderer.locale, 'windGoal.toast', { n: coins })); save.flush(); },
     onOrders: (paid) => {
       // one toast for everything this throw finished; trails unlock in the Workshop at once
       const lines = paid.map((p) => (p.trail ? t(renderer.locale, 'orders.toastTrail', { name: t(renderer.locale, TRAILS[p.trail].nameKey as LocaleKey) }) : t(renderer.locale, 'orders.toastCoins', { n: p.coins })));
@@ -193,6 +194,13 @@ async function boot(): Promise<void> {
   let ranking: RankingUi | null = null, leaderboard: Leaderboard | null = null;
   const panels = uiRoot ? new Panels(uiRoot, renderer.locale, {
     openRanking: () => rankOpen(),
+    startDaily: () => {
+      // C3: one try a day on the day's shared seeds; the run so far ends like opening the Workshop
+      if (overlay !== null || !game.startDailyRun()) return;
+      save.flush();
+      adUi?.toast(t(renderer.locale, 'daily.on'));
+      readyButtons(game.state === 'READY' && overlay === null);
+    },
     summaryExtra: (s) => ranking?.summaryStrip(s) ?? null,
     throwAgain: () => game.throwAgain(),
     openWorkshop: (focus) => { wsFocus = focus ?? null; game.openWorkshop(); },
@@ -269,9 +277,11 @@ async function boot(): Promise<void> {
   function canBuy(): boolean { return affordable(game.save.upgrades, game.save.coins).length > 0; }
   /** A1: until the first upgrade is bought, an affordable Workshop pulses with a one-line "upgrade → farther" tag */
   function firstUpgradeNudge(): boolean { return canBuy() && Object.values(game.save.upgrades).every((lv) => lv === 0); }
+  /** the READY bar (+ red dots, the A1 nudge) and the C3 Daily Run button */
+  function readyButtons(on: boolean): void { panels?.showReadyButton(on, canBuy(), canBuyModel(game.save), firstUpgradeNudge(), game.dailyRunOffered); }
   function onState(s: AppState): void {
     sdk.setPlaying(live(s));
-    panels?.showReadyButton(s === 'READY' && game.save.throwsTotal > 0 && overlay === null, canBuy(), canBuyModel(game.save), firstUpgradeNudge());
+    readyButtons(s === 'READY' && game.save.throwsTotal > 0 && overlay === null);
     if (pause) pause.button.style.display = inMenu(s) ? 'none' : '';
     if (s === 'RUN_SUMMARY' && game.summary) {
       const sm = game.summary;
@@ -360,7 +370,7 @@ async function boot(): Promise<void> {
     input.enabled = o === null && !adFlow.busy;
     if (o) input.queue.releaseAll(performance.now());
     if (pause) pause.button.style.display = o || inMenu(game.state) ? 'none' : '';
-    panels?.showReadyButton(o === null && game.state === 'READY' && game.save.throwsTotal > 0, canBuy(), canBuyModel(game.save), firstUpgradeNudge());
+    readyButtons(o === null && game.state === 'READY' && game.save.throwsTotal > 0);
     if (booted || live(game.state)) sdk.setPlaying(live(game.state));
   };
   const showOrders = (): void => {
@@ -420,7 +430,7 @@ async function boot(): Promise<void> {
     import('./ui/rankingEntry').then((m) => {
       const r = m.default({
         root: uiRoot, tr: (k, p) => t(renderer.locale, k, p), el: domEl, button: domButton,
-        myBest: () => game.save.stats.bestRunBank, isCurrent: (s) => game.summary === s && game.state === 'RUN_SUMMARY',
+        myBest: () => game.save.stats.bestRunBank, isCurrent: (s) => game.summary === s && game.state === 'RUN_SUMMARY', today: () => dayNumber(day),
         sdk, force: test && host.query.get('lb') === 'on',
       });
       ranking = r.ui; leaderboard = r.lb;
@@ -434,7 +444,7 @@ async function boot(): Promise<void> {
   if (game.save.throwsTotal > 0 && basketClaimable(game.save.daily, day)) showBasket();
   if (live(game.state)) sdk.setPlaying(true);
   booted = true;
-  panels?.showReadyButton(game.save.throwsTotal > 0 && overlay === null, canBuy(), canBuyModel(game.save), firstUpgradeNudge());
+  readyButtons(game.save.throwsTotal > 0 && overlay === null);
   const redraw = (): void => { engine.frame(vclock); };
   if (test) installHooks({ ranking: () => ranking, leaderboard: () => leaderboard, artSettled: () => artSettled && !document.getElementById('boot'), adFlow, adSession, audio, getSfx: () => sfx, sdk, save, day, engine, input, tickLog, actions, manualFrame, manualExact, redraw, game, renderer, stage, perf });
 }

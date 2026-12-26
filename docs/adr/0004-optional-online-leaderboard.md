@@ -52,3 +52,16 @@ request except the SDK script.
 - On touch screens with the ranking question showing, the summary's "why" and "next goal" boxes share a row so the
   48 px buttons still fit a landscape phone.
 - Other players' nicknames may use characters outside the bundled font subsets; those fall back to system fonts.
+
+## Amendment 2026-12-26 — Daily Run board (IMPROVEMENTS C3)
+- A second board for the **Daily Run**: one run a day (READY "Daily Run" button after the coach, `save.daily.dailyRunDay`)
+  whose throw seeds are `hash32('dailyRun', day, throwInRun)`, the same for every player that day.
+- Rows use the same table, slug and columns: `mode 'daily'` (the value the owner's other games already use) and
+  `wave` = the UTC day number (days since 1970-01-01). The all-time board now reads `mode=eq.default` only, so daily
+  rows never mix into it; a daily board reads `mode=eq.daily&wave=eq.<day>`.
+- Still SELECT/INSERT only, still `game_slug 'haulerang'`, still a POST only after a typed nickname and Post. A Daily
+  Run's summary asks "Post +N to today's Daily Run ranking?" and posts to that day's board; every other run posts to
+  the all-time board as before.
+- The ranking panel gets **Today / All time** tabs (hidden while the post form is up). One cache entry per board.
+- Tests: `tests/leaderboard.test.ts` (query shape per board, daily POST body), `tests/dailyrun.test.ts` (seeds, one try a
+  day, summary board), e2e E34 (button, post to the daily board, tabs, fit at 1280×720, 844×390 and 390×844).

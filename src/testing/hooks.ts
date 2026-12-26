@@ -113,6 +113,10 @@ export function installHooks(b: BootInfo): void {
       get catchCam(): boolean { return b.game.catchCamActive(); },
       get scale(): number { return b.engine.renderTickScale; },
       get coins(): number { return b.game.save.coins; },
+      /** C3: the Daily Run day while one is on; whether it is on offer; the READY goal card's lines */
+      get dailyRun(): string | null { return b.game.dailyRun; },
+      get dailyOffered(): boolean { return b.game.dailyRunOffered; },
+      get goals(): string[] { return b.renderer.goalLines(b.game).map((g) => g.text); },
       get summary(): unknown { return b.game.summary; },
       get lastBank(): unknown { return b.game.lastBank; },
       get run(): unknown { return { ...b.game.run }; },

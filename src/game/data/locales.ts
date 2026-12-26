@@ -62,6 +62,15 @@ const en = {
   'goal.best': 'Beat your best: {m} m',
   'goal.upgrade': '{name} Lv{lv}: {n} coins to go',
   'goal.upgradeReady': '{name} Lv{lv}: ready to buy!',
+  'goal.wind': "Today's wind: {goal} {p}/{t} (+{n})",
+  'goal.windDone': "Today's wind: {goal} — done!",
+  'goal.daily': 'DAILY RUN · {n} coins this run',
+  'windGoal.catches': 'catch {n}',
+  'windGoal.streak': '{n} catches in a row',
+  'windGoal.items': 'haul {n} in one catch',
+  'windGoal.toast': 'Wind goal done: +{n} coins',
+  'daily.btn': 'Daily Run',
+  'daily.on': 'Daily Run — same course for everyone today',
   'summary.canBuy': 'You can afford:',
   'btn.throwAgain': 'Throw again',
   'btn.workshop': 'Workshop',
@@ -254,6 +263,10 @@ const en = {
   'lb.myBest': 'My best run: {n}',
   'lb.empty': 'No scores yet. Be the first!',
   'lb.you': 'You',
+  'lb.tabToday': 'Today',
+  'lb.tabAll': 'All time',
+  'lb.subDaily': "Today's Daily Run, all players",
+  'lb.askDaily': "Post +{n} to today's Daily Run ranking?",
 } as const;
 export type LocaleKey = keyof typeof en;
 
@@ -318,6 +331,15 @@ const ko: Record<LocaleKey, string> = {
   'goal.best': '최고 기록 {m} m에 도전',
   'goal.upgrade': '{name} Lv{lv}까지 {n}코인',
   'goal.upgradeReady': '{name} Lv{lv} 지금 강화!',
+  'goal.wind': '오늘의 바람: {goal} {p}/{t} (+{n})',
+  'goal.windDone': '오늘의 바람: {goal} 완료!',
+  'goal.daily': '오늘의 판 · 이번 판 {n}코인',
+  'windGoal.catches': '{n}번 캐치',
+  'windGoal.streak': '{n}연속 캐치',
+  'windGoal.items': '한 번에 {n}개 가져오기',
+  'windGoal.toast': '바람 목표 완료: +{n}코인',
+  'daily.btn': '오늘의 판',
+  'daily.on': '오늘의 판 — 오늘은 모두 한 코스',
   'summary.canBuy': '지금 살 수 있어요:',
   'btn.throwAgain': '다시 던지기',
   'btn.workshop': '공방',
@@ -510,6 +532,10 @@ const ko: Record<LocaleKey, string> = {
   'lb.myBest': '내 최고 기록: {n}',
   'lb.empty': '아직 기록이 없어요. 첫 기록을 남겨 보세요!',
   'lb.you': '나',
+  'lb.tabToday': '오늘',
+  'lb.tabAll': '전체',
+  'lb.subDaily': '오늘의 판, 모든 플레이어',
+  'lb.askDaily': '오늘의 판 랭킹에 +{n} 올릴까요?',
 };
 
 export const LOCALES: Readonly<Record<LocaleId, Readonly<Record<LocaleKey, string>>>> = { en, ko };

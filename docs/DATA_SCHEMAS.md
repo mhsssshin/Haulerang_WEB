@@ -162,7 +162,12 @@ export interface WindOfDayDef {
   nameKey: string;
   mods: Partial<{ v0Mul: number; gustMul: number; coinMul: number; sagMul: number; fruitValueMul: number }>;
   // calm {} · tailwind {v0Mul 1.08} · gusty {gustMul 2, coinMul 1.15} · updraft {sagMul 0.8} · dew {fruitValueMul 1.2}
+  goal: WindGoalDef;                  // C3: the day's one-line goal, paid once per UTC day
 }
+export type WindGoalMetric = 'catches' | 'streak' | 'itemsOneThrow';
+export interface WindGoalDef { metric: WindGoalMetric; target: number; textKey: string }
+// calm catches 5 · tailwind streak 3 · gusty catches 6 · updraft streak 4 · dew itemsOneThrow 4
+// reward = max(WIND_GOAL_MIN 20, round(WIND_GOAL_REWARD_FRACTION 0.5 × cheapest next upgrade))
 export interface OrderDef {
   id: OrderId;
   textKey: string;                    // locale key with {n}

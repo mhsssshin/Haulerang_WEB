@@ -8,6 +8,11 @@ export const LEADERBOARD_URL = 'https://waevdbksckdgdnazmtkl.supabase.co/rest/v1
 export const LEADERBOARD_KEY = 'sb_publishable_B2SaieIHhmnwywknUGgorA_pkfm-Fwh';
 export const GAME_SLUG = 'haulerang';
 export const LB_MODE = 'default';
+/** C3: the Daily Run board — mode 'daily' (the column value the owner's other games already use) and wave = UTC day number */
+export const LB_DAILY_MODE = 'daily';
+export type Board = { mode: 'default' } | { mode: 'daily'; day: number };
+export const ALL_TIME: Board = { mode: 'default' };
+const boardKey = (b: Board): string => (b.mode === 'daily' ? `daily:${b.day}` : 'default');
 export const LB_TIMEOUT_MS = 3500;
 export const LB_TOP = 20;
 export const NICK_MAX = 20;
@@ -59,13 +64,16 @@ export function parseRows(data: unknown): LbEntry[] {
   return out;
 }
 
-export function topQuery(limit = LB_TOP): string {
-  const q = new URLSearchParams({ select: 'nickname,score,wave,created_at', game_slug: `eq.${GAME_SLUG}`, order: 'score.desc,created_at.asc', limit: String(limit) });
+/** Top N of one board: the all-time board is mode 'default' only (daily rows never mix in), a daily board is one day */
+export function topQuery(board: Board = ALL_TIME, limit = LB_TOP): string {
+  const q = new URLSearchParams({ select: 'nickname,score,wave,created_at', game_slug: `eq.${GAME_SLUG}` });
+  if (board.mode === 'daily') { q.set('mode', `eq.${LB_DAILY_MODE}`); q.set('wave', `eq.${board.day}`); } else q.set('mode', `eq.${LB_MODE}`);
+  q.set('order', 'score.desc,created_at.asc'); q.set('limit', String(limit));
   return `${LEADERBOARD_URL}?${q.toString()}`;
 }
 
 export class Leaderboard {
-  private cache: { at: number; rows: LbEntry[] } | null = null;
+  private readonly cache = new Map<string, { at: number; rows: LbEntry[] }>();
   private warned = false;
   constructor(private readonly host: LbHost) {}
 
@@ -96,28 +104,30 @@ export class Leaderboard {
     } finally { this.host.clearTimeout(timer); }
   }
 
-  /** Top N by score (ties: earlier first). Cached for LB_CACHE_MS unless `fresh`. */
-  async fetchTop(fresh = false): Promise<TopResult> {
+  /** Top N by score (ties: earlier first) of one board. Cached per board for LB_CACHE_MS unless `fresh`. */
+  async fetchTop(fresh = false, board: Board = ALL_TIME): Promise<TopResult> {
     if (!this.online) return { ok: false, reason: 'offline' };
-    if (!fresh && this.cache && this.host.now() - this.cache.at < LB_CACHE_MS) return { ok: true, rows: this.cache.rows };
-    const r = await this.call(topQuery(), { headers: this.headers() });
+    const hit = this.cache.get(boardKey(board));
+    if (!fresh && hit && this.host.now() - hit.at < LB_CACHE_MS) return { ok: true, rows: hit.rows };
+    const r = await this.call(topQuery(board), { headers: this.headers() });
     if (!r || r.status < 200 || r.status >= 300) { if (r) this.warn(`top: HTTP ${r.status}`); return { ok: false, reason: 'failed' }; }
     let data: unknown;
     try { data = await r.json(); } catch { this.warn('top: bad JSON'); return { ok: false, reason: 'failed' }; }
     const rows = parseRows(data);
-    this.cache = { at: this.host.now(), rows };
+    this.cache.set(boardKey(board), { at: this.host.now(), rows });
     return { ok: true, rows };
   }
 
-  /** one INSERT; the caller makes sure it happens at most once per run */
-  async submitScore(nickname: string, score: number): Promise<SubmitResult> {
+  /** one INSERT into a board; the caller makes sure it happens at most once per run */
+  async submitScore(nickname: string, score: number, board: Board = ALL_TIME): Promise<SubmitResult> {
     const nick = cleanNickname(nickname);
     if (!nick) return { ok: false, reason: 'invalid' };
     if (!this.online) return { ok: false, reason: 'offline' };
-    const body = JSON.stringify({ game_slug: GAME_SLUG, mode: LB_MODE, nickname: nick, score: cleanScore(score), wave: 0 });
+    const mode = board.mode === 'daily' ? LB_DAILY_MODE : LB_MODE, wave = board.mode === 'daily' ? Math.max(0, Math.floor(board.day)) : 0;
+    const body = JSON.stringify({ game_slug: GAME_SLUG, mode, nickname: nick, score: cleanScore(score), wave });
     const r = await this.call(LEADERBOARD_URL, { method: 'POST', headers: this.headers({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }), body });
     if (!r || r.status < 200 || r.status >= 300) { if (r) this.warn(`submit: HTTP ${r.status}`); return { ok: false, reason: 'failed' }; }
-    this.cache = null;
+    this.cache.delete(boardKey(board));
     return { ok: true };
   }
 }

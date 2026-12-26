@@ -59,6 +59,8 @@ export interface Summary {
   nextMilestone?: MilestoneGoal | null;
   /** C2: tomorrow's basket (+ strip gift) on the first day and the day before a gift */
   tomorrow?: { coins: number; day: number; gift: TrailId | null } | null;
+  /** C3: the run was the Daily Run of this UTC day number (its post goes to that day's board) */
+  daily?: { day: number } | null;
   affordable: UpgradeId[];
 }
 
@@ -72,7 +74,8 @@ export interface MilestoneGoal { atM: number; coins: number; toGoM: number; from
 export function nextMilestone(relicsRetrieved: number, bestM: number): MilestoneGoal | null {
   const relic = RELIC_ORDER[relicsRetrieved];
   const m = MILESTONES.find((x) => x.atM > bestM);
-  if (!m || (relic && relic.atM <= m.atM) || !relic) return null;
+  // markers sit between the last relic home and the next one (B1: relic 1 → relic 2)
+  if (!m || !relic || relic.atM <= m.atM || m.atM <= (RELIC_ORDER[relicsRetrieved - 1]?.atM ?? 0)) return null;
   const prev = [...MILESTONES].reverse().find((x) => x.atM <= bestM)?.atM ?? RELIC_ORDER[relicsRetrieved - 1]?.atM ?? 0;
   return { atM: m.atM, coins: m.coins, toGoM: Math.max(0, Math.ceil(m.atM - bestM)), fromM: prev };
 }

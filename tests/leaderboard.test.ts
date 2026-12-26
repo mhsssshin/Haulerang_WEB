@@ -64,6 +64,8 @@ test('leaderboard: Top 20 query and rows from the shared table (haulerang only, 
   eq(q.searchParams.get('order'), 'score.desc,created_at.asc');
   eq(q.searchParams.get('limit'), '20');
   eq(q.searchParams.get('select'), 'nickname,score,wave,created_at');
+  eq(q.searchParams.get('mode'), 'eq.default', 'C3: the all-time board never shows Daily Run rows');
+  eq(q.searchParams.get('wave'), null);
   eq(parseRows([{ nickname: ' Pip ', score: 10.2, created_at: 'a' }, { nickname: '', score: 5 }, { nickname: 'x' }, null, 7, { nickname: 'z', score: '3' }]),
     [{ nickname: 'Pip', score: 10, createdAt: 'a' }]);
   eq(parseRows({ rows: [] }), []);
@@ -150,4 +152,19 @@ test('leaderboard: a run is posted or skipped at most once (redraws and returns 
 test('leaderboard: the owner portal counts as an online host, nothing else does', () => {
   assert(isOwnSite('mhsssshin.github.io') && isOwnSite('MHSSSSHIN.github.io'), 'portal host');
   assert(!isOwnSite('github.io') && !isOwnSite('evil.mhsssshin.github.io.example') && !isOwnSite('localhost') && !isOwnSite('crazygames.com'), 'other hosts');
+});
+
+test('leaderboard (C3): the Daily Run board reads and writes mode daily with wave = the UTC day number; boards cache apart', async () => {
+  const d = new URL(topQuery({ mode: 'daily', day: 20813 }));
+  eq([d.searchParams.get('game_slug'), d.searchParams.get('mode'), d.searchParams.get('wave'), d.searchParams.get('order'), d.searchParams.get('limit')],
+    [`eq.${GAME_SLUG}`, 'eq.daily', 'eq.20813', 'score.desc,created_at.asc', '20']);
+  const f = host([{ status: 200, body: [] }, { status: 200, body: [] }, { status: 201 }]);
+  const lb = new Leaderboard(f.h);
+  await lb.fetchTop(false, { mode: 'daily', day: 20813 }); await lb.fetchTop(false, { mode: 'default' });
+  eq(f.sent.length, 2, 'two boards, two requests');
+  assert((f.sent[0]?.url ?? '').includes('mode=eq.daily') && (f.sent[1]?.url ?? '').includes('mode=eq.default'), 'board urls');
+  const r = await lb.submitScore('Pip', 300, { mode: 'daily', day: 20813 });
+  assert(r.ok, JSON.stringify(r));
+  eq(JSON.parse(f.sent[2]?.body ?? '{}'), { game_slug: 'haulerang', mode: 'daily', nickname: 'Pip', score: 300, wave: 20813 });
+  eq(f.sent[2]?.method, 'POST');
 });

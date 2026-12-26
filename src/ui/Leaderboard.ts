@@ -8,7 +8,7 @@
 import type { domButton, domEl } from './dom';
 import type { LocaleKey } from '../game/data/locales';
 import type { Summary } from '../game/meta/Run';
-import { cleanNickname, cleanScore, NICK_MAX, PostLedger, type Leaderboard, type LbEntry, type PostState, type TopResult } from '../leaderboard';
+import { ALL_TIME, cleanNickname, cleanScore, NICK_MAX, PostLedger, type Board, type Leaderboard, type LbEntry, type PostState, type TopResult } from '../leaderboard';
 
 const TROPHY = '<svg viewBox="0 0 24 24"><path d="M7 3.5h10v5a5 5 0 0 1-10 0z" fill="#ffd23f" stroke="#4a2c16" stroke-width="1.6" stroke-linejoin="round"/><path d="M7 5.5H3.8c0 3 1.400 4.600 3.700 5M17 5.5h3.200c0 3-1.400 4.600-3.700 5" fill="none" stroke="#4a2c16" stroke-width="1.6" stroke-linecap="round"/><path d="M12 13.500v3.500M8.500 20.500h7l-.8-3.500H9.300z" fill="#c9783a" stroke="#4a2c16" stroke-width="1.6" stroke-linejoin="round"/></svg>';
 function trophy(cls = 'hr-ico'): HTMLElement {
@@ -29,7 +29,12 @@ export interface RankingHost {
   storeNick(n: string): void;
   /** the Run Summary is still showing this run (a late reply must not draw into another screen) */
   isCurrent(s: Summary): boolean;
+  /** C3: today's UTC day number (the Daily Run board) */
+  today(): number;
 }
+
+/** C3: a Daily Run posts to its day's board, every other run to the all-time board */
+const boardOf = (s: Summary): Board => (s.daily ? { mode: 'daily', day: s.daily.day } : ALL_TIME);
 
 export class RankingUi {
   private readonly posts = new PostLedger<Summary>();
@@ -42,6 +47,8 @@ export class RankingUi {
   private onPanelClose: (() => void) | null = null;
   /** what this session posted, to mark the row in the table */
   private mine: { nickname: string; score: number } | null = null;
+  /** the board the open panel shows (C3: Today / All time tabs) */
+  private board: Board = ALL_TIME;
 
   constructor(private readonly h: RankingHost) {}
 
@@ -72,7 +79,7 @@ export class RankingUi {
     w.appendChild(trophy());
     const st = this.stateOf(s);
     w.className = `hr-lbstrip ${st.kind}`;
-    const msg = st.kind === 'ask' ? this.tr('lb.ask', { n: cleanScore(s.runBank) })
+    const msg = st.kind === 'ask' ? this.tr(s.daily ? 'lb.askDaily' : 'lb.ask', { n: cleanScore(s.runBank) })
       : st.kind === 'sending' ? this.tr('lb.sending')
       : st.kind === 'sent' ? (st.rank !== null ? this.tr('lb.sentRank', { r: st.rank }) : this.tr('lb.sent'))
       : st.kind === 'failed' ? this.tr('lb.fail')
@@ -101,8 +108,18 @@ export class RankingUi {
     // the Run Summary under it is hidden by CSS (#ui:has(#rankPanel) #summary), also when it is redrawn meanwhile
     const p = this.h.el('div', `hr-panel hr-rank${form ? ' posting' : ''}`); p.id = 'rankPanel';
     p.appendChild(this.h.el('h2', undefined, this.tr('lb.title')));
-    const sub = this.h.el('div', 'hr-ranksub', this.tr('lb.sub')); sub.id = 'rankSub';
-    p.appendChild(sub);
+    this.board = post ? boardOf(post) : ALL_TIME;
+    const sub = this.h.el('div', 'hr-ranksub', this.tr(this.board.mode === 'daily' ? 'lb.subDaily' : 'lb.sub')); sub.id = 'rankSub';
+    // C3: Today (the Daily Run board) / All time; hidden while the post form is up (it posts to its run's board)
+    const tabs = this.h.el('div', 'hr-ranktabs'); tabs.id = 'rankTabs';
+    const tab = (b: Board, key: LocaleKey, id: string): HTMLButtonElement => {
+      const t = this.h.button(`hr-btn alt hr-ranktab${this.board.mode === b.mode ? ' on' : ''}`, this.tr(key), id, () => this.showBoard(b));
+      return t;
+    };
+    tabs.appendChild(tab({ mode: 'daily', day: this.h.today() }, 'lb.tabToday', 'rankTabToday'));
+    tabs.appendChild(tab(ALL_TIME, 'lb.tabAll', 'rankTabAll'));
+    const head = this.h.el('div', 'hr-rankhead'); head.appendChild(sub); head.appendChild(tabs);
+    p.appendChild(head);
     const body = this.h.el('div', 'hr-rankbody');
     const table = this.h.el('div', 'hr-rankwrap'); table.id = 'rankBody';
     table.appendChild(this.h.el('div', 'hr-rankmsg', this.tr('lb.loading')));
@@ -119,7 +136,7 @@ export class RankingUi {
     this.panel = p;
     const seq = ++this.panelSeq;
     // the table loads in the background; the panel is usable (Back, the form) at once
-    void this.h.lb.fetchTop().then((r) => { if (seq === this.panelSeq) this.fillTable(table, r, form ? 10 : 20); });
+    void this.h.lb.fetchTop(false, this.board).then((r) => { if (seq === this.panelSeq) this.fillTable(table, r, form ? 10 : 20); });
     if (form) {
       const input = p.querySelector<HTMLInputElement>('#lbNick');
       // desktop: straight into the field; touch keeps the keyboard closed until the player taps it
@@ -127,11 +144,27 @@ export class RankingUi {
     }
   }
 
+  /** C3: switch the open panel's table to another board */
+  private showBoard(b: Board): void {
+    const p = this.panel;
+    if (!p || this.panelFor) return;
+    this.board = b;
+    p.querySelector('#rankTabToday')?.classList.toggle('on', b.mode === 'daily');
+    p.querySelector('#rankTabAll')?.classList.toggle('on', b.mode !== 'daily');
+    const sub = p.querySelector('#rankSub');
+    if (sub) { sub.textContent = this.tr(b.mode === 'daily' ? 'lb.subDaily' : 'lb.sub'); sub.classList.remove('sent'); }
+    const box = p.querySelector<HTMLElement>('#rankBody');
+    if (!box) return;
+    box.textContent = ''; box.appendChild(this.h.el('div', 'hr-rankmsg', this.tr('lb.loading')));
+    const seq = ++this.panelSeq;
+    void this.h.lb.fetchTop(false, b).then((r) => { if (seq === this.panelSeq) this.fillTable(box, r, 20); });
+  }
+
   private formCard(s: Summary): HTMLElement {
     const st = this.posts.peek(s);
     const card = this.h.el('div', 'hr-lbform'); card.id = 'lbForm';
     const head = this.h.el('div', 'hr-lbhead'); head.appendChild(trophy());
-    head.appendChild(this.h.el('div', 'hr-lbask', this.tr('lb.ask', { n: cleanScore(s.runBank) })));
+    head.appendChild(this.h.el('div', 'hr-lbask', this.tr(s.daily ? 'lb.askDaily' : 'lb.ask', { n: cleanScore(s.runBank) })));
     card.appendChild(head);
     const input = this.h.el('input', 'hr-lbnick'); input.id = 'lbNick';
     input.type = 'text'; input.maxLength = NICK_MAX; input.placeholder = this.tr('lb.nick');
@@ -194,7 +227,7 @@ export class RankingUi {
   private post(s: Summary, raw: string): void {
     const nick = cleanNickname(raw);
     if (!nick || !this.posts.claim(s)) return;   // once per run; empty names never leave the page
-    const score = cleanScore(s.runBank);
+    const score = cleanScore(s.runBank), board = boardOf(s);
     this.h.storeNick(nick);
     this.fillStrip(s);
     const form = this.panelFor === s ? this.panel?.querySelector<HTMLElement>('#lbForm') : null;
@@ -202,7 +235,7 @@ export class RankingUi {
       form.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input').forEach((b) => { b.disabled = true; });
       const btn = form.querySelector('#lbPost'); if (btn) btn.textContent = this.tr('lb.sending');
     }
-    void this.h.lb.submitScore(nick, score).then(async (r) => {
+    void this.h.lb.submitScore(nick, score, board).then(async (r) => {
       if (!r.ok) {
         this.posts.finish(s, { kind: 'failed' });
         if (this.h.isCurrent(s)) this.fillStrip(s);
@@ -213,7 +246,7 @@ export class RankingUi {
         return;
       }
       this.mine = { nickname: nick, score };
-      const top = await this.h.lb.fetchTop(true);
+      const top = await this.h.lb.fetchTop(true, board);
       const i = top.ok ? top.rows.findIndex((e) => e.nickname === nick && e.score === score) : -1;
       const rank = i >= 0 ? i + 1 : null;
       this.posts.finish(s, { kind: 'sent', rank });

@@ -197,6 +197,9 @@
     .hr-float { font-size: 1.2em; } .hr-dot { position: relative; } .hr-dot::after { content: ''; position: absolute; top: -0.35em; right: -0.2em; width: 0.95em; height: 0.95em; border-radius: 50%; background: #ff4b3a; border: 0.14em solid #fff; }
     /* A1: first-upgrade nudge — the Workshop pulses under a short tag until the first upgrade is bought */
     .hr-nudge { animation: hrnudge 0.9s ease-in-out infinite alternate; } @keyframes hrnudge { from { box-shadow: 0 0 0 0 rgba(255,210,63,0.4); } to { box-shadow: 0 0 0 0.35em #ffd23f; } } /* glow only: the box never moves, so taps (and Playwright) land on it */
+    .hr-dailybtn { left: 2%; top: 21%; pointer-events: auto; white-space: nowrap; } /* C3: top left under the distance/best HUD, clear of Pip and the goal card */
+    .hr-mobile .hr-dailybtn { left: 16px; top: 18%; height: 48px; font-size: 1.3em; }
+    @media (max-aspect-ratio: 1/1) { .hr-mobile .hr-dailybtn { top: 17.5%; height: 40px; min-height: 40px; font-size: 1.1em; } } /* portrait letterboxes the stage to ~219 px: fit between BEST and the pull tip */
     .hr-nudge::before { content: attr(data-nudge); position: absolute; right: 0; bottom: calc(100% + 0.55em); white-space: nowrap; padding: 0.3em 0.7em; border-radius: 0.8em; background: #ffd23f; color: #4a2c16; border: 0.14em solid #4a2c16; font-size: 0.8em; font-weight: 700; pointer-events: none; }
     /* ── boot screen: drawn by this file alone, before any script. Transforms only (compositor), so it never stands still
        while the game parses; the bar slows down towards the end but never stops (src/ui/BootScreen.ts completes it). ── */

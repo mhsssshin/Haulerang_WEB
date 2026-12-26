@@ -19,4 +19,5 @@ import './adflow.test';
 import './retention.test';
 import './goals.test';
 import './leaderboard.test';
+import './dailyrun.test';
 export { cases } from './lib/t';

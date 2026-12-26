@@ -397,6 +397,76 @@ export const cases = {
     }
     return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
   },
+  async E34() { // C3: READY offers today's Daily Run (top left) + the wind goal line; the run posts to today's board; Today / All time tabs; fits at 3 sizes
+    const LB = 'https://waevdbksckdgdnazmtkl.supabase.co/rest/v1/leaderboards';
+    const DAYNO = Math.floor(Date.UTC(2026, 11, 12) / 864e5);
+    const hit = (a, b) => a.x < b.x + b.w - 0.5 && b.x < a.x + a.w - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5;
+    const out = [], errs = [];
+    for (const [vw, vh, extra] of [[1280, 720, ''], [844, 390, '&device=mobile'], [390, 844, '&device=mobile']]) {
+      const posts = [], gets = [];
+      const board = Array.from({ length: 12 }, (_, i) => ({ nickname: `Daily${i + 1}`, score: 300 - i * 20, wave: DAYNO, created_at: '2026-12-12T00:00:00Z' }));
+      const p = await open({ viewport: { width: vw, height: vh }, init: adSave({ bestM: 320 }), query: DEFAULT_QUERY + '&lb=on' + extra });
+      await p.ctx.route(`${LB}**`, (r) => {
+        if (r.request().method() === 'POST') { const b = JSON.parse(r.request().postData()); posts.push(b); board.push({ ...b, created_at: '2026-12-12T01:00:00Z' }); board.sort((a, c) => c.score - a.score); return r.fulfill({ status: 201, body: '' }); }
+        gets.push(r.request().url()); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(board.slice(0, 20)) });
+      });
+      await hookReady(p); await step(p, 3);
+      const layout = () => p.evaluate(() => {
+        const rect = (id) => { const e = document.getElementById(id); if (!e || getComputedStyle(e).display === 'none') return null; const b = e.getBoundingClientRect(); return b.width > 0 ? { id, x: b.left, y: b.top, w: b.width, h: b.height } : null; };
+        return { btn: rect('dailyBtn'), dom: ['readyBar', 'pauseBtn', 'muteBtn'].map(rect).filter(Boolean), bs: window.__hr.render.hudBoxes, goals: window.__hr.game.goals, offered: window.__hr.game.dailyOffered, daily: window.__hr.game.dailyRun, state: window.__hr.game.state };
+      });
+      const fit = (r, needBtn) => {
+        const bad = [];
+        if (needBtn) {
+          if (!r.btn) bad.push('no daily button');
+          else {
+            if (r.btn.x < -0.5 || r.btn.y < -0.5 || r.btn.x + r.btn.w > vw + 0.5 || r.btn.y + r.btn.h > vh + 0.5) bad.push('button outside');
+            for (const b of [...r.bs, ...r.dom]) if (hit(r.btn, b)) bad.push(`dailyBtn×${b.id} ${JSON.stringify([r.btn, b])}`);
+          }
+        }
+        const g = r.bs.find((b) => b.id === 'goals');
+        if (!g || g.y + g.h > vh + 0.5) bad.push('goal card');
+        else for (const d of r.dom) if (hit(g, d)) bad.push(`goals×${d.id}`);
+        bad.push(...overlaps(r.bs).map((o) => `hud ${o}`));
+        return bad;
+      };
+      const r0 = await layout();
+      const bad = fit(r0, true);
+      if (!r0.offered || !r0.goals.some((t) => /Today's wind: catch 5 0\/5 \(\+\d+\)/.test(t))) bad.push(`ready ${JSON.stringify(r0.goals)} offered=${r0.offered}`);
+      await p.screenshot({ path: `${SHOTS}/c3_daily_offer_${vw}x${vh}.png` });
+      await p.click('#dailyBtn'); await step(p, 2);
+      const r1 = await layout();
+      bad.push(...fit(r1, false));
+      const saved = await p.evaluate(() => window.__hr.save.data.daily.dailyRunDay);
+      if (r1.btn || r1.daily !== '2026-12-12' || saved !== '2026-12-12' || !/^DAILY RUN/.test(r1.goals[0] ?? '')) bad.push(`started ${JSON.stringify({ btn: r1.btn, daily: r1.daily, saved, goals: r1.goals })}`);
+      await p.screenshot({ path: `${SHOTS}/c3_daily_on_${vw}x${vh}.png` });
+      if (vw !== 390) { // the post + tabs flow (portrait letterboxes to a 390×219 stage where panels scroll, E29)
+        await throwAnd(p, 'catch'); await throwAnd(p, 'far'); await step(p, 2);
+        const sum = await p.evaluate(() => ({ state: window.__hr.game.state, daily: window.__hr.game.summary?.daily, bank: window.__hr.game.summary?.runBank, msg: document.getElementById('lbMsg')?.textContent }));
+        if (sum.state !== 'RUN_SUMMARY' || sum.daily?.day !== DAYNO || !/today's Daily Run/.test(sum.msg ?? '')) bad.push(`summary ${JSON.stringify(sum)}`);
+        await p.click('#lbPostOpen'); await step(p, 1); await sleep(p, 200);
+        const tabsHidden = await p.evaluate(() => getComputedStyle(document.getElementById('rankTabs')).display === 'none');
+        await p.fill('#lbNick', 'Daily Pip'); await p.click('#lbPost'); await sleep(p, 400); await step(p, 1);
+        const b = posts[0] ?? {};
+        const after = await p.evaluate(() => ({ me: document.querySelector('#rankTable .hr-rankrow.me .hr-rankname')?.textContent, today: document.getElementById('rankTabToday')?.classList.contains('on'), tabs: getComputedStyle(document.getElementById('rankTabs')).display }));
+        if (!tabsHidden || posts.length !== 1 || b.mode !== 'daily' || b.wave !== DAYNO || b.game_slug !== 'haulerang' || b.score !== sum.bank || !after.me?.startsWith('Daily Pip') || !after.today || after.tabs === 'none') bad.push(`post ${JSON.stringify({ tabsHidden, posts, after })}`);
+        if (!gets.some((u) => u.includes('mode=eq.daily') && u.includes(`wave=eq.${DAYNO}`))) bad.push('no daily GET');
+        await p.screenshot({ path: `${SHOTS}/c3_rank_today_${vw}x${vh}.png` });
+        const fitT = vw === 844 ? [] : await modalCheck(p, 'RANK today', '#rankPanel', vw, vh);
+        bad.push(...fitT);
+        await p.click('#rankTabAll'); await sleep(p, 300); await step(p, 1);
+        const all = await p.evaluate(() => ({ all: document.getElementById('rankTabAll')?.classList.contains('on'), sub: document.getElementById('rankSub')?.textContent }));
+        if (!all.all || !gets.some((u) => u.includes('mode=eq.default') && !u.includes('wave=')) || !/all players/.test(all.sub ?? '')) bad.push(`all tab ${JSON.stringify(all)}`);
+        await p.click('#rankBack'); await step(p, 1);
+        await p.click('#btnAgain'); await step(p, 2);
+        const again = await p.evaluate(() => ({ offered: window.__hr.game.dailyOffered, btn: getComputedStyle(document.getElementById('dailyBtn')).display }));
+        if (again.offered || again.btn !== 'none') bad.push(`again ${JSON.stringify(again)}`);
+      }
+      out.push(bad.length ? `${vw}x${vh}: ${bad.join(',')}` : `${vw}x${vh} ok`);
+      errs.push(...p.errs); await p.ctx.close();
+    }
+    return [out.every((x) => x.endsWith(' ok')) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
+  },
   async E02b() { // (T11 part) closing the page mid-throw: the haul is never saved, the wallet is the value before the throw
     const p = await open({ init: () => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 120, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] })); } } });
     await hookReady(p); await step(p, 2);
