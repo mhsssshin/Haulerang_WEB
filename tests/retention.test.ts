@@ -3,7 +3,10 @@ import { defaultSave } from '../src/core/saveSchema';
 import { dayKey } from '../src/core/dayKey';
 import { visitDay, basketClaimable, claimBasket, dayNumber } from '../src/game/meta/Daily';
 import { basketCoins } from '../src/game/meta/Economy';
-import { ordersForDay, ensureOrdersDay, rerollOrders, applyOrderThrow, payOrder, orderCoins } from '../src/game/meta/Orders';
+import { ordersForDay, ensureOrdersDay, rerollOrders, applyOrderThrow, payOrder, orderCoins, orderOffered } from '../src/game/meta/Orders';
+import { STARTER_ORDERS } from '../src/game/data/orders';
+/** C1: every order unlocked (the pre-C1 behaviour these tests were written for) */
+const LATE = { relics: 5, bestM: 9999 };
 import { ORDERS, ORDER_BY_ID } from '../src/game/data/orders';
 import { LOCALES } from '../src/game/data/locales';
 import type { ThrowResult, HaulItem } from '../src/game/data/types';
@@ -42,25 +45,25 @@ test('daily: basket once per UTC day (BALANCE formula), claimable again after 00
 test('orders: pool ≥ 15 with EN+KO texts; same day → same three (pure), distinct; changes with the day', () => {
   assert(ORDERS.length >= 15, 'pool size');
   for (const o of ORDERS) assert(o.textKey in LOCALES.en && o.textKey in LOCALES.ko, `text ${o.textKey}`);
-  const a = ordersForDay('2026-12-14'), b = ordersForDay('2026-12-14');
+  const a = ordersForDay('2026-12-14', LATE), b = ordersForDay('2026-12-14', LATE);
   eq(a, b); eq(new Set(a).size, 3);
-  const days = new Set(['2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13', '2026-12-14'].map((d) => ordersForDay(d).join()));
+  const days = new Set(['2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13', '2026-12-14'].map((d) => ordersForDay(d, LATE).join()));
   assert(days.size >= 4, 'different days give different orders');
   const s = defaultSave();
-  eq(ensureOrdersDay(s.orders, '2026-12-14'), true); eq(ensureOrdersDay(s.orders, '2026-12-14'), false);
+  eq(ensureOrdersDay(s.orders, '2026-12-14', LATE), true); eq(ensureOrdersDay(s.orders, '2026-12-14', LATE), false);
   eq(s.orders.active.map((x) => x.id), a);
 });
 
 test('orders: free reroll once a day replaces only unfinished orders with new ones; a new day resets it', () => {
-  const s = defaultSave(); ensureOrdersDay(s.orders, '2026-12-14');
+  const s = defaultSave(); ensureOrdersDay(s.orders, '2026-12-14', LATE);
   const first = s.orders.active.map((x) => x.id);
   (s.orders.active[0] as { done: boolean }).done = true;
-  eq(rerollOrders(s.orders, '2026-12-14'), true);
+  eq(rerollOrders(s.orders, '2026-12-14', LATE), true);
   const after = s.orders.active.map((x) => x.id);
   eq(after[0], first[0], 'done order kept');
   assert(after.slice(1).every((id) => !first.includes(id)), 'unfinished replaced by unused picks');
-  eq(rerollOrders(s.orders, '2026-12-14'), false, 'once per day');
-  ensureOrdersDay(s.orders, '2026-12-15');
+  eq(rerollOrders(s.orders, '2026-12-14', LATE), false, 'once per day');
+  ensureOrdersDay(s.orders, '2026-12-15', LATE);
   eq([s.orders.rerolledToday, s.orders.active.every((x) => x.progress === 0 && !x.done)], [false, true]);
 });
 
@@ -131,4 +134,29 @@ test('hints: heavyHaul on the first miss caused by sag > reach (shown while MISS
   if (g.lastResult && !g.lastResult.caught && g.lastResult.missDetail && g.lastResult.missDetail.sagPx > g.lastResult.missDetail.reachPx) {
     assert(shown.includes('heavyHaul') && g.save.hintsSeen.includes('heavyHaul'), `heavy miss hint ${shown}`);
   } else assert(false, `could not force a heavy miss: ${JSON.stringify(g.lastResult?.endReason)} ${JSON.stringify(g.lastResult?.missDetail)}`);
+});
+
+test('orders (C1): a first-day account never sees late orders (gems, acorn, stretch, long distance) and always gets a starter', () => {
+  const days = Array.from({ length: 120 }, (_, i) => new Date(Date.UTC(2026, 11, 1) + i * 864e5).toISOString().slice(0, 10));
+  const fresh = { relics: 0, bestM: 0 }, mid = { relics: 1, bestM: 120 };
+  for (const day of days) {
+    for (const p of [fresh, mid]) {
+      const ids = ordersForDay(day, p);
+      eq(new Set(ids).size, 3, `${day}: three distinct`);
+      assert(ids.every((id) => { const d = ORDER_BY_ID[id]; return !!d && orderOffered(d, p); }), `${day} ${JSON.stringify(p)}: all doable ${ids}`);
+      assert(ids.some((id) => (STARTER_ORDERS as readonly string[]).includes(id)), `${day}: a starter order (${ids})`);
+    }
+    assert(!ordersForDay(day, fresh).some((id) => /gems|acorn|stretch|dist400|runBank800|apples8|melons2/.test(id)), `${day}: no late order on day one`);
+  }
+  // late game: the full pool comes back (gems and stretch show up across the days)
+  const late = new Set(days.flatMap((d) => ordersForDay(d, LATE)));
+  assert(['gems2', 'gems3', 'stretch250', 'acorn1', 'dist400'].every((id) => late.has(id)), 'late orders return');
+});
+
+test('orders (C1): the free reroll only brings orders the player can do now', () => {
+  const s = defaultSave(); const p = { relics: 0, bestM: 30 };
+  ensureOrdersDay(s.orders, '2026-12-20', p);
+  eq(rerollOrders(s.orders, '2026-12-20', p), true);
+  assert(s.orders.active.every((a) => { const d = ORDER_BY_ID[a.id]; return !!d && orderOffered(d, p); }), JSON.stringify(s.orders.active));
+  eq(new Set(s.orders.active.map((a) => a.id)).size, 3);
 });

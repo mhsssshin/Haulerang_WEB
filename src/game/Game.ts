@@ -13,7 +13,7 @@ import type { HintId, WindOfDayIdT } from './data/ids';
 import { applyThrowProgress, type ProgressEvents } from './meta/Progress';
 import { bank, affordable, type Bank } from './meta/Economy';
 import { newRun, runCatch, runMiss, missCause, nextGoal, nextMilestone, type RunState, type Summary } from './meta/Run';
-import { ensureOrdersDay, applyOrderThrow, payOrder, type OrderPay } from './meta/Orders';
+import { ensureOrdersDay, applyOrderThrow, payOrder, progressOf, type OrderPay } from './meta/Orders';
 import { chunkCached, isMistyBiome } from './sim/ChunkSpawner';
 import { biomeAtM, relicBonus } from './data/biomes';
 
@@ -227,7 +227,7 @@ export class Game {
     }
     // T16: perfect streak + daily orders (paid once, toast after the catch/miss); heavyHaul hint on the first sag miss
     this.perfectStreak = r.caught && r.quality === 'perfect' ? this.perfectStreak + 1 : 0;
-    ensureOrdersDay(s.orders, this.day);
+    ensureOrdersDay(s.orders, this.day, progressOf(s));
     const paid: OrderPay[] = [];
     for (const id of applyOrderThrow(s.orders, { r, perfectStreak: this.perfectStreak, runBank: this.run.bank })) { const pay = payOrder(s, id); if (pay) paid.push(pay); }
     if (!r.caught && missCause(r).key === 'cause.heavy' && !this.seen('heavyHaul')) { this.pinned = { id: 'heavyHaul', seed: st.seed }; this.markSeen('heavyHaul'); }

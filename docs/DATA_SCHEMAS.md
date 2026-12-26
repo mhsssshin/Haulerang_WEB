@@ -171,7 +171,8 @@ export interface OrderDef {
   kind?: ObjectKind;                  // for haulKindOneThrow
   target: number;
   reward: { coinsFraction: number } | { trail: TrailId };   // coinsFraction × cheapestNext (0.4)
-  minBestM?: number;                  // offered only after reaching this distance
+  minBestM?: number;                  // offered only after reaching this distance (C1)
+  minRelics?: number;                 // offered only after this many relics (C1: gems ≥ 2, acorn ≥ 4)
 }
 export interface OrderState { id: OrderId; progress: number; done: boolean; claimed: boolean }
 

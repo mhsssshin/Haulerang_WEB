@@ -43,7 +43,7 @@ src/
       Run.ts                    streak, run totals, run end, PB, next relic / next distance marker (B1)
       Goals.ts                  READY goal card (A2): next relic or marker in metres, next Arm Power level in coins
       Progress.ts               relics, biome unlocks, models, completion %, best distance
-      Orders.ts                 order pool, daily selection (seeded by day key), progress reducers
+      Orders.ts                 order pool, daily selection (seeded by day key, gated by stage + a starter before relic 2 — C1), progress reducers
       Daily.ts                  basket, login streak, wind of the day (seeded by day key)
       AdRules.ts                pure gating: midgame allowed?, Fetch eligible?, Double Run eligible?, cooldowns
     data/                       typed constants (DATA_SCHEMAS.md)

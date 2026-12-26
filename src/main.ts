@@ -24,7 +24,7 @@ import { OrdersPanel } from './ui/Orders';
 import { DailyBasket } from './ui/DailyBasket';
 import { visitDay, basketClaimable, claimBasket } from './game/meta/Daily';
 import { basketCoins } from './game/meta/Economy';
-import { ensureOrdersDay, rerollOrders } from './game/meta/Orders';
+import { ensureOrdersDay, rerollOrders, progressOf } from './game/meta/Orders';
 import { TRAILS } from './game/data/trails';
 import type { LocaleKey } from './game/data/locales';
 import { AdFlow } from './sdk/AdFlow';
@@ -73,7 +73,7 @@ async function boot(): Promise<void> {
   const day = resolveDayKey(Date.now(), host.query.get('day'), test);
   // daily systems (T16, PRD §10): the login strip and today's orders, keyed to the UTC day only
   const dailyChanged = visitDay(data.daily, day);
-  if (ensureOrdersDay(data.orders, day) || dailyChanged) save.save();
+  if (ensureOrdersDay(data.orders, day, progressOf(data)) || dailyChanged) save.save();
   // run seed: fixed with ?seed= in tests, otherwise from the boot time (the sim itself never reads a clock)
   const seedQ = Number(host.query.get('seed'));
   const runSeed = test && Number.isFinite(seedQ) && host.query.get('seed') !== null ? seedQ >>> 0 : hash32(Date.now() % 2147483647, Math.floor(performance.now()));
@@ -365,10 +365,10 @@ async function boot(): Promise<void> {
   };
   const showOrders = (): void => {
     if (!uiRoot || game.state !== 'READY' || overlay) return;
-    ensureOrdersDay(game.save.orders, day);
+    ensureOrdersDay(game.save.orders, day, progressOf(game.save));
     ordersPanel?.remove();
     ordersPanel = new OrdersPanel(uiRoot, renderer.locale, game.save, {
-      reroll: () => { if (rerollOrders(game.save.orders, day)) { save.flush(); ordersPanel?.remove(); ordersPanel = null; overlay = null; showOrders(); } },
+      reroll: () => { if (rerollOrders(game.save.orders, day, progressOf(game.save))) { save.flush(); ordersPanel?.remove(); ordersPanel = null; overlay = null; showOrders(); } },
       back: () => { ordersPanel?.remove(); ordersPanel = null; setOverlay(null); },
     });
     setOverlay('orders');

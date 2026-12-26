@@ -347,6 +347,30 @@ export const cases = {
     }
     return [out.every((x) => x.endsWith(' ok')) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
   },
+  async E33() { // C1: a first-day account (no relic, short best) gets only orders it can do, with a starter order; panel fits
+    const save = JSON.stringify({ v: 1, coins: 30, throwsTotal: 4, bestM: 28, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'], stats: { catches: 4 } });
+    const init = `if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', ${JSON.stringify(save)}); }`;
+    const late = /gems|acorn|stretch|dist400|runBank800|apples8|melons2|perfect5|clutch3/;
+    const out = [], errs = [];
+    for (const [vw, vh, extra] of [[1280, 720, ''], [844, 390, '&device=mobile'], [390, 844, '&device=mobile']]) {
+      const p = await open({ viewport: { width: vw, height: vh }, init, query: DEFAULT_QUERY + extra });
+      await hookReady(p); await step(p, 2);
+      const ids = await p.evaluate(() => window.__hr.save.data.orders.active.map((a) => a.id));
+      await p.click('#ordersBtn'); await step(p, 1); await sleep(p, 120);
+      const fit = await p.evaluate(() => {
+        const m = document.querySelector('.hr-panel'); if (!m) return null; const b = m.getBoundingClientRect();
+        const sc = [m, ...m.querySelectorAll('*')].filter((e) => e.scrollHeight > e.clientHeight + 1 && getComputedStyle(e).overflowY !== 'visible').map((e) => e.id || e.className);
+        return { sc, inside: b.left >= -0.5 && b.top >= -0.5 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5 };
+      });
+      await p.screenshot({ path: `${SHOTS}/c1_orders_day1_${vw}x${vh}.png` });
+      const bad = [];
+      if (ids.length !== 3 || ids.some((id) => late.test(id)) || !ids.some((id) => ['catches10', 'dist200', 'runBank300'].includes(id))) bad.push(`orders ${ids}`);
+      if (!fit || fit.sc.length || !fit.inside) bad.push(`fit ${JSON.stringify(fit)}`);
+      out.push(bad.length ? `${vw}x${vh}: ${bad.join(', ')}` : `${vw}x${vh} ok ${ids}`);
+      errs.push(...p.errs); await p.ctx.close();
+    }
+    return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
+  },
   async E02b() { // (T11 part) closing the page mid-throw: the haul is never saved, the wallet is the value before the throw
     const p = await open({ init: () => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 120, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] })); } } });
     await hookReady(p); await step(p, 2);
