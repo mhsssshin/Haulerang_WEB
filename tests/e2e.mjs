@@ -591,6 +591,35 @@ export const cases = {
     }
     return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
   },
+  async E40() { // E4: Pip's reaction cam — six moods switch live in flight; its box never overlaps the HUD or the round buttons; 3 sizes
+    const out = [], errs = [];
+    const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    for (const [vw, vh] of [[1280, 720], [844, 390], [390, 844]]) {
+      const p = await open({ init: seasonedSave, viewport: { width: vw, height: vh } });
+      await hookReady(p); await step(p, 2);
+      await holdSpace(p, 36); await step(p, 100); // a real flight (round buttons as in play), past the PERFECT-launch cheer (1.4 s)
+      await p.evaluate(() => window.__hr.render.stage({ m: 40, mass: 0.2 })); await step(p, 3); // light and spinning: plain flying
+      const moods = {};
+      const mood = async (name) => { const v = await p.evaluate(() => window.__hr.render.vfx); const m = v.pip; moods[name] = m; await p.screenshot({ path: `${SHOTS}/e4_pip_${name}_${vw}x${vh}.png` }); };
+      await mood('fly');
+      const boxes = await p.evaluate(() => window.__hr.render.hudBoxes);
+      const cam = boxes.find((b) => b.id === 'pipCam');
+      const clash = cam ? boxes.filter((b) => b !== cam && hit(cam, b)).map((b) => b.id) : ['missing'];
+      const inside = cam && cam.x >= 0 && cam.y >= 0 && cam.x + cam.w <= vw && cam.y + cam.h <= vh;
+      if (vw === 1280) {
+        await p.evaluate(() => { for (let i = 0; i < 2; i++) window.__hr.render.inject([{ type: 'snag', kind: 'apple', coins: 3, leg: 'out' }]); }); await step(p, 3); await mood('combo');
+        await p.evaluate(() => window.__hr.render.inject([{ type: 'gust', sign: 1, x: 500 }])); await step(p, 6); await mood('boost');
+        await p.evaluate(() => window.__hr.render.inject([{ type: 'throw', perfect: true, p: 1, v0: 1000, s0: 1 }])); await step(p, 6); await mood('cheer');
+        await step(p, 120); await p.evaluate(() => window.__hr.render.stage({ m: 12, mass: 99, vx: 200 })); await step(p, 4); await mood('heavy'); // waited out any cheer (PERFECT, a real wall smash) first
+        await p.evaluate(() => window.__hr.game.forceEnd('ground')); await step(p, 4); await mood('miss');
+      }
+      const want = vw === 1280 ? { fly: 'fly', combo: 'combo', boost: 'boost', cheer: 'cheer', heavy: 'heavy', miss: 'miss' } : { fly: 'fly' };
+      const ok = JSON.stringify(moods) === JSON.stringify(want) && clash.length === 0 && inside && p.errs.length === 0;
+      out.push(`${vw}x${vh} ${ok ? 'ok' : 'BAD'} moods=${JSON.stringify(moods)} clash=${clash.join(',')} cam=${cam ? [cam.x, cam.y, cam.w].map(Math.round).join(',') : '-'}`);
+      errs.push(...p.errs); await p.ctx.close();
+    }
+    return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
+  },
   async E02b() { // (T11 part) closing the page mid-throw: the haul is never saved, the wallet is the value before the throw
     const p = await open({ init: () => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 120, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] })); } } });
     await hookReady(p); await step(p, 2);

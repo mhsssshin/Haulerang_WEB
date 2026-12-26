@@ -61,6 +61,7 @@ src/
     Items.ts ObjectRenderer.ts  pickups and hazards from the atlas
     BoomerangRenderer.ts        spinning V, spin blur by s, wobble by sag, haul stack (≤ 12 + "+N"), trail
     Camera.ts                   follows boomerang out and back, zoom 1.0 → 0.35 by distance or drawn height (E1), keeps hand in frame on return, shake
+    PipCam.ts                   E4 Pip's live reaction cam (bottom right, canvas-drawn, 6 moods: fly/boost/combo/heavy/cheer/miss)
     Altitude.ts                 E1 display altitude: altY(x, y) = y + liftPx(x)·clamp(y / hand.y) — a 45° launch, a high swing, a dive home;
                                 the sim's glide line is untouched (balance, Predict, determinism), boomerang and loot share the mapping
     Fx.ts                       pooled particles ≤ 300: snag pops, catch ring, coin burst, dropped-haul scatter

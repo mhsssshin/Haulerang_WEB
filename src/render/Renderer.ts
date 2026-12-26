@@ -1,6 +1,7 @@
 // Frame composition for the M1 slice: world → Pip → boomerang → ghost → HUD. Reads Game state, never writes it.
 import { drawWalls, WALL_COLORS } from './WallRenderer';
 import { drawBouncers } from './BouncerRenderer';
+import { drawPipCam, PIP_CAM, type PipMood } from './PipCam';
 import { WALLS } from '../game/data/walls';
 import { TUNING } from '../game/data/tuning';
 import { ticksToHand } from '../game/sim/Catch';
@@ -45,6 +46,10 @@ const BOOST_SEC = 0.35;
 /** E3: snags closer together than this (real s) build a combo; the blade swell per snag lasts POP_SEC */
 const COMBO_SEC = 1.1;
 const POP_SEC = 0.22;
+/** E4: Pip cam — a cheer (PERFECT, relic, smash) and a boost (updraft, pad) last this long; a combo mood this long after a snag */
+const CHEER_SEC = 1.4;
+const BOOST_MOOD_SEC = 1.1;
+const COMBO_MOOD_SEC = 0.9;
 /** E3: load (m / (hover·s)) where the sweat starts; at 1 the blade sags and the screen edge pulses red */
 const OVERLOAD_WARN = 0.75;
 /** a gust zone keeps blowing this long after it fired (the sim drops it at once) */
@@ -87,6 +92,11 @@ export class Renderer {
   private rocketT = 0;
   /** E2: seconds of the updraft squash-and-stretch left */
   private boostT = 0;
+  /** E4: Pip cam mood now (null when hidden), seconds in it, and the timers of the short moods */
+  pipMood: PipMood | null = null;
+  private pipAge = 0;
+  private cheerT = 0;
+  private boostMoodT = 0;
   /** E10: the pad that bounced the blade this throw and how long ago (squash) */
   private padHit: { x: number; age: number } | null = null;
   /** E3: snags in a row (each within COMBO_SEC of the last), when the last one hit, and the blade's pop left */
@@ -106,7 +116,7 @@ export class Renderer {
         this.fx.ring(this.cam.sx(st.x), this.cam.sy(ty), '#ffffff'); this.fx.gust(st.x, ty, 1, '#eaf7ff', 14);
       }
       if (st && e.type === 'pad') { // E10: BOING — the pad squashes, puffs, and the blade leaps
-        this.padHit = { x: e.x, age: 0 };
+        this.padHit = { x: e.x, age: 0 }; this.boostMoodT = BOOST_MOOD_SEC;
         this.fx.hazardPuff(st.x, 12); this.fx.gust(st.x, 20, 1, e.kind === 'cart' ? '#ffd23f' : '#ffffff', 24);
         this.fx.ring(this.cam.sx(st.x), this.cam.sy(10), '#9cf08a'); this.cam.shake = Math.max(this.cam.shake, 9); this.boostT = BOOST_SEC;
         this.say('fx.pad', '#9cf08a');
@@ -116,7 +126,7 @@ export class Renderer {
         if (w && e.broke) {
           this.fx.shatter(w.atM * 10, wy, WALL_COLORS[w.id], 28); this.fx.speedBurst(st.x, wy, '#ffffff', 16);
           this.fx.ring(this.cam.sx(st.x), this.cam.sy(wy), '#ffffff'); this.cam.shake = Math.max(this.cam.shake, 14); this.boostT = BOOST_SEC;
-          this.say('wall.smash', '#ffd23f');
+          this.say('wall.smash', '#ffd23f'); this.cheerT = CHEER_SEC;
         } else if (w) {
           this.fx.hazardPuff(st.x, wy); this.fx.ring(this.cam.sx(st.x), this.cam.sy(wy), '#ff9a7a'); this.cam.shake = Math.max(this.cam.shake, 8); this.boostT = BOOST_SEC;
           this.say('wall.need', '#ffb3a7', { n: String(e.needPct) });
@@ -145,7 +155,7 @@ export class Renderer {
         this.gusts.push({ x: e.x, sign: e.sign, age: 0 }); if (this.gusts.length > 4) this.gusts.shift();
         this.cam.shake = Math.max(this.cam.shake, e.sign > 0 ? 11 : 7);
         if (e.sign > 0) { // E2: an arcade booster — squash, a double wind ring, a callout
-          this.boostT = BOOST_SEC;
+          this.boostT = BOOST_SEC; this.boostMoodT = BOOST_MOOD_SEC;
           this.fx.ring(this.cam.sx(st.x), this.cam.sy(gy), '#ffffff'); this.fx.ring(this.cam.sx(st.x), this.cam.sy(gy), WIND_UP);
           if (!this.callout) this.say('fx.boost', '#9fe3ff');
         }
@@ -161,9 +171,9 @@ export class Renderer {
       if (st && e.type === 'missed') { const n = st.haul.reduce((a, h) => a + h.coins, 0); if (n > 0) this.fx.scatter(st.x, altY(st.x, Math.max(10, st.y)), n); }
       if (e.type === 'hazard') this.cam.shake = Math.max(this.cam.shake, 3);
       else if (e.type === 'throw') {
-        this.gusts.length = 0; this.rocketT = 0; this.combo = 0; this.padHit = null; this.poseFlash = { pose: 'throw', age: 0 };
+        this.gusts.length = 0; this.rocketT = 0; this.resetJuice(); this.poseFlash = { pose: 'throw', age: 0 };
         if (e.perfect) { // E3: a PERFECT launch hits hard — speed lines, a gold ring, a jolt (main adds the hit-stop)
-          this.say('throw.perfect', '#ffd23f');
+          this.say('throw.perfect', '#ffd23f'); this.cheerT = CHEER_SEC;
           this.fx.speedBurst(TUNING.hand.x + 20, TUNING.hand.y, '#ffd23f', 22);
           this.fx.ring(this.cam.sx(TUNING.hand.x), this.cam.sy(TUNING.hand.y), '#ffd23f');
           this.cam.shake = Math.max(this.cam.shake, 7);
@@ -173,7 +183,7 @@ export class Renderer {
         this.say(e.clutch ? 'catch.clutch' : e.quality === 'perfect' ? 'catch.perfect' : 'catch.good', e.quality === 'perfect' ? '#ffd23f' : '#ffffff');
         this.cam.shake = e.quality === 'perfect' ? 8 : 4;
       } else if (e.type === 'whiff') { this.say('catch.whiff', '#ffb3a7'); this.poseFlash = { pose: 'whiff', age: 0 }; }
-      else if (e.type === 'relicSnag') this.say('hud.relicCarried', '#ffd23f');
+      else if (e.type === 'relicSnag') { this.say('hud.relicCarried', '#ffd23f'); this.cheerT = CHEER_SEC; }
       else if (e.type === 'missed') this.say(`miss.${e.reason}` as LocaleKey, '#ff7a6b');
     }
   }
@@ -183,6 +193,17 @@ export class Renderer {
     c.fillStyle = `rgba(255,70,60,${a.toFixed(3)})`;
     c.fillRect(0, 0, w, b); c.fillRect(0, h - b, w, b); c.fillRect(0, b, b, h - 2 * b); c.fillRect(w - b, b, b, h - 2 * b);
   }
+  /** E4: Pip's reaction cam while the blade is out (FLIGHT, MISSED): pick the mood, draw it, add its box to the HUD */
+  private pipCam(c: CanvasRenderingContext2D, g: Game, bladeSx: number, dtSec: number): void {
+    if (!g.st || (g.state !== 'FLIGHT' && g.state !== 'MISSED')) { this.pipMood = null; return; }
+    const mood: PipMood = g.state === 'MISSED' ? 'miss' : this.cheerT > 0 ? 'cheer' : this.boostMoodT > 0 ? 'boost'
+      : this.combo >= 2 && this.time - this.comboAt < COMBO_MOOD_SEC ? 'combo' : this.overload > 0 ? 'heavy' : 'fly';
+    if (mood !== this.pipMood) { this.pipMood = mood; this.pipAge = 0; } else this.pipAge += dtSec;
+    drawPipCam(c, { mood, t: this.time, age: this.pipAge, gaze: Math.max(-1, Math.min(1, (bladeSx - PIP_CAM.x) / 420)) });
+    hudRects.push({ id: 'pipCam', x: PIP_CAM.x - PIP_CAM.r - 5, y: PIP_CAM.y - PIP_CAM.r - 5, w: PIP_CAM.r * 2 + 10, h: PIP_CAM.r * 2 + 10 });
+  }
+  /** a fresh throw's juice state: no combo, cheer, boost or squashed pad (a new throw, or a staged test scene) */
+  resetJuice(): void { this.combo = 0; this.comboAt = -99; this.cheerT = 0; this.boostMoodT = 0; this.padHit = null; }
   /** the callout on screen now (test hook) */
   get calloutText(): string | null { return this.callout?.text ?? null; }
   private say(key: LocaleKey, color: string, vars?: Record<string, string>): void { this.callout = { text: t(this.locale, key, vars), color, age: 0 }; }
@@ -277,6 +298,7 @@ export class Renderer {
     if (this.banner) { this.banner.age += dtSec; if (this.banner.age > 3.6) this.banner = null; }
     if (this.callout) { this.callout.age += dtSec; if (this.callout.age > 2.2) this.callout = null; }
     if (this.toast) { this.toast.age += dtSec; if (this.toast.age > 3) this.toast = null; }
+    this.cheerT = Math.max(0, this.cheerT - dtSec); this.boostMoodT = Math.max(0, this.boostMoodT - dtSec); // E4: tick even under a modal
     if (this.coverShot?.noHud) return;
     if (this.modalOpen) { hudRects.length = 0; this.hintText = null; return; }
     const hk = g.hint ? HINT_KEYS[g.hint] : undefined;
@@ -296,6 +318,7 @@ export class Renderer {
       goals: g.state === 'READY' && g.save.throwsTotal > 0 && !coach ? this.goalLines(g) : null,
     });
     if (coach) { const b = drawCoach(c, coach, this.time); hudRects.push({ id: 'coach', ...b }); }
+    this.pipCam(c, g, st ? this.cam.sx(bx) : PIP_CAM.x, dtSec);
     this.pullTip(c, g, dtSec);
     if (g.coach && flying && st && st.haul.length > 0) drawKeepBubble(c, t(this.locale, 'coach.keep'), this.time);
   }

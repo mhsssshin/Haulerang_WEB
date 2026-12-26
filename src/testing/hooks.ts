@@ -159,7 +159,7 @@ export function installHooks(b: BootInfo): void {
       get hudPx(): { number: number; body: number } { const k = b.stage.layout.h / LOGICAL_H; return { number: HUD_NUMBER_PX * k, body: HUD_BODY_PX * k }; },
       get particles(): number { return b.renderer.fx.live; },
       /** E3: snag combo and overload tell as the renderer sees them */
-      get vfx(): { combo: number; overload: number; callout: string | null; walls: number } { return { combo: b.renderer.combo, overload: b.renderer.overload, callout: b.renderer.calloutText, walls: b.game.st?.wallsBroken ?? 0 }; },
+      get vfx(): { combo: number; overload: number; callout: string | null; walls: number; pip: string | null } { return { combo: b.renderer.combo, overload: b.renderer.overload, callout: b.renderer.calloutText, walls: b.game.st?.wallsBroken ?? 0, pip: b.renderer.pipMood }; },
       /** E3 test-only: feed sim events to the renderer and audio as if the sim had sent them (no sim change) */
       inject: (ev: SimEvent[]): void => { b.renderer.onEvents(ev, b.game); },
       /** E10: the ground bouncers of a throw seed (the staged throw uses 1234) */
@@ -181,6 +181,7 @@ export function installHooks(b: BootInfo): void {
         if (o.slam) st.gustVy = -80000; // E10 test: hits the ground on the next tick
         if (o.trail) (g.save.trails as { equipped: string }).equipped = o.trail;
         g.st = st; g.prevX = st.x; g.prevY = st.y; (g as unknown as { state: string }).state = 'FLIGHT';
+        b.renderer.resetJuice();
         b.renderer.snapCamera(g);
         b.redraw();
         void biomeAtM;
