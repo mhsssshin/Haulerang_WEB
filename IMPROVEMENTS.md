@@ -54,6 +54,17 @@
   - ② 정점 감아 돌기 연출(`src/render/BoomerangRenderer.ts`, `src/render/Fx.ts`): `vx`가 `0`을 통과하는 턴 구간에서 **가짜 3D 원근(크기 팽창→수축, 뱅크 기울기)** + **넓은 곡선 리본 트레일(잔상)**을 그려 물리 히트박스를 해치지 않으면서 큰 3D 타원 회전으로 보이게 함.
   - ③ 카메라·사운드 피드백(`src/render/Camera.ts`, `src/audio/Sfx.ts`): 정점 턴 순간 짧은 줌아웃·스윕/바람 가르기 효과음 강조(과한 정지로 흐름 끊지 않게 짧게).
   - 완료 기준: `npm test`, `npm run test:e2e`, `npm run balance` 19/19 통과, 실플레이 화면에서 왕복이 아닌 타원 회전으로 명확히 구분됨. (발견 2026-12-26)
+- [ ] **E2. [P1] 하강기류 제거 + 과장된 상승기류 부스터 (고공 보너스 레인)** — 2026-12-26 MH: "중간중간 나오는 상승기류 하강기류 에서 하강기류를 없애고 상승기류만 두고", "뭔가 과장되게 하는건 어때? 지금은 너무 물리 생각해서 조금 심심하다는 느낌임". 목표: 억울한 이탈을 만드는 하강기류를 제거하고, 상승기류를 실제 물리가 아닌 **아케이드식 과장 점프·부스터**로 교체.
+  - ① 하강기류 제거(`src/game/data/objects.ts`, `src/game/sim/ChunkSpawner.ts`, `src/game/sim/GlideLine.ts`): `gustZone`의 하강(`vy < 0`, `gustSign: -1`) 스폰·효과(`gustAt`의 음수 분기·`gustCushionPx`) 제거, 상승기류만 유지. 단 `Heavy Haul` 핵심 긴장감인 **짐 무게 처짐(`sagPx`)**은 그대로 유지.
+  - ② 과장된 상승 연출(`src/game/sim/GlideLine.ts`, `src/render/Fx.ts`, `src/audio/Sfx.ts`): 접촉 시 짧은 히트스톱/스쿼시 → **과장되게 뻥~ 솟구침(`gustVy` 상향 + 짧은 속도선/바람 고리 폭발 + 상승 카툰 효과음)** + 상공에 보너스 과일/코인 라인 유도.
+  - ③ `Windrider` 모델 패시브 정리(`src/game/data/models.ts`, `src/game/sim/GlideLine.ts`): 하강기류가 사라지면 기존 "모든 기류를 상승으로 전환"(`takeGust`의 `Math.abs(vy)`·`windRides`) 특성이 겹치므로, **상승기류 부스트 배율 강화 패시브**로 조정.
+  - 완료 기준: `npm test`, `npm run test:e2e`, `npm run balance` 19/19 통과, `Heavy Haul` 처짐 텐션 유지 확인.
+- [ ] **E3. [P1] 전체 캐주얼 과장 액션·도파민 VFX 패스** — 2026-12-26 MH: "응 전체적으로 캐쥬얼 느낌 나게 실제 물리현상과 다른 과장된 액션을 보여줄 필요가 있을 것 같아", "조금 더 이펙트도 화려하게 넣어서 도파민 터지게". 목표: 현실적인 물리 톤을 걷어내고, **크레이지게임즈 캐주얼 아케이드다운 과장된 손맛·화려한 이펙트**를 핵심 순간마다 배치(커버·30fps 프리뷰 영상에도 즉시 활용).
+  - ① **PERFECT 던지기**: 차징 정점 히트스톱(2~3프레임) + 화면 미세 셰이크 + 방사형 스파크/스피드 라인 + 강한 발사 임팩트(`src/render/Fx.ts`, `src/render/Camera.ts`, `src/audio/Sfx.ts`).
+  - ② **아이템 연속 획득(콤보)**: 연속 캐치/스낵 시 **히트마다 크기 팽창·황금 파티클·피치 상승 차임** + 콤보 배지 팝업(`src/render/Fx.ts`, `src/render/BoomerangRenderer.ts`, `src/audio/Sfx.ts`).
+  - ③ **정점 감아 돌기(E1 연계) & 귀환 캐치**: 턴 구간 넓은 리본 트레일·윈드링, 완벽 캐치 시 **폭죽/콘페티 버스트 + 짧은 슬로모 팡파르**(`src/render/BoomerangRenderer.ts`, `src/render/Fx.ts`, `src/render/Camera.ts`, `src/audio/Sfx.ts`).
+  - ④ **과부하·미스 연출**: 짐이 무거울수록 아슬아슬한 땀방울·붉은 테두리 예고 → 미스 시 코믹하게 짐이 흩어지는 과장 바운스(실망감 대신 웃음·재도전 유도)(`src/render/ThrowerRenderer.ts`, `src/render/Fx.ts`).
+  - 원칙: 모바일 저사양(lite 에셋·60fps)에서 프레임 드롭 없게 파티클 상한 유지. `npm test`·`test:e2e`·`balance` 19/19 통과.
 
 ## 🐛 버그 / 품질 저하 (Bugs & Quality Issues)
 
