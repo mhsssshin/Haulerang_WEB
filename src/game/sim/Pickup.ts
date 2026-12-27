@@ -1,6 +1,7 @@
 // Pickup (PRD §5.6): the boomerang is a circle of pickupRadius(Snag) swept along its path this tick (no tunnelling
 // at 3,000 px/s); objects are circles or vertical bands. Both legs pick; a snagged id never comes back this throw.
-import { loadItem, itemFor, pickupRadius } from './Items';
+import { loadItem, itemFor, pickupRadius, cloneY } from './Items';
+import { ITEMS } from '../data/items';
 import { TUNING } from '../data/tuning';
 import { OBJECTS } from '../data/objects';
 import { WIND_OF_DAY } from '../data/windOfDay';
@@ -53,17 +54,18 @@ export function twinY(st: ThrowState, flightTicks: number = st.flightTicks, y: n
   return Math.max(12, y + st.stats.twinPx * Math.sin(flightTicks * TUNING.twinRate));
 }
 
-/** Apply one snagged object to the state (effects table, BALANCE §4.1). */
-export function applyObject(st: ThrowState, o: Spawn, ev: SimEvent[]): void {
+/** Apply one snagged object to the state (effects table, BALANCE §4.1). `weightless`: a tri-split clone picked it up. */
+export function applyObject(st: ThrowState, o: Spawn, ev: SimEvent[], weightless = false): void {
   st.snagged.push(o.id);
   const def = OBJECTS[o.kind], e = def.effect;
   const leg = st.phase === 'RETURN' ? 'return' : 'out';
-  if (st.stats.shield && (e.type === 'gust' ? o.gustSign < 0 : def.hazard)) { ev.push({ type: 'block' }); return; }
+  if ((st.stats.shield || st.midasTicks > 0) && (e.type === 'gust' ? o.gustSign < 0 : def.hazard)) { ev.push({ type: 'block' }); return; }
+  const light = weightless || st.magnetTicks > 0; // E24: magnet and clone loot weighs nothing
   const lucky = st.stats.luckyMul > 1 && def.coins > 0 && isLucky(st.seed, o.id);
-  const coins = coinsOf(st, o.kind) * (lucky ? st.stats.luckyMul : 1);
+  const coins = coinsOf(st, o.kind) * (lucky ? st.stats.luckyMul : 1) * (st.midasTicks > 0 ? ITEMS.midasCoinMul : 1);
   switch (e.type) {
     case 'haul': {
-      const m = effMass(o.kind, st.stats.massMul);
+      const m = light ? 0 : effMass(o.kind, st.stats.massMul);
       st.haul.push({ kind: o.kind, coins, effMass: m, atM: o.x / TUNING.pxPerM, leg });
       st.m += m;
       if (st.stats.snowV0 > 0 && st.phase === 'OUT' && st.snowed < TUNING.snowMax) { st.snowed++; st.vx = Math.min(TUNING.maxVx, st.vx + st.stats.snowV0 * Math.min(TUNING.maxVx, st.v0)); }
@@ -91,7 +93,7 @@ export function applyObject(st: ThrowState, o: Spawn, ev: SimEvent[]): void {
     case 'relic': {
       const r = RELIC_ORDER[st.relics.length];
       if (!r) break;
-      const m = effMass('relic', st.stats.massMul);
+      const m = light ? 0 : effMass('relic', st.stats.massMul);
       st.relic = r.id;
       st.haul.push({ kind: 'relic', coins: 0, effMass: m, atM: o.x / TUNING.pxPerM, leg });
       st.m += m;
@@ -111,7 +113,7 @@ export function stepPickup(st: ThrowState, ax: number, ay: number, ev: SimEvent[
   const lo = Math.min(ci - 1, Math.floor((Math.min(ax, st.x) - 100) / L)), hi = Math.max(ci + 1, Math.floor((Math.max(ax, st.x) + 100) / L));
   // geometry first (cheap), the snagged list only on a hit; the pool size = objects in range − snagged in range
   let total = 0;
-  const R = pickupRadius(st); // E7: magnet / mega widen it
+  const R = pickupRadius(st), R0 = st.stats.pickupRadiusPx; // E7: the magnet widens it for loot, never for hazards
   // E23: on the way home the blade is drawn on the return curve while loot stays on altY, so a touch is judged between
   // those drawn heights; on the way out it stays in sim space
   const home = returnMix(st) > 0;
@@ -119,13 +121,17 @@ export function stepPickup(st: ThrowState, ax: number, ay: number, ev: SimEvent[
   const y0 = bladeY(ax, ay), y1 = bladeY(st.x, st.y);
   const twin = st.stats.twinPx > 0; // the twin only collects
   const t0 = twin ? bladeY(ax, twinY(st, st.flightTicks - 1, ay)) : 0, t1 = twin ? bladeY(st.x, twinY(st)) : 0;
+  // E24: the tri-split clones only collect, like the twin, and what they alone touch weighs nothing
+  const clones = st.trisplitTicks > 0 ? ([1, -1] as const).map((side) => [bladeY(ax, cloneY(st, side, st.flightTicks - 1, ay)), bladeY(st.x, cloneY(st, side))] as const) : [];
   for (let c = lo; c <= hi; c++) {
     const objs = chunkCached(st.seed, c, { relicsRetrieved: st.relics.length });
     total += objs.length;
     for (const o of objs) {
       const oy = home ? altY(o.x, o.y) : o.y;
-      const hit = hits(o, ax, y0, st.x, y1, R, oy) || (twin && !o.band && !OBJECTS[o.kind].hazard && hits(o, ax, t0, st.x, t1, R, oy));
-      if (hit && !st.snagged.includes(o.id)) applyObject(st, o, ev);
+      const loot = !o.band && !OBJECTS[o.kind].hazard, r = loot ? R : R0;
+      const hit = hits(o, ax, y0, st.x, y1, r, oy) || (twin && loot && hits(o, ax, t0, st.x, t1, r, oy));
+      const byClone = !hit && loot && clones.some(([c0, c1]) => hits(o, ax, c0, st.x, c1, r, oy));
+      if ((hit || byClone) && !st.snagged.includes(o.id)) applyObject(st, o, ev, byClone);
     }
   }
   let gone = 0;

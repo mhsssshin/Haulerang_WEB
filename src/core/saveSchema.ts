@@ -7,7 +7,7 @@ import {
 } from '../game/data/ids';
 import { parseDayKey } from './dayKey';
 import { CODEX_IDS, type CodexId } from '../game/data/codex';
-import { ITEM_IDS, type ItemId } from '../game/data/items';
+import { ITEM_IDS, migrateItemId, type ItemId } from '../game/data/items';
 import { TIERS } from '../game/data/altitude';
 
 export const SAVE_VERSION = 1;
@@ -110,9 +110,10 @@ export function sanitize(input: unknown): SaveV1 {
   const trailEquipped = typeof tEq === 'string' && (trailsOwned as string[]).includes(tEq) ? (tEq as TrailId) : DEFAULT_TRAIL;
 
   const it = obj(o['items']);
-  const itemsOwned = idList(it['owned'], ITEM_IDS);
-  const iEq = it['equipped'];
-  const itemEquipped = typeof iEq === 'string' && (itemsOwned as string[]).includes(iEq) ? (iEq as ItemId) : null;
+  // E24: unlocks of retired items carry over to their replacements (data/items RETIRED_ITEMS)
+  const itemsOwned = idList(Array.isArray(it['owned']) ? it['owned'].map(migrateItemId) : [], ITEM_IDS);
+  const iEq = migrateItemId(it['equipped']);
+  const itemEquipped: ItemId | null = iEq && itemsOwned.includes(iEq) ? iEq : null;
 
   const ord = obj(o['orders']);
   const active: OrderState[] = [];

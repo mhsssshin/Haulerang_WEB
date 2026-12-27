@@ -15,6 +15,7 @@ const IDLE: TickInput = { pressed: false, released: false, down: false };
 export function traceReturn(st: ThrowState): ReturnTrace {
   const c = cloneThrow(st);
   c.world = false; c.throwIndex = Number.MAX_SAFE_INTEGER; // no new loot or gusts, and no assisted catch to stop it early
+  c.autoReel = false; c.midasSave = false; // E24: nor an item's catch or ground save
   const out: ReturnTrace = { turnX: st.turnX, xs: [c.x], ys: [c.y] };
   for (let n = 0; n < TUNING.throwCapTicks && c.phase === 'RETURN' && !isOver(c) && c.x > TUNING.hand.x; n++) {
     stepThrow(c, IDLE);

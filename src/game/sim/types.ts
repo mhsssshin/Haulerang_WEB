@@ -78,10 +78,14 @@ export interface ThrowState {
   /** E7 ⑤: the front and the next item may trade places (Swap unlocked) */
   canSwap: boolean;
   magnetTicks: number;
-  /** E14: the rocket's sustained burn and the lift-up's sustained rise (ticks left) */
+  /** E14: the rocket's sustained burn (ticks left, way out only) */
   rocketTicks: number;
-  rescueTicks: number;
-  megaTicks: number;
+  /** E24: feather sag relief, tri-split clones and the Midas shield (ticks left); the shield's ground save; auto-reel armed */
+  featherTicks: number;
+  trisplitTicks: number;
+  midasTicks: number;
+  midasSave: boolean;
+  autoReel: boolean;
   /** T05: catch judge + vertical */
   whiffLock: number;
   sagPx: number;

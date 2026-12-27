@@ -25,15 +25,15 @@ export const SLOT_PAIR: Readonly<Record<SlotSymbol, SlotPay>> = {
   fire: { mul: 1.2, items: [] },
   rocket: { mul: 1.15, items: ['rocket'] },
   magnet: { mul: 1.15, items: ['magnet'] },
-  star: { mul: 1.15, items: ['mega'] },
-  clover: { mul: 1.15, items: ['rescue'] },
+  star: { mul: 1.15, items: ['midas'] },
+  clover: { mul: 1.15, items: ['feather'] },
 };
 /** three alike: the big ones (777 = fever) */
 export const SLOT_TRIPLE: Readonly<Record<SlotSymbol, SlotPay>> = {
-  seven: { mul: 1.35, items: ['rocket', 'mega'] },
-  fire: { mul: 1.3, items: ['slowmo'] },
+  seven: { mul: 1.35, items: ['rocket', 'midas'] },
+  fire: { mul: 1.3, items: ['trisplit'] },
   rocket: { mul: 1.2, items: ['rocket', 'rocket'] },
   magnet: { mul: 1.2, items: ['magnet', 'magnet'] },
-  star: { mul: 1.2, items: ['mega', 'mega'] },
-  clover: { mul: 1.2, items: ['rescue', 'rescue'] },
+  star: { mul: 1.2, items: ['midas', 'autoreel'] },
+  clover: { mul: 1.2, items: ['feather', 'autoreel'] },
 };

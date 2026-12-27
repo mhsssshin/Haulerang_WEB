@@ -3,6 +3,7 @@
 import { TUNING } from '../data/tuning';
 import { FIXED_DT } from '../../config';
 import { OBJECTS } from '../data/objects';
+import { ITEMS } from '../data/items';
 import { biomeAtM } from '../data/biomes';
 import { WIND_OF_DAY } from '../data/windOfDay';
 import type { ThrowState } from './types';
@@ -50,15 +51,16 @@ export function returnGust(vy: number, x: number, y: number): number {
 export function arcPx(maxX: number): number { return Math.min(TUNING.arcK * Math.max(0, maxX), TUNING.arcCapPx); }
 
 /** sag = sagK × sagMul × max(0, m / (H·s) − 1); updraft rings scale it by 0.4 */
-export function sagPx(m: number, hover: number, s: number, sagMul = 1, updraft = false): number {
+export function sagPx(m: number, hover: number, s: number, sagMul = 1, updraft = false, feather = false): number {
   const hs = Math.max(1e-6, hover * s);
-  return TUNING.sagK * sagMul * Math.max(0, m / hs - 1) * (updraft ? UPDRAFT_SAG_MUL : 1);
+  // E24: the feather's relief is the stronger of the two, never stacked on an updraft's
+  return TUNING.sagK * sagMul * Math.max(0, m / hs - 1) * (feather ? ITEMS.featherSagMul : updraft ? UPDRAFT_SAG_MUL : 1);
 }
 
 export function yTarget(st: ThrowState, env: GlideEnv = glideEnv(st)): number {
   const ret = st.phase === 'RETURN';
   const progress = st.maxX > 0 ? Math.max(0, Math.min(1, st.x / st.maxX)) : 0;
-  const sag = sagPx(st.m, st.stats.hover, st.s, env.sagMul, st.updraftTicks > 0);
+  const sag = sagPx(st.m, st.stats.hover, st.s, env.sagMul, st.updraftTicks > 0, st.featherTicks > 0);
   // IMPROVEMENTS E20: the way home follows the climb's own curve, arcPx of the distance still to fly, so the drawn
   // path (this plus the display lift) comes down the 45° arc it went up. Pure in the state: Predict sees the same.
   const arc = ret ? arcPx(progress * st.maxX) * TUNING.returnArcMul : arcPx(st.maxX) * Math.sin((Math.PI / 2) * progress);
@@ -74,7 +76,7 @@ function arcFall(st: ThrowState): number {
 
 /** One tick of vertical tracking (OUT/RETURN). */
 export function stepVertical(st: ThrowState, env: GlideEnv = glideEnv(st)): void {
-  st.sagPx = sagPx(st.m, st.stats.hover, st.s, env.sagMul, st.updraftTicks > 0);
+  st.sagPx = sagPx(st.m, st.stats.hover, st.s, env.sagMul, st.updraftTicks > 0, st.featherTicks > 0);
   // E20: far out on the way home it falls no steeper than 45° (gently at the turn, where it barely moves forward), so a
   // blade a gust left high glides down onto the arc instead of dropping onto it. Near the hand the limit opens up again:
   // there is no room left to glide, and a gust must never cost the catch.

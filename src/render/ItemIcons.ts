@@ -2,7 +2,7 @@
 import type { ItemId } from '../game/data/items';
 
 type Ctx = CanvasRenderingContext2D;
-export const ITEM_TINT: Readonly<Record<ItemId, string>> = { rocket: '#ff6b4a', magnet: '#e8453c', mega: '#ffcf3f', slowmo: '#5cc8ff', rescue: '#7ed957' };
+export const ITEM_TINT: Readonly<Record<ItemId, string>> = { rocket: '#ff6b4a', magnet: '#e8453c', feather: '#7ed957', trisplit: '#5cc8ff', midas: '#ffcf3f', autoreel: '#c58cff' };
 
 /** one item icon centred at (x, y), radius r */
 export function drawItemIcon(c: Ctx, item: ItemId, x: number, y: number, r: number): void {
@@ -25,22 +25,32 @@ export function drawItemIcon(c: Ctx, item: ItemId, x: number, y: number, r: numb
       c.strokeStyle = '#f4f4f8'; c.beginPath(); c.moveTo(-r * 0.5, r * 0.36); c.lineTo(-r * 0.5, r * 0.55); c.moveTo(r * 0.5, r * 0.36); c.lineTo(r * 0.5, r * 0.55); c.stroke();
       break;
     }
-    case 'mega': {
-      c.fillStyle = '#ffcf3f'; c.beginPath(); c.moveTo(-r * 0.85, r * 0.35); c.quadraticCurveTo(0, -r * 1.05, r * 0.85, r * 0.35); c.quadraticCurveTo(r * 0.7, r * 0.6, r * 0.45, r * 0.45); c.quadraticCurveTo(0, -r * 0.35, -r * 0.45, r * 0.45); c.quadraticCurveTo(-r * 0.7, r * 0.6, -r * 0.85, r * 0.35); c.fill(); c.stroke();
-      c.lineWidth = lw * 0.9; c.beginPath(); c.moveTo(r * 0.55, -r * 0.85); c.lineTo(r * 0.9, -r * 0.85); c.lineTo(r * 0.9, -r * 0.5); c.moveTo(r * 0.9, -r * 0.85); c.lineTo(r * 0.55, -r * 0.5); c.stroke();
+    case 'feather': {
+      c.rotate(Math.PI / 4);
+      c.fillStyle = '#7ed957'; c.beginPath(); c.moveTo(0, -r * 0.95); c.quadraticCurveTo(r * 0.75, -r * 0.35, r * 0.2, r * 0.55); c.lineTo(-r * 0.2, r * 0.55); c.quadraticCurveTo(-r * 0.75, -r * 0.35, 0, -r * 0.95); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(0, -r * 0.6); c.lineTo(0, r * 1.0); c.moveTo(0, -r * 0.1); c.lineTo(r * 0.3, -r * 0.4); c.moveTo(0, r * 0.2); c.lineTo(-r * 0.3, -r * 0.1); c.stroke();
       break;
     }
-    case 'slowmo': {
-      c.fillStyle = '#5cc8ff'; c.beginPath(); c.arc(0, 0, r * 0.8, 0, Math.PI * 2); c.fill(); c.stroke();
-      c.fillStyle = '#f4f4f8'; c.beginPath(); c.arc(0, 0, r * 0.6, 0, Math.PI * 2); c.fill();
-      c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -r * 0.45); c.moveTo(0, 0); c.lineTo(r * 0.3, r * 0.12); c.stroke();
-      c.fillStyle = ink; c.fillRect(-r * 0.18, -r * 1.0, r * 0.36, r * 0.18);
+    case 'trisplit': {
+      c.fillStyle = '#5cc8ff';
+      for (const [dy, k] of [[-0.62, 0.6], [0.66, 0.6], [0.04, 0.95]] as const) {
+        c.save(); c.translate(0, r * dy); c.scale(k, k);
+        c.beginPath(); c.moveTo(-r * 0.85, r * 0.3); c.quadraticCurveTo(0, -r * 0.75, r * 0.85, r * 0.3); c.quadraticCurveTo(r * 0.6, r * 0.5, r * 0.4, r * 0.35); c.quadraticCurveTo(0, -r * 0.15, -r * 0.4, r * 0.35); c.quadraticCurveTo(-r * 0.6, r * 0.5, -r * 0.85, r * 0.3); c.fill(); c.stroke();
+        c.restore();
+      }
       break;
     }
-    case 'rescue': {
-      c.lineWidth = r * 0.42; c.strokeStyle = ink; c.beginPath(); c.arc(0, 0, r * 0.6, 0, Math.PI * 2); c.stroke();
-      c.lineWidth = r * 0.3;
-      for (let i = 0; i < 4; i++) { c.strokeStyle = i % 2 ? '#f4f4f8' : '#ff6b4a'; c.beginPath(); c.arc(0, 0, r * 0.6, i * Math.PI / 2, (i + 1) * Math.PI / 2); c.stroke(); }
+    case 'midas': {
+      c.fillStyle = '#ffcf3f'; c.beginPath(); c.moveTo(0, -r * 0.9); c.lineTo(r * 0.78, -r * 0.58); c.quadraticCurveTo(r * 0.72, r * 0.5, 0, r * 0.95); c.quadraticCurveTo(-r * 0.72, r * 0.5, -r * 0.78, -r * 0.58); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#fff6c8'; c.beginPath(); c.arc(0, -r * 0.05, r * 0.36, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(0, -r * 0.24); c.lineTo(0, r * 0.14); c.stroke();
+      break;
+    }
+    case 'autoreel': {
+      c.fillStyle = '#c58cff'; c.beginPath(); c.moveTo(-r * 0.5, r * 0.75); c.lineTo(-r * 0.55, r * 0.05); c.quadraticCurveTo(-r * 1.0, -r * 0.35, -r * 0.65, -r * 0.45); c.lineTo(-r * 0.42, -r * 0.2);
+      c.quadraticCurveTo(-r * 0.5, -r * 0.95, 0, -r * 0.9); c.quadraticCurveTo(r * 0.75, -r * 0.85, r * 0.6, r * 0.1); c.lineTo(r * 0.5, r * 0.75); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#f4f4f8'; c.fillRect(-r * 0.55, r * 0.6, r * 1.1, r * 0.32); c.strokeRect(-r * 0.55, r * 0.6, r * 1.1, r * 0.32);
+      c.beginPath(); c.arc(r * 0.05, -r * 0.2, r * 0.28, 0, Math.PI * 1.6); c.stroke();
       break;
     }
   }

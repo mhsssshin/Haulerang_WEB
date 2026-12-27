@@ -8,7 +8,7 @@ import { bouncerAt } from './Bouncers';
 import { useItem, swapItems, stepItemBuffs } from './Items';
 import { reelsFor, payOf, matchOf, type Reels } from './Slot';
 import { SLOT } from '../data/slot';
-import { ITEMS } from '../data/items';
+import { ITEMS, migrateItemId } from '../data/items';
 import type { Loadout } from '../data/types';
 import type { BiomeId } from '../data/ids';
 import { resolveStats } from './stats';
@@ -18,7 +18,7 @@ import { power, isPerfect, spinAtLaunch, launchSpeed, slotLaunchSpeed } from './
 import { stepHorizontal, stepStall } from './Horizontal';
 import { stepVertical, gustKick } from './GlideLine';
 import { turnAcc } from './Horizontal';
-import { judgeCatch, autoCatchDue, ticksToHand } from './Catch';
+import { judgeCatch, autoCatchDue, ticksToHand, catchWindow } from './Catch';
 import { stepPickup } from './Pickup';
 import { traceReturn } from './ReturnCurve';
 import { stepBiomeWind } from './Wind';
@@ -29,6 +29,7 @@ import type { ThrowResult } from '../data/types';
 export interface ThrowOpts { world?: boolean; slot?: boolean; reels?: Reels }
 
 export function createThrow(seed: number, loadout: Loadout, opts: ThrowOpts = {}): ThrowState {
+  const start = migrateItemId(loadout.startItem); // E24: a retired id becomes its replacement
   return {
     seed: seed >>> 0, stats: resolveStats(loadout),
     throwIndex: loadout.throwIndex, assistSetting: loadout.assistSetting, relics: [...loadout.relics], windOfDay: loadout.windOfDay,
@@ -39,7 +40,7 @@ export function createThrow(seed: number, loadout: Loadout, opts: ThrowOpts = {}
     stretching: false, stretchTicks: 0, windAx: 0, turnX: 0, home: null,
     endReason: null, quality: null, turned: false, kinked: false, bounced: 0, rocketed: false, looped: false, windRides: 0, hopped: 0, snowed: 0, wallsBroken: opts.world === false ? WALLS.length : 0, padsUsed: opts.world === false ? BOUNCER.perThrow : 0, // E8/E10: an empty world has no walls or pads
     maxAltPx: TUNING.hand.y, tier: 0,
-    queue: loadout.startItem ? [loadout.startItem] : [], canSwap: loadout.swap === true, magnetTicks: 0, megaTicks: 0, rocketTicks: 0, rescueTicks: 0,
+    queue: start ? [start] : [], canSwap: loadout.swap === true, magnetTicks: 0, rocketTicks: 0, featherTicks: 0, trisplitTicks: 0, midasTicks: 0, midasSave: false, autoReel: false,
     whiffLock: 0, sagPx: 0, gustVy: 0, updraftTicks: 0, lastTicksToHand: null, whiffTicksToHand: null,
   };
 }
@@ -58,6 +59,7 @@ export function endMiss(st: ThrowState, reason: Exclude<EndReason, 'caught'>, ev
 
 function endCatch(st: ThrowState, quality: CatchQuality, assisted: boolean, ev: SimEvent[]): void {
   st.phase = 'CAUGHT'; st.endReason = 'caught'; st.quality = quality;
+  if (st.autoReel) for (const h of st.haul) h.coins *= ITEMS.autoreelCoinMul; // E24: the glove's payday
   ev.push({ type: 'caught', quality, clutch: st.s < 0.25, assisted });
 }
 
@@ -92,9 +94,10 @@ function stepWall(st: ThrowState, stretch: boolean, ev: SimEvent[]): void {
   const w = WALLS[st.wallsBroken];
   if (!w || st.x < w.atM * TUNING.pxPerM) return;
   const a = turnAcc(st, stretch), need = Math.sqrt(2 * a * w.minRemM * TUNING.pxPerM), vx = Math.max(0, st.vx);
-  if (vx >= need) {
+  const forced = st.rocketTicks > 0 || st.midasTicks > 0; // E24: the rocket and the Midas shield go through anyway
+  if (vx >= need || forced) {
     st.wallsBroken++;
-    st.vx = Math.min(TUNING.maxVx, vx * (1 + WALL_BOOST));
+    if (vx >= need) st.vx = Math.min(TUNING.maxVx, vx * (1 + WALL_BOOST));
     ev.push({ type: 'wall', index: st.wallsBroken - 1, broke: true, needPct: 0 });
   } else {
     st.x = w.atM * TUNING.pxPerM - 1; st.maxX = Math.min(st.maxX, st.x);
@@ -124,8 +127,6 @@ export function stepThrow(st: ThrowState, input: TickInput): SimEvent[] {
   }
   st.flightTicks++;
   if (st.whiffLock > 0) st.whiffLock--;
-  if (st.magnetTicks > 0) st.magnetTicks--;
-  if (st.megaTicks > 0) st.megaTicks--;
   stepItemBuffs(st);
   // E7: the item button fires the front item on either leg; on the way out a press does too while the queue holds one
   // (then that press is the item's, not Comet's rocket or Froggy's hop). On the way home a press stays the catch.
@@ -176,7 +177,12 @@ export function stepThrow(st: ThrowState, input: TickInput): SimEvent[] {
       if (st.y <= 0) {
         st.y = 0;
         const pad = st.padsUsed < BOUNCER.perThrow ? bouncerAt(st.seed, st.x) : null;
-        if (pad) { // E10: a cushion or a cart under it — BOING, once per throw
+        if (st.midasTicks > 0 && st.midasSave) { // E24: the Midas ground save; on the way home a hop back to glove height, no lift
+          st.midasSave = false;
+          if (st.phase === 'OUT') { st.y = 1; st.gustVy = TUNING.bounceVy; }
+          else { st.y = TUNING.hand.y; st.gustVy = 0; st.featherTicks = Math.max(st.featherTicks, st.midasTicks); }
+          ev.push({ type: 'bounce' });
+        } else if (pad) { // E10: a cushion or a cart under it — BOING, once per throw
           st.padsUsed++; st.y = 1; st.gustVy = BOUNCER.vy;
           ev.push({ type: 'pad', x: pad.x, kind: pad.kind });
         } else if (st.bounced >= st.stats.bounces) { endMiss(st, 'ground', ev); return ev; }
@@ -189,7 +195,9 @@ export function stepThrow(st: ThrowState, input: TickInput): SimEvent[] {
     }
     if (st.phase === 'RETURN') {
       st.lastTicksToHand = ticksToHand(st);
-      if (input.pressed && st.whiffLock === 0) {
+      // E24: an armed Auto-Reel catches as the blade enters the catch window (or has gone past it): never a whiff
+      if (st.autoReel && st.lastTicksToHand <= catchWindow(st).goodTicks) { st.y = TUNING.hand.y; endCatch(st, 'perfect', true, ev); return ev; }
+      if (input.pressed && st.whiffLock === 0 && !st.autoReel) {
         const j = judgeCatch(st);
         if (j.result !== 'whiff') { endCatch(st, j.result, false, ev); return ev; }
         st.whiffTicksToHand = j.ticksToHand;   // the whiffed tap → "too early / too late" (PRD §11 cause line)

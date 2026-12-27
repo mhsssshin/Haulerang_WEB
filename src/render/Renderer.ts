@@ -8,6 +8,7 @@ import { drawSlotReels } from './SlotReels';
 import { SLOT, type SlotSymbol } from '../game/data/slot';
 import { ITEM_TINT } from './ItemIcons';
 import { ITEMS } from '../game/data/items';
+import { cloneY, pickupRadius } from '../game/sim/Items';
 import type { ObjectKind } from '../game/data/types';
 import { SPACE } from '../game/data/space';
 import { WALLS } from '../game/data/walls';
@@ -130,8 +131,6 @@ export class Renderer {
   queueShown = false;
   private queuePop = 0;
   private swapPop = 0;
-  /** E14: the slow-mo's remaining seconds (render-only effect; drives its gauge) */
-  private slowmoLeft = 0;
   /** E14: how many duration gauges are on screen (tests) */
   buffsShown = 0;
   /** E16: the flying blade's drawn radius (logical px; tests) */
@@ -141,9 +140,10 @@ export class Renderer {
     const out: BuffGauge[] = [];
     if (st.rocketTicks > 0) out.push({ item: 'rocket', frac: st.rocketTicks / ITEMS.rocketTicks });
     if (st.magnetTicks > 0) out.push({ item: 'magnet', frac: st.magnetTicks / ITEMS.magnetTicks });
-    if (st.megaTicks > 0) out.push({ item: 'mega', frac: st.megaTicks / ITEMS.megaTicks });
-    if (st.rescueTicks > 0) out.push({ item: 'rescue', frac: st.rescueTicks / ITEMS.rescueTicks });
-    if (this.slowmoLeft > 0) out.push({ item: 'slowmo', frac: this.slowmoLeft / ITEMS.slowmoSec });
+    if (st.trisplitTicks > 0) out.push({ item: 'trisplit', frac: st.trisplitTicks / ITEMS.trisplitTicks });
+    if (st.midasTicks > 0) out.push({ item: 'midas', frac: st.midasTicks / ITEMS.midasTicks });
+    if (st.featherTicks > 0) out.push({ item: 'feather', frac: Math.min(1, st.featherTicks / ITEMS.featherTicks) });
+    if (st.autoReel) out.push({ item: 'autoreel', frac: 1 }); // armed until the catch
     return out;
   }
   private pocketPop = new Map<ObjectKind, number>();
@@ -190,12 +190,12 @@ export class Renderer {
         this.fx.ring(sx, sy, col); this.fx.ring(QUEUE_FRONT.x, QUEUE_FRONT.y, col); this.queuePop = 1;
         this.say(`item.${e.item}` as LocaleKey, col); this.cues.push('item'); this.pipSay('pip.yes'); // E19 ③
         if (e.item === 'rocket') this.cues.push('burn'); // E14: the sustained burn's rumble
-        if (e.item === 'slowmo') this.slowmoLeft = ITEMS.slowmoSec;
-        if (e.item === 'rocket') { this.rocketT = 0.9; this.boostT = BOOST_SEC; this.boostMoodT = BOOST_MOOD_SEC; this.fx.speedBurst(st.x, ty, '#ffae2e', 16); this.cam.shake = Math.max(this.cam.shake, 10); }
-        else if (e.item === 'rescue') { this.boostT = BOOST_SEC; this.boostMoodT = BOOST_MOOD_SEC; this.fx.gust(st.x, ty, 1, '#9cf08a', 22); this.cam.shake = Math.max(this.cam.shake, 7); }
-        else if (e.item === 'mega') { this.fx.confettiBurst(sx, sy); this.cheerT = CHEER_SEC; }
-        else if (e.item === 'magnet') this.fx.speedBurst(st.x, ty, '#e8453c', 10);
-        else this.fx.gust(st.x, ty, 1, '#5cc8ff', 14);
+        if (e.item === 'rocket') { if (st.rocketTicks > 0) this.rocketT = 0.9; this.boostT = BOOST_SEC; this.boostMoodT = BOOST_MOOD_SEC; this.fx.speedBurst(st.x, ty, '#ffae2e', 16); this.cam.shake = Math.max(this.cam.shake, 10); }
+        else if (e.item === 'feather') { this.boostT = BOOST_SEC; this.boostMoodT = BOOST_MOOD_SEC; this.fx.gust(st.x, ty, 1, col, 22); this.fx.stardust(st.x, ty); this.cam.shake = Math.max(this.cam.shake, 7); }
+        else if (e.item === 'midas') { this.fx.confettiBurst(sx, sy); this.fx.ring(sx, sy, '#fff6c8'); this.cheerT = CHEER_SEC; this.cam.shake = Math.max(this.cam.shake, 7); }
+        else if (e.item === 'trisplit') { this.fx.speedBurst(st.x, ty, col, 14); this.fx.ring(sx, sy - 60, col); this.fx.ring(sx, sy + 60, col); this.cheerT = CHEER_SEC; }
+        else if (e.item === 'magnet') this.fx.speedBurst(st.x, ty, col, 10);
+        else this.fx.ring(this.cam.sx(TUNING.hand.x), this.cam.sy(TUNING.hand.y), col); // auto-reel: the glove lights up
       }
       if (st && e.type === 'tier' && g) { // E17 ③: a new altitude tier — the top toast, a ring, Pip cheers; a record says so
         const def = TIERS[e.tier], ty = altY(st.x, st.y);
@@ -291,6 +291,21 @@ export class Renderer {
       else if (e.type === 'relicSnag') { this.say('hud.relicCarried', '#ffd23f'); this.cheerT = CHEER_SEC; }
       else if (e.type === 'missed') this.say(`miss.${e.reason}` as LocaleKey, '#ff7a6b');
     }
+  }
+  /** E24: the Midas shield, a pulsing gold bubble round the blade (blinks as it runs out) */
+  private shield(c: CanvasRenderingContext2D, x: number, y: number, r: number, ticks: number): void {
+    if (ticks < 60 && Math.sin(this.time * 18) > 0) return;
+    const R = r * (1.5 + 0.08 * Math.sin(this.time * 8));
+    c.save(); c.fillStyle = 'rgba(255,207,63,0.28)'; c.strokeStyle = ITEM_TINT.midas; c.lineWidth = 5;
+    c.beginPath(); c.arc(x, y, R, 0, Math.PI * 2); c.fill(); c.stroke(); c.restore();
+  }
+  /** E24: the Auto-Reel armed: a ring at the glove, and on the way home a dashed line reeling the blade in */
+  private reelLine(c: CanvasRenderingContext2D, x: number, y: number, returning: boolean): void {
+    const hx = this.cam.sx(TUNING.hand.x), hy = this.cam.sy(TUNING.hand.y);
+    c.save(); c.strokeStyle = ITEM_TINT.autoreel; c.lineWidth = 4;
+    c.beginPath(); c.arc(hx, hy, 34 + 4 * Math.sin(this.time * 8), 0, Math.PI * 2); c.stroke();
+    if (returning) { c.setLineDash([12, 10]); c.lineDashOffset = this.time * 80; c.beginPath(); c.moveTo(hx, hy); c.lineTo(x, y); c.stroke(); }
+    c.restore();
   }
   /** E3: the blade is sagging — four thin red bars pulse at the screen edges (cheap: no full-screen fill, E24) */
   private redEdge(c: CanvasRenderingContext2D): void {
@@ -420,13 +435,23 @@ export class Renderer {
       this.overload = g.state === 'FLIGHT' ? Math.max(0, Math.min(1, (load - OVERLOAD_WARN) / (1 - OVERLOAD_WARN))) : 0;
       if (this.overload > 0 && dtSec > 0 && this.trailTick % Math.max(2, Math.round(9 - 6 * this.overload)) === 0) this.fx.sweat(bx, ay);
       if (st.magnetTicks > 0 && g.state === 'FLIGHT') { // E7: the magnet's reach, a pulsing dashed ring
-        const rr = st.stats.pickupRadiusPx * ITEMS.magnetMul * (st.megaTicks > 0 ? ITEMS.megaMul : 1) * this.cam.z;
+        const rr = pickupRadius(st) * this.cam.z;
         c.save(); c.setLineDash([10, 10]); c.lineDashOffset = -this.time * 60; c.strokeStyle = `rgba(232,69,60,${0.45 + 0.25 * Math.sin(this.time * 10)})`; c.lineWidth = 4;
         c.beginPath(); c.arc(this.cam.sx(bx), this.cam.sy(ay), rr, 0, Math.PI * 2); c.stroke(); c.restore();
       }
-      const mega = st.megaTicks > 0 && g.state === 'FLIGHT' ? Math.min(1, st.megaTicks / 20) : 0; // E7: the blade doubles (shrinks back over the last ticks)
-      this.bladeR = bladeRadius(this.cam.z * (1 + 0.45 * tf + boost), 1 + mega); // E16 (test hook)
-      drawBoomerang(c, this.cam.sx(bx), this.cam.sy(ay), this.angle, { z: this.cam.z * (1 + 0.45 * tf + boost), mul: 1 + mega, s: st.s, sagPx: st.sagPx, model: g.save.models.equipped, t: this.time, aura: st.haul.length > 0 ? this.load : 0 }); // E12: clean blade, the haul is in the pocket
+      this.bladeR = bladeRadius(this.cam.z * (1 + 0.45 * tf + boost), 1); // E16 (test hook)
+      if (st.midasTicks > 0 && g.state === 'FLIGHT') this.shield(c, this.cam.sx(bx), this.cam.sy(ay), this.bladeR, st.midasTicks);
+      drawBoomerang(c, this.cam.sx(bx), this.cam.sy(ay), this.angle, { z: this.cam.z * (1 + 0.45 * tf + boost), mul: 1, s: st.s, sagPx: st.sagPx, model: g.save.models.equipped, t: this.time, aura: st.haul.length > 0 ? this.load : 0 }); // E12: clean blade, the haul is in the pocket
+      if (st.trisplitTicks > 0 && st.phase !== 'STALL' && g.state === 'FLIGHT') { // E24: the two clones, tinted, above and below
+        for (const side of [1, -1] as const) {
+          const wy = bladeAltY(bx, cloneY(st, side, st.flightTicks - 1 + alpha, by)), cx = this.cam.sx(bx), cy = this.cam.sy(wy);
+          c.save(); c.globalAlpha = 0.45; c.fillStyle = ITEM_TINT.trisplit; c.beginPath(); c.arc(cx, cy, this.bladeR, 0, Math.PI * 2); c.fill(); c.restore();
+          drawBoomerang(c, cx, cy, -this.angle * side, { z: this.cam.z, mul: 0.85, s: st.s, sagPx: 0, model: g.save.models.equipped, t: this.time });
+          if (dtSec > 0 && st.flightTicks % 4 === 0) this.fx.trail(bx, wy, 'star', ITEM_TINT.trisplit);
+        }
+      }
+      if (st.featherTicks > 0 && g.state === 'FLIGHT' && dtSec > 0 && st.flightTicks % 4 === 0) this.fx.trail(bx, ay, 'petal', ITEM_TINT.feather);
+      if (st.autoReel && g.state === 'FLIGHT') this.reelLine(c, this.cam.sx(bx), this.cam.sy(ay), st.phase === 'RETURN');
       if (st.stats.twinPx > 0 && st.phase !== 'STALL' && g.state === 'FLIGHT') { // the twin weaves round the first blade
         c.globalAlpha = 0.85;
         drawBoomerang(c, this.cam.sx(bx), this.cam.sy(bladeAltY(bx, twinY(st,st.flightTicks - 1 + alpha, by))), -this.angle, { z: this.cam.z, mul: 0.85, s: st.s, sagPx: 0, model: g.save.models.equipped, t: this.time });
@@ -435,7 +460,6 @@ export class Renderer {
       this.spaceWatch(st, g, bx, ay, dtSec);
       if (st.rocketTicks > 0 && g.state === 'FLIGHT') this.rocketT = Math.max(this.rocketT, 0.12); // E14: the burn keeps the flame lit
       if (this.rocketT > 0) { this.rocketT -= dtSec; if (dtSec > 0) { this.fx.flame(bx, ay); if (st.rocketTicks > 0 && this.trailTick % 3 === 0) this.fx.flame(bx, ay); } }
-      if (st.rescueTicks > 0 && g.state === 'FLIGHT' && dtSec > 0 && this.trailTick % 5 === 0) this.fx.gust(bx, ay, 1, '#9cf08a', 4); // E14: the lift-up keeps pushing
       if (st.phase === 'STALL' && (this.trailTick++ % 4 === 0)) this.fx.sputter(bx, ay);
     } else {
       // resting in the glove (READY, WINDUP pull-back, CAUGHT)
@@ -498,7 +522,6 @@ export class Renderer {
     this.pocket(c, g, dtSec);
     if (this.queuePop > 0) this.queuePop = Math.max(0, this.queuePop - dtSec * 4);
     if (this.swapPop > 0) this.swapPop = Math.max(0, this.swapPop - dtSec * 4);
-    if (this.slowmoLeft > 0) this.slowmoLeft = g.state === 'FLIGHT' ? Math.max(0, this.slowmoLeft - dtSec) : 0;
     const buffs = st && g.state === 'FLIGHT' ? this.buffs(st) : [];
     this.buffsShown = buffs.length;
     this.queueShown = !!st && g.state === 'FLIGHT' && (st.queue.length > 0 || buffs.length > 0);

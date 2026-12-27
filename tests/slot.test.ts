@@ -29,7 +29,7 @@ test('slot: one tap, reels stop on ticks 8/16/24, a release changes nothing, the
   const th = ev.find((e) => e.type === 'throw');
   eq(th && th.type === 'throw' ? [th.match, th.mul, th.perfect] : null, ['triple', 1.35, true]);
   eq(st.v0, Math.min(Infinity, slotLaunchSpeed(st.stats, 1.35)));
-  eq(st.queue, ['rocket', 'mega'], '7 7 7 loads its starting items');
+  eq(st.queue, ['rocket', 'midas'], '7 7 7 loads its starting items');
   const plain = createThrow(3, loadout(), { world: false, reels: ['seven', 'fire', 'star'] });
   stepThrow(plain, { pressed: true, released: false, down: true }); stepThrow(plain, { pressed: false, released: true, down: false });
   eq(plain.phase, 'WINDUP', 'released early: still spinning');

@@ -14,7 +14,6 @@ import { Game } from './game/Game';
 import { pickLocale } from './game/data/locales';
 import { windOfDayFor } from './game/data/windOfDay';
 import { TUNING } from './game/data/tuning';
-import { ITEMS } from './game/data/items';
 import { onQueueFront, onQueueNext } from './render/ItemQueueHud';
 import { Renderer, windP } from './render/Renderer';
 import { AudioManager } from './core/AudioManager';
@@ -156,8 +155,6 @@ async function boot(): Promise<void> {
   const CATCH_SLOW_SEC = 0.4;
   /** relic slow-mo left (real seconds): render 0.3× for 0.8 s (BALANCE Tuning.slowMo) */
   let relicSlowLeft = 0;
-  /** E7: the slow-mo item (real seconds left, render 0.3×) */
-  let itemSlowLeft = 0;
   /** E11: this throw's codex toast, carried on by an orders / wind-goal toast of the same throw (one toast at a time) */
   let codexNote: { text: string; throwN: number } | null = null;
   const withCodex = (text: string): string => (codexNote && codexNote.throwN === game.save.throwsTotal ? `${text} · ${codexNote.text}` : text);
@@ -192,8 +189,6 @@ async function boot(): Promise<void> {
       else if (ev.some((e) => e.type === 'wall' && e.broke)) hitStopLeft = 5 * FIXED_DT; // E8: the smash freezes for a beat
       else if (ev.some((e) => e.type === 'gust' && e.sign > 0)) hitStopLeft = 3 * FIXED_DT; // E2: a beat before the updraft launches it
       else if (ev.some((e) => e.type === 'itemUse')) hitStopLeft = 2 * FIXED_DT; // E7: a beat as the item fires
-      if (ev.some((e) => e.type === 'itemUse' && e.item === 'slowmo')) itemSlowLeft = ITEMS.slowmoSec;
-      if (ev.some((e) => e.type === 'caught' || e.type === 'missed')) itemSlowLeft = 0;
     },
   }, windOfDayFor(day), day);
   // E7: a press on the item queue's front slot fires it (touch / mouse), and never counts as the catch
@@ -223,7 +218,6 @@ async function boot(): Promise<void> {
         // render tick scale: hit-stop 0, catch cam 0.6, else 1 (sim results never depend on it — T05 tests)
         let scale: TickScale = game.catchCamActive() ? (TUNING.catchCamScale as TickScale) : 1;
         if (catchSlowLeft > 0) { scale = 0.6; catchSlowLeft -= dt; }
-        if (itemSlowLeft > 0) { scale = TUNING.slowMo.relicScale as TickScale; itemSlowLeft -= dt; } // E7: the slow-mo item (render only)
         if (relicSlowLeft > 0) { scale = TUNING.slowMo.relicScale as TickScale; relicSlowLeft -= dt; }
         if (hitStopLeft > 0) { scale = 0; hitStopLeft -= dt; }
         engine.renderTickScale = scale;

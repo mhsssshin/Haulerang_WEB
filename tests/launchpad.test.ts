@@ -19,23 +19,23 @@ test('launch pad: the equipped item is at the front of the queue from the first 
   eq(st.queue, ['magnet']);
   const sl = createThrow(3, loadout({ startItem: 'magnet' }), { world: false, slot: true, reels: ['seven', 'seven', 'seven'] });
   stepThrow(sl, PRESS); while (sl.phase === 'WINDUP') stepThrow(sl, IDLE);
-  eq(sl.queue, ['magnet', 'rocket', 'mega'], '7 7 7 items join behind the pad item (queue of 3)');
+  eq(sl.queue, ['magnet', 'rocket', 'midas'], '7 7 7 items join behind the pad item (queue of 3)');
 });
 
 test('launch pad: Swap trades front and next only when unlocked and two are queued; same-tick use fires the new front', () => {
   const ev: SimEvent[] = [];
   const no = createThrow(5, loadout({ startItem: 'rocket' }), { world: false, slot: true, reels: ['seven', 'seven', 'seven'] });
   stepThrow(no, PRESS); while (no.phase === 'WINDUP') stepThrow(no, IDLE);
-  stepThrow(no, SWAP); eq(no.queue, ['rocket', 'rocket', 'mega'], 'locked: no swap');
+  stepThrow(no, SWAP); eq(no.queue, ['rocket', 'rocket', 'midas'], 'locked: no swap');
   const st = createThrow(5, loadout({ startItem: 'magnet', swap: true }), { world: false, slot: true, reels: ['seven', 'seven', 'seven'] });
   stepThrow(st, PRESS); while (st.phase === 'WINDUP') stepThrow(st, IDLE);
   const e1 = stepThrow(st, SWAP);
-  eq(st.queue, ['rocket', 'magnet', 'mega']); assert(e1.some((e) => e.type === 'itemSwap' && e.front === 'rocket'), 'event');
+  eq(st.queue, ['rocket', 'magnet', 'midas']); assert(e1.some((e) => e.type === 'itemSwap' && e.front === 'rocket'), 'event');
   const e2 = stepThrow(st, { ...SWAP, use: true });
-  eq(st.queue, ['rocket', 'mega'], 'swap first, then the use fires the new front (magnet)');
+  eq(st.queue, ['rocket', 'midas'], 'swap first, then the use fires the new front (magnet)');
   assert(e2.some((e) => e.type === 'itemUse' && e.item === 'magnet'), 'magnet fired');
   const one = createThrow(5, loadout({ swap: true }), { world: false });
-  loadItem(one, 'slowmo', ev); eq(swapItems(one, ev), false, 'one item: nothing to swap');
+  loadItem(one, 'feather', ev); eq(swapItems(one, ev), false, 'one item: nothing to swap');
 });
 
 test('launch pad: input — swap is its own edge, never the button (no catch, no stretch)', () => {
@@ -46,13 +46,13 @@ test('launch pad: input — swap is its own edge, never the button (no catch, no
 
 test('launch pad: buy = unlock + equip at once, one equipped at a time, unequip; Swap once; funds checked', () => {
   const s = defaultSave();
-  eq(buyItem(s, 'slowmo').reason, 'funds');
-  s.coins = ITEM_PRICE.slowmo + ITEM_PRICE.magnet + SWAP_PRICE;
-  eq(buyItem(s, 'slowmo').ok, true); eq(buyItem(s, 'magnet').ok, true);
-  eq([s.items.owned, s.items.equipped], [['slowmo', 'magnet'], 'magnet']);
+  eq(buyItem(s, 'feather').reason, 'funds');
+  s.coins = ITEM_PRICE.feather + ITEM_PRICE.magnet + SWAP_PRICE;
+  eq(buyItem(s, 'feather').ok, true); eq(buyItem(s, 'magnet').ok, true);
+  eq([s.items.owned, s.items.equipped], [['feather', 'magnet'], 'magnet']);
   eq(buyItem(s, 'magnet').reason, 'active', 'no double unlock');
-  eq(equipItem(s, 'slowmo'), true); eq(s.items.equipped, 'slowmo');
-  eq(equipItem(s, 'rocket'), false, 'not unlocked'); eq(s.items.equipped, 'slowmo');
+  eq(equipItem(s, 'feather'), true); eq(s.items.equipped, 'feather');
+  eq(equipItem(s, 'rocket'), false, 'not unlocked'); eq(s.items.equipped, 'feather');
   eq(equipItem(s, null), true); eq(s.items.equipped, null);
   eq(buySwap(s).ok, true); eq(buySwap(s).reason, 'active'); eq(s.coins, 0);
   const g = new Game(s, 1, { onSaveDirty: () => undefined, onEvents: () => undefined });
@@ -62,7 +62,7 @@ test('launch pad: buy = unlock + equip at once, one equipped at a time, unequip;
 
 test('launch pad: save — unknown ids dropped, equipped must be owned, old saves get an empty pad; round-trips', () => {
   eq(sanitize({}).items, { owned: [], equipped: null, swap: false }, 'pre-E7 save');
-  eq(sanitize({ items: { owned: ['rocket', 'bogus', 'rocket'], equipped: 'mega', swap: 'yes' } }).items, { owned: ['rocket'], equipped: null, swap: false });
-  const s = defaultSave(); s.items = { owned: ['mega', 'rescue'], equipped: 'rescue', swap: true };
+  eq(sanitize({ items: { owned: ['rocket', 'bogus', 'rocket'], equipped: 'midas', swap: 'yes' } }).items, { owned: ['rocket'], equipped: null, swap: false });
+  const s = defaultSave(); s.items = { owned: ['midas', 'feather'], equipped: 'feather', swap: true };
   eq(sanitize(JSON.parse(JSON.stringify(s))).items, s.items, 'round trip');
 });

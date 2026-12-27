@@ -175,7 +175,7 @@ export function installHooks(b: BootInfo): void {
       pads: (seed: number): Array<{ x: number; kind: string }> => { const out = []; for (let k = 0; k < 8; k++) { const p = bouncerIn(seed, k); if (p) out.push(p); } return out; },
       get cacheRebuilds(): number { return b.renderer.world.rebuilds; },
       /** test-only staged scene: a throw in flight at `m` metres carrying `haul` (no input, no ticks) */
-      stage: (o: { m: number; haul?: ObjectKind[]; returning?: boolean; trail?: string; mass?: number; vx?: number; slam?: boolean; queue?: ItemId[]; canSwap?: boolean; buffs?: { rocketTicks?: number; magnetTicks?: number; megaTicks?: number; rescueTicks?: number }; alt?: number }): void => {
+      stage: (o: { m: number; haul?: ObjectKind[]; returning?: boolean; trail?: string; mass?: number; vx?: number; slam?: boolean; queue?: ItemId[]; canSwap?: boolean; buffs?: { rocketTicks?: number; magnetTicks?: number; featherTicks?: number; trisplitTicks?: number; midasTicks?: number; autoReel?: boolean }; alt?: number }): void => {
         const g = b.game;
         const st = createThrow(1234, { ...g.loadout(), relics: RELIC_ORDER.map((r) => r.id) });
         stepThrow(st, { pressed: true, released: false, down: true });

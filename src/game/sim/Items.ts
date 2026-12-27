@@ -1,5 +1,6 @@
 // E7: the active items (data/items.ts). A capsule's item is a pure function of the throw seed and the capsule id, so
-// replays and Predict agree; using one changes the state only through these functions.
+// replays and Predict agree; using one changes the state only through these functions. E24: no item pushes the blade
+// up on the way home.
 import { ITEMS, ITEM_IDS, type ItemId } from '../data/items';
 import { TUNING } from '../data/tuning';
 import { FIXED_DT } from '../../config';
@@ -19,24 +20,33 @@ export function loadItem(st: ThrowState, item: ItemId, ev: SimEvent[]): void {
   ev.push({ type: 'itemGet', item, lost });
 }
 
+const addSpin = (st: ThrowState, amount: number): void => { st.s = Math.min(1, st.s + amount); };
+
 /** fire the front item (FIFO): returns false when the queue is empty */
 export function useItem(st: ThrowState, ev: SimEvent[]): boolean {
   const item = st.queue.shift();
   if (!item) return false;
   switch (item) {
     case 'rocket':
-      if (st.phase === 'OUT') st.vx = Math.min(TUNING.maxVx, st.vx + ITEMS.rocketV0 * Math.min(TUNING.maxVx, st.v0));
+      addSpin(st, ITEMS.rocketSpin);
+      if (st.phase !== 'OUT') break; // on the way home: the spin only, never a lift
+      st.vx = Math.min(TUNING.maxVx, st.vx + ITEMS.rocketV0 * Math.min(TUNING.maxVx, st.v0));
       takeGust(st, Math.max(st.gustVy, 0) + gustKick(ITEMS.rocketVy, st.x));
       st.rocketTicks = ITEMS.rocketTicks;
       break;
     case 'magnet': st.magnetTicks = ITEMS.magnetTicks; break;
-    case 'mega': st.megaTicks = ITEMS.megaTicks; break;
-    case 'slowmo': break; // render only: main slows the frame clock (never the sim)
-    case 'rescue':
-      st.gustVy = Math.max(st.gustVy, 0) + ITEMS.rescueVy;
-      st.updraftTicks = Math.max(st.updraftTicks, ITEMS.rescueTicks);
-      st.rescueTicks = ITEMS.rescueTicks;
+    case 'feather':
+      st.m = Math.max(1, st.m * ITEMS.featherMassMul);
+      addSpin(st, ITEMS.featherSpin);
+      st.featherTicks = ITEMS.featherTicks;
       break;
+    case 'trisplit': st.trisplitTicks = ITEMS.trisplitTicks; break;
+    case 'midas':
+      st.midasTicks = ITEMS.midasTicks;
+      st.midasSave = true;
+      st.gustVy = Math.max(0, st.gustVy); // a downdraft already blowing lets go
+      break;
+    case 'autoreel': st.autoReel = true; break;
   }
   ev.push({ type: 'itemUse', item });
   return true;
@@ -51,19 +61,26 @@ export function swapItems(st: ThrowState, ev: SimEvent[]): boolean {
   return true;
 }
 
-/** E14: one tick of the sustained buffs — the rocket keeps burning (forward on the out leg, up on both), the lift-up
- *  keeps rising. Gusts and the glide line still act; these only set floors, so they end cleanly when the timer does. */
+/** one tick of the timed effects. The rocket burns on the way out only and ends at the turn. */
 export function stepItemBuffs(st: ThrowState): void {
-  if (st.phase !== 'OUT' && st.phase !== 'RETURN') { st.rocketTicks = 0; st.rescueTicks = 0; return; }
+  if (st.magnetTicks > 0) st.magnetTicks--;
+  if (st.featherTicks > 0) st.featherTicks--;
+  if (st.trisplitTicks > 0) st.trisplitTicks--;
+  if (st.midasTicks > 0 && --st.midasTicks === 0) st.midasSave = false;
+  if (st.phase !== 'OUT') { st.rocketTicks = 0; return; }
   if (st.rocketTicks > 0) {
     st.rocketTicks--;
-    if (st.phase === 'OUT') st.vx = Math.min(TUNING.maxVx, st.vx + ITEMS.rocketThrust * FIXED_DT);
+    st.vx = Math.min(TUNING.maxVx, st.vx + ITEMS.rocketThrust * FIXED_DT);
     st.gustVy = Math.max(st.gustVy, ITEMS.rocketHoldVy);
   }
-  if (st.rescueTicks > 0) { st.rescueTicks--; st.gustVy = Math.max(st.gustVy, ITEMS.rescueHoldVy); }
 }
 
-/** pickup radius with the magnet / mega running */
+/** loot pickup radius with the magnet running (hazards are judged with the blade's own radius) */
 export function pickupRadius(st: ThrowState): number {
-  return st.stats.pickupRadiusPx * (st.magnetTicks > 0 ? ITEMS.magnetMul : 1) * (st.megaTicks > 0 ? ITEMS.megaMul : 1);
+  return st.stats.pickupRadiusPx * (st.magnetTicks > 0 ? ITEMS.magnetMul : 1);
+}
+
+/** trisplit: height of clone blade `side` (+1 above, −1 below), weaving */
+export function cloneY(st: ThrowState, side: 1 | -1, flightTicks: number = st.flightTicks, y: number = st.y): number {
+  return Math.max(12, y + side * (ITEMS.trisplitSpreadPx + ITEMS.trisplitWeavePx * Math.sin(flightTicks * ITEMS.trisplitRate)));
 }

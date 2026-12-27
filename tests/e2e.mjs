@@ -695,7 +695,7 @@ export const cases = {
       const p = await open({ init: seasonedSave, viewport: { width: vw, height: vh }, query: DEFAULT_QUERY + (mob ? '&device=mobile' : '') });
       await hookReady(p); await step(p, 2);
       await holdSpace(p, 36); await step(p, 20);
-      await p.evaluate(() => window.__hr.render.stage({ m: 40, vx: 900, haul: ['apple', 'pear'], queue: ['rocket', 'magnet', 'mega'] }));
+      await p.evaluate(() => window.__hr.render.stage({ m: 40, vx: 900, haul: ['apple', 'pear'], queue: ['rocket', 'magnet', 'trisplit'] }));
       await step(p, 3);
       const v0 = await p.evaluate(() => window.__hr.render.vfx);
       const boxes = await p.evaluate(() => window.__hr.render.hudBoxes);
@@ -708,18 +708,18 @@ export const cases = {
       const v1 = await p.evaluate(() => window.__hr.render.vfx);
       await p.screenshot({ path: `${SHOTS}/e7_use_${vw}x${vh}.png` });
       // on the way home: Space never spends the item; a tap on the front slot does
-      await p.evaluate(() => window.__hr.render.stage({ m: 30, returning: true, queue: ['slowmo', 'rescue'] }));
+      await p.evaluate(() => window.__hr.render.stage({ m: 30, returning: true, queue: ['feather', 'midas'] }));
       await step(p, 2);
       await p.keyboard.down('Space'); await step(p, 1); await p.keyboard.up('Space'); await step(p, 2);
       const v2 = await p.evaluate(() => window.__hr.render.vfx);
       let v3 = v2;
       if (v2.queue.length === 2) { // the press above may have caught/whiffed; restage for the tap
-        await p.evaluate(() => window.__hr.render.stage({ m: 30, returning: true, queue: ['slowmo', 'rescue'] })); await step(p, 2);
+        await p.evaluate(() => window.__hr.render.stage({ m: 30, returning: true, queue: ['feather', 'midas'] })); await step(p, 2);
         const r = await p.evaluate(() => { const c = document.querySelector('canvas').getBoundingClientRect(); return { x: c.left + (92 / 1280) * c.width, y: c.top + ((720 - 104) / 720) * c.height }; });
         await p.mouse.click(r.x, r.y); await step(p, 3);
         v3 = await p.evaluate(() => window.__hr.render.vfx);
       }
-      const ok = v0.queueShown && clash.length === 0 && inside && v1.queue.join() === 'magnet,mega' && v2.queue.join() === 'slowmo,rescue' && v3.queue.join() === 'rescue' && p.errs.length === 0;
+      const ok = v0.queueShown && clash.length === 0 && inside && v1.queue.join() === 'magnet,trisplit' && v2.queue.join() === 'feather,midas' && v3.queue.join() === 'midas' && p.errs.length === 0;
       out.push(`${vw}x${vh} ${ok ? 'ok' : 'BAD'} shown=${v0.queueShown} clash=${clash.join(',')} afterSpace=${v1.queue.join('+')} returnSpace=${v2.queue.join('+')} tap=${v3.queue.join('+')}`);
       errs.push(...p.errs); await p.ctx.close();
     }
@@ -740,7 +740,7 @@ export const cases = {
       await step(p, 4);
       const v = await p.evaluate(() => window.__hr.render.vfx);
       await p.screenshot({ path: `${SHOTS}/e13_fever_${vw}x${vh}.png` });
-      const ok = mid.s === 'WINDUP' && s === 'FLIGHT' && n <= 25 && /7 7 7|피버/.test(v.callout ?? '') && v.queue.join() === 'rocket,mega' && mid.box && mid.box.x >= 0 && mid.box.x + mid.box.w <= 1280 && p.errs.length === 0;
+      const ok = mid.s === 'WINDUP' && s === 'FLIGHT' && n <= 25 && /7 7 7|피버/.test(v.callout ?? '') && v.queue.join() === 'rocket,midas' && mid.box && mid.box.x >= 0 && mid.box.x + mid.box.w <= 1280 && p.errs.length === 0;
       out.push(`${vw}x${vh} ${ok ? "ok" : "BAD"} mid=${mid.s}/${mid.w} s=${s} errs=${p.errs.length} launchTick=${n} callout="${v.callout}" queue=${v.queue.join('+')} box=${mid.box ? [mid.box.x, mid.box.y, mid.box.w].map(Math.round).join(',') : '-'}`);
       errs.push(...p.errs); await p.ctx.close();
     }
@@ -772,7 +772,7 @@ export const cases = {
     }
     return [out.every((x) => /ok/.test(x) && !/BAD/.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
   },
-  async E47() { // E7 ①⑤: the Launch Pad from the Workshop — 6 cards fit without scroll; buy = equip, one at a time, saved at once; the next throw rides out with it; Swap unlocked → S and a tap on the next slot trade front and next; 3 sizes
+  async E47() { // E7 ①⑤: the Launch Pad from the Workshop — 7 cards (E24: six items + Swap) fit without scroll; buy = equip, one at a time, saved at once; the next throw rides out with it; Swap unlocked → S and a tap on the next slot trade front and next; 3 sizes
     const out = [], errs = [];
     const save = `if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', ${JSON.stringify(JSON.stringify({ v: 1, coins: 4000, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] }))}); }`;
     for (const [vw, vh, mob] of [[1280, 720, false], [844, 390, true], [390, 844, true]]) {
@@ -789,7 +789,7 @@ export const cases = {
       const g0 = await geo();
       await p.click('#item_magnet'); await step(p, 1);
       await p.click('#buySwap'); await step(p, 1);
-      await p.click('#item_slowmo'); await step(p, 1);
+      await p.click('#item_feather'); await step(p, 1);
       const g1 = await geo();
       await sleep(p, 450); await p.screenshot({ path: `${SHOTS}/e7_pad_${vw}x${vh}.png` });
       const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('haulerang_save_v1')).items);
@@ -798,7 +798,7 @@ export const cases = {
       await holdSpace(p, 36); await step(p, 3);
       const first = await p.evaluate(() => window.__hr.render.vfx.queue);
       await step(p, 15);
-      await p.evaluate(() => window.__hr.render.stage({ m: 40, vx: 900, queue: ['slowmo', 'rocket', 'mega'], canSwap: true }));
+      await p.evaluate(() => window.__hr.render.stage({ m: 40, vx: 900, queue: ['feather', 'rocket', 'midas'], canSwap: true }));
       await step(p, 3);
       await p.screenshot({ path: `${SHOTS}/e7_swap_${vw}x${vh}.png` });
       await p.keyboard.down('KeyS'); await step(p, 1); await p.keyboard.up('KeyS'); await step(p, 2);
@@ -806,8 +806,8 @@ export const cases = {
       const r = await p.evaluate(() => { const c = document.querySelector('canvas').getBoundingClientRect(); return { x: c.left + ((92 + 54 + 22 + 30) / 1280) * c.width, y: c.top + ((720 - 104 + 54 - 30) / 720) * c.height }; });
       await p.mouse.click(r.x, r.y); await step(p, 3);
       const afterTap = await p.evaluate(() => ({ q: window.__hr.render.vfx.queue, state: window.__hr.game.state }));
-      const ok = g0 && g0.cards === 6 && g0.inside && !g0.scroll && g0.btnsIn && g1 && g1.on.join() === 'slowmo,swap' && saved.owned.join() === 'magnet,slowmo' && saved.equipped === 'slowmo' && saved.swap === true
-        && first[0] === 'slowmo' && afterKey.join() === 'rocket,slowmo,mega' && afterTap.q.join() === 'slowmo,rocket,mega' && afterTap.state === 'FLIGHT' && p.errs.length === 0;
+      const ok = g0 && g0.cards === 7 && g0.inside && !g0.scroll && g0.btnsIn && g1 && g1.on.join() === 'feather,swap' && saved.owned.join() === 'magnet,feather' && saved.equipped === 'feather' && saved.swap === true
+        && first[0] === 'feather' && afterKey.join() === 'rocket,feather,midas' && afterTap.q.join() === 'feather,rocket,midas' && afterTap.state === 'FLIGHT' && p.errs.length === 0;
       out.push(`${vw}x${vh} ${ok ? 'ok' : 'BAD'} ${g0 ? `cards=${g0.cards} inside=${g0.inside} scroll=${g0.scroll} btns=${g0.btnsIn}` : 'no panel'} on=${g1?.on.join('+')} saved=${JSON.stringify(saved)} first=${first.join('+')} key=${afterKey.join('+')} tap=${afterTap.q.join('+')}/${afterTap.state}`);
       errs.push(...p.errs); await p.ctx.close();
     }
@@ -825,7 +825,7 @@ export const cases = {
       await p.keyboard.down('Space'); await step(p, 1); await p.keyboard.up('Space'); await step(p, 40);
       const burn = await p.evaluate(() => window.__hr.render.vfx);
       await p.screenshot({ path: `${SHOTS}/e14_burn_${vw}x${vh}.png` });
-      await p.evaluate(() => window.__hr.render.stage({ m: 40, vx: 900, queue: ['mega', 'slowmo'], buffs: { rocketTicks: 90, magnetTicks: 300, megaTicks: 120 } }));
+      await p.evaluate(() => window.__hr.render.stage({ m: 40, vx: 900, queue: ['autoreel', 'feather'], buffs: { magnetTicks: 300, trisplitTicks: 300, midasTicks: 120 } })); // E24: clones + shield
       await step(p, 3);
       const v = await p.evaluate(() => window.__hr.render.vfx);
       const boxes = await p.evaluate(() => window.__hr.render.hudBoxes);
@@ -860,7 +860,7 @@ export const cases = {
     }
     return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
   },
-  async E50() { // IMPROVEMENTS E16: a bigger blade — never under 40 px even fully zoomed out (was 24), mega still doubles it, the glove blade in proportion; 2 sizes
+  async E50() { // IMPROVEMENTS E16: a bigger blade — never under 40 px even fully zoomed out (was 24), the glove blade in proportion; 2 sizes
     const out = [], errs = [];
     for (const [vw, vh, mob] of [[1280, 720, false], [844, 390, true]]) {
       const p = await open({ init: seasonedSave, viewport: { width: vw, height: vh }, query: DEFAULT_QUERY + (mob ? '&device=mobile' : '') });
@@ -870,11 +870,8 @@ export const cases = {
       await p.evaluate(() => window.__hr.render.stage({ m: 260, vx: 900 })); await step(p, 3);
       const far = await p.evaluate(() => window.__hr.render.vfx.bladeR);
       await p.screenshot({ path: `${SHOTS}/e16_blade_${vw}x${vh}.png` });
-      await p.evaluate(() => window.__hr.render.stage({ m: 260, vx: 900, buffs: { megaTicks: 400 } })); await step(p, 3);
-      const mega = await p.evaluate(() => window.__hr.render.vfx.bladeR);
-      await p.screenshot({ path: `${SHOTS}/e16_mega_${vw}x${vh}.png` });
-      const ok = far >= 40 && mega >= far * 1.9 && p.errs.length === 0;
-      out.push(`${vw}x${vh} ${ok ? 'ok' : 'BAD'} far=${far.toFixed(1)} mega=${mega.toFixed(1)}`);
+      const ok = far >= 40 && p.errs.length === 0;
+      out.push(`${vw}x${vh} ${ok ? 'ok' : 'BAD'} far=${far.toFixed(1)}`);
       errs.push(...p.errs); await p.ctx.close();
     }
     return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
