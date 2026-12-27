@@ -844,6 +844,25 @@ export const cases = {
     }
     return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
   },
+  async E50() { // IMPROVEMENTS E16: a bigger blade — never under 40 px even fully zoomed out (was 24), mega still doubles it, the glove blade in proportion; 2 sizes
+    const out = [], errs = [];
+    for (const [vw, vh, mob] of [[1280, 720, false], [844, 390, true]]) {
+      const p = await open({ init: seasonedSave, viewport: { width: vw, height: vh }, query: DEFAULT_QUERY + (mob ? '&device=mobile' : '') });
+      await hookReady(p); await step(p, 2);
+      await p.screenshot({ path: `${SHOTS}/e16_glove_${vw}x${vh}.png` });
+      await holdSpace(p, 36); await step(p, 20);
+      await p.evaluate(() => window.__hr.render.stage({ m: 260, vx: 900 })); await step(p, 3);
+      const far = await p.evaluate(() => window.__hr.render.vfx.bladeR);
+      await p.screenshot({ path: `${SHOTS}/e16_blade_${vw}x${vh}.png` });
+      await p.evaluate(() => window.__hr.render.stage({ m: 260, vx: 900, buffs: { megaTicks: 400 } })); await step(p, 3);
+      const mega = await p.evaluate(() => window.__hr.render.vfx.bladeR);
+      await p.screenshot({ path: `${SHOTS}/e16_mega_${vw}x${vh}.png` });
+      const ok = far >= 40 && mega >= far * 1.9 && p.errs.length === 0;
+      out.push(`${vw}x${vh} ${ok ? 'ok' : 'BAD'} far=${far.toFixed(1)} mega=${mega.toFixed(1)}`);
+      errs.push(...p.errs); await p.ctx.close();
+    }
+    return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
+  },
   async E46() { // E6 teaser: deep in space a turning black hole with a small NEXT? badge (render only) — none near the ground; 3 sizes
     const out = [], errs = [];
     for (const [vw, vh] of [[1280, 720], [844, 390], [390, 844]]) {

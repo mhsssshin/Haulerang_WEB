@@ -10,10 +10,15 @@ import { FRAMES } from './atlas';
 /** items drawn on the blade; beyond this a "+N" tag (PRD §14) */
 export const STACK_MAX = 12;
 
-export function drawBoomerang(c: CanvasRenderingContext2D, x: number, y: number, angle: number, opts: { z: number; s: number; sagPx: number; model: ModelId; t: number; haul?: readonly ObjectKind[]; aura?: number }): void {
-  const n = opts.haul?.length ?? 0;
-  // never below a readable size; a loaded blade is drawn bigger so its stack reads at 821×462
-  const r = Math.max(n > 0 ? 34 : 24, 36 * opts.z);
+/** IMPROVEMENTS E16: blade radius = max(MIN, BASE × zoom) (was max(24, 36 × zoom)): with the haul in the E12 pocket the
+ *  blade itself carries the flight, so it reads big at 844×390 and 1280×720 even fully zoomed out */
+export const BLADE_BASE_PX = 56, BLADE_MIN_PX = 40;
+
+/** `mul` scales after the readable floor (mega ×2, the twin 0.85, the glove), so it shows even fully zoomed out */
+export function bladeRadius(z: number, mul = 1): number { return Math.max(BLADE_MIN_PX, BLADE_BASE_PX * z) * mul; }
+
+export function drawBoomerang(c: CanvasRenderingContext2D, x: number, y: number, angle: number, opts: { z: number; s: number; sagPx: number; model: ModelId; t: number; haul?: readonly ObjectKind[]; aura?: number; mul?: number }): void {
+  const r = bladeRadius(opts.z, opts.mul);
   const wob = Math.min(14, opts.sagPx * 0.08) * Math.sin(opts.t * 9);
   c.save();
   c.translate(x, y + wob);

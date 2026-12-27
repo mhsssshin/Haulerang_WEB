@@ -31,7 +31,7 @@ import { perBiomeMetres } from '../game/sim/Flight';
 import { LOGICAL_W, LOGICAL_H } from '../config';
 import { WorldRenderer } from './WorldRenderer';
 import { drawThrower, gloveOffset, type Pose } from './ThrowerRenderer';
-import { drawBoomerang } from './BoomerangRenderer';
+import { drawBoomerang, bladeRadius } from './BoomerangRenderer';
 import { drawHud, drawGhost, hudRects } from './Hud';
 import { readyGoals } from '../game/meta/Goals';
 import { altY, turnFactor } from './Altitude';
@@ -39,6 +39,8 @@ import { windGoalView } from '../game/meta/WindGoal';
 import { drawObjects, drawWindColumn, WIND_UP, WIND_DOWN } from './ObjectRenderer';
 import { updraftColumnX, UPDRAFT_COLUMN_HALF_PX } from '../game/sim/Wind';
 import { OBJECTS } from '../game/data/objects';
+/** E16: the blade resting in the glove stays in proportion to Pip's hand (the flying blade is the big one) */
+const GLOVE_BLADE_MUL = 0.72;
 import { activeObjects, twinY } from '../game/sim/Pickup';
 
 const HINT_KEYS: Record<HintId, LocaleKey> = {
@@ -123,6 +125,8 @@ export class Renderer {
   private slowmoLeft = 0;
   /** E14: how many duration gauges are on screen (tests) */
   buffsShown = 0;
+  /** E16: the flying blade's drawn radius (logical px; tests) */
+  bladeR = 0;
   /** E14: the running item effects, each with the share of its time left (the ring gauges round the queue's front slot) */
   private buffs(st: ThrowState): BuffGauge[] {
     const out: BuffGauge[] = [];
@@ -366,10 +370,11 @@ export class Renderer {
         c.beginPath(); c.arc(this.cam.sx(bx), this.cam.sy(ay), rr, 0, Math.PI * 2); c.stroke(); c.restore();
       }
       const mega = st.megaTicks > 0 && g.state === 'FLIGHT' ? Math.min(1, st.megaTicks / 20) : 0; // E7: the blade doubles (shrinks back over the last ticks)
-      drawBoomerang(c, this.cam.sx(bx), this.cam.sy(ay), this.angle, { z: this.cam.z * (1 + 0.45 * tf + boost) * (1 + mega), s: st.s, sagPx: st.sagPx, model: g.save.models.equipped, t: this.time, aura: st.haul.length > 0 ? this.load : 0 }); // E12: clean blade, the haul is in the pocket
+      this.bladeR = bladeRadius(this.cam.z * (1 + 0.45 * tf + boost), 1 + mega); // E16 (test hook)
+      drawBoomerang(c, this.cam.sx(bx), this.cam.sy(ay), this.angle, { z: this.cam.z * (1 + 0.45 * tf + boost), mul: 1 + mega, s: st.s, sagPx: st.sagPx, model: g.save.models.equipped, t: this.time, aura: st.haul.length > 0 ? this.load : 0 }); // E12: clean blade, the haul is in the pocket
       if (st.stats.twinPx > 0 && st.phase !== 'STALL' && g.state === 'FLIGHT') { // the twin weaves round the first blade
         c.globalAlpha = 0.85;
-        drawBoomerang(c, this.cam.sx(bx), this.cam.sy(altY(bx, twinY(st, st.flightTicks - 1 + alpha, by))), -this.angle, { z: this.cam.z * 0.85, s: st.s, sagPx: 0, model: g.save.models.equipped, t: this.time });
+        drawBoomerang(c, this.cam.sx(bx), this.cam.sy(altY(bx, twinY(st, st.flightTicks - 1 + alpha, by))), -this.angle, { z: this.cam.z, mul: 0.85, s: st.s, sagPx: 0, model: g.save.models.equipped, t: this.time });
         c.globalAlpha = 1;
       }
       this.spaceWatch(st, g, bx, ay, dtSec);
@@ -381,7 +386,7 @@ export class Renderer {
       // resting in the glove (READY, WINDUP pull-back, CAUGHT)
       const [ox, oy] = gloveOffset(pi);
       const caughtHaul: ObjectKind[] = []; // E12: the haul lives in the pocket, never on the blade
-      drawBoomerang(c, this.cam.sx(TUNING.hand.x + ox + 14 - 30 * pi.p), this.cam.sy(TUNING.hand.y + oy + 16 - 10 * pi.p), -0.5 - pi.p * 0.8, { z: this.cam.z, s: 0, sagPx: 0, model: g.save.models.equipped, t: this.time, haul: caughtHaul });
+      drawBoomerang(c, this.cam.sx(TUNING.hand.x + ox + 14 - 30 * pi.p), this.cam.sy(TUNING.hand.y + oy + 16 - 10 * pi.p), -0.5 - pi.p * 0.8, { z: this.cam.z, mul: GLOVE_BLADE_MUL, s: 0, sagPx: 0, model: g.save.models.equipped, t: this.time, haul: caughtHaul });
     }
 
     // arrival ghost + reach band during RETURN only
