@@ -11,7 +11,8 @@ import type { BiomeCore } from '../game/data/types';
 import { aspect, image, restoreArt, sprite, stand } from './Art';
 import type { SpriteName } from './atlas';
 import type { Camera } from './Camera';
-import { SPACE } from '../game/data/space';
+import { BLACK_HOLE_ALT_PX, TIERS } from '../game/data/altitude';
+import { drawTierProps, mixHex, tierPos } from './TierProps';
 
 type Ctx = CanvasRenderingContext2D;
 export type CanvasFactory = (w: number, h: number) => { canvas: CanvasImageSource; ctx: Ctx } | null;
@@ -39,7 +40,10 @@ const PROPS: Record<number, readonly Prop[]> = {
 const mod = (v: number, n: number): number => ((v % n) + n) % n;
 
 /** E6 teaser: the black hole fades in over the deepest part of the space sky */
-const BLACK_HOLE_FROM = 0.7;
+/** E6 teaser: it fades in over this much drawn height from BLACK_HOLE_ALT_PX (E17: beyond the galaxy tier's start) */
+const BLACK_HOLE_FADE_PX = 900;
+/** E17: the old sky turns to night through the stratosphere, reaching space at the satellite tier */
+const NIGHT_FROM_PX = TIERS[2]?.altPx ?? 900, NIGHT_FADE_PX = (TIERS[3]?.altPx ?? 1500) - NIGHT_FROM_PX;
 export class WorldRenderer {
   /** sky + sun glow per biome, baked opaque at backing resolution and kept: full-screen gradients are the costliest
    *  fills. First use of a bake costs tens of ms of raster, so warm() spends it on READY, never in flight */
@@ -65,6 +69,9 @@ export class WorldRenderer {
   invalidate(): void { this.skies.clear(); this.highSkies.clear(); this.tiles.clear(); this.stars = null; restoreArt(); }
   /** E5: 0 → 1 how far into space the view is (test hook, Renderer) */
   space = 0;
+  /** E17: the drawn height at the screen's centre (world px; 0 while the ground is in view) and its tier position (k + frac) */
+  viewAlt = 0;
+  tierPos = 0;
   private stars: CanvasImageSource | null = null;
 
   /** E5: one baked starfield with a Milky Way band (deterministic), composed into the space skies */
@@ -93,14 +100,7 @@ export class WorldRenderer {
     const a = this.space;
     c.save();
     c.globalAlpha = a;
-    const px = mod(W * 0.78 - cam.x * cam.z * 0.01, W + 300) - 150, py = H * 0.22;
-    c.fillStyle = '#e9b26b'; c.beginPath(); c.arc(px, py, 34, 0, Math.PI * 2); c.fill();
-    c.fillStyle = 'rgba(160,90,40,0.5)'; c.fillRect(px - 34, py - 6, 68, 6);
-    c.strokeStyle = 'rgba(255,230,190,0.85)'; c.lineWidth = 4; c.beginPath(); c.ellipse(px, py, 58, 14, -0.3, 0, Math.PI * 2); c.stroke();
-    const mx = mod(W * 0.2 - cam.x * cam.z * 0.006, W + 200) - 100;
-    c.fillStyle = '#eef0f6'; c.beginPath(); c.arc(mx, H * 0.3, 20, 0, Math.PI * 2); c.fill();
-    c.fillStyle = 'rgba(150,155,175,0.6)'; c.beginPath(); c.arc(mx - 6, H * 0.3 - 4, 5, 0, Math.PI * 2); c.arc(mx + 7, H * 0.3 + 6, 3.5, 0, Math.PI * 2); c.fill();
-    this.blackHole = Math.max(0, Math.min(1, (a - BLACK_HOLE_FROM) / (1 - BLACK_HOLE_FROM)));
+    this.blackHole = Math.max(0, Math.min(1, (this.viewAlt - BLACK_HOLE_ALT_PX) / BLACK_HOLE_FADE_PX));
     if (this.blackHole > 0) { // E6 teaser: deep in space a black hole turns far away, with a small NEXT? badge (render only)
       const bx = mod(W * 0.34 - cam.x * cam.z * 0.004, W + 260) - 130, by = H * 0.4, R = 26; // below the hint pill's row
       c.save(); c.globalAlpha = this.blackHole;
@@ -120,7 +120,8 @@ export class WorldRenderer {
       c.fillStyle = '#f1e4ff'; c.fillText(this.nextText, 0, ty + 1);
       c.restore();
     }
-    if (groundY > H + 40) { // the Earth's curved rim with its blue glow
+    if (groundY > H + 40 && this.tierPos < 5) { // the Earth's curved rim with its blue glow (gone by Mars)
+      c.globalAlpha = a * Math.min(1, 5 - this.tierPos);
       const R = 2600, lift = Math.min(110, 30 + (groundY - H) * 0.004), cy = H + R - lift;
       c.fillStyle = '#2f6fc9'; c.beginPath(); c.arc(W / 2, cy, R, Math.PI, Math.PI * 2); c.fill();
       c.strokeStyle = 'rgba(140,210,255,0.8)'; c.lineWidth = 8; c.beginPath(); c.arc(W / 2, cy, R + 4, Math.PI * 1.3, Math.PI * 1.7); c.stroke();
@@ -136,12 +137,16 @@ export class WorldRenderer {
     // E1: climbing (the ground far below the screen) sinks the hills by parallax, deepens the sky and streams clouds down
     const rise = Math.max(0, groundY - (H + 60));
     // E5: the world height under the screen's bottom edge turns the sky to space (only once the ground is out of view)
-    this.space = Math.max(0, Math.min(1, ((groundY - H) / Math.max(0.05, cam.z) - SPACE.skyFromPx) / SPACE.skyFadePx));
+    // E17: the tier is read at the screen's centre; night (space) only once the ground has left the screen
+    this.viewAlt = Math.max(0, (groundY - H / 2) / Math.max(0.05, cam.z));
+    this.tierPos = tierPos(this.viewAlt);
+    this.space = groundY > H ? Math.max(0, Math.min(1, (this.viewAlt - NIGHT_FROM_PX) / NIGHT_FADE_PX)) : 0;
     const step = Math.round(this.space * SPACE_STEPS);
     const level = step > 0 ? SKY_LEVELS : Math.min(SKY_LEVELS, Math.floor(rise / SKY_LEVEL_PX));
-    const sky = level > 0 ? this.highSkyFor(c, b, level, step) : this.skyFor(c, b);
+    const sky = this.tierPos >= 3 ? this.tierSkyFor(c, this.tierPos) : level > 0 ? this.highSkyFor(c, b, level, step) : this.skyFor(c, b);
     if (sky) c.drawImage(sky, 0, 0, W, H); else { c.fillStyle = b.palette.skyTop; c.fillRect(0, 0, W, H); }
     if (this.space > 0) this.spaceProps(c, cam, groundY, t);
+    if (this.tierPos >= 0.75) drawTierProps(c, this.tierPos, cam.x * cam.z, t);
     if (this.space < 1) { c.save(); c.globalAlpha = 1 - this.space; this.cloudLayer(c, cam, b, t, rise, 1 - this.space); c.restore(); }
     const sink = this.space * H; // E5: in space the hills drop away entirely
     this.strip(c, `far${b.id}`, cam.x * cam.z * 0.08, base + rise * 0.35 + FAR_TOP + sink, FAR_H);
@@ -182,6 +187,24 @@ export class WorldRenderer {
       if (stars) { made.ctx.globalAlpha = a; made.ctx.drawImage(stars, 0, 0, W, H); made.ctx.globalAlpha = 1; }
     }
     this.highSkies.set(key, made.canvas);
+    if (this.highSkies.size > HIGH_SKIES_KEPT) { const first = this.highSkies.keys().next().value; if (first !== undefined) this.highSkies.delete(first); }
+    return made.canvas;
+  }
+
+  /** E17: a tier's sky (satellite and up): its gradient blended toward the next tier's, with the starfield (cached, quarter-tier steps) */
+  private tierSkyFor(c: Ctx, pos: number): CanvasImageSource | null {
+    const q = Math.round(pos * 4) / 4, key = `tier:${q}`, hit = this.highSkies.get(key);
+    if (hit) { this.highSkies.delete(key); this.highSkies.set(key, hit); return hit; }
+    const k = Math.min(TIERS.length - 1, Math.floor(q)), f = q - k, A = TIERS[k], B = TIERS[k + 1] ?? A;
+    const sc = Math.max(0.25, c.getTransform().a), made = this.makeCanvas(Math.ceil(W * sc), Math.ceil(H * sc));
+    if (!made || !A || !B) return null;
+    const s = made.ctx; s.setTransform(sc, 0, 0, sc, 0, 0);
+    const g = s.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, mixHex(A.sky[0], B.sky[0], f)); g.addColorStop(1, mixHex(A.sky[1], B.sky[1], f));
+    s.fillStyle = g; s.fillRect(0, 0, W, H);
+    const stars = this.starfield(c);
+    if (stars) { s.globalAlpha = Math.min(1, 0.6 + 0.06 * q); s.drawImage(stars, 0, 0, W, H); s.globalAlpha = 1; }
+    this.highSkies.set(key, made.canvas); this.rebuilds++;
     if (this.highSkies.size > HIGH_SKIES_KEPT) { const first = this.highSkies.keys().next().value; if (first !== undefined) this.highSkies.delete(first); }
     return made.canvas;
   }

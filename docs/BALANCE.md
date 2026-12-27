@@ -244,6 +244,17 @@ how punishing haul is; `goodTicks` table for catch difficulty.
 | `skilled` | 100 % no sooner than 60 min |
 | Determinism | each profile run twice with the same seeds → identical report hash |
 
+## 7n. Nine altitude tiers (IMPROVEMENTS E17, 2026-12-27) — 19/19, report hash `090e6db1fac1aa69`
+The drawn height (`sim/Lift.drawnAlt`, the E1 lift) now climbs through nine named tiers instead of jumping from the
+ground into space: ground 0 · above the clouds 450 · stratosphere 900 · satellite orbit 1,500 (= `SPACE.altPx`, the
+E5 band) · Moon 2,300 · Mars 3,200 · Jupiter 4,300 · Sun 5,700 · galaxy 7,500 · the E6 black hole from 8,000. They sit
+on the reach the lift already gives (E5 probes: arm 3 peaks 1,180–1,520, arm 4 1,540–1,950, arm 6 2,500–2,800, arm 8+
+4,200–9,800), so `liftPx` is unchanged: an early updraft tastes the clouds and the stratosphere, upgrades and the E14
+rocket climb on. New loot up high: planet gems (30 coins, mass 0.015, 0.35 a chunk from chunk 3, Moon-to-Jupiter
+heights, own hash after everything else; codex +50). The best tier is saved (`bestTier`) and shown on READY and the
+summary. Measured: reasonable relics 6.4 / 21.5 / 43.6 / 77.7 / 104.5 min, catch 0.77; casual relic 1 11.1, catch
+0.64; skilled 100 % 68.7, catch 0.94; ads gain 0.16 (16 seeds read 0.099 — sampling noise; 50 seeds pass).
+
 ## 7m. Fruit clusters and a wider snag (IMPROVEMENTS E15, 2026-12-27) — 19/19, report hash `5984b5ead115ffe3`
 On top of the scattered fruit, every biome lays ~1.4 lines/arcs a chunk of 5–8 apples or pears (`ClusterSpec`, their
 own hash after everything else, none in the mist or the first 30 m): ≥ 2× the fruit of a chunk, swept as one combo.

@@ -32,7 +32,8 @@ import { LOGICAL_W, LOGICAL_H } from '../config';
 import { WorldRenderer } from './WorldRenderer';
 import { drawThrower, gloveOffset, type Pose } from './ThrowerRenderer';
 import { drawBoomerang, bladeRadius } from './BoomerangRenderer';
-import { drawHud, drawGhost, hudRects } from './Hud';
+import { TIERS } from '../game/data/altitude';
+import { drawHud, drawGhost, hudRects, TIER_TOAST_SEC } from './Hud';
 import { readyGoals } from '../game/meta/Goals';
 import { altY, turnFactor } from './Altitude';
 import { windGoalView } from '../game/meta/WindGoal';
@@ -41,6 +42,8 @@ import { updraftColumnX, UPDRAFT_COLUMN_HALF_PX } from '../game/sim/Wind';
 import { OBJECTS } from '../game/data/objects';
 /** E16: the blade resting in the glove stays in proportion to Pip's hand (the flying blade is the big one) */
 const GLOVE_BLADE_MUL = 0.72;
+/** E17: each tier's toast colour */
+const TIER_TOAST_COLOR = ['#ffffff', '#eaf7ff', '#9fd0ff', '#b9c6ff', '#e4e6ee', '#ff8a5c', '#f1c48f', '#ffd23f', '#d9b8ff'];
 import { activeObjects, twinY } from '../game/sim/Pickup';
 
 const HINT_KEYS: Record<HintId, LocaleKey> = {
@@ -76,6 +79,9 @@ export class Renderer {
   readonly fx = new Fx();
   /** big ribbon banner (relic retrieved) */
   private banner: { text: string; sub: string; age: number } | null = null;
+  /** IMPROVEMENTS E17 ③: the tier toast (top centre) and the throw's tier so far (test hook) */
+  private tierToast: { text: string; tag: string | null; color: string; age: number } | null = null;
+  tierShown = 0;
   /** recent boomerang world positions for the rainbow trail */
   private trailPts: Array<[number, number]> = [];
   private trailTick = 0;
@@ -177,6 +183,17 @@ export class Renderer {
         else if (e.item === 'mega') { this.fx.confettiBurst(sx, sy); this.cheerT = CHEER_SEC; }
         else if (e.item === 'magnet') this.fx.speedBurst(st.x, ty, '#e8453c', 10);
         else this.fx.gust(st.x, ty, 1, '#5cc8ff', 14);
+      }
+      if (st && e.type === 'tier' && g) { // E17 ③: a new altitude tier — the top toast, a ring, Pip cheers; a record says so
+        const def = TIERS[e.tier], ty = altY(st.x, st.y);
+        if (def) {
+          const record = e.tier > g.save.bestTier;
+          this.tierToast = { text: t(this.locale, 'tier.toast', { n: String(e.tier + 1), name: t(this.locale, def.nameKey as LocaleKey) }), tag: record ? t(this.locale, 'tier.new') : null, color: TIER_TOAST_COLOR[e.tier] ?? '#ffffff', age: 0 };
+          this.tierShown = e.tier;
+          this.fx.ring(this.cam.sx(st.x), this.cam.sy(ty), TIER_TOAST_COLOR[e.tier] ?? '#ffffff');
+          if (e.tier >= 3) this.fx.stardust(st.x, ty);
+          this.cheerT = CHEER_SEC; this.cues.push(record ? 'space' : 'item');
+        }
       }
       if (st && e.type === 'itemSwap') { this.swapPop = 1; this.queuePop = 1; this.fx.ring(QUEUE_FRONT.x, QUEUE_FRONT.y, ITEM_TINT[e.front]); this.cues.push('swap'); } // E7 ⑤
       if (st && e.type === 'pad') { // E10: BOING — the pad squashes, puffs, and the blade leaps
@@ -303,9 +320,11 @@ export class Renderer {
   /** E5: sounds the renderer finds (not sim events): main hands them to the audio each frame */
   takeCues(): string[] { const q = this.cues; this.cues = []; return q; }
   /** a fresh throw's juice state: no combo, cheer, boost or squashed pad (a new throw, or a staged test scene) */
-  resetJuice(): void { this.pocketPop.clear(); this.combo = 0; this.comboAt = -99; this.cheerT = 0; this.boostMoodT = 0; this.padHit = null; this.inSpace = false; this.reentryT = 0; }
+  resetJuice(): void { this.pocketPop.clear(); this.combo = 0; this.comboAt = -99; this.cheerT = 0; this.boostMoodT = 0; this.padHit = null; this.inSpace = false; this.reentryT = 0; this.tierToast = null; this.tierShown = 0; }
   /** the callout on screen now (test hook) */
   get calloutText(): string | null { return this.callout?.text ?? null; }
+  /** E17: the tier toast on screen now (test hook) */
+  get tierToastText(): string | null { return this.tierToast?.text ?? null; }
   private say(key: LocaleKey, color: string, vars?: Record<string, string>): void { this.callout = { text: t(this.locale, key, vars), color, age: 0 }; }
 
   onProgress(p: ProgressEvents): void {
@@ -415,6 +434,7 @@ export class Renderer {
     this.fx.draw(c, (x) => this.cam.sx(x), (y) => this.cam.sy(y), this.cam.z);
     if (this.overload >= 1 && flying && !this.coverShot) this.redEdge(c); else this.overload = flying ? this.overload : 0;
     if (this.banner) { this.banner.age += dtSec; if (this.banner.age > 3.6) this.banner = null; }
+    if (this.tierToast) { this.tierToast.age += dtSec; if (this.tierToast.age > TIER_TOAST_SEC) this.tierToast = null; }
     if (this.callout) { this.callout.age += dtSec; if (this.callout.age > 2.2) this.callout = null; }
     if (this.toast) { this.toast.age += dtSec; if (this.toast.age > 3) this.toast = null; }
     this.cheerT = Math.max(0, this.cheerT - dtSec); this.boostMoodT = Math.max(0, this.boostMoodT - dtSec); // E4: tick even under a modal
@@ -432,7 +452,8 @@ export class Renderer {
       haulCoins: st && (g.state === 'FLIGHT' || g.state === 'WINDUP') ? haulValue(perBiomeMetres(st.maxX), st.haul.reduce((a, h) => a + h.coins, 0), g.save.relics.length, g.streak, g.windOfDay, relicBonus(g.save.relics, 'coins')) : 0,
       spin: st && g.state !== 'WINDUP' ? st.s : null, streak: g.streak,
       hint: coach ? null : this.hintText ?? (this.toast ? this.toast.text : null), callout: this.callout,
-      banner: this.banner,
+      banner: this.banner, tierToast: this.tierToast,
+      bestTail: g.save.bestTier > 0 ? t(this.locale, TIERS[g.save.bestTier]?.nameKey as LocaleKey) : null,
       footer: g.state === 'READY' ? t(this.locale, 'hud.wind', { name: t(this.locale, WIND_OF_DAY[g.windOfDay].nameKey as LocaleKey) }) : null, paused: null, // the PAUSED overlay is DOM (ui/Pause.ts)
       goals: g.state === 'READY' && g.save.throwsTotal > 0 && !coach ? this.goalLines(g) : null,
     });

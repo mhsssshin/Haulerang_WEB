@@ -12,6 +12,8 @@ import { ITEMS } from '../data/items';
 import type { Loadout } from '../data/types';
 import type { BiomeId } from '../data/ids';
 import { resolveStats } from './stats';
+import { drawnAlt } from './Lift';
+import { tierAt } from '../data/altitude';
 import { power, isPerfect, spinAtLaunch, launchSpeed, slotLaunchSpeed } from './WindUp';
 import { stepHorizontal, stepStall } from './Horizontal';
 import { stepVertical, gustKick } from './GlideLine';
@@ -35,6 +37,7 @@ export function createThrow(seed: number, loadout: Loadout, opts: ThrowOpts = {}
     x: TUNING.hand.x, y: TUNING.hand.y, vx: 0, vy: 0, s: 1, m: 1, maxX: 0,
     stretching: false, stretchTicks: 0, windAx: 0,
     endReason: null, quality: null, turned: false, kinked: false, bounced: 0, rocketed: false, looped: false, windRides: 0, hopped: 0, snowed: 0, wallsBroken: opts.world === false ? WALLS.length : 0, padsUsed: opts.world === false ? BOUNCER.perThrow : 0, // E8/E10: an empty world has no walls or pads
+    maxAltPx: TUNING.hand.y, tier: 0,
     queue: loadout.startItem ? [loadout.startItem] : [], canSwap: loadout.swap === true, magnetTicks: 0, megaTicks: 0, rocketTicks: 0, rescueTicks: 0,
     whiffLock: 0, sagPx: 0, gustVy: 0, updraftTicks: 0, lastTicksToHand: null, whiffTicksToHand: null,
   };
@@ -209,8 +212,18 @@ export function stepThrow(st: ThrowState, input: TickInput): SimEvent[] {
     stepPickup(st, ax, ay, ev);
     if (st.y <= 0) { st.y = 0; endMiss(st, 'stall', ev); return ev; }
   }
+  if (!isOver(st)) trackAltitude(st, ev);
   if (st.flightTicks >= TUNING.throwCapTicks) endMiss(st, 'cap', ev);
   return ev;
+}
+
+/** IMPROVEMENTS E17: the highest drawn height so far; crossing into a new altitude tier is an event (banner, record) */
+function trackAltitude(st: ThrowState, ev: SimEvent[]): void {
+  const a = drawnAlt(st.x, st.y, TUNING.hand.y);
+  if (a <= st.maxAltPx) return;
+  st.maxAltPx = a;
+  const k = tierAt(a);
+  if (k > st.tier) { st.tier = k; ev.push({ type: 'tier', tier: k }); }
 }
 
 /** metres of this throw inside each biome (by maxX) */
@@ -228,7 +241,7 @@ export function throwResult(st: ThrowState): ThrowResult {
     seed: st.seed, endReason: reason, caught: reason === 'caught',
     clutch: reason === 'caught' && st.s < 0.25,
     distanceM: st.maxX / TUNING.pxPerM, perBiomeM: perBiomeMetres(st.maxX), haul: st.haul.map((h) => ({ ...h })),
-    perfectThrow: st.perfect, stretchTicks: st.stretchTicks, spinAtEnd: st.s, ticks: st.flightTicks,
+    perfectThrow: st.perfect, stretchTicks: st.stretchTicks, spinAtEnd: st.s, ticks: st.flightTicks, tier: st.tier,
   };
   if (st.quality) r.quality = st.quality;
   if (st.relic) r.relic = st.relic;

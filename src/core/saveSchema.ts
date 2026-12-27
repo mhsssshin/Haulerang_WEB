@@ -8,6 +8,7 @@ import {
 import { parseDayKey } from './dayKey';
 import { CODEX_IDS, type CodexId } from '../game/data/codex';
 import { ITEM_IDS, type ItemId } from '../game/data/items';
+import { TIERS } from '../game/data/altitude';
 
 export const SAVE_VERSION = 1;
 export const SAVE_MAX_BYTES = 16384;
@@ -29,6 +30,8 @@ export interface SaveV1 {
   codex: CodexId[];
   /** E7 ①⑤: Launch Pad items unlocked, the one equipped (rides out every throw), Swap unlocked */
   items: { owned: ItemId[]; equipped: ItemId | null; swap: boolean };
+  /** IMPROVEMENTS E17: the highest altitude tier ever reached (0 ground … 8 galaxy; a pre-E17 save loads 0) */
+  bestTier: number;
   orders: { day: string | null; active: OrderState[]; rerolledToday: boolean };
   daily: {
     lastBasketDay: string | null; loginStreak: number; lastSeenDay: string | null;
@@ -48,7 +51,7 @@ export function defaultSave(): SaveV1 {
     models: { owned: [DEFAULT_MODEL], equipped: DEFAULT_MODEL },
     trails: { owned: [DEFAULT_TRAIL], equipped: DEFAULT_TRAIL },
     tailwindThrowsLeft: 0, throwsTotal: 0, runsTotal: 0, hintsSeen: [], codex: [],
-    items: { owned: [], equipped: null, swap: false },
+    items: { owned: [], equipped: null, swap: false }, bestTier: 0,
     orders: { day: null, active: [], rerolledToday: false },
     daily: { lastBasketDay: null, loginStreak: 0, lastSeenDay: null, dailyRunDay: null, windGoal: { day: null, progress: 0, done: false } },
     settings: { muted: false, locale: 'auto', catchCam: true, assist: false },
@@ -138,6 +141,7 @@ export function sanitize(input: unknown): SaveV1 {
     hintsSeen: idList(o['hintsSeen'], HINT_IDS),
     codex: [...new Set<CodexId>([...idList(o['codex'], CODEX_IDS.filter((id) => id !== 'mystery')), ...relics])],
     items: { owned: itemsOwned, equipped: itemEquipped, swap: bool(it['swap'], false) },
+    bestTier: num(o['bestTier'], 0, 0, TIERS.length - 1),
     orders: { day: day(ord['day']), active, rerolledToday: bool(ord['rerolledToday'], false) },
     daily: {
       lastBasketDay: day(da['lastBasketDay']), loginStreak: num(da['loginStreak'], 0, 0, 10000), lastSeenDay: day(da['lastSeenDay']),

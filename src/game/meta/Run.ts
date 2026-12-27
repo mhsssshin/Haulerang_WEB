@@ -62,6 +62,8 @@ export interface Summary {
   /** C3: the run was the Daily Run of this UTC day number (its post goes to that day's board) */
   daily?: { day: number } | null;
   affordable: UpgradeId[];
+  /** IMPROVEMENTS E17: the run's highest altitude tier, the best ever, and whether this run set it */
+  tier?: { run: number; best: number; isNew: boolean };
 }
 
 export function nextGoal(relicsRetrieved: number, bestM: number): Summary['nextGoal'] {

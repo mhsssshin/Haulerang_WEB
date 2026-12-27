@@ -202,7 +202,7 @@ export interface Loadout {
 
 export type ObjectKindT = ObjectKind;
 export type ObjectKind = 'apple' | 'pear' | 'melon' | 'gem' | 'goldenAcorn' | 'whirlFeather' | 'updraftRing'
-  | 'dandelionCloud' | 'kiteString' | 'gustZone' | 'relic' | 'star' | 'comet' | 'capsule';
+  | 'dandelionCloud' | 'kiteString' | 'gustZone' | 'relic' | 'star' | 'comet' | 'capsule' | 'planetGem';
 export interface HaulItem { kind: ObjectKind; coins: number; effMass: number; atM: number; leg: 'out' | 'return' }
 export interface ThrowResult {
   seed: number;
@@ -218,6 +218,8 @@ export interface ThrowResult {
   stretchTicks: number;
   spinAtEnd: number;
   ticks: number;
+  /** IMPROVEMENTS E17: the altitude tier this throw reached (0..8) */
+  tier?: number;
   missDetail?: { sagPx: number; reachPx: number; ticksToHand?: number; whiffTicksToHand?: number };
 }
 

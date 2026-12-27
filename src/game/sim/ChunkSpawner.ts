@@ -8,6 +8,7 @@ import { arcPx } from './GlideLine';
 import { liftPx } from './Lift';
 import { SPACE } from '../data/space';
 import { ITEMS } from '../data/items';
+import { PLANET_GEMS } from '../data/altitude';
 import type { ObjectKind, SpawnTable } from '../data/types';
 
 export interface ChunkCtx {
@@ -71,7 +72,8 @@ export function chunkContent(seed: number, chunkIndex: number, ctx: ChunkCtx): S
   }
   if (chunkIndex >= SPACE.firstChunk && !misty) n = spaceLoot(seed, chunkIndex, x0, L, out, n);
   n = capsules(seed, chunkIndex, x0, L, table.bandAboveHandPx, out, n);
-  if (table.clusters && !misty) clusters(seed, chunkIndex, x0, L, table, out, n);
+  if (table.clusters && !misty) n = clusters(seed, chunkIndex, x0, L, table, out, n);
+  if (chunkIndex >= PLANET_GEMS.firstChunk && !misty) planetGems(seed, chunkIndex, x0, L, out, n);
   return out;
 }
 
@@ -109,9 +111,9 @@ function capsules(seed: number, chunkIndex: number, x0: number, L: number, band:
 /** IMPROVEMENTS E15: fruit in lines and arcs (their own hash, after everything else, so no older id moves). A cluster
  *  is one kind, `size` long, laid left to right `gapPx` apart along a slanted line or an arc that bows up or down;
  *  it stays inside its chunk and the fruit band, past the first metres. */
-function clusters(seed: number, chunkIndex: number, x0: number, L: number, table: SpawnTable, out: Spawn[], n0: number): void {
+function clusters(seed: number, chunkIndex: number, x0: number, L: number, table: SpawnTable, out: Spawn[], n0: number): number {
   const c = table.clusters;
-  if (!c) return;
+  if (!c) return n0;
   const rnd = mulberry32(hash32(seed, chunkIndex, 'cluster'));
   const e = c.perChunk, count = Math.floor(e) + (rnd() < e - Math.floor(e) ? 1 : 0);
   let n = n0;
@@ -127,6 +129,18 @@ function clusters(seed: number, chunkIndex: number, x0: number, L: number, table
       const y = cy + (arc ? bow * Math.sin(Math.PI * u) : slope * (x - mid));
       out.push({ id: chunkIndex * ID_STRIDE + n++, kind, x, y: Math.max(lo, y), r: OBJECTS[kind].radiusPx, band: false, gustSign: 1 });
     }
+  }
+  return n;
+}
+
+/** IMPROVEMENTS E17 ④: planet gems hang at Moon-to-Jupiter drawn heights (their own hash, after everything else) */
+function planetGems(seed: number, chunkIndex: number, x0: number, L: number, out: Spawn[], n0: number): void {
+  const rnd = mulberry32(hash32(seed, chunkIndex, 'planetGem'));
+  const e = PLANET_GEMS.perChunk, count = Math.floor(e) + (rnd() < e - Math.floor(e) ? 1 : 0);
+  let n = n0;
+  for (let i = 0; i < count; i++) {
+    const x = x0 + rnd() * L, alt = PLANET_GEMS.minAltPx + rnd() * (PLANET_GEMS.maxAltPx - PLANET_GEMS.minAltPx);
+    out.push({ id: chunkIndex * ID_STRIDE + n++, kind: 'planetGem', x, y: alt - liftPx(x), r: OBJECTS.planetGem.radiusPx, band: false, gustSign: 1 });
   }
 }
 

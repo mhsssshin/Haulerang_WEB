@@ -730,7 +730,7 @@ export const cases = {
     }
     return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
   },
-  async E45() { // E11: the codex — no button on the first throws; from READY a 7 × 2 card grid (found in colour, the rest silhouettes, the mystery locked) that fits without scroll; old relics count as found; 3 sizes
+  async E45() { // E11: the codex — no button on the first throws; from READY a 7 × 2 card grid (E17: 14 cards with the planet gem) (found in colour, the rest silhouettes, the mystery locked) that fits without scroll; old relics count as found; 3 sizes
     const out = [], errs = [];
     const save = (n, codex) => `if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', ${JSON.stringify(JSON.stringify({ v: 1, coins: 50, throwsTotal: n, relics: ['kite'], codex, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] }))}); }`;
     { const p = await open({ init: save(1, []) }); await hookReady(p); await step(p, 2); await p.keyboard.down('Space'); await step(p, 1); await p.keyboard.up('Space'); for (let i = 0; i < 400 && (await G(p)).state !== 'READY'; i++) await step(p, 2);
@@ -750,7 +750,7 @@ export const cases = {
       await sleep(p, 450); await p.screenshot({ path: `${SHOTS}/e11_codex_${vw}x${vh}.png` }); // after the panel's fade-in
       await p.click('#btnCodexBack'); await step(p, 2);
       const back = await p.evaluate(() => !document.getElementById('codexPanel') && window.__hr.game.state === 'READY');
-      const ok = vis && v && v.cards === 13 && v.found.join() === 'apple,star,kite' && v.inside && !v.scroll && v.calls[0] === 'gameplayStop' && back && p.errs.length === 0;
+      const ok = vis && v && v.cards === 14 && v.found.join() === 'apple,star,kite' && v.inside && !v.scroll && v.calls[0] === 'gameplayStop' && back && p.errs.length === 0;
       out.push(`${vw}x${vh} ${ok ? 'ok' : 'BAD'} btn=${vis} ${v ? `cards=${v.cards} found=${v.found.join('+')} title="${v.title}" inside=${v.inside} scroll=${v.scroll} call=${v.calls[0]}` : 'no panel'} back=${back}`);
       errs.push(...p.errs); await p.ctx.close();
     }
@@ -863,7 +863,39 @@ export const cases = {
     }
     return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
   },
-  async E46() { // E6 teaser: deep in space a turning black hole with a small NEXT? badge (render only) — none near the ground; 3 sizes
+  async E51() { // IMPROVEMENTS E17: nine altitude tiers — each tier's sky + landmark (staged at its height), the tier toast (NEW HEIGHT on a record), the best tier on the summary; 2 sizes
+    const MS = [20, 40, 300, 300, 300, 300, 300, 300, 300], ALTS = [140, 700, 1200, 1900, 2750, 3750, 5000, 6600, 8200], NAMES = ['ground', 'clouds', 'strato', 'satellite', 'moon', 'mars', 'jupiter', 'sun', 'galaxy'];
+    const out = [], errs = [];
+    for (const [vw, vh, mob] of [[1280, 720, false], [844, 390, true]]) {
+      const p = await open({ init: () => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 120, throwsTotal: 20, bestTier: 5, bestM: 420, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'], stats: { catches: 20 } })); } }, viewport: { width: vw, height: vh }, query: DEFAULT_QUERY + (mob ? '&device=mobile' : '') });
+      await hookReady(p); await step(p, 2);
+      await p.screenshot({ path: `${SHOTS}/e17_ready_best_${vw}x${vh}.png` });
+      await holdSpace(p, 30); await step(p, 20);
+      const pos = [];
+      for (let k = 0; k < 9; k++) {
+        await p.evaluate(([m, a]) => window.__hr.render.stage({ m, mass: 0.2, alt: a }), [MS[k], ALTS[k]]); await step(p, 4);
+        pos.push(await p.evaluate(() => window.__hr.render.vfx.tierPos));
+        await p.screenshot({ path: `${SHOTS}/e17_tier${k + 1}_${NAMES[k]}_${vw}x${vh}.png` });
+      }
+      const tiersOk = pos.every((v, k) => k === 0 ? v < 1 : Math.floor(v) === k || Math.abs(v - k) < 0.35);
+      await p.evaluate(() => window.__hr.render.stage({ m: 300, mass: 0.2, alt: 2750 })); await step(p, 2);
+      await p.evaluate(() => window.__hr.render.inject([{ type: 'tier', tier: 7 }])); await step(p, 8);
+      const toast = await p.evaluate(() => ({ t: window.__hr.render.vfx.tierToast, pip: window.__hr.render.vfx.pip, boxes: window.__hr.render.hudBoxes }));
+      await p.screenshot({ path: `${SHOTS}/e17_toast_${vw}x${vh}.png` });
+      const tb = toast.boxes.find((b) => b.id === 'tier'), clash = tb ? toast.boxes.filter((b) => b.id !== 'tier' && b.x < tb.x + tb.w && tb.x < b.x + b.w && b.y < tb.y + tb.h && tb.y < b.y + b.h).map((b) => b.id) : ['none'];
+      await step(p, 160);
+      const gone = await p.evaluate(() => window.__hr.render.vfx.tierToast);
+      // a real throw ending in a miss: the summary line names the run's tier and the saved best (Mars)
+      await p.evaluate(() => window.__hr.game.forceEnd('ground')); await step(p, 90);
+      const sum = await p.evaluate(() => { const pn = document.getElementById('summary'); return { state: window.__hr.game.state, line: document.getElementById('sumTier')?.textContent ?? null, scroll: pn ? pn.scrollHeight - pn.clientHeight : -1 }; });
+      await p.screenshot({ path: `${SHOTS}/e17_summary_${vw}x${vh}.png` });
+      const ok = tiersOk && /7\/9|8\/9/.test(toast.t ?? '') && toast.pip === 'cheer' && clash.length === 0 && gone === null && /Mars/.test(sum.line ?? '') && sum.scroll <= 1 && p.errs.length === 0;
+      out.push(`${vw}x${vh} ${ok ? 'ok' : 'BAD'} pos=${pos.map((v) => v.toFixed(2)).join(',')} toast=${toast.t} pip=${toast.pip} clash=${clash.join('+')} gone=${gone === null} sum=${sum.state}:${sum.line} scroll=${sum.scroll}`);
+      errs.push(...p.errs); await p.ctx.close();
+    }
+    return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
+  },
+  async E46() { // E6 teaser (E17: beyond the galaxy tier): deep in space a turning black hole with a small NEXT? badge (render only) — none near the ground; 3 sizes
     const out = [], errs = [];
     for (const [vw, vh] of [[1280, 720], [844, 390], [390, 844]]) {
       const p = await open({ init: seasonedSave, viewport: { width: vw, height: vh } });
@@ -871,7 +903,7 @@ export const cases = {
       await holdSpace(p, 30); await step(p, 20); // a real flight first (the READY bar goes away)
       await p.evaluate(() => window.__hr.render.stage({ m: 60, mass: 0.2 })); await step(p, 10);
       const low = await p.evaluate(() => window.__hr.render.vfx.blackHole);
-      await p.evaluate(() => window.__hr.render.stage({ m: 900, mass: 0.2 })); await step(p, 30);
+      await p.evaluate(() => window.__hr.render.stage({ m: 900, mass: 0.2, alt: 9600 })); await step(p, 30); // E17: beyond the galaxy tier
       const deep = await p.evaluate(() => ({ bh: window.__hr.render.vfx.blackHole, space: window.__hr.render.vfx.space }));
       await p.screenshot({ path: `${SHOTS}/e6_blackhole_${vw}x${vh}.png` });
       const ok = low === 0 && deep.bh > 0.5 && p.errs.length === 0;

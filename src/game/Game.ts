@@ -70,6 +70,9 @@ export class Game {
   stateTicks = 0;
   ghost: Prediction | null = null;
   lastResult: ThrowResult | null = null;
+  /** IMPROVEMENTS E17: this run's highest altitude tier, and whether it beat the saved best */
+  runTier = 0;
+  runNewTier = false;
   /** hint currently on screen (one-shot hints are marked seen when shown) */
   hint: HintId | null = null;
   /** a contextual hint pinned to one throw (seed) or to the MISSED screen after it */
@@ -263,6 +266,10 @@ export class Game {
     const windPaid = applyWindGoalThrow(s.daily.windGoal, this.windOfDay, r, this.run.streak) ? windGoalCoins(s) : 0;
     if (windPaid) s.coins += windPaid;
     if (!r.caught && missCause(r).key === 'cause.heavy' && !this.seen('heavyHaul')) { this.pinned = { id: 'heavyHaul', seed: st.seed }; this.markSeen('heavyHaul'); }
+    // IMPROVEMENTS E17: the run's highest tier and the record (shown on the summary and READY)
+    const tier = r.tier ?? 0;
+    if (tier > this.runTier) this.runTier = tier;
+    if (tier > s.bestTier) { s.bestTier = tier; this.runNewTier = true; }
     const prog = applyThrowProgress(s, r);
     const codex = discover(s, r); // E11: first finds pay their bonus
     if (!r.caught) {
@@ -270,6 +277,7 @@ export class Game {
         runBank: this.run.bank, dropped: b.dropped, bestStreak: this.run.bestStreak, distanceM: r.distanceM, runBestM: this.run.bestM,
         cause: missCause(r), nextGoal: nextGoal(s.relics.length, s.bestM), nextMilestone: nextMilestone(s.relics.length, s.bestM), affordable: affordable(s.upgrades, s.coins), tomorrow: tomorrowPreview(s),
         daily: this.dailyRun !== null ? { day: dayNumber(this.dailyRun) } : null,
+        tier: { run: this.runTier, best: s.bestTier, isNew: this.runNewTier },
       };
       this.endRun();
     }
@@ -299,6 +307,7 @@ export class Game {
     s.runsTotal++;
     s.stats.bestRunBank = Math.max(s.stats.bestRunBank, this.run.bank);
     this.run = newRun();
+    this.runTier = 0; this.runNewTier = false;
     this.dailyRun = null;
     this.hooks.onSaveDirty();
   }

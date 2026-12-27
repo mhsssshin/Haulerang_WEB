@@ -12,7 +12,7 @@ import { createThrow, stepThrow, isOver } from '../src/game/sim/Flight';
 /** runs of one kind with equal x gaps = the clusters (scattered fruit never sit exactly gapPx apart in a row) */
 function clustersOf(seed: number, c: number, relics = 5): Array<{ kind: string; xs: number[]; ys: number[] }> {
   const spec = BIOMES[0]?.spawn.clusters; if (!spec) return [];
-  const all = chunkContent(seed, c, { relicsRetrieved: relics });
+  const all = chunkContent(seed, c, { relicsRetrieved: relics }).filter((o) => o.kind !== 'planetGem'); // E17 gems come after the clusters
   const firstCluster = all.findIndex((o, i) => i > 0 && o.kind === all[i - 1]?.kind && Math.abs(o.x - (all[i - 1]?.x ?? 0) - spec.gapPx) < 1e-6 && o.id === (all[i - 1]?.id ?? 0) + 1);
   if (firstCluster < 0) return [];
   const out: Array<{ kind: string; xs: number[]; ys: number[] }> = [];

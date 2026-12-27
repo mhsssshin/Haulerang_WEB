@@ -16,6 +16,10 @@ export interface HudData {
   paused: string | null;
   /** ribbon banner across the top third (relic retrieved) */
   banner?: { text: string; sub: string; age: number } | null;
+  /** IMPROVEMENTS E17 ③: a short top toast when the blade enters a new altitude tier (tag = "NEW HEIGHT!" on a record) */
+  tierToast?: { text: string; tag: string | null; color: string; age: number } | null;
+  /** E17 ⑤: the best altitude tier, after the best distance ("· Moon") */
+  bestTail?: string | null;
   /** small line bottom-left (wind of the day on READY) */
   footer: string | null;
   /** A2: READY goal card under the wallet — two lines with a progress bar each (frac 0–1, done = gold) */
@@ -87,7 +91,7 @@ export function drawHud(c: CanvasRenderingContext2D, d: HudData): void {
   outlined(c, `${d.distanceM.toFixed(1)} m`, 108, ry, '#ffffff');
   box('distance', 108, ry - HUD_NUMBER_PX / 2, c.measureText(`${d.distanceM.toFixed(1)} m`).width, HUD_NUMBER_PX);
   c.font = `700 ${HUD_BODY_PX}px ${FONT}`;
-  if (d.bestM > 0) { const bt = `${d.bestLabel} ${d.bestM.toFixed(0)} m`; outlined(c, bt, 108, ry + 46, '#fff3c4', 6); box('best', 108, ry + 46 - HUD_BODY_PX / 2, c.measureText(bt).width, HUD_BODY_PX); }
+  if (d.bestM > 0) { const bt = `${d.bestLabel} ${d.bestM.toFixed(0)} m${d.bestTail ? ` · ${d.bestTail}` : ''}`; outlined(c, bt, 108, ry + 46, '#fff3c4', 6); box('best', 108, ry + 46 - HUD_BODY_PX / 2, c.measureText(bt).width, HUD_BODY_PX); }
   if (d.streak > 0) {
     const label = `×${(Math.min(1 + 0.2 * d.streak, 3)).toFixed(1)}`;
     c.font = `800 ${HUD_BODY_PX}px ${FONT}`;
@@ -115,6 +119,7 @@ export function drawHud(c: CanvasRenderingContext2D, d: HudData): void {
     pill(c, W / 2 - w / 2, y - 30, w, 60, 'rgba(47,35,56,0.78)'); box('hint', W / 2 - w / 2, y - 30, w, 60);
     c.fillStyle = '#fff'; c.fillText(d.hint, W / 2, y + 2);
   }
+  if (d.tierToast) drawTierToast(c, d.tierToast);
   if (d.footer) {
     c.font = `700 ${HUD_BODY_PX}px ${FONT}`; c.textAlign = 'left';
     const w = c.measureText(d.footer).width + 40;
@@ -169,4 +174,28 @@ function drawGoals(c: CanvasRenderingContext2D, goals: readonly { text: string; 
     c.fillStyle = 'rgba(255,255,255,0.22)'; c.beginPath(); c.roundRect(x + padX, by, bw, 9, 4.5); c.fill();
     c.fillStyle = g.done ? '#ffd23f' : '#7ee0ff'; c.beginPath(); c.roundRect(x + padX, by, Math.max(9, bw * Math.max(0, Math.min(1, g.frac))), 9, 4.5); c.fill();
   });
+}
+
+/** IMPROVEMENTS E17 ③: the tier toast — drops in at the top centre, holds, fades (2.2 s); above the hint pill's row */
+export const TIER_TOAST_SEC = 2.2;
+function drawTierToast(c: CanvasRenderingContext2D, d: { text: string; tag: string | null; color: string; age: number }): void {
+  const a = d.age, drop = Math.min(1, a * 6), fade = Math.max(0, Math.min(1, (TIER_TOAST_SEC - a) * 3));
+  if (fade <= 0) return;
+  c.save(); c.globalAlpha = fade;
+  c.font = `900 ${HUD_BODY_PX + 8}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  const tw = c.measureText(d.text).width;
+  c.font = `900 ${HUD_BODY_PX - 4}px ${FONT}`;
+  const gw = d.tag ? c.measureText(d.tag).width + 28 : 0;
+  const w = tw + 56 + (gw ? gw + 12 : 0), h = 54, x = W / 2 - w / 2, y = 30 - (1 - drop) * 40;
+  pill(c, x, y, w, h, 'rgba(26,20,52,0.86)');
+  c.strokeStyle = d.color; c.lineWidth = 3; c.beginPath(); c.roundRect(x + 2, y + 2, w - 4, h - 4, (h - 4) / 2); c.stroke();
+  box('tier', x, y, w, h);
+  c.font = `900 ${HUD_BODY_PX + 8}px ${FONT}`;
+  c.fillStyle = d.color; c.fillText(d.text, x + 28 + tw / 2, y + h / 2 + 1);
+  if (d.tag) {
+    const gx = x + 28 + tw + 12;
+    c.fillStyle = '#ffd23f'; c.beginPath(); c.roundRect(gx, y + 11, gw, h - 22, (h - 22) / 2); c.fill();
+    c.font = `900 ${HUD_BODY_PX - 4}px ${FONT}`; c.fillStyle = '#3b2a10'; c.fillText(d.tag, gx + gw / 2, y + h / 2 + 1);
+  }
+  c.restore();
 }

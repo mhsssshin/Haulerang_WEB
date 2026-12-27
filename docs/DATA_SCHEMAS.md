@@ -308,8 +308,22 @@ ITEMS = { queueMax: 3, capsulesPerChunk: 0.55, capsuleMinXPx: 300, rocketV0: 0.3
 
 ## Space (E5, `src/game/data/space.ts`, `src/game/sim/Lift.ts`)
 ```ts
-SPACE = { altPx: 1500, skyFromPx: 250, skyFadePx: 600, starsPerChunk: 2.2, firstChunk: 1, cometEvery: 3, marginPx: 60, bandMinPx: 420, bandArcMul: 1.1 }
+SPACE = { altPx: 1500, starsPerChunk: 2.2, firstChunk: 1, cometEvery: 3, marginPx: 60, bandMinPx: 420, bandArcMul: 1.1 }
 // ObjectKind += 'star' (coins 7, mass 0.012, r 18) | 'comet' (coins 25, mass 0.03, r 22); both in HAUL_KINDS, not in SPAWN_ORDER
 // band (sim y): lo = max(hand + 200, altPx − liftPx(x) + marginPx), hi = max(lo + bandMinPx, hand + arcPx(x) · bandArcMul)
 // liftPx moved to sim/Lift.ts (render/Altitude re-exports it): the one formula for drawn height
+```
+
+## Altitude tiers (IMPROVEMENTS E17, `src/game/data/altitude.ts`)
+```ts
+type TierId = 'ground' | 'clouds' | 'strato' | 'satellite' | 'moon' | 'mars' | 'jupiter' | 'sun' | 'galaxy';
+interface TierDef { id: TierId; altPx: number /* drawn height where it begins */; nameKey: string; sky: readonly [top: string, bottom: string] }
+TIERS altPx = [0, 450, 900, 1500, 2300, 3200, 4300, 5700, 7500]   // satellite = SPACE.altPx
+BLACK_HOLE_ALT_PX = 8000                                           // E6 teaser fades in over 900 px from here
+PLANET_GEMS = { perChunk: 0.35, firstChunk: 3, minAltPx: 2300, maxAltPx: 4300 }  // own hash 'planetGem', after all else
+tierAt(altPx): number                                              // 0..8
+// sim/Lift.drawnAlt(x, y, handY) = y + liftPx(x)·clamp(y/handY) — render/Altitude.altY uses it
+// ThrowState += maxAltPx, tier; SimEvent += { type: 'tier'; tier } (once per new tier); ThrowResult += tier?
+// ObjectKind += 'planetGem' (coins 30, mass 0.015, r 20; HAUL_KINDS; codex 'sky', 50)
+// SaveV1 += bestTier: number (0..8; a pre-E17 save loads 0); Summary += tier?: { run, best, isNew }
 ```

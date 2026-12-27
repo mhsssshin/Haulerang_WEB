@@ -4,12 +4,12 @@
 // one mapping, so a snag still looks like a snag. The lift fades out below the hand height, so the ground stays at 0
 // and a sagging blade still visibly hits it. Render only: nothing here feeds the sim.
 import { TUNING } from '../game/data/tuning';
-import { liftPx } from '../game/sim/Lift';
+import { drawnAlt } from '../game/sim/Lift';
 export { LIFT_MAX_PX, LIFT_SLOPE, liftPx } from '../game/sim/Lift';
 
 /** drawn height of a sim point (x, y): full lift from hand height up, fading to 0 at the ground */
 export function altY(x: number, y: number): number {
-  return y + liftPx(x) * Math.max(0, Math.min(1, y / TUNING.hand.y));
+  return drawnAlt(x, y, TUNING.hand.y);
 }
 
 /** 0 → 1 as the blade nears the turn (|vx| small against its launch speed): the apex swing is drawn bigger, with a ribbon */

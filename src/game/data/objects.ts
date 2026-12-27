@@ -17,6 +17,8 @@ export const OBJECTS: Readonly<Record<ObjectKind, ObjectDef>> = {
   // E5: space loot, only in the band above SPACE.altPx (drawn) — light, so a high flight is not punished for it
   star: { kind: 'star', shape: 'circle', radiusPx: 18, coins: 7, mass: 0.012, effect: { type: 'haul' }, hazard: false, stacksOnBlade: true },
   comet: { kind: 'comet', shape: 'circle', radiusPx: 22, coins: 25, mass: 0.03, effect: { type: 'haul' }, hazard: false, stacksOnBlade: true },
+  // IMPROVEMENTS E17 ④: a planet gem — the high tiers' loot (Moon and up, data/altitude PLANET_GEMS), light like the stars
+  planetGem: { kind: 'planetGem', shape: 'circle', radiusPx: 20, coins: 30, mass: 0.015, effect: { type: 'haul' }, hazard: false, stacksOnBlade: true },
   // E7: an item capsule — loads the active-item queue (no coins, no mass)
   capsule: { kind: 'capsule', shape: 'circle', radiusPx: 24, coins: 0, mass: 0, effect: { type: 'item' }, hazard: false, stacksOnBlade: false },
   relic: { kind: 'relic', shape: 'circle', radiusPx: 24, coins: 0, mass: 0.15, effect: { type: 'relic' }, hazard: false, stacksOnBlade: true },
@@ -24,4 +26,4 @@ export const OBJECTS: Readonly<Record<ObjectKind, ObjectDef>> = {
 
 /** fixed order the spawner rolls kinds in (changing it changes every golden snapshot) */
 export const SPAWN_ORDER: readonly ObjectKind[] = ['apple', 'pear', 'melon', 'gem', 'goldenAcorn', 'whirlFeather', 'updraftRing', 'dandelionCloud', 'kiteString', 'gustZone'];
-export const HAUL_KINDS: readonly ObjectKind[] = ['apple', 'pear', 'melon', 'gem', 'goldenAcorn', 'star', 'comet'];
+export const HAUL_KINDS: readonly ObjectKind[] = ['apple', 'pear', 'melon', 'gem', 'goldenAcorn', 'star', 'comet', 'planetGem'];

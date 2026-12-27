@@ -67,6 +67,9 @@ export interface ThrowState {
   padsUsed: number;
   /** E7: the active-item queue (front fires first) and the timed effects running */
   queue: ItemId[];
+  /** IMPROVEMENTS E17: the highest drawn height of this throw (world px) and its tier index (0..8) */
+  maxAltPx: number;
+  tier: number;
   /** E7 ⑤: the front and the next item may trade places (Swap unlocked) */
   canSwap: boolean;
   magnetTicks: number;
@@ -95,6 +98,7 @@ export type SimEvent =
   | { type: 'itemGet'; item: ItemId; lost: boolean }
   | { type: 'itemUse'; item: ItemId }
   | { type: 'itemSwap'; front: ItemId }
+  | { type: 'tier'; tier: number }
   /** model behaviours firing: second bend, ground bounce, rocket, second chance */
   | { type: 'kink' } | { type: 'bounce' } | { type: 'rocket' } | { type: 'loop' }
   /** hop in the air, hazard shrugged off, lucky item */

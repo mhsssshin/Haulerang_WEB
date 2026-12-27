@@ -2,12 +2,9 @@
 // turns to space, and gold stars and rare comets hang in a band up there: a high flight (updraft chains, strong arms)
 // snags them. Their own hash, appended after the object stream, so the other kinds stay put (BALANCE §7g).
 export const SPACE = {
-  /** drawn height where space begins (world px): a first taste with an updraft around arm 3–4 (dev probe 2026-12-27) */
+  /** drawn height where space begins (world px; = the E17 satellite tier): a first taste with an updraft around arm 3–4 */
   altPx: 1500,
-  /** render: the sky turns to space once the ground has dropped this far below the screen's bottom edge (world px),
-   *  reaching full night skyFadePx higher — never while the ground is still in view */
-  skyFromPx: 250,
-  skyFadePx: 600,
+  // (the sky's night fade is now the E17 tier table: data/altitude, stratosphere → satellite)
   /** stars per 100 m chunk (expected), from chunk firstChunk on */
   starsPerChunk: 2.2,
   firstChunk: 1,

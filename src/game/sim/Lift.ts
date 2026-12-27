@@ -8,3 +8,9 @@ export const LIFT_SLOPE = 1;
 export function liftPx(x: number): number {
   return x <= 0 ? 0 : LIFT_MAX_PX * (1 - Math.exp(-LIFT_SLOPE * x / LIFT_MAX_PX));
 }
+
+/** drawn height of a sim point (x, y): full lift from hand height up, fading to 0 at the ground (render/Altitude altY;
+ *  here too so the E17 altitude tiers are measured where the blade is seen) */
+export function drawnAlt(x: number, y: number, handY: number): number {
+  return y + liftPx(x) * Math.max(0, Math.min(1, y / handY));
+}

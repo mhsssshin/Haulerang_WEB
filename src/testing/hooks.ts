@@ -4,7 +4,9 @@ import type { ItemId } from '../game/data/items';
 import { bouncerIn } from '../game/sim/Bouncers';
 import type { SimEvent } from '../game/sim/types';
 // window.__hr test hooks (ARCHITECTURE §1 testing/), installed only with ?test=1 (AGENTS §7). Grows with the game.
-import { altY } from '../render/Altitude';
+import { altY, liftPx } from '../render/Altitude';
+import { TUNING } from '../game/data/tuning';
+import { tierAt } from '../game/data/altitude';
 import type { CrazyGamesAdapter } from '../sdk/CrazyGamesAdapter';
 import type { SaveManager } from '../core/SaveManager';
 import type { Engine } from '../core/Engine';
@@ -166,14 +168,14 @@ export function installHooks(b: BootInfo): void {
       get hudPx(): { number: number; body: number } { const k = b.stage.layout.h / LOGICAL_H; return { number: HUD_NUMBER_PX * k, body: HUD_BODY_PX * k }; },
       get particles(): number { return b.renderer.fx.live; },
       /** E3: snag combo and overload tell as the renderer sees them */
-      get vfx(): { combo: number; overload: number; callout: string | null; walls: number; pip: string | null; space: number; inSpace: boolean; pocket: boolean; load: number; queue: string[]; queueShown: boolean; blackHole: number; buffs: number; rocketTicks: number; maxActive: number; haul: number; bladeR: number } { return { combo: b.renderer.combo, overload: b.renderer.overload, callout: b.renderer.calloutText, walls: b.game.st?.wallsBroken ?? 0, pip: b.renderer.pipMood, space: b.renderer.world.space, inSpace: b.renderer.inSpace, pocket: b.renderer.pocketShown, load: b.renderer.load, queue: [...(b.game.st?.queue ?? [])], queueShown: b.renderer.queueShown, blackHole: b.renderer.world.blackHole, buffs: b.renderer.buffsShown, rocketTicks: b.game.st?.rocketTicks ?? 0, maxActive: b.game.st?.maxActiveObjects ?? 0, haul: b.game.st?.haul.length ?? 0, bladeR: b.renderer.bladeR }; },
+      get vfx(): { combo: number; overload: number; callout: string | null; walls: number; pip: string | null; space: number; inSpace: boolean; pocket: boolean; load: number; queue: string[]; queueShown: boolean; blackHole: number; buffs: number; rocketTicks: number; maxActive: number; haul: number; bladeR: number; tierPos: number; viewAlt: number; tierShown: number; tierToast: string | null; bestTier: number } { return { combo: b.renderer.combo, overload: b.renderer.overload, callout: b.renderer.calloutText, walls: b.game.st?.wallsBroken ?? 0, pip: b.renderer.pipMood, space: b.renderer.world.space, inSpace: b.renderer.inSpace, pocket: b.renderer.pocketShown, load: b.renderer.load, queue: [...(b.game.st?.queue ?? [])], queueShown: b.renderer.queueShown, blackHole: b.renderer.world.blackHole, buffs: b.renderer.buffsShown, rocketTicks: b.game.st?.rocketTicks ?? 0, maxActive: b.game.st?.maxActiveObjects ?? 0, haul: b.game.st?.haul.length ?? 0, bladeR: b.renderer.bladeR, tierPos: b.renderer.world.tierPos, viewAlt: b.renderer.world.viewAlt, tierShown: b.renderer.tierShown, tierToast: b.renderer.tierToastText, bestTier: b.game.save.bestTier }; },
       /** E3 test-only: feed sim events to the renderer and audio as if the sim had sent them (no sim change) */
       inject: (ev: SimEvent[]): void => { b.renderer.onEvents(ev, b.game); },
       /** E10: the ground bouncers of a throw seed (the staged throw uses 1234) */
       pads: (seed: number): Array<{ x: number; kind: string }> => { const out = []; for (let k = 0; k < 8; k++) { const p = bouncerIn(seed, k); if (p) out.push(p); } return out; },
       get cacheRebuilds(): number { return b.renderer.world.rebuilds; },
       /** test-only staged scene: a throw in flight at `m` metres carrying `haul` (no input, no ticks) */
-      stage: (o: { m: number; haul?: ObjectKind[]; returning?: boolean; trail?: string; mass?: number; vx?: number; slam?: boolean; queue?: ItemId[]; canSwap?: boolean; buffs?: { rocketTicks?: number; magnetTicks?: number; megaTicks?: number; rescueTicks?: number } }): void => {
+      stage: (o: { m: number; haul?: ObjectKind[]; returning?: boolean; trail?: string; mass?: number; vx?: number; slam?: boolean; queue?: ItemId[]; canSwap?: boolean; buffs?: { rocketTicks?: number; magnetTicks?: number; megaTicks?: number; rescueTicks?: number }; alt?: number }): void => {
         const g = b.game;
         const st = createThrow(1234, { ...g.loadout(), relics: RELIC_ORDER.map((r) => r.id) });
         stepThrow(st, { pressed: true, released: false, down: true });
@@ -188,6 +190,8 @@ export function installHooks(b: BootInfo): void {
         if (o.queue) st.queue = [...o.queue]; // E7
         if (o.canSwap !== undefined) st.canSwap = o.canSwap; // E7 ⑤
         if (o.buffs) Object.assign(st, o.buffs); // E14: running effects (gauges)
+        if (o.alt !== undefined) st.y = Math.max(TUNING.hand.y, o.alt - liftPx(st.x)); // E17: a drawn height (tier screenshots)
+        st.maxAltPx = altY(st.x, st.y); st.tier = tierAt(st.maxAltPx); // E17: a staged height is already reached (no tier toast)
         if (o.slam) st.gustVy = -80000; // E10 test: hits the ground on the next tick
         if (o.trail) (g.save.trails as { equipped: string }).equipped = o.trail;
         g.st = st; g.prevX = st.x; g.prevY = st.y; (g as unknown as { state: string }).state = 'FLIGHT';

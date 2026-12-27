@@ -5,14 +5,14 @@ import type { ObjectKind } from './types';
 import type { RelicId } from './ids';
 import { RELIC_IDS } from './ids';
 
-export type CodexId = 'apple' | 'pear' | 'melon' | 'gem' | 'goldenAcorn' | 'star' | 'comet' | RelicId | 'mystery';
+export type CodexId = 'apple' | 'pear' | 'melon' | 'gem' | 'goldenAcorn' | 'star' | 'comet' | 'planetGem' | RelicId | 'mystery';
 export type CodexGroup = 'orchard' | 'sky' | 'relic' | 'mystery';
 export interface CodexEntry { id: CodexId; group: CodexGroup; coins: number; nameKey: string; draw: ObjectKind | 'mystery' }
 
 const loot = (id: Extract<CodexId, ObjectKind>, group: CodexGroup, coins: number): CodexEntry => ({ id, group, coins, nameKey: `codex.${id}`, draw: id });
 export const CODEX: readonly CodexEntry[] = [
   loot('apple', 'orchard', 10), loot('pear', 'orchard', 10), loot('melon', 'orchard', 15), loot('gem', 'orchard', 20), loot('goldenAcorn', 'orchard', 25),
-  loot('star', 'sky', 25), loot('comet', 'sky', 40),
+  loot('star', 'sky', 25), loot('comet', 'sky', 40), loot('planetGem', 'sky', 50), // E17 ④
   ...RELIC_IDS.map((r): CodexEntry => ({ id: r, group: 'relic', coins: 50, nameKey: `relic.${r}`, draw: 'relic' })),
   { id: 'mystery', group: 'mystery', coins: 0, nameKey: 'codex.mystery', draw: 'mystery' },
 ];

@@ -1,5 +1,6 @@
 // DOM panels over the canvas (ARCHITECTURE §5: crisp text at DPR 1, equal-size button rows via one class):
 // the Run Summary (PRD §11) and the READY Workshop button. The Workshop itself is ui/Workshop.ts.
+import { TIERS } from '../game/data/altitude';
 import { t, type LocaleKey } from '../game/data/locales';
 import type { LocaleId, UpgradeId } from '../game/data/ids';
 import type { Summary } from '../game/meta/Run';
@@ -99,7 +100,13 @@ export class Panels {
     bank.appendChild(el('span', 'hr-cap', this.tr('summary.banked')));
     const line = el('div', 'hr-bankline'); line.appendChild(el('span', 'hr-coin'));
     const big = el('b', 'hr-big', `+${s.runBank}`); big.id = 'sumBank'; line.appendChild(big);
-    bank.appendChild(line); top.appendChild(bank);
+    if (s.tier && s.tier.best > 0) { // IMPROVEMENTS E17 ⑤: the best altitude tier (a record says so), beside the banked coins — no extra row, 844×390 fits
+      const nm = (k: number): string => this.tr((TIERS[k]?.nameKey ?? 'tier.ground') as LocaleKey);
+      const tl = el('span', `hr-tierline${s.tier.isNew ? ' new' : ''}`, s.tier.isNew ? this.tr('summary.tierNew', { run: nm(s.tier.run) }) : this.tr('summary.tier', { best: nm(s.tier.best) }));
+      tl.id = 'sumTier'; line.appendChild(tl);
+    }
+    bank.appendChild(line);
+    top.appendChild(bank);
     const tiles = el('div', 'hr-tiles');
     const tile = (k: LocaleKey, v: string, id: string): void => { const c = el('div', 'hr-tile'); const b = el('b', undefined, v); b.id = id; c.appendChild(b); c.appendChild(el('span', 'hr-cap', this.tr(k))); tiles.appendChild(c); };
     tile('summary.distance', this.tr('hud.metres', { n: Math.round(s.distanceM) }), 'sumDist');
