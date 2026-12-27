@@ -23,6 +23,7 @@ export interface Tuning {
   stretchTurnMul: number; stretchDecayMul: number;
   stallSpin: number; stallFallVy: number; stallDragMul: number;
   arcK: number; arcCapPx: number; returnArcMul: number; returnPullMul: number;
+  returnLoop: { dipPx: number; floorPx: number; bottomFrac: number; riseFrac: number; riseMinPx: number; riseMaxPx: number; loopFromPx: number; loopFullPx: number };
   sagK: number; outSagMul: number;
   kTrack: number;
   maxVy: number; maxVx: number;

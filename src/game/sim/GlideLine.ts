@@ -51,8 +51,36 @@ export function yTarget(st: ThrowState, env: GlideEnv = glideEnv(st)): number {
   const ret = st.phase === 'RETURN';
   const progress = st.maxX > 0 ? Math.max(0, Math.min(1, st.x / st.maxX)) : 0;
   const sag = sagPx(st.m, st.stats.hover, st.s, env.sagMul, st.updraftTicks > 0);
-  return TUNING.hand.y + arcPx(st.maxX) * Math.sin((Math.PI / 2) * progress) * (ret ? TUNING.returnArcMul : 1)
+  const glide = TUNING.hand.y + arcPx(st.maxX) * Math.sin((Math.PI / 2) * progress) * (ret ? TUNING.returnArcMul : 1)
     - sag * (ret ? 1 : TUNING.outSagMul);
+  if (!ret) return glide;
+  const w = loopWeight(st.maxX);
+  return w > 0 ? glide + (loopTarget(st.x, st.maxX, sag) - glide) * w : glide;
+}
+
+/** IMPROVEMENTS E18: how much of the return loop a throw of maxX gets (0 for short throws, 1 from loopFrom + loopFull) */
+export function loopWeight(maxX: number): number {
+  const L = TUNING.returnLoop;
+  return Math.max(0, Math.min(1, (maxX - L.loopFromPx) / L.loopFullPx));
+}
+/** E18: where the climb back to the hand starts (sim x) */
+export function loopRiseX(maxX: number): number {
+  const L = TUNING.returnLoop;
+  return TUNING.hand.x + Math.min(Math.max(L.riseMinPx, L.riseFrac * maxX), L.riseMaxPx, 0.6 * maxX);
+}
+/** E18: the loop's target height at x — a quarter ellipse down from the turn (vertical, like a real boomerang swinging
+ *  round) to a flat bottom at dipPx, an eased climb to hand height − sag by the rise point, then a level glide home.
+ *  Pure in (x, maxX, sag): Predict and determinism see the same curve. */
+export function loopTarget(x: number, maxX: number, sag: number): number {
+  const L = TUNING.returnLoop, handY = TUNING.hand.y;
+  const rise = loopRiseX(maxX), bottom = rise + (maxX - rise) * L.bottomFrac, top = handY + arcPx(maxX), end = handY - sag;
+  if (x <= rise) return end;
+  if (x >= bottom) {
+    const s = Math.max(0, Math.min(1, (maxX - x) / Math.max(1, maxX - bottom))); // 0 at the turn → 1 at the bottom
+    return L.dipPx + (top - L.dipPx) * (1 - Math.sqrt(Math.max(0, 1 - (1 - s) * (1 - s))));
+  }
+  const u = (bottom - x) / Math.max(1, bottom - rise); // 0 at the bottom → 1 at the rise point
+  return L.dipPx + (end - L.dipPx) * (1 - Math.cos(Math.PI * u)) / 2;
 }
 
 /** One tick of vertical tracking (OUT/RETURN). */
@@ -62,6 +90,11 @@ export function stepVertical(st: ThrowState, env: GlideEnv = glideEnv(st)): void
   st.vy = track + gustAt(st.gustVy, st.y);
   st.y += st.vy * FIXED_DT;
   if (st.phase === 'RETURN') st.y += (TUNING.hand.y - st.y) * st.stats.homing; // Pidge steers itself to the glove
+  // E18 ②: the loop's bottom skims the ground but never touches it (sag, homing and a spent gust included); the climb
+  // and the last approach keep the old rules, so a heavy haul still sags under the glove
+  if (st.phase === 'RETURN' && st.y < TUNING.returnLoop.floorPx && st.x > loopRiseX(st.maxX) && loopWeight(st.maxX) > 0) {
+    st.y = TUNING.returnLoop.floorPx; if (st.vy < 0) st.vy = 0;
+  }
   st.gustVy *= st.phase === 'RETURN' ? GUST_DECAY_RETURN : GUST_DECAY_OUT;
   if (Math.abs(st.gustVy) < 1e-3) st.gustVy = 0;
   if (st.updraftTicks > 0) st.updraftTicks--;

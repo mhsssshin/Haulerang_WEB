@@ -76,7 +76,12 @@ Star Lantern spin burn × 0.87 (lasts 15 % longer).
 | `stallDragMul` | 3.0 | |
 | `arcK` | 0.18 | arc height = 0.18 × maxX … |
 | `arcCapPx` | 900 | … capped |
-| `returnArcMul` | 0.6 | arc on the way back |
+| `returnArcMul` | 0.6 | arc on the way back (short throws; reference for the E18 loop's blend) |
+| `returnLoop.dipPx` / `floorPx` | 54 / 40 | E18: the return loop's flat bottom (sim y) and the floor it never goes under while looping |
+| `returnLoop.bottomFrac` | 0.45 | the bottom sits this far from the rise point toward the turn |
+| `returnLoop.riseFrac`, `riseMinPx`, `riseMaxPx` | 0.35, 300, 1,600 | the climb back to hand − sag ends this far out (also ≤ 0.6·maxX): the catch window opens on the level glide |
+| `returnLoop.loopFromPx` / `loopFullPx` | 400 / 800 | loop weight 0 below 40 m of maxX, full from 120 m (early taps keep the old glide) |
+| `LIFT_LOW_FROM_PX` (sim/Lift) | 48 | E18: below hand height the display lift fades on a square from here, so the loop bottom draws ~60–75 px over the ground |
 | `returnPullMul` | 2.0 (T17) | RETURN pull = turnPull × s × 2.0, **no mass divisor**: the way home is quicker (late throws 25–45 s) and a heavy haul costs height (sag), not 90 s of drifting |
 | OUT pull | turnPull × s / √m × (stretch 0.35) | T17: √m (was m) — a heavy haul still flies a little further, not twice as far |
 | `sagK` | 180 px (T17; 400 → 220 → 180) | sag = sagK × max(0, m/(H·s) − 1) |
@@ -243,6 +248,16 @@ how punishing haul is; `goodTicks` table for catch difficulty.
 | `casual` | still retrieves relic 1 by minute 15 |
 | `skilled` | 100 % no sooner than 60 min |
 | Determinism | each profile run twice with the same seeds → identical report hash |
+
+## 7o. The return loop (IMPROVEMENTS E18, 2026-12-27) — 19/19, report hash `523a96873eb2abad`
+The way home is a big loop instead of a gentle glide: from the turn the target height falls on a quarter ellipse to a
+flat bottom at sim y 54 (`returnLoop.dipPx`), then eases back up to hand − sag by the rise point (0.35·maxX from the
+hand, 300…1,600 px), so the catch window always opens on the level glide and the catch judge is unchanged. While
+looping the blade is held at y ≥ 40 (`floorPx`): a return no longer ends on the ground there (a heavy haul still sags
+under the glove at the end). Throws under 40 m keep the old glide, full loop from 120 m. On screen the lift fades on a
+square below hand height (`LIFT_LOW_FROM_PX` 48), so the bottom draws ~60–75 px over the ground beside the low fruit
+and the bouncers. Measured: reasonable relics 6.4 / 21.4 / 46.3 / 83.2 / 102.2 min (16 seeds), catch 0.78; skilled
+100 % 66.3, catch 0.96; ads gain 0.18 (50 seeds: 19/19).
 
 ## 7n. Nine altitude tiers (IMPROVEMENTS E17, 2026-12-27) — 19/19, report hash `090e6db1fac1aa69`
 The drawn height (`sim/Lift.drawnAlt`, the E1 lift) now climbs through nine named tiers instead of jumping from the

@@ -895,6 +895,34 @@ export const cases = {
     }
     return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
   },
+  async E52() { // IMPROVEMENTS E18: the way home is a big loop — a real throw turns, dips down by the ground (drawn ≤ 95 px, far under its peak, never hitting it), skims (one dust puff), climbs back and is caught; ribbon + screenshots at the bottom; 3 sizes
+    const out = [], errs = [];
+    const save = JSON.stringify({ v: 1, coins: 0, throwsTotal: 20, upgrades: { arm: 8, twist: 7, aerofoil: 6, grip: 6, snag: 4, counterweight: 6 }, relics: ['kite'], daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch', 'holdToStretch'] });
+    for (const [vw, vh, mob] of [[1280, 720, false], [844, 390, true], [390, 844, true]]) {
+      const p = await open({ init: `localStorage.setItem('haulerang_save_v1', ${JSON.stringify(save)});`, viewport: { width: vw, height: vh }, query: DEFAULT_QUERY + (mob ? '&device=mobile' : '') });
+      await hookReady(p); await step(p, 2);
+      await holdSpace(p, 36);
+      let g = await G(p), n = 0, peak = 0, bottom = Infinity, shot = false, offscreen = 0, climbed = false, minY = Infinity, caughtTry = false;
+      while (g.state === 'FLIGHT' && n++ < 1500) {
+        const c = await p.evaluate(() => window.__hr.render.cam);
+        if (g.phase === 'OUT') peak = Math.max(peak, c.ay ?? 0);
+        if (g.phase === 'RETURN') {
+          minY = Math.min(minY, g.y);
+          if ((c.ay ?? 1e9) < bottom) bottom = c.ay;
+          else if (bottom < 95 && (c.ay ?? 0) > bottom + 40) climbed = true;
+          if (c.by !== null && (c.by < -40 || c.by > 760)) offscreen++;
+          if (!shot && (c.ay ?? 1e9) <= 95) { await step(p, 6); await p.screenshot({ path: `${SHOTS}/e18_loop_bottom_${vw}x${vh}.png` }); shot = true; }
+          if (!caughtTry && g.ttH !== null && g.ttH <= 4) { caughtTry = true; await p.keyboard.press('Space'); }
+        }
+        await step(p, 2); g = await G(p);
+      }
+      const v = await p.evaluate(() => ({ skim: window.__hr.render.vfx.skim, state: window.__hr.game.state, r: window.__hr.game.lastResult }));
+      const ok = bottom <= 95 && bottom < peak * 0.25 && minY > 0 && climbed && shot && v.skim === 1 && offscreen === 0 && v.r && v.r.endReason !== 'ground' && p.errs.length === 0;
+      out.push(`${vw}x${vh} ${ok ? 'ok' : 'BAD'} peak=${peak.toFixed(0)} bottom=${bottom.toFixed(0)} minY=${minY.toFixed(0)} climbed=${climbed} skim=${v.skim} off=${offscreen} end=${v.r?.endReason}/${v.r?.quality ?? ''}`);
+      errs.push(...p.errs); await p.ctx.close();
+    }
+    return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
+  },
   async E46() { // E6 teaser (E17: beyond the galaxy tier): deep in space a turning black hole with a small NEXT? badge (render only) — none near the ground; 3 sizes
     const out = [], errs = [];
     for (const [vw, vh] of [[1280, 720], [844, 390], [390, 844]]) {

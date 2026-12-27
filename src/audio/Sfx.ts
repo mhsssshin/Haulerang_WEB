@@ -52,6 +52,7 @@ export class Sfx {
     else if (name === 'item') { this.tone(520, 1040, 0.16, 'square', 0.08); this.tone(780, 1560, 0.2, 'triangle', 0.12, 0.06); } // E7: an arcade "pow-wing"
     else if (name === 'burn') { this.burst(2.5, 'lowpass', 900, 260, 0.22); this.tone(110, 70, 2.4, 'sawtooth', 0.035); } // E14: the rocket's 2.5 s burn rumbles on
     else if (name === 'swap') { this.tone(700, 520, 0.07, 'triangle', 0.1); this.tone(520, 700, 0.07, 'triangle', 0.1, 0.07); } // E7 ⑤: a quick "tick-tock" shuffle
+    else if (name === 'skim') { this.burst(0.35, 'bandpass', 2400, 700, 0.18); this.tone(300, 180, 0.25, 'triangle', 0.05); } // E18 ⑥: the loop scrapes past the ground
     else if (name === 'reentry') { this.burst(1.1, 'lowpass', 1800, 300, 0.5); this.tone(160, 90, 0.9, 'sawtooth', 0.06); }
   }
 

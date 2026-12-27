@@ -40,6 +40,7 @@ export interface Tuning {
   stallFallVy: number;                // -300
   stallDragMul: number;               // 3.0
   arcK: number; arcCapPx: number; returnArcMul: number; returnPullMul: number;   // 0.18, 900, 0.6, 2.0
+  returnLoop: { dipPx; floorPx; bottomFrac; riseFrac; riseMinPx; riseMaxPx; loopFromPx; loopFullPx };   // E18: 54, 40, 0.45, 0.35, 300, 1600, 400, 800
   sagK: number; outSagMul: number;    // 180, 0.3
   kTrack: number;                     // 4.0
   maxVy: number; maxVx: number;       // 900, 2550
