@@ -7,7 +7,7 @@ import {
 } from '../game/data/ids';
 import { parseDayKey } from './dayKey';
 import { CODEX_IDS, type CodexId } from '../game/data/codex';
-import { ITEM_IDS, migrateItemId, type ItemId } from '../game/data/items';
+import { ITEMS, ITEM_IDS, migrateItemId, type ItemId } from '../game/data/items';
 import { TIERS } from '../game/data/altitude';
 
 export const SAVE_VERSION = 1;
@@ -30,6 +30,8 @@ export interface SaveV1 {
   codex: CodexId[];
   /** E7 ①⑤: Launch Pad items unlocked, the one equipped (rides out every throw), Swap unlocked */
   items: { owned: ItemId[]; equipped: ItemId | null; swap: boolean };
+  /** E25: unused items snagged on the last throw's way home: the next throw starts with them, then they are gone */
+  carryItems: ItemId[];
   /** IMPROVEMENTS E17: the highest altitude tier ever reached (0 ground … 8 galaxy; a pre-E17 save loads 0) */
   bestTier: number;
   orders: { day: string | null; active: OrderState[]; rerolledToday: boolean };
@@ -51,7 +53,7 @@ export function defaultSave(): SaveV1 {
     models: { owned: [DEFAULT_MODEL], equipped: DEFAULT_MODEL },
     trails: { owned: [DEFAULT_TRAIL], equipped: DEFAULT_TRAIL },
     tailwindThrowsLeft: 0, throwsTotal: 0, runsTotal: 0, hintsSeen: [], codex: [],
-    items: { owned: [], equipped: null, swap: false }, bestTier: 0,
+    items: { owned: [], equipped: null, swap: false }, carryItems: [], bestTier: 0,
     orders: { day: null, active: [], rerolledToday: false },
     daily: { lastBasketDay: null, loginStreak: 0, lastSeenDay: null, dailyRunDay: null, windGoal: { day: null, progress: 0, done: false } },
     settings: { muted: false, locale: 'auto', catchCam: true, assist: false },
@@ -115,6 +117,9 @@ export function sanitize(input: unknown): SaveV1 {
   const iEq = migrateItemId(it['equipped']);
   const itemEquipped: ItemId | null = iEq && itemsOwned.includes(iEq) ? iEq : null;
 
+  // E25: duplicates are fine (two rockets), more than a queue's worth is not
+  const carryItems = (Array.isArray(o['carryItems']) ? o['carryItems'] : []).map(migrateItemId).filter((i): i is ItemId => i !== null).slice(0, ITEMS.queueMax);
+
   const ord = obj(o['orders']);
   const active: OrderState[] = [];
   if (Array.isArray(ord['active'])) {
@@ -142,6 +147,7 @@ export function sanitize(input: unknown): SaveV1 {
     hintsSeen: idList(o['hintsSeen'], HINT_IDS),
     codex: [...new Set<CodexId>([...idList(o['codex'], CODEX_IDS.filter((id) => id !== 'mystery')), ...relics])],
     items: { owned: itemsOwned, equipped: itemEquipped, swap: bool(it['swap'], false) },
+    carryItems,
     bestTier: num(o['bestTier'], 0, 0, TIERS.length - 1),
     orders: { day: day(ord['day']), active, rerolledToday: bool(ord['rerolledToday'], false) },
     daily: {

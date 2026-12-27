@@ -318,10 +318,18 @@ SPACE = { altPx: 1500, starsPerChunk: 2.2, firstChunk: 1, cometEvery: 3, marginP
 ## Reaction cut-in (IMPROVEMENTS E19, `src/render/PipCam.ts`, render only)
 ```ts
 type PipCamMode = 'desktop' | 'land' | 'portrait';           // renderer.mobile / renderer.portrait (main.ts, on resize)
-SIZE = { desktop: 340×242, land: 380×272, portrait: 176×126 (alpha 0.8, no bubble) }
+SIZE = { desktop: 340×242, land: 380×272, portrait: 176×126 (no bubble) }, all alpha 1
 pipCamBox(mode, buttons)   // bottom-right; right edge 12 px left of the round buttons (DOM-measured), above them in portrait
-// shrink (scale, alpha): RETURN 0.62 / 0.55; catch window open or blade within 80 px of the box 0.5 / 0.45; ~0.15 s ease
+// E25: the same scale (1) and alpha (1) on every leg — no shrink or fade on RETURN or near the blade
 // bubble: one line, 1.0 s (pop 0.15, fade 0.2), top ≥ 390; locales pip.whoa / heavy / nice / yes / space / miss (EN shouts)
+```
+
+## Carry-over and sky lane (IMPROVEMENTS E25)
+```ts
+SaveV1.carryItems: ItemId[]   // ≤ ITEMS.queueMax, default []; written when a throw ends, emptied at the next launch
+Loadout.carry?: ItemId[]      // queued behind startItem, cut at queueMax
+ThrowState.kept: boolean[]    // parallel to queue: snagged on the way home (carryOver(st, equipped) = those still unused)
+Spawn.sky?: true              // sky lane loot (data/space SKY: own hash 'sky', after everything else; none in the mist)
 ```
 
 ## Altitude tiers (IMPROVEMENTS E17, `src/game/data/altitude.ts`)

@@ -53,7 +53,7 @@ if (!only || only.test('tooling')) {
 
 mkdirSync('tests/.tmp', { recursive: true });
 const out = resolve('tests/.tmp/sim_bundle.mjs');
-await build({ entryPoints: ['tests/sim_entry.ts'], bundle: true, platform: 'node', format: 'esm', target: 'node20', outfile: out, logLevel: 'error',
+await build({ entryPoints: ['tests/sim_entry.ts'], bundle: true, platform: 'node', format: 'esm', target: 'node20', outfile: out, logLevel: 'error', loader: { '.woff2': 'dataurl' }, // E25: the reaction cam test imports the Renderer
   define: { FONT_GLYPHS: JSON.stringify(readFileSync('src/assets/fonts/glyphs.txt', 'utf8')) } });
 const { cases } = await import(pathToFileURL(out).href + `?t=${Date.now()}`);
 for (const c of cases) {

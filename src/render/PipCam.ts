@@ -1,8 +1,8 @@
 // IMPROVEMENTS E19 (2026-12-27 MH): the reaction cam grows into a big comic cut-in — no round window: Pip's bust is
 // stuck to the bottom-right corner like a sticker (white border, ink line), tilted, over a spiky mood burst with speed
-// lines and halftone dots, and a short slanted speech bubble pops out beside it ("WOOHOO!", "SO HEAVY!", "NOOO!"). It
-// shrinks and fades on the way home and when the catch window opens, so it never covers the hand, the ring, the ghost
-// or the blade on its way in. Canvas paths + atlas frames only (no new images; render only — sim and balance untouched).
+// lines and halftone dots, and a short slanted speech bubble pops out beside it ("WOOHOO!", "SO HEAVY!", "NOOO!").
+// E25: it keeps its full size and opacity on the way home too (its bottom-right box stays clear of the hand and ring).
+// Canvas paths + atlas frames only (no new images; render only — sim and balance untouched).
 // E4 underneath: six moods — fly (blink + eyes follow the blade), boost (heart eyes, bob, sparkles), combo (sparkly
 // eyes, big grin), heavy (panting, sweat, shiver), cheer (star eyes) and miss (X eyes, sigh).
 import { frame } from './Art';
@@ -15,12 +15,12 @@ export type PipMood = 'fly' | 'boost' | 'combo' | 'heavy' | 'cheer' | 'miss';
 export interface PipRect { x: number; y: number; w: number; h: number }
 export type PipCamMode = 'desktop' | 'land' | 'portrait';
 
-/** cut-in size per screen (logical px, the 16:9 canvas): desktop ~34 % of H, touch landscape ~38 %, portrait small and
- *  translucent (the canvas is a thin band there) with no bubble */
+/** cut-in size per screen (logical px, the 16:9 canvas): desktop ~34 % of H, touch landscape ~38 %, portrait small (the
+ *  canvas is a thin band there) with no bubble; always opaque (E25) */
 const SIZE: Record<PipCamMode, { w: number; h: number; alpha: number; label: boolean }> = {
   desktop: { w: 340, h: 242, alpha: 1, label: true },
   land: { w: 380, h: 272, alpha: 1, label: true },
-  portrait: { w: 176, h: 126, alpha: 0.8, label: false },
+  portrait: { w: 176, h: 126, alpha: 1, label: false },
 };
 /** gap to the round pause / sound buttons (logical px) */
 const BUTTON_GAP = 12;
@@ -51,7 +51,7 @@ export function pipCamBox(mode: PipCamMode, buttons: PipRect | null): PipRect & 
 export interface PipCamInput {
   mood: PipMood; t: number; /** −1..1: where the blade is, left to right of Pip's look */ gaze: number;
   /** seconds in this mood, seconds since the cut-in appeared */ age: number; shown: number;
-  box: PipRect; /** auto shrink (anchored at the bottom-right corner) and fade */ scale: number; alpha: number;
+  box: PipRect; /** size factor (anchored at the bottom-right corner; the game passes 1) and opacity */ scale: number; alpha: number;
   /** the speech bubble and its age (null: none) */ label: { text: string; age: number } | null;
 }
 
@@ -177,7 +177,7 @@ function eye(c: Ctx, p: PipCamInput, x: number, y: number, r: number, blink: boo
 }
 
 function extras(c: Ctx, p: PipCamInput, ox: number, oy: number, s: number): void {
-  const A = c.globalAlpha; // the cut-in's own alpha (portrait 0.8, shrunk on the return)
+  const A = c.globalAlpha; // the cut-in's own alpha
   const mx = ox + MOUTH[0] * s, my = oy + MOUTH[1] * s;
   if (p.mood === 'boost' || p.mood === 'combo' || p.mood === 'cheer') { // sparkles round the head
     for (let i = 0; i < 3; i++) {

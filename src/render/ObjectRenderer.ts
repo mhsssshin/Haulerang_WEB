@@ -39,6 +39,18 @@ export function drawWindColumn(c: CanvasRenderingContext2D, x: number, halfPx: n
   c.restore();
 }
 
+/** E25: the mark of sky lane loot — a dark disc (reads on a light sky) inside a gold ring (reads on dusk and space),
+ *  with a twinkle going round */
+function skyBadge(c: CanvasRenderingContext2D, x: number, y: number, r: number, t: number): void {
+  c.beginPath(); c.arc(x, y, r * 1.55, 0, Math.PI * 2);
+  c.fillStyle = 'rgba(23,17,61,0.32)'; c.fill();
+  c.lineWidth = 3; c.strokeStyle = '#ffd23f'; c.stroke();
+  const a = t * 2.4, sx = x + Math.cos(a) * r * 1.55, sy = y + Math.sin(a) * r * 1.55, s = 5 + 2 * Math.sin(t * 7);
+  c.beginPath(); c.moveTo(sx, sy - s); c.lineTo(sx + s * 0.3, sy - s * 0.3); c.lineTo(sx + s, sy); c.lineTo(sx + s * 0.3, sy + s * 0.3);
+  c.lineTo(sx, sy + s); c.lineTo(sx - s * 0.3, sy + s * 0.3); c.lineTo(sx - s, sy); c.lineTo(sx - s * 0.3, sy - s * 0.3); c.closePath();
+  c.fillStyle = '#ffffff'; c.fill();
+}
+
 export function drawObjects(c: CanvasRenderingContext2D, cam: Camera, objs: readonly Spawn[], t: number, magnet: { x: number; y: number; r: number; drawn?: boolean } | null, altY: (x: number, y: number) => number): void {
   const k = Math.max(0.55, cam.z);
   for (const o of objs) {
@@ -65,6 +77,7 @@ export function drawObjects(c: CanvasRenderingContext2D, cam: Camera, objs: read
       continue;
     }
     const y = cam.sy(altY(o.x, o.y)) + ky, r = o.r * k;
+    if (o.sky) skyBadge(c, x, y, r, t + o.id);
     if (o.kind === 'capsule') { halo(c, x, y, r * (2.2 + 0.3 * Math.sin(t * 6 + o.id)), 0.9); drawCapsule(c, x, y, r, t); continue; } // E7
     if (o.kind === 'star' || o.kind === 'comet' || o.kind === 'planetGem') { halo(c, x, y, r * (2.3 + 0.25 * Math.sin(t * 5 + o.id)), 0.9); drawItem(c, o.kind, x, y, r); continue; } // E5
     if (o.kind === 'apple' || o.kind === 'pear' || o.kind === 'melon' || o.kind === 'gem' || o.kind === 'goldenAcorn') {

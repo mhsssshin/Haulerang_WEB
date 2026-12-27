@@ -200,6 +200,8 @@ export interface Loadout {
   startItem?: import('./items').ItemId | null;
   /** E7 ⑤: Swap unlocked (front ↔ next in flight) */
   swap?: boolean;
+  /** E25: unused items snagged on the last throw's way home, queued behind startItem */
+  carry?: import('./items').ItemId[];
 }
 
 export type ObjectKindT = ObjectKind;

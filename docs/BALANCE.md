@@ -246,6 +246,14 @@ how punishing haul is; `goodTicks` table for catch difficulty.
 | `skilled` | 100 % no sooner than 60 min |
 | Determinism | each profile run twice with the same seeds → identical report hash |
 
+## 7r. Sky lane and item carry-over (IMPROVEMENTS E25, 2026-12-27) — 18/19, report hash `246c8a59a04d4dab`
+Sky lane (`data/space` SKY): 0.55 chance of one formation per clear chunk, 90–170 px above the fruit band's top (6 pears,
+5 star coins or 4 gems; 25 % a capsule, else 15 % an updraft ring). A probe put a boosted blade 90–220 px over the top
+and a plain one at or under it. Carry-over: unused RETURN capsules start the next throw (bots included).
+The one miss is **casual catch 0.6509 (target 40–65 %), and it predates E25**: the same 50 casual seeds on `e095b7d`
+give 0.6518, so E24 left it over the edge. Not retuned here. Reasonable relics 6.1 / 20 / 36.8 / 73.7 / 93.7 min, catch
+0.81; skilled catch 0.99; ads gain 0.14.
+
 ## 7p. The mirrored return arc (IMPROVEMENTS E20, 2026-12-27) — 19/19, report hash `507798c5ec78e5be`
 The E18 loop (7o) is gone: it dived to the ground and the display lift switched off with it, which read as a sudden
 drop. The target on the way home is now hand + `arcPx(x)` − sag, the climb's own line, with the arc's slope fed forward

@@ -16,8 +16,17 @@ export function itemFor(seed: number, id: number): ItemId {
 /** a capsule snagged: the item joins the back of the queue (lost if the queue is full) */
 export function loadItem(st: ThrowState, item: ItemId, ev: SimEvent[]): void {
   const lost = st.queue.length >= ITEMS.queueMax;
-  if (!lost) st.queue.push(item);
+  if (!lost) {
+    st.queue.push(item);
+    st.kept.push(st.phase === 'RETURN' || (st.phase === 'STALL' && st.turned)); // E25
+  }
   ev.push({ type: 'itemGet', item, lost });
+}
+
+/** E25: what the next throw starts with: the unused items snagged on the way home, oldest first, leaving room for the
+ *  equipped Launch Pad item */
+export function carryOver(st: ThrowState, equipped: ItemId | null = null): ItemId[] {
+  return st.queue.filter((_, i) => st.kept[i]).slice(0, ITEMS.queueMax - (equipped ? 1 : 0));
 }
 
 const addSpin = (st: ThrowState, amount: number): void => { st.s = Math.min(1, st.s + amount); };
@@ -26,6 +35,7 @@ const addSpin = (st: ThrowState, amount: number): void => { st.s = Math.min(1, s
 export function useItem(st: ThrowState, ev: SimEvent[]): boolean {
   const item = st.queue.shift();
   if (!item) return false;
+  st.kept.shift();
   switch (item) {
     case 'rocket':
       addSpin(st, ITEMS.rocketSpin);
@@ -57,6 +67,7 @@ export function swapItems(st: ThrowState, ev: SimEvent[]): boolean {
   const a = st.queue[0], b = st.queue[1];
   if (!st.canSwap || !a || !b) return false;
   st.queue[0] = b; st.queue[1] = a;
+  st.kept = [st.kept[1] ?? false, st.kept[0] ?? false, ...st.kept.slice(2)];
   ev.push({ type: 'itemSwap', front: b });
   return true;
 }

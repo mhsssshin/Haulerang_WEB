@@ -72,6 +72,8 @@ export interface ThrowState {
   padsUsed: number;
   /** E7: the active-item queue (front fires first) and the timed effects running */
   queue: ItemId[];
+  /** E25: parallel to queue: true = snagged on the way home, so it carries to the next throw if still unused */
+  kept: boolean[];
   /** IMPROVEMENTS E17: the highest drawn height of this throw (world px) and its tier index (0..8) */
   maxAltPx: number;
   tier: number;

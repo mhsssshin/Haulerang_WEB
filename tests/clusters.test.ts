@@ -12,7 +12,7 @@ import { createThrow, stepThrow, isOver } from '../src/game/sim/Flight';
 /** runs of one kind with equal x gaps = the clusters (scattered fruit never sit exactly gapPx apart in a row) */
 function clustersOf(seed: number, c: number, relics = 5): Array<{ kind: string; xs: number[]; ys: number[] }> {
   const spec = BIOMES[0]?.spawn.clusters; if (!spec) return [];
-  const all = chunkContent(seed, c, { relicsRetrieved: relics }).filter((o) => o.kind !== 'planetGem'); // E17 gems come after the clusters
+  const all = chunkContent(seed, c, { relicsRetrieved: relics }).filter((o) => o.kind !== 'planetGem' && !o.sky); // E17 gems and the E25 sky lane come after the clusters
   const firstCluster = all.findIndex((o, i) => i > 0 && o.kind === all[i - 1]?.kind && Math.abs(o.x - (all[i - 1]?.x ?? 0) - spec.gapPx) < 1e-6 && o.id === (all[i - 1]?.id ?? 0) + 1);
   if (firstCluster < 0) return [];
   const out: Array<{ kind: string; xs: number[]; ys: number[] }> = [];
@@ -29,8 +29,9 @@ test('clusters (E15): lines/arcs of 5–8 one kind, inside the chunk and band, ~
   const spec = BIOMES[0]?.spawn.clusters; assert(!!spec, 'clusters on');
   let n = 0, chunks = 0, fruitWith = 0, fruitScatter = 0;
   for (let seed = 1; seed <= 120; seed++) for (let c = 3; c <= 20; c++) {
-    const all = chunkContent(seed, c, { relicsRetrieved: 5 });
-    eq(JSON.stringify(all), JSON.stringify(chunkContent(seed, c, { relicsRetrieved: 5 })), 'pure');
+    const full = chunkContent(seed, c, { relicsRetrieved: 5 });
+    eq(JSON.stringify(full), JSON.stringify(chunkContent(seed, c, { relicsRetrieved: 5 })), 'pure');
+    const all = full.filter((o) => !o.sky); // E25: the sky lane is not the band
     chunks++;
     const cl = clustersOf(seed, c);
     for (const k of cl) {

@@ -6,7 +6,7 @@ import { biomeAtM, RELIC_ORDER } from '../data/biomes';
 import { mulberry32, hash32 } from '../../core/rng';
 import { arcPx } from './GlideLine';
 import { liftPx } from './Lift';
-import { SPACE } from '../data/space';
+import { SPACE, SKY } from '../data/space';
 import { ITEMS } from '../data/items';
 import { PLANET_GEMS } from '../data/altitude';
 import type { ObjectKind, SpawnTable } from '../data/types';
@@ -15,7 +15,7 @@ export interface ChunkCtx {
   /** relics retrieved so far, in order: biome b + 1 is misty until relic b is retrieved */
   relicsRetrieved: number;
 }
-export interface Spawn { id: number; kind: ObjectKind; x: number; y: number; r: number; band: boolean; gustSign: 1 | -1 }
+export interface Spawn { id: number; kind: ObjectKind; x: number; y: number; r: number; band: boolean; gustSign: 1 | -1; /** E25: sky lane loot */ sky?: true }
 
 /** no objects this close to the thrower (they would be snagged on release) */
 export const SPAWN_MIN_X_PX = 150;
@@ -73,7 +73,8 @@ export function chunkContent(seed: number, chunkIndex: number, ctx: ChunkCtx): S
   if (chunkIndex >= SPACE.firstChunk && !misty) n = spaceLoot(seed, chunkIndex, x0, L, out, n);
   n = capsules(seed, chunkIndex, x0, L, table.bandAboveHandPx, out, n);
   if (table.clusters && !misty) n = clusters(seed, chunkIndex, x0, L, table, out, n);
-  if (chunkIndex >= PLANET_GEMS.firstChunk && !misty) planetGems(seed, chunkIndex, x0, L, out, n);
+  if (chunkIndex >= PLANET_GEMS.firstChunk && !misty) n = planetGems(seed, chunkIndex, x0, L, out, n);
+  if (!misty) skyLane(seed, chunkIndex, x0, L, out, n);
   return out;
 }
 
@@ -134,7 +135,7 @@ function clusters(seed: number, chunkIndex: number, x0: number, L: number, table
 }
 
 /** IMPROVEMENTS E17 ④: planet gems hang at Moon-to-Jupiter drawn heights (their own hash, after everything else) */
-function planetGems(seed: number, chunkIndex: number, x0: number, L: number, out: Spawn[], n0: number): void {
+function planetGems(seed: number, chunkIndex: number, x0: number, L: number, out: Spawn[], n0: number): number {
   const rnd = mulberry32(hash32(seed, chunkIndex, 'planetGem'));
   const e = PLANET_GEMS.perChunk, count = Math.floor(e) + (rnd() < e - Math.floor(e) ? 1 : 0);
   let n = n0;
@@ -142,6 +143,30 @@ function planetGems(seed: number, chunkIndex: number, x0: number, L: number, out
     const x = x0 + rnd() * L, alt = PLANET_GEMS.minAltPx + rnd() * (PLANET_GEMS.maxAltPx - PLANET_GEMS.minAltPx);
     out.push({ id: chunkIndex * ID_STRIDE + n++, kind: 'planetGem', x, y: alt - liftPx(x), r: OBJECTS.planetGem.radiusPx, band: false, gustSign: 1 });
   }
+  return n;
+}
+
+/** IMPROVEMENTS E25: the sky lane, a formation above the fruit band that only a boost reaches (their own hash, after
+ *  everything else, so no older id moves): an arc of pears or star coins, or a gem cluster, sometimes with a capsule or
+ *  an updraft ring past it. Heights are measured from the band's top at each x, so the lane follows the climb. */
+function skyLane(seed: number, chunkIndex: number, x0: number, L: number, out: Spawn[], n0: number): void {
+  const rnd = mulberry32(hash32(seed, chunkIndex, 'sky'));
+  const spawns = rnd() < SKY.chance, pick = rnd(), rx = rnd(), bonus = rnd();
+  if (!spawns) return;
+  const f = SKY.formations.find((s) => pick < s.upTo) ?? SKY.formations[0];
+  const span = (f.count - 1) * SKY.gapPx, sx = x0 + rx * (L - span - SKY.gapPx);
+  if (sx < SKY.minXPx) return;
+  let n = n0;
+  const put = (kind: ObjectKind, x: number, above: number): void => {
+    out.push({ id: chunkIndex * ID_STRIDE + n++, kind, x, y: TUNING.hand.y + arcPx(x) + above, r: OBJECTS[kind].radiusPx, band: false, gustSign: 1, sky: true });
+  };
+  for (let i = 0; i < f.count; i++) {
+    const u = i / (f.count - 1);
+    // a cluster zigzags; a line bows up
+    put(f.kind, sx + i * SKY.gapPx, SKY.floorPx + (f.kind === 'gem' ? (i % 2) * SKY.bowPx : SKY.bowPx * Math.sin(Math.PI * u)));
+  }
+  if (bonus < SKY.capsuleUpTo) put('capsule', sx + span + SKY.gapPx, SKY.floorPx + SKY.bowPx / 2);
+  else if (bonus < SKY.ringUpTo) put('updraftRing', sx + span + SKY.gapPx, SKY.floorPx + SKY.bowPx / 2);
 }
 
 // Memo of the pure function above: one numeric-keyed map per (seed, relics) context, the 8 most recent kept. The sim

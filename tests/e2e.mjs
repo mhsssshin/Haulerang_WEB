@@ -596,7 +596,7 @@ export const cases = {
     }
     return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
   },
-  async E40() { // IMPROVEMENTS E19 (was E4's round cam): Pip's big comic cut-in — six moods live in flight, each with a short speech bubble that is gone within 0.8–1.2 s; never over the HUD or the round buttons, inside the canvas; it shrinks and fades on the way home and more when the catch window opens; 3 sizes (mobile ones with &device=mobile)
+  async E40() { // IMPROVEMENTS E19 (was E4's round cam): Pip's big comic cut-in — six moods live in flight, each with a short speech bubble that is gone within 0.8–1.2 s; never over the HUD or the round buttons, inside the canvas; E25: full size and opaque on the way home and with the catch window open too; 3 sizes (mobile ones with &device=mobile)
     const out = [], errs = [];
     const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
     for (const [vw, vh, mob] of [[1280, 720, false], [844, 390, true], [390, 844, true]]) {
@@ -624,18 +624,24 @@ export const cases = {
       await calm(); await p.evaluate(() => window.__hr.render.inject([{ type: 'gust', sign: 1, x: 500 }])); await step(p, 8); await mood('boost');
       await calm(); await p.evaluate(() => window.__hr.render.inject([{ type: 'throw', perfect: true, p: 1, v0: 1000, s0: 1 }])); await step(p, 8); await mood('cheer');
       await p.evaluate(() => window.__hr.render.stage({ m: 12, mass: 99, vx: 200 })); await step(p, 4); await mood('heavy');
-      // the way home: the cut-in shrinks and fades; with the catch window open it goes smaller still
+      // E25: the way home keeps the cut-in full size and opaque, with the catch window open too, and still over no HUD box
+      const homeClash = async (name) => {
+        const boxes = await p.evaluate(() => window.__hr.render.hudBoxes), cam = boxes.find((b) => b.id === 'pipCam');
+        if (!cam) clashes.push(`${name}:missing`); else for (const b of boxes) if (b !== cam && hit(cam, b)) clashes.push(`${name}:${b.id}`);
+      };
       await p.evaluate(() => window.__hr.render.stage({ m: 260, mass: 0.2, returning: true })); await step(p, 20);
       const ret = await p.evaluate(() => ({ s: window.__hr.render.vfx.pipScale, a: window.__hr.render.vfx.pipAlpha }));
+      await homeClash('return');
       await p.screenshot({ path: `${SHOTS}/e19_cutin_return_${vw}x${vh}.png` });
       await p.evaluate(() => window.__hr.render.stage({ m: 4, mass: 0.2, returning: true, vx: -300 })); await step(p, 12);
       const near = await p.evaluate(() => ({ s: window.__hr.render.vfx.pipScale, a: window.__hr.render.vfx.pipAlpha, ttH: window.__hr.game.ticksToHand }));
+      await homeClash('catch');
       await calm(); await step(p, 4);
       await p.evaluate(() => window.__hr.game.forceEnd('ground')); await step(p, 8); await mood('miss');
       const want = { fly: 'fly', combo: 'combo', boost: 'boost', cheer: 'cheer', heavy: 'heavy', miss: 'miss' };
       const lab = mob && vh > vw ? Object.values(labels).every((l) => l === null) : labels.combo === 'NICE!' && labels.miss === 'NOOO!' && labels.heavy === 'SO HEAVY!';
       const ok = JSON.stringify(moods) === JSON.stringify(want) && lab && labelGone === null && clashes.length === 0 && outside === 0
-        && ret.s <= 0.7 && ret.a <= 0.62 && near.s <= 0.56 && near.a <= 0.5 && p.errs.length === 0;
+        && ret.s === 1 && ret.a === 1 && near.s === 1 && near.a === 1 && p.errs.length === 0;
       out.push(`${vw}x${vh} ${ok ? 'ok' : 'BAD'} moods=${JSON.stringify(moods)} labels=${JSON.stringify(labels)} gone=${labelGone === null} clash=${clashes.join(',')} out=${outside} ret=${ret.s.toFixed(2)}/${ret.a.toFixed(2)} catch=${near.s.toFixed(2)}/${near.a.toFixed(2)}`);
       errs.push(...p.errs); await p.ctx.close();
     }

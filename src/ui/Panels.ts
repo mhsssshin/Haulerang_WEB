@@ -93,7 +93,12 @@ export class Panels {
   showSummary(s: Summary, levels: Readonly<Record<UpgradeId, number>>, offer: OfferView | null = null): void {
     this.hideSummary();
     const p = el('div', 'hr-panel hr-sum'); p.id = 'summary';
-    p.appendChild(el('h2', undefined, this.tr('summary.title')));
+    const title = el('h2', undefined, this.tr('summary.title'));
+    if (s.saved?.length) { // E25: in the title bar, so the panel grows no taller (844×390 has no room for a row)
+      const items = s.saved.map((i) => this.tr(`pad.${i}` as LocaleKey)).join(', ');
+      const note = el('span', 'hr-saved', this.tr('item.saved', { items })); note.id = 'sumSaved'; title.appendChild(note);
+    }
+    p.appendChild(title);
     // what the run earned (big), then what happened (three tiles)
     const top = el('div', 'hr-sumtop');
     const bank = el('div', `hr-bank${s.runBank > 0 ? '' : ' none'}`);

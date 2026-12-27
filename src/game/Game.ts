@@ -18,6 +18,8 @@ import { tomorrowPreview, dayNumber } from './meta/Daily';
 import { ensureWindGoalDay, applyWindGoalThrow, windGoalCoins } from './meta/WindGoal';
 import { ensureOrdersDay, applyOrderThrow, payOrder, progressOf, type OrderPay } from './meta/Orders';
 import { chunkCached, isMistyBiome } from './sim/ChunkSpawner';
+import { carryOver } from './sim/Items';
+import type { ItemId } from './data/items';
 import { biomeAtM, relicBonus } from './data/biomes';
 
 export type AppState = 'READY' | 'WINDUP' | 'FLIGHT' | 'CAUGHT' | 'MISSED' | 'RUN_SUMMARY' | 'WORKSHOP';
@@ -42,6 +44,8 @@ export interface GameHooks {
   onWindGoal?(coins: number, game: Game): void;
   /** E11: first finds this throw (their bonus is in the wallet already) */
   onCodex?(find: CodexFind, game: Game): void;
+  /** E25: a caught throw saved these items for the next one */
+  onCarry?(items: ItemId[], game: Game): void;
 }
 
 /** the throw-long contextual hints (T16, PRD §10): first seen → pinned for that throw while its condition holds */
@@ -95,7 +99,7 @@ export class Game {
       levels: { ...s.upgrades }, model: s.models.equipped, streak: this.streak,
       tailwind: s.tailwindThrowsLeft > 0, windOfDay: this.windOfDay, relics: [...s.relics], bestM: s.bestM,
       throwIndex: s.throwsTotal, assistSetting: s.settings.assist,
-      startItem: s.items.equipped, swap: s.items.swap,
+      startItem: s.items.equipped, swap: s.items.swap, carry: [...s.carryItems],
     };
   }
 
@@ -227,6 +231,7 @@ export class Game {
         this.markSeen('releaseToThrow');
         const s = this.save;
         s.throwsTotal++; this.sessionThrows++;
+        s.carryItems = []; // E25: this throw has them now (a reload before the launch keeps them saved)
         if (s.tailwindThrowsLeft > 0) s.tailwindThrowsLeft--;
         this.hooks.onSaveDirty();
       }
@@ -242,6 +247,7 @@ export class Game {
     this.lastResult = r;
     const s = this.save;
     s.stats.stretchTicks += r.stretchTicks;
+    s.carryItems = carryOver(st, s.items.equipped); // E25: caught or not
     // bank before progress: the PB bonus and misty zones use the state the throw was flown in (BALANCE §5)
     const b = bank({ r, bestM: s.bestM, relicsRetrieved: s.relics.length, streak: this.run.streak, windOfDay: this.windOfDay, firstCatchEver: s.stats.catches === 0, bonusMul: relicBonus(s.relics, 'coins') });
     this.lastBank = b;
@@ -278,6 +284,7 @@ export class Game {
         cause: missCause(r), nextGoal: nextGoal(s.relics.length, s.bestM), nextMilestone: nextMilestone(s.relics.length, s.bestM), affordable: affordable(s.upgrades, s.coins), tomorrow: tomorrowPreview(s),
         daily: this.dailyRun !== null ? { day: dayNumber(this.dailyRun) } : null,
         tier: { run: this.runTier, best: s.bestTier, isNew: this.runNewTier },
+        saved: [...s.carryItems],
       };
       this.endRun();
     }
@@ -288,6 +295,8 @@ export class Game {
     if (codex.found.length) this.hooks.onCodex?.(codex, this); // first: a later toast this throw carries it on
     if (paid.length) this.hooks.onOrders?.(paid, this);
     if (windPaid) this.hooks.onWindGoal?.(windPaid, this);
+    // E25: a miss says it on the summary; a catch has no panel, so it gets a toast (last, with the codex note on it)
+    if (r.caught && s.carryItems.length) this.hooks.onCarry?.([...s.carryItems], this);
   }
 
   /** RUN_SUMMARY → READY: a new run */

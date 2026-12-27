@@ -30,6 +30,9 @@ export interface ThrowOpts { world?: boolean; slot?: boolean; reels?: Reels }
 
 export function createThrow(seed: number, loadout: Loadout, opts: ThrowOpts = {}): ThrowState {
   const start = migrateItemId(loadout.startItem); // E24: a retired id becomes its replacement
+  // E25: the equipped item rides at the front, then what the last throw brought home; never more than the queue holds
+  const carried = (loadout.carry ?? []).map(migrateItemId).filter((i) => i !== null);
+  const queue = [...(start ? [start] : []), ...carried].slice(0, ITEMS.queueMax);
   return {
     seed: seed >>> 0, stats: resolveStats(loadout),
     throwIndex: loadout.throwIndex, assistSetting: loadout.assistSetting, relics: [...loadout.relics], windOfDay: loadout.windOfDay,
@@ -40,7 +43,7 @@ export function createThrow(seed: number, loadout: Loadout, opts: ThrowOpts = {}
     stretching: false, stretchTicks: 0, windAx: 0, turnX: 0, home: null,
     endReason: null, quality: null, turned: false, kinked: false, bounced: 0, rocketed: false, looped: false, windRides: 0, hopped: 0, snowed: 0, wallsBroken: opts.world === false ? WALLS.length : 0, padsUsed: opts.world === false ? BOUNCER.perThrow : 0, // E8/E10: an empty world has no walls or pads
     maxAltPx: TUNING.hand.y, tier: 0,
-    queue: start ? [start] : [], canSwap: loadout.swap === true, magnetTicks: 0, rocketTicks: 0, featherTicks: 0, trisplitTicks: 0, midasTicks: 0, midasSave: false, autoReel: false,
+    queue, kept: queue.map(() => false), canSwap: loadout.swap === true, magnetTicks: 0, rocketTicks: 0, featherTicks: 0, trisplitTicks: 0, midasTicks: 0, midasSave: false, autoReel: false,
     whiffLock: 0, sagPx: 0, gustVy: 0, updraftTicks: 0, lastTicksToHand: null, whiffTicksToHand: null,
   };
 }
@@ -84,7 +87,7 @@ function launchSlot(st: ThrowState, reels: Reels, ev: SimEvent[]): void {
   st.vx = Math.min(TUNING.maxVx, st.v0); st.vy = 0;
   st.x = TUNING.hand.x; st.y = TUNING.hand.y; st.maxX = st.x;
   st.phase = 'OUT';
-  for (const it of pay.items) if (st.queue.length < ITEMS.queueMax) st.queue.push(it);
+  for (const it of pay.items) if (st.queue.length < ITEMS.queueMax) { st.queue.push(it); st.kept.push(false); }
   ev.push({ type: 'throw', p: 1, perfect: st.perfect, v0: st.v0, s0: st.s, match: m.match, mul: pay.mul });
 }
 

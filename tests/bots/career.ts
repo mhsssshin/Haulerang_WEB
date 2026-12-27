@@ -14,7 +14,8 @@ import { newRun, runCatch, runMiss, missCause } from '../../src/game/meta/Run';
 import { applyThrowProgress } from '../../src/game/meta/Progress';
 import { buyUpgrade, buyTailwind, buyModel, buyItem, buySwap } from '../../src/game/meta/Shop';
 import { ITEM_IDS, ITEM_PRICE, SWAP_PRICE } from '../../src/game/data/items';
-import { newAdSession, summaryOffer, onRunEnd, onOfferShown, onFetchAdPaid, fetchAdCooldownSec } from '../../src/game/meta/AdRules';
+import { carryOver } from '../../src/game/sim/Items';
+import { newAdSession,summaryOffer, onRunEnd, onOfferShown, onFetchAdPaid, fetchAdCooldownSec } from '../../src/game/meta/AdRules';
 import { MODEL_IDS, UPGRADE_IDS, UPGRADE_MAX, TAILWIND_MAX_THROWS, type UpgradeId } from '../../src/game/data/ids';
 import { MODELS } from '../../src/game/data/models';
 import { TUNING } from '../../src/game/data/tuning';
@@ -87,7 +88,7 @@ export function runCareer(p: Policy, seed: number, limitMin = 400): Career {
     const lo: Loadout = {
       levels: { ...s.upgrades }, model: s.models.equipped, streak: run.streak, tailwind: s.tailwindThrowsLeft > 0,
       windOfDay: 'calm', relics: [...s.relics], bestM: s.bestM, throwIndex: s.throwsTotal, assistSetting: s.settings.assist,
-      startItem: s.items.equipped, swap: s.items.swap,
+      startItem: s.items.equipped, swap: s.items.swap, carry: s.carryItems,
     };
     // E13: one tap spins the power slot; the throw leaves on the last reel (0.4 s). The old wind-up timing skill
     // (releaseTick) is gone with it — the line is the seed's.
@@ -95,6 +96,7 @@ export function runCareer(p: Policy, seed: number, limitMin = 400): Career {
     stepThrow(st, TAP);
     while (st.phase === 'WINDUP') stepThrow(st, IDLE);
     s.throwsTotal++; if (s.tailwindThrowsLeft > 0) s.tailwindThrowsLeft--;
+    s.carryItems = []; // E25: as Game
     // flight: adaptive stretch in OUT, one catch press in RETURN (an optional early whiff first)
     const press = p.pressOffset(rnd);
     let whiff = rnd() < p.whiffChance ? 8 + Math.floor(rnd() * 12) : null;
@@ -120,6 +122,7 @@ export function runCareer(p: Policy, seed: number, limitMin = 400): Career {
       stepThrow(st, inp);
     }
     void launchTick;
+    s.carryItems = carryOver(st, s.items.equipped);
     const r = throwResult(st);
     maxTicks = Math.max(maxTicks, r.ticks);
     const sec = st.tick / 60;

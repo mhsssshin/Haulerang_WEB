@@ -9,7 +9,7 @@ import { OBJECTS, HAUL_KINDS } from '../src/game/data/objects';
 test('space: stars and comets sit at drawn height ≥ SPACE.altPx, from chunk firstChunk on; comets ≤ 1 per cometEvery chunks', () => {
   let stars = 0, comets = 0, chunks = 0;
   for (let seed = 1; seed <= 200; seed++) for (let c = 0; c <= 30; c++) {
-    const loot = chunkContent(seed, c, { relicsRetrieved: 5 }).filter((o) => o.kind === 'star' || o.kind === 'comet');
+    const loot = chunkContent(seed, c, { relicsRetrieved: 5 }).filter((o) => (o.kind === 'star' || o.kind === 'comet') && !o.sky); // E25 star coins hang lower
     if (c >= SPACE.firstChunk) chunks++;
     for (const o of loot) {
       assert(c >= SPACE.firstChunk, `space loot in chunk ${c}`);

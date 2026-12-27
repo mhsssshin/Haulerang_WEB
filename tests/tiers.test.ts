@@ -57,7 +57,7 @@ test('altitude (E17): the save keeps bestTier (missing → 0, clamped 0..8)', ()
 test('altitude (E17): planet gems Moon-to-Jupiter high, from chunk 3, ~perChunk, pure, ids after the rest', () => {
   let n = 0, chunks = 0;
   for (let seed = 1; seed <= 150; seed++) for (let c = 0; c <= 14; c++) {
-    const all = chunkContent(seed, c, { relicsRetrieved: 5 });
+    const all = chunkContent(seed, c, { relicsRetrieved: 5 }).filter((o) => !o.sky); // E25: appended after the gems
     const gems = all.filter((o) => o.kind === 'planetGem');
     if (c < PLANET_GEMS.firstChunk) { eq(gems.length, 0, 'none early'); continue; }
     chunks++; n += gems.length;

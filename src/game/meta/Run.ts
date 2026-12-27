@@ -64,6 +64,8 @@ export interface Summary {
   affordable: UpgradeId[];
   /** IMPROVEMENTS E17: the run's highest altitude tier, the best ever, and whether this run set it */
   tier?: { run: number; best: number; isNew: boolean };
+  /** E25: items saved for the next throw */
+  saved?: import('../data/items').ItemId[];
 }
 
 export function nextGoal(relicsRetrieved: number, bestM: number): Summary['nextGoal'] {

@@ -167,6 +167,10 @@ async function boot(): Promise<void> {
       renderer.onProgress(p);
     },
     onStateChange: (s) => onState(s),
+    onCarry: (items) => { // E25: fired after the throw's other toasts, so it keeps the codex text
+      const saved = t(renderer.locale, 'item.saved', { items: items.map((i) => t(renderer.locale, `pad.${i}` as LocaleKey)).join(', ') });
+      adUi?.toast(withCodex(saved)); save.flush();
+    },
     onWindGoal: (coins) => { adUi?.toast(withCodex(t(renderer.locale, 'windGoal.toast', { n: coins }))); save.flush(); },
     onCodex: (f) => { // E11: one toast for the throw's first finds
       const names = f.found.map((id) => t(renderer.locale, (CODEX.find((e) => e.id === id)?.nameKey ?? 'codex.mystery') as LocaleKey)).join(', ');

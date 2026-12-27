@@ -187,7 +187,7 @@ export function installHooks(b: BootInfo): void {
         st.wallsBroken = WALLS.filter((w) => w.atM * 10 < st.x).length; // E8: a staged throw past a wall has smashed it
         if (o.mass !== undefined) st.m = o.mass;
         if (o.vx !== undefined) st.vx = o.vx;
-        if (o.queue) st.queue = [...o.queue]; // E7
+        if (o.queue) { st.queue = [...o.queue]; st.kept = o.queue.map(() => o.returning === true); } // E7; E25: on the way home they count as snagged there
         if (o.canSwap !== undefined) st.canSwap = o.canSwap; // E7 ⑤
         if (o.buffs) Object.assign(st, o.buffs); // E14: running effects (gauges)
         if (o.alt !== undefined) st.y = Math.max(TUNING.hand.y, o.alt - liftPx(st.x)); // E17: a drawn height (tier screenshots)

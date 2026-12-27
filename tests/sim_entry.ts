@@ -32,4 +32,5 @@ import './goals.test';
 import './leaderboard.test';
 import './dailyrun.test';
 import './altitude.test';
+import './e25.test';
 export { cases } from './lib/t';
