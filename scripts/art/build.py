@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'src' / 'assets'
 PIP_K = 0.46  # atlas px per reference px
 ATLAS_W = 2048
-LITE_Q = {'sprites': 48, 'far1': 36, 'mid1': 36, 'ground1': 36}
+LITE_Q = {'sprites': 34, 'far1': 36, 'mid1': 36, 'ground1': 36}
 
 
 def sharpen(img, k=0.35):
