@@ -87,7 +87,7 @@ export interface ObjectDef {
   shape: 'circle' | 'band';           // band = vertical strip ±radiusPx (gust zone), any height (T07)
   radiusPx: number;
   coins: number;                      // apple 1, pear 2, melon 8, gem 15, goldenAcorn 40, others 0
-  mass: number;                       // apple 0.010, pear 0.014, melon 0.060, gem 0.020, acorn 0.030, relic 0.15
+  mass: number;                       // apple 0.005, pear 0.007 (E15), melon 0.060, gem 0.020, acorn 0.030, relic 0.15
   effect:
     | { type: 'haul' }
     | { type: 'spinAdd'; amount: number }                  // feather +0.15, dandelion -0.06
@@ -295,8 +295,10 @@ ITEMS = { queueMax: 3, capsulesPerChunk: 0.55, capsuleMinXPx: 300, rocketV0: 0.3
 // ObjectKind += 'capsule' (effect { type: 'item' }, no coins, no mass); item = itemFor(seed, id)
 // ThrowState += queue: ItemId[], magnetTicks, megaTicks;  TickInput += use?: boolean (the item button edge)
 // SimEvent += { type: 'itemGet', item, lost } | { type: 'itemUse', item }
-// E14: ITEMS += rocketTicks 150, rocketThrust 60, rocketHoldVy 450, rescueHoldVy 380; magnetTicks 390, megaTicks 570, rescueTicks 270,
+// E14: ITEMS += rocketTicks 150, rocketThrust 60 (E15: 30), rocketHoldVy 450, rescueHoldVy 380; magnetTicks 390, megaTicks 570, rescueTicks 270,
 //   slowmoSec 2.5, capsulesPerChunk 1.0;  ThrowState += rocketTicks, rescueTicks (stepItemBuffs each tick)
+// E15: SpawnTable += clusters?: { perChunk: 1.4, kinds: ['apple','apple','pear'], size: [5, 8], gapPx: 36 } (own hash 'cluster',
+//   after capsules); snag pickupRadiusPx 42 … 114; apple mass 0.005, pear 0.007; Meadows coinMul 3.9; rocketThrust 30
 // E7 ①⑤ Launch Pad: ITEM_PRICE: Record<ItemId, number> = { slowmo 400, rescue 700, magnet 900, mega 1800, rocket 5000 }; SWAP_PRICE = 1500
 // Loadout += startItem?: ItemId | null (front of the queue from createThrow), swap?: boolean;  ThrowState += canSwap
 // TickInput += swap?: boolean (its own edge: tap on the next slot, PC KeyS);  SimEvent += { type: 'itemSwap', front }

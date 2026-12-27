@@ -55,7 +55,8 @@ test('wind goal (C3): a new day resets progress; a stale save reads as fresh; th
 test('wind goal (C3): Game pays it once through onWindGoal on the throw that completes it', () => {
   const s = defaultSave(); s.daily.windGoal = { day: DAY, progress: 4, done: false };
   const paid: number[] = [];
-  const g = new Game(s, 7, { onSaveDirty: () => undefined, onEvents: () => undefined, onWindGoal: (n) => paid.push(n) }, 'calm', DAY);
+  let cx = 0; // E11: a first find in the haul pays its codex bonus into the same wallet
+  const g = new Game(s, 7, { onSaveDirty: () => undefined, onEvents: () => undefined, onWindGoal: (n) => paid.push(n), onCodex: (f) => { cx += f.coins; } }, 'calm', DAY);
   const expect = windGoalCoins(s);
   g.step(PRESS); for (let i = 1; i < 36; i++) g.step(HOLD); g.step(RELEASE);
   let n = 0;
@@ -63,7 +64,7 @@ test('wind goal (C3): Game pays it once through onWindGoal on the throw that com
   eq(g.state, 'CAUGHT', 'assisted first catch');
   eq(paid, [expect]);
   eq(g.save.daily.windGoal.done, true);
-  eq(g.save.coins, (g.lastBank?.bank ?? 0) + expect, 'catch bank + wind goal');
+  eq(g.save.coins, (g.lastBank?.bank ?? 0) + expect + cx, 'catch bank + wind goal (+ codex finds)');
 });
 
 function daily(day: string, runSeed: number, over: Partial<SaveV1> = {}): Game {

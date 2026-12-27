@@ -28,7 +28,8 @@ export const UPGRADES: Readonly<Record<UpgradeId, UpgradeDef>> = {
   },
   snag: {
     id: 'snag', nameKey: 'upgrade.snag', maxLevel: 10, icon: 'snag', cost: { base: 60, exp: 1.15, geo: 1.7, lateFrom: 5, lateGeo: 1.25 },
-    stats: [{ stat: 'pickupRadiusPx', table: [28, 34, 40, 46, 52, 58, 64, 69, 74, 78, 82] }],
+    // IMPROVEMENTS E15: ×1.5 → ×1.4 of the old table (was 28 … 82), so a first throw sweeps more than a few apples
+    stats: [{ stat: 'pickupRadiusPx', table: [42, 51, 60, 68, 76, 84, 91, 98, 104, 109, 114] }],
   },
   counterweight: {
     id: 'counterweight', nameKey: 'upgrade.counterweight', maxLevel: 12, icon: 'counterweight', cost: { base: 66, exp: 1.18, geo: 1.7, lateFrom: 7, lateGeo: 1.2 },

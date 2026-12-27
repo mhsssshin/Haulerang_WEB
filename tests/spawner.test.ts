@@ -72,12 +72,12 @@ test('pickup effects table: haul mass, feather +0.15 (cap 1), dandelion −0.06,
   eq(ev.filter((e) => e.type === 'snag').length, 4);
 });
 
-test('haul mass: 10 apples at Counterweight 0 vs 8 → 0.10 vs 0.045 (Featherlight × 0.85 more)', () => {
+test('haul mass: 10 apples at Counterweight 0 vs 8 → 0.05 vs 0.0225 (Featherlight × 0.85 more; E15 halved the apple)', () => {
   const m = (cw: number, model: Loadout['model'] = 'woodie'): number => { const s = resolveStats(loadout({ levels: { counterweight: cw }, model })); return 10 * effMass('apple', s.massMul); };
-  near(m(0), 0.10, 1e-12); near(m(8), 0.045, 1e-12); near(m(8, 'featherlight'), 0.045 * 0.85, 1e-12);
+  near(m(0), 0.05, 1e-12); near(m(8), 0.0225, 1e-12); near(m(8, 'featherlight'), 0.0225 * 0.85, 1e-12);
   const st = launched(loadout({ levels: { counterweight: 8 }, relics: ALL_RELICS }));
   for (let i = 0; i < 4; i++) applyObject(st, { id: i, kind: 'apple', x: 300, y: 120, r: 14, band: false, gustSign: 1 }, []);
-  near(st.m, 1 + 4 * 0.0045, 1e-12);
+  near(st.m, 1 + 4 * 0.00225, 1e-12);
 });
 
 test('pickup on both legs; a snagged object never comes back; the throw records its haul', () => {

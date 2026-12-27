@@ -823,6 +823,27 @@ export const cases = {
     }
     return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
   },
+  async E49() { // IMPROVEMENTS E15: fruit in lines/arcs — a real throw sweeps a cluster as one combo (≥ 5 in a row), the haul is bigger than before, active objects stay ≤ 120; 2 sizes
+    const out = [], errs = [];
+    const save = JSON.stringify({ v: 1, coins: 0, throwsTotal: 20, upgrades: { arm: 8, twist: 7, aerofoil: 6, grip: 6, snag: 4, counterweight: 6 }, relics: ['kite'], daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch', 'holdToStretch'] });
+    for (const [vw, vh, mob] of [[1280, 720, false], [844, 390, true]]) {
+      const p = await open({ init: `localStorage.setItem('haulerang_save_v1', ${JSON.stringify(save)});`, viewport: { width: vw, height: vh }, query: DEFAULT_QUERY + (mob ? '&device=mobile' : '') });
+      await hookReady(p); await step(p, 2);
+      await holdSpace(p, 36);
+      let best = { combo: 0, haul: 0, maxActive: 0 }, shot = false;
+      for (let i = 0; i < 300; i++) {
+        await step(p, 2);
+        const v = await p.evaluate(() => ({ ...window.__hr.render.vfx, state: window.__hr.game.state }));
+        if (v.state !== 'FLIGHT') break;
+        best = { combo: Math.max(best.combo, v.combo), haul: Math.max(best.haul, v.haul), maxActive: Math.max(best.maxActive, v.maxActive) };
+        if (!shot && v.combo >= 5) { shot = true; await p.screenshot({ path: `${SHOTS}/e15_cluster_${vw}x${vh}.png` }); }
+      }
+      const ok = best.combo >= 5 && shot && best.haul >= 10 && best.maxActive > 0 && best.maxActive <= 120 && p.errs.length === 0;
+      out.push(`${vw}x${vh} ${ok ? 'ok' : 'BAD'} combo=${best.combo} haul=${best.haul} maxActive=${best.maxActive}`);
+      errs.push(...p.errs); await p.ctx.close();
+    }
+    return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
+  },
   async E46() { // E6 teaser: deep in space a turning black hole with a small NEXT? badge (render only) — none near the ground; 3 sizes
     const out = [], errs = [];
     for (const [vw, vh] of [[1280, 720], [844, 390], [390, 844]]) {
@@ -1376,8 +1397,8 @@ export const cases = {
       && s2 === 4 && q1.coins === q0 + qa && JSON.stringify(q1.calls) === '["loadingStop","gameplayStart"]' && p.errs.length === 0 && q.errs.length === 0;
     return [ok, `day1 strip=${s1} equal=${same(claim, ad)} blocked=${blocked} 2×: ${c0}+2×${amount}=${after.coins} toast=${after.toast} reload basket=${again} · day3 strip=${s2} 1×: ${q0}+${qa}=${q1.coins} calls=${q1.calls} errors=${p.errs.concat(q.errs).join('|')}`];
   },
-  async E23() { // (T16, QA 12) orders: a miss never completes a catch order; the catch completes it → toast + saved + paid once; panel + reroll
-    const orders = { day: '2026-12-12', rerolledToday: false, active: [{ id: 'catches10', progress: 9, done: false, claimed: false }, { id: 'apples8', progress: 0, done: false, claimed: false }, { id: 'runBank800', progress: 0, done: false, claimed: false }] };
+  async E23() { // (T16, QA 12) orders: a miss never completes a catch order; the catch completes it → toast + saved + paid once; panel + reroll (the 2nd order is acorn1: since E15's clusters one throw fills apples8)
+    const orders = { day: '2026-12-12', rerolledToday: false, active: [{ id: 'catches10', progress: 9, done: false, claimed: false }, { id: 'acorn1', progress: 0, done: false, claimed: false }, { id: 'runBank800', progress: 0, done: false, claimed: false }] };
     const p = await open({ init: adSave({ orders }) });
     await hookReady(p); await step(p, 2);
     await throwAnd(p, 'near');
@@ -1397,7 +1418,7 @@ export const cases = {
     await p.ctx.close();
     const pay = st.coins - c0 - st.bank;
     const ok = miss.progress === 9 && !miss.done && g.state === 'READY' && /Order done: \+\d+/.test(st.toast ?? '') && st.stored.done && st.stored.claimed && pay > 0 && /1\/3/.test(st.btn)
-      && panel.rows === 3 && panel.done === 1 && panel.calls[0] === 'gameplayStop' && fit.length === 0 && rr.ids[0] === 'catches10' && !rr.ids.slice(1).includes('apples8') && rr.used
+      && panel.rows === 3 && panel.done === 1 && panel.calls[0] === 'gameplayStop' && fit.length === 0 && rr.ids[0] === 'catches10' && !rr.ids.slice(1).includes('acorn1') && rr.used
       && back.calls[0] === 'gameplayStart' && !back.midgame && p.errs.length === 0;
     return [ok, `after miss=${JSON.stringify(miss)} catch toast="${st.toast}" order pay=${pay} stored=${JSON.stringify(st.stored)} btn="${st.btn}" panel=${JSON.stringify(panel)} fit=${fit} reroll=${JSON.stringify(rr)} back=${JSON.stringify(back)} errors=${p.errs.join('|')}`];
   },

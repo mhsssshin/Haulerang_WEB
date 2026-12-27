@@ -17,7 +17,7 @@ function res(m: number, over: Partial<ThrowResult> = {}): ThrowResult {
 const inp = (r: ThrowResult, o: Partial<BankInput> = {}): BankInput => ({ r, bestM: 1e9, relicsRetrieved: ALL, streak: 0, windOfDay: 'calm', firstCatchEver: false, ...o });
 
 test('economy: BALANCE §5 distance-only reference table (GOOD, streak 0, all relics, no PB)', () => {
-  const table: Array<[number, number]> = [[30, 8], [60, 16], [100, 26], [200, 194], [300, 362], [500, 698], [700, 1034], [1000, 1934], [1400, 3134], [2000, 5174], [2500, 6874], [3000, 8574]];
+  const table: Array<[number, number]> = [[30, 8], [60, 16], [100, 26], [200, 182], [300, 338], [500, 674], [700, 1010], [1000, 1910], [1400, 3110], [2000, 5150], [2500, 6850], [3000, 8550]] // E15: Meadows coinMul 3.9;
   for (const [m, coins] of table) eq(bank(inp(res(m))).bank, coins, `${m} m`);
 });
 
@@ -31,7 +31,7 @@ test('economy: PERFECT ×1.17 (E2 retune), clutch ×1.25, streak ×(1 + 0.08·n)
   eq(bank(inp(res(100), { streak: 25 })).bank, 52);
   eq(bank(inp(res(100), { windOfDay: 'gusty' })).bank, 30, 'gusty coinMul 1.15');
   eq(bank(inp(res(100, { haul: [{ kind: 'apple', coins: 3, effMass: 0.04, atM: 20, leg: 'out' }, { kind: 'gem', coins: 30, effMass: 0.1, atM: 60, leg: 'out' }] }))).bank, 59);
-  eq(bank(inp(res(200), { relicsRetrieved: 0 })).bank, Math.round(26 + 168 * 0.25), 'Meadows misty before the kite');
+  eq(bank(inp(res(200), { relicsRetrieved: 0 })).bank, Math.round(26 + 156 * 0.25), 'Meadows misty before the kite');
   // A1 (IMPROVEMENTS 2026-12-26): the first catch ever pays at least firstCatchMin (40), which buys the cheapest upgrade
   const zero = Object.fromEntries(UPGRADE_IDS.map((id) => [id, 0])) as Record<(typeof UPGRADE_IDS)[number], number>;
   eq(bank(inp(res(10), { firstCatchEver: true })).bank, 40, 'first catch ever pays at least 40');
@@ -39,9 +39,9 @@ test('economy: PERFECT ×1.17 (E2 retune), clutch ×1.25, streak ×(1 + 0.08·n)
   eq(bank(inp(res(10), { firstCatchEver: false })).bank, 3);
   { const big = res(300, { quality: 'perfect' }); const plain = bank(inp(big)).bank; assert(plain > 40, `fixture above the floor (${plain})`); eq(bank(inp(big, { firstCatchEver: true })).bank, plain, 'the minimum never lowers a bank'); }
   const pb = bank(inp(res(150), { bestM: 100 }));
-  eq([pb.pb, pb.bank], [10, Math.round(26 + 50 * 0.4 * 4.2 + 10)]);
+  eq([pb.pb, pb.bank], [10, Math.round(26 + 50 * 0.4 * 3.9 + 10)]);
   const miss = bank(inp(res(150, { caught: false, endReason: 'ground', quality: undefined }), { bestM: 100, streak: 3, firstCatchEver: true }));
-  eq([miss.bank, miss.pb, miss.dropped], [0, 0, Math.round((26 + 84) * 1.24)], 'a miss banks 0 (no minimum, no PB) and drops the haul');
+  eq([miss.bank, miss.pb, miss.dropped], [0, 0, Math.round((26 + 78) * 1.24)], 'a miss banks 0 (no minimum, no PB) and drops the haul');
   eq(haulValue(perBiomeMetres(1500), 0, ALL, 3, 'calm'), miss.dropped, 'HUD locked value = what a miss would drop');
 });
 

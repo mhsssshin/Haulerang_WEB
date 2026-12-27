@@ -64,11 +64,11 @@ test('relic: carrying it and missing unlocks nothing; catching unlocks exactly o
 
 test('misty zone: before relic b, biome b+1 pays distance × 0.25 and spawns no coins; after retrieval it is normal', () => {
   const per = perBiomeMetres(2000); // 100 m of Orchard, 100 m of Meadows
-  // coinMul per biome (BALANCE §4.3, T17 retune): Orchard 0.65, Meadows 4.2, Cliffs 4.2, Canyon 7.5
-  near(distanceCoins(per, 0), 100 * 0.4 * 0.65 + 100 * 0.4 * 4.2 * 0.25, 1e-9, 'relic 1 missing → Meadows misty');
-  near(distanceCoins(per, 1), 100 * 0.4 * 0.65 + 100 * 0.4 * 4.2, 1e-9, 'after the kite');
+  // coinMul per biome (BALANCE §4.3, T17 retune): Orchard 0.65, Meadows 3.9 (E15), Cliffs 4.2, Canyon 7.5
+  near(distanceCoins(per, 0), 100 * 0.4 * 0.65 + 100 * 0.4 * 3.9 * 0.25, 1e-9, 'relic 1 missing → Meadows misty');
+  near(distanceCoins(per, 1), 100 * 0.4 * 0.65 + 100 * 0.4 * 3.9, 1e-9, 'after the kite');
   // 1,000 m with 2 relics: Orchard 100, Meadows 200, Cliffs 400 normal; Canyon 300 m misty until the bell
-  near(distanceCoins(perBiomeMetres(10000), 2), 26 + 200 * 0.4 * 4.2 + 400 * 0.4 * 4.2 + 300 * 0.4 * 7.5 * 0.25, 1e-9, 'Canyon misty until the bell');
+  near(distanceCoins(perBiomeMetres(10000), 2), 26 + 200 * 0.4 * 3.9 + 400 * 0.4 * 4.2 + 300 * 0.4 * 7.5 * 0.25, 1e-9, 'Canyon misty until the bell');
   let misty = 0, clear = 0;
   for (let seed = 1; seed <= 30; seed++) for (const c of [1, 2]) {
     misty += chunkContent(seed, c, { relicsRetrieved: 0 }).filter((o) => HAUL_KINDS.includes(o.kind)).length;

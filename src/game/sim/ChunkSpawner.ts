@@ -8,7 +8,7 @@ import { arcPx } from './GlideLine';
 import { liftPx } from './Lift';
 import { SPACE } from '../data/space';
 import { ITEMS } from '../data/items';
-import type { ObjectKind } from '../data/types';
+import type { ObjectKind, SpawnTable } from '../data/types';
 
 export interface ChunkCtx {
   /** relics retrieved so far, in order: biome b + 1 is misty until relic b is retrieved */
@@ -70,7 +70,8 @@ export function chunkContent(seed: number, chunkIndex: number, ctx: ChunkCtx): S
     if (rx >= x0 && rx < x0 + L) out.push({ id: chunkIndex * ID_STRIDE + RELIC_SLOT, kind: 'relic', x: rx, y: TUNING.hand.y + arcPx(rx) * 0.5, r: OBJECTS.relic.radiusPx, band: true, gustSign: 1 });
   }
   if (chunkIndex >= SPACE.firstChunk && !misty) n = spaceLoot(seed, chunkIndex, x0, L, out, n);
-  capsules(seed, chunkIndex, x0, L, table.bandAboveHandPx, out, n);
+  n = capsules(seed, chunkIndex, x0, L, table.bandAboveHandPx, out, n);
+  if (table.clusters && !misty) clusters(seed, chunkIndex, x0, L, table, out, n);
   return out;
 }
 
@@ -92,7 +93,7 @@ function spaceLoot(seed: number, chunkIndex: number, x0: number, L: number, out:
 }
 
 /** E7: item capsules in the fruit band (their own hash, after everything else); never in the first metres */
-function capsules(seed: number, chunkIndex: number, x0: number, L: number, band: readonly [number, number], out: Spawn[], n0: number): void {
+function capsules(seed: number, chunkIndex: number, x0: number, L: number, band: readonly [number, number], out: Spawn[], n0: number): number {
   const rnd = mulberry32(hash32(seed, chunkIndex, 'capsule'));
   const e = ITEMS.capsulesPerChunk, count = Math.floor(e) + (rnd() < e - Math.floor(e) ? 1 : 0);
   let n = n0;
@@ -101,6 +102,31 @@ function capsules(seed: number, chunkIndex: number, x0: number, L: number, band:
     if (x < ITEMS.capsuleMinXPx) continue;
     const lo = TUNING.hand.y + band[0], hi = TUNING.hand.y + band[1] * arcPx(x);
     out.push({ id: chunkIndex * ID_STRIDE + n++, kind: 'capsule', x, y: lo + ry * Math.max(0, hi - lo), r: OBJECTS.capsule.radiusPx, band: false, gustSign: 1 });
+  }
+  return n;
+}
+
+/** IMPROVEMENTS E15: fruit in lines and arcs (their own hash, after everything else, so no older id moves). A cluster
+ *  is one kind, `size` long, laid left to right `gapPx` apart along a slanted line or an arc that bows up or down;
+ *  it stays inside its chunk and the fruit band, past the first metres. */
+function clusters(seed: number, chunkIndex: number, x0: number, L: number, table: SpawnTable, out: Spawn[], n0: number): void {
+  const c = table.clusters;
+  if (!c) return;
+  const rnd = mulberry32(hash32(seed, chunkIndex, 'cluster'));
+  const e = c.perChunk, count = Math.floor(e) + (rnd() < e - Math.floor(e) ? 1 : 0);
+  let n = n0;
+  for (let k = 0; k < count; k++) {
+    const kind = c.kinds[Math.floor(rnd() * c.kinds.length)] ?? 'apple', len = c.size[0] + Math.floor(rnd() * (c.size[1] - c.size[0] + 1));
+    const span = (len - 1) * c.gapPx, sx = x0 + rnd() * Math.max(0, L - span), ry = rnd(), arc = rnd() < 0.5;
+    const slope = (rnd() - 0.5) * 0.8, bow = (rnd() < 0.5 ? -1 : 1) * (40 + rnd() * 80);
+    if (sx < Math.max(SPAWN_MIN_X_PX, ITEMS.capsuleMinXPx)) continue;
+    const mid = sx + span / 2, lo = TUNING.hand.y + table.bandAboveHandPx[0], hi = TUNING.hand.y + table.bandAboveHandPx[1] * arcPx(mid);
+    const cy = lo + 80 + ry * Math.max(0, hi - lo - 160);
+    for (let i = 0; i < len; i++) {
+      const u = len > 1 ? i / (len - 1) : 0.5, x = sx + i * c.gapPx;
+      const y = cy + (arc ? bow * Math.sin(Math.PI * u) : slope * (x - mid));
+      out.push({ id: chunkIndex * ID_STRIDE + n++, kind, x, y: Math.max(lo, y), r: OBJECTS[kind].radiusPx, band: false, gustSign: 1 });
+    }
   }
 }
 

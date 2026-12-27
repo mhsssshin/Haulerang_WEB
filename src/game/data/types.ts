@@ -133,6 +133,17 @@ export interface SpawnTable {
   bandAboveHandPx: [number, number];
   /** goldenAcorn ≤ 1 per 2 chunks */
   rare?: Partial<Record<ObjectKind, { maxPerChunks: number }>>;
+  /** IMPROVEMENTS E15: fruit laid out in lines and arcs of `size` (their own hash, after the scattered loot) */
+  clusters?: ClusterSpec;
+}
+export interface ClusterSpec {
+  /** expected clusters per 100 m chunk */
+  perChunk: number;
+  /** a cluster is one kind, picked from this list (repeat a kind to weight it) */
+  kinds: ObjectKind[];
+  /** fruit per cluster [min, max] and the gap between centres (px) */
+  size: [number, number];
+  gapPx: number;
 }
 export type ObjectEffect =
   | { type: 'haul' }

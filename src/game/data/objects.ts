@@ -1,9 +1,11 @@
 // World objects (BALANCE §4.1, DATA_SCHEMAS ObjectDef). Nothing living is ever hit (PEGI / PRD §5.6).
 import type { ObjectDef, ObjectKind } from './types';
 
+// IMPROVEMENTS E15: apples and pears weigh half what they did (0.010 / 0.014): there are 2–2.5× as many (clusters) and
+// the snag reaches farther, so the haul's weight — the Heavy Haul tension — stays where BALANCE §7 tuned it
 export const OBJECTS: Readonly<Record<ObjectKind, ObjectDef>> = {
-  apple: { kind: 'apple', shape: 'circle', radiusPx: 14, coins: 1, mass: 0.010, effect: { type: 'haul' }, hazard: false, stacksOnBlade: true },
-  pear: { kind: 'pear', shape: 'circle', radiusPx: 15, coins: 2, mass: 0.014, effect: { type: 'haul' }, hazard: false, stacksOnBlade: true },
+  apple: { kind: 'apple', shape: 'circle', radiusPx: 14, coins: 1, mass: 0.005, effect: { type: 'haul' }, hazard: false, stacksOnBlade: true },
+  pear: { kind: 'pear', shape: 'circle', radiusPx: 15, coins: 2, mass: 0.007, effect: { type: 'haul' }, hazard: false, stacksOnBlade: true },
   melon: { kind: 'melon', shape: 'circle', radiusPx: 22, coins: 8, mass: 0.060, effect: { type: 'haul' }, hazard: false, stacksOnBlade: true },
   gem: { kind: 'gem', shape: 'circle', radiusPx: 14, coins: 15, mass: 0.020, effect: { type: 'haul' }, hazard: false, stacksOnBlade: true },
   goldenAcorn: { kind: 'goldenAcorn', shape: 'circle', radiusPx: 16, coins: 40, mass: 0.030, effect: { type: 'haul' }, hazard: false, stacksOnBlade: true },

@@ -40,7 +40,7 @@ paste the before/after report lines in the commit body.
 | `goodTicks` | grip (max 12) | 6, 7, 7, 8, 8, 9, 9, 9, 10, 10, 11, 11, 12 |
 | `perfectTicks` | grip | 2, 2, 2, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5 |
 | `reachPx` | grip | 90, 96, 102, 109, 115, 121, 127, 134, 140, 143, 146, 149, 152 |
-| `pickupRadiusPx` | snag (max 10) | 28, 34, 40, 46, 52, 58, 64, 69, 74, 78, 82 |
+| `pickupRadiusPx` | snag (max 10) | 42, 51, 60, 68, 76, 84, 91, 98, 104, 109, 114 (E15; was 28 … 82) |
 | `massMul` | counterweight (max 12) | 1.00, 0.92, 0.85, 0.78, 0.71, 0.64, 0.57, 0.51, 0.45, 0.41, 0.37, 0.34, 0.31 |
 
 ### 3.1 Boomerangs (bought in the boomerang shop, data/models.ts)
@@ -93,8 +93,8 @@ Star Lantern spin burn × 0.87 (lasts 15 % longer).
 ### 4.1 Objects
 | Kind | Coins | Mass | Effect | First appears |
 |---|---|---|---|---|
-| apple | 1 | 0.010 | — | biome 1 |
-| pear | 2 | 0.014 | — | biome 1 |
+| apple | 1 | 0.005 (E15; was 0.010) | — | biome 1 |
+| pear | 2 | 0.007 (E15; was 0.014) | — | biome 1 |
 | melon | 8 | 0.060 | — | biome 2 |
 | gem | 15 | 0.020 | — | biome 3 |
 | goldenAcorn | 40 | 0.030 | rare (≤ 1 per 2 chunks) | biome 5 |
@@ -188,7 +188,7 @@ Distance-only reference (no items, GOOD, streak 0, all relics retrieved):
 
 | Distance m | 30 | 60 | 100 | 200 | 300 | 500 | 700 | 1,000 | 1,400 | 2,000 | 2,500 | 3,000 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Coins | 8 | 16 | 26 | 194 | 362 | 698 | 1,034 | 1,934 | 3,134 | 5,174 | 6,874 | 8,574 |
+| Coins | 8 | 16 | 26 | 182 | 338 | 674 | 1,010 | 1,910 | 3,110 | 5,150 | 6,850 | 8,550 |
 
 Fetch by rewarded ad pays `round(recoverFraction × droppedHaul)`, `recoverFraction` 2.0 (T17; the knob existed at 1.0 but
 the game paid the bare haul): "Pip brings it back with interest". Fetch for coins still pays the haul itself.
@@ -244,10 +244,21 @@ how punishing haul is; `goodTicks` table for catch difficulty.
 | `skilled` | 100 % no sooner than 60 min |
 | Determinism | each profile run twice with the same seeds → identical report hash |
 
+## 7m. Fruit clusters and a wider snag (IMPROVEMENTS E15, 2026-12-27) — 19/19, report hash `5984b5ead115ffe3`
+On top of the scattered fruit, every biome lays ~1.4 lines/arcs a chunk of 5–8 apples or pears (`ClusterSpec`, their
+own hash after everything else, none in the mist or the first 30 m): ≥ 2× the fruit of a chunk, swept as one combo.
+Snag table 28 … 82 → 42 … 114 px (Lv 0 = 3× an apple). Apples 0.010 → 0.005 and pears 0.014 → 0.007 in mass, so the
+haul's weight stays where §7 tuned it (without it: 16/19 — skilled catch 0.87, the next-goal gap and the ads gain
+failed). Meadows coinMul 4.2 → 3.9 for the extra fruit coins. Relic 2 then sat at 17.4 min (floor 18) whatever the
+coins: it is distance-gated, and the E14 rocket's forward burn decided it (16 seeds: burn 0 → 23.1, 30 → 19.8,
+60 → 17.4), so `rocketThrust` 60 → 30 (the kick and the 2.5 s climb stay). Measured: reasonable relics 6.4 / 21.5 /
+43.7 / 76.0 / 103.8 min, catch 0.77; casual relic 1 11.1, catch 0.64; skilled 100 % 66.3, catch 0.94; ads gain 0.13.
+Active objects in a long throw stay ≤ 120 (clusters.test; e2e E49 46).
+
 ## 7l. Stronger items (IMPROVEMENTS E14, 2026-12-27) — 19/19, report hash `af911754b8ccc1c3`
 Durations: magnet 150 → 390 ticks (6.5 s), mega 300 → 570 (9.5 s), lift-up 120 → 270 (4.5 s) and now a sustained rise
 (gust floor 380 px/s while it runs), slow-mo 1.6 → 2.5 s (render only). Capsules 0.55 → 1.0 a chunk. The rocket keeps
-its kick (+30 % of v0, 1,700 up) and burns on for 150 ticks: + 60 px/s² forward on the out leg and a rise floor of
+its kick (+30 % of v0, 1,700 up) and burns on for 150 ticks: + 60 px/s² forward on the out leg (30 since E15, §7m) and a rise floor of
 450 px/s on either leg (`rocketThrust`, `rocketHoldVy`). Tuning, 16 seeds each: durations + density alone 19/19; a burn
 of 700 px/s² → 15/19 at 50 seeds (relic 5 at 81 min, 100 % throws over 45 s); 300 / 120 → relic 5 and skilled under
 the floor; the forward push compounds through v², so it stays small and the burn is mostly the climb. Rocket on the

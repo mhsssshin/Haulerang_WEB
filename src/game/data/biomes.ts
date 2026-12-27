@@ -1,10 +1,13 @@
 // Biomes, relics, wind and spawn tables (PRD §9, BALANCE §4.2–§4.3). Palettes are warm afternoon tones per biome.
-import type { BiomeCore, SpawnTable, RelicStat } from './types';
+import type { BiomeCore, SpawnTable, RelicStat, ClusterSpec } from './types';
 import type { RelicId } from './ids';
 
 const BAND: [number, number] = [-60, 1.0];
+// IMPROVEMENTS E15: on top of the scattered fruit, ~1.4 lines/arcs of 5–8 a chunk (≈ 2–2.5× the fruit of a chunk) that a
+// pass sweeps up as one combo. Apples and pears only: light and cheap, so the haul grows without a coin flood.
+const CLUSTERS: ClusterSpec = { perChunk: 1.4, kinds: ['apple', 'apple', 'pear'], size: [5, 8], gapPx: 36 };
 const t = (perChunk: SpawnTable['perChunk'], acorn = false): SpawnTable => ({
-  perChunk, bandAboveHandPx: BAND, ...(acorn ? { rare: { goldenAcorn: { maxPerChunks: 2 } } } : {}),
+  perChunk, bandAboveHandPx: BAND, ...(acorn ? { rare: { goldenAcorn: { maxPerChunks: 2 } } } : {}), clusters: CLUSTERS,
 });
 
 export const BIOMES: readonly BiomeCore[] = [
@@ -13,7 +16,7 @@ export const BIOMES: readonly BiomeCore[] = [
     wind: { kind: 'none', strength: 0 },
     palette: { skyTop: '#1f86ea', skyBottom: '#c9ecff', far: '#9fd08e', mid: '#86c278', near: '#4f9c46', ground: '#7cc25a', accent: '#e2493c' },
     spawn: t({ apple: 6, pear: 2, whirlFeather: 0.5, dandelionCloud: 0.5 }) },
-  { id: 2, nameKey: 'biome.meadows', startM: 100, endM: 300, coinMul: 4.2, sagMul: 1.0,
+  { id: 2, nameKey: 'biome.meadows', startM: 100, endM: 300, coinMul: 3.9, sagMul: 1.0,
     relic: { id: 'weathervane', atM: 290, completionPct: 40, nameKey: 'relic.weathervane', bonus: { stat: 'v0', mul: 1.03 } },
     wind: { kind: 'gusts', strength: 1700 },
     palette: { skyTop: '#3a9cec', skyBottom: '#fdf3cf', far: '#b6dc8a', mid: '#9ccc6c', near: '#d8b24a', ground: '#a8cf5c', accent: '#f2c84b' },

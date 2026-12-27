@@ -15,7 +15,7 @@ export const ITEMS = {
   rocketVy: 1700,
   /** E14: then a sustained burn for rocketTicks — out leg: + rocketThrust px/s² forward; both legs: rise ≥ rocketHoldVy */
   rocketTicks: 150,
-  rocketThrust: 60,
+  rocketThrust: 30,
   rocketHoldVy: 450,
   /** magnet: pickup radius × mul for ticks */
   magnetMul: 3,

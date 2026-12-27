@@ -9,6 +9,7 @@ import './walls.test';
 import './bouncers.test';
 import './items.test';
 import './launchpad.test';
+import './clusters.test';
 import './slot.test';
 import './codex.test';
 import './space.test';
