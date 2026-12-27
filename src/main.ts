@@ -53,7 +53,6 @@ import { loadKorean, loadLatin } from './core/fonts';
 import { finishBoot } from './ui/BootScreen';
 import { installHooks } from './testing/hooks';
 
-const KO_FONT_WAIT_MS = 250;
 
 async function boot(): Promise<void> {
   const host = browserHost();
@@ -65,7 +64,6 @@ async function boot(): Promise<void> {
   // A3: the Latin font no longer holds the first frame: the boot screen still covers the game for its fill + fade
   // (420 ms, ui/BootScreen) and canvas text is drawn every frame, so it is picked up when it lands (~0.1 s at 4× CPU)
   void loadLatin();
-  const koWait = new Promise<void>((r) => { window.setTimeout(r, KO_FONT_WAIT_MS); }); // counted from here, beside the SDK start
   if (pickLocale(navigator.language) === 'ko') void loadKorean(); // a guess; the real locale comes with the SDK and the save
   await sdk.init();
   installArt(await lite); // half-size art from the entry chunk: the first frame is complete at once
@@ -91,8 +89,9 @@ async function boot(): Promise<void> {
   const renderer = new Renderer();
   renderer.locale = pickLocale(sdk.locale, data.settings.locale);
   renderer.mobile = sdk.deviceType !== 'desktop';
-  // Korean text waits for its font, but not for long: after that it swaps in when it arrives
-  if (renderer.locale === 'ko') await Promise.race([loadKorean(), koWait]);
+  // Korean: like the Latin font (A3) it no longer holds the first frame — the boot screen covers the game for its fill +
+  // fade (420 ms) and canvas/DOM text picks the face up when it lands (it was a 250 ms wait on the cold-load path, E25)
+  if (renderer.locale === 'ko') void loadKorean();
   // offscreen caches are rebuilt after context loss, resize and a return to the tab (AGENTS §5)
   stage.onContextRestored = () => renderer.world.invalidate();
   stage.onResize = () => renderer.world.invalidate();
