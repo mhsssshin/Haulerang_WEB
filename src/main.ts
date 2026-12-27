@@ -94,7 +94,8 @@ async function boot(): Promise<void> {
   if (renderer.locale === 'ko') void loadKorean();
   // offscreen caches are rebuilt after context loss, resize and a return to the tab (AGENTS §5)
   stage.onContextRestored = () => renderer.world.invalidate();
-  stage.onResize = () => renderer.world.invalidate();
+  stage.onResize = () => { renderer.world.invalidate(); measurePipSoon(); };
+  let measurePipSoon = (): void => undefined; // E19: set once the buttons exist
 
   // audio (T10): mute sources {sdk, user, ad}; the SDK setting always wins (AGENTS §6)
   const audio = new AudioManager<AudioContext>(() => {
@@ -115,6 +116,24 @@ async function boot(): Promise<void> {
   sdk.onSettingsChange((s) => audio.setSource('sdk', s.muteAudio));
   audio.attach(window);
   const toggleMute = (): void => { data.settings.muted = !data.settings.muted; audio.setSource('user', data.settings.muted); save.save(); };
+  // IMPROVEMENTS E19: the reaction cut-in keeps clear of the round pause / sound buttons — their box in logical px,
+  // measured from the DOM (mobile CSS makes them much bigger on the 16:9 canvas), and whether the viewport is portrait
+  const measurePip = (): void => {
+    renderer.portrait = window.innerWidth < window.innerHeight;
+    const cv = canvas.getBoundingClientRect();
+    if (cv.width <= 0 || cv.height <= 0) return;
+    let box: { x: number; y: number; w: number; h: number } | null = null;
+    for (const id of ['pauseBtn', 'muteBtn']) {
+      const r = document.getElementById(id)?.getBoundingClientRect();
+      if (!r || r.width <= 0) continue;
+      const x = ((r.left - cv.left) / cv.width) * LOGICAL_W, y = ((r.top - cv.top) / cv.height) * LOGICAL_H;
+      const b = { x, y, w: (r.width / cv.width) * LOGICAL_W, h: (r.height / cv.height) * LOGICAL_H };
+      box = box ? { x: Math.min(box.x, b.x), y: Math.min(box.y, b.y), w: Math.max(box.x + box.w, b.x + b.w) - Math.min(box.x, b.x), h: Math.max(box.y + box.h, b.y + b.h) - Math.min(box.y, b.y) } : b;
+    }
+    renderer.pipButtons = box;
+  };
+  measurePipSoon = (): void => { requestAnimationFrame(measurePip); };
+  measurePipSoon(); setTimeout(measurePip, 600);
 
   const tickLog: TickInput[] = [];
   const actions: UiAction[] = [];

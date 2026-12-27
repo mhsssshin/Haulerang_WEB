@@ -596,31 +596,47 @@ export const cases = {
     }
     return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
   },
-  async E40() { // E4: Pip's reaction cam — six moods switch live in flight; its box never overlaps the HUD or the round buttons; 3 sizes
+  async E40() { // IMPROVEMENTS E19 (was E4's round cam): Pip's big comic cut-in — six moods live in flight, each with a short speech bubble that is gone within 0.8–1.2 s; never over the HUD or the round buttons, inside the canvas; it shrinks and fades on the way home and more when the catch window opens; 3 sizes (mobile ones with &device=mobile)
     const out = [], errs = [];
     const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-    for (const [vw, vh] of [[1280, 720], [844, 390], [390, 844]]) {
-      const p = await open({ init: seasonedSave, viewport: { width: vw, height: vh } });
+    for (const [vw, vh, mob] of [[1280, 720, false], [844, 390, true], [390, 844, true]]) {
+      const p = await open({ init: seasonedSave, viewport: { width: vw, height: vh }, query: DEFAULT_QUERY + (mob ? '&device=mobile' : '') });
       await hookReady(p); await step(p, 2);
       await holdSpace(p, 36); await step(p, 100); // a real flight (round buttons as in play), past the PERFECT-launch cheer (1.4 s)
-      await p.evaluate(() => window.__hr.render.stage({ m: 40, mass: 0.2 })); await step(p, 3); // light and spinning: plain flying
-      const moods = {};
-      const mood = async (name) => { const v = await p.evaluate(() => window.__hr.render.vfx); const m = v.pip; moods[name] = m; await p.screenshot({ path: `${SHOTS}/e4_pip_${name}_${vw}x${vh}.png` }); };
+      const calm = () => p.evaluate(() => window.__hr.render.stage({ m: 12, mass: 0.2, vx: 200 })); // light, slow, before the first loot (30 m): plain flying
+      await calm(); await step(p, 14);
+      const moods = {}, labels = {}, clashes = [];
+      let outside = 0;
+      const mood = async (name) => {
+        const v = await p.evaluate(() => ({ vfx: window.__hr.render.vfx, boxes: window.__hr.render.hudBoxes, L: window.__hr.render.layout }));
+        moods[name] = v.vfx.pip; labels[name] = v.vfx.pipLabel;
+        const cam = v.boxes.find((b) => b.id === 'pipCam');
+        if (!cam) clashes.push(`${name}:missing`);
+        else {
+          for (const b of v.boxes) if (b !== cam && hit(cam, b)) clashes.push(`${name}:${b.id}`);
+          if (cam.x < v.L.x - 0.5 || cam.y < v.L.y - 0.5 || cam.x + cam.w > v.L.x + v.L.w + 0.5 || cam.y + cam.h > v.L.y + v.L.h + 0.5) outside++;
+        }
+        await p.screenshot({ path: `${SHOTS}/e19_cutin_${name}_${vw}x${vh}.png` });
+      };
       await mood('fly');
-      const boxes = await p.evaluate(() => window.__hr.render.hudBoxes);
-      const cam = boxes.find((b) => b.id === 'pipCam');
-      const clash = cam ? boxes.filter((b) => b !== cam && hit(cam, b)).map((b) => b.id) : ['missing'];
-      const inside = cam && cam.x >= 0 && cam.y >= 0 && cam.x + cam.w <= vw && cam.y + cam.h <= vh;
-      if (vw === 1280) {
-        await p.evaluate(() => { for (let i = 0; i < 2; i++) window.__hr.render.inject([{ type: 'snag', kind: 'apple', coins: 3, leg: 'out' }]); }); await step(p, 3); await mood('combo');
-        await p.evaluate(() => window.__hr.render.inject([{ type: 'gust', sign: 1, x: 500 }])); await step(p, 6); await mood('boost');
-        await p.evaluate(() => window.__hr.render.inject([{ type: 'throw', perfect: true, p: 1, v0: 1000, s0: 1 }])); await step(p, 6); await mood('cheer');
-        await step(p, 120); await p.evaluate(() => window.__hr.render.stage({ m: 12, mass: 99, vx: 200 })); await step(p, 4); await mood('heavy'); // waited out any cheer (PERFECT, a real wall smash) first
-        await p.evaluate(() => window.__hr.game.forceEnd('ground')); await step(p, 4); await mood('miss');
-      }
-      const want = vw === 1280 ? { fly: 'fly', combo: 'combo', boost: 'boost', cheer: 'cheer', heavy: 'heavy', miss: 'miss' } : { fly: 'fly' };
-      const ok = JSON.stringify(moods) === JSON.stringify(want) && clash.length === 0 && inside && p.errs.length === 0;
-      out.push(`${vw}x${vh} ${ok ? 'ok' : 'BAD'} moods=${JSON.stringify(moods)} clash=${clash.join(',')} cam=${cam ? [cam.x, cam.y, cam.w].map(Math.round).join(',') : '-'}`);
+      await p.evaluate(() => { for (let i = 0; i < 2; i++) window.__hr.render.inject([{ type: 'snag', kind: 'apple', coins: 3, leg: 'out' }]); }); await step(p, 8); await mood('combo');
+      await step(p, 66); const labelGone = await p.evaluate(() => window.__hr.render.vfx.pipLabel); // 1.1 s later
+      await calm(); await p.evaluate(() => window.__hr.render.inject([{ type: 'gust', sign: 1, x: 500 }])); await step(p, 8); await mood('boost');
+      await calm(); await p.evaluate(() => window.__hr.render.inject([{ type: 'throw', perfect: true, p: 1, v0: 1000, s0: 1 }])); await step(p, 8); await mood('cheer');
+      await p.evaluate(() => window.__hr.render.stage({ m: 12, mass: 99, vx: 200 })); await step(p, 4); await mood('heavy');
+      // the way home: the cut-in shrinks and fades; with the catch window open it goes smaller still
+      await p.evaluate(() => window.__hr.render.stage({ m: 260, mass: 0.2, returning: true })); await step(p, 20);
+      const ret = await p.evaluate(() => ({ s: window.__hr.render.vfx.pipScale, a: window.__hr.render.vfx.pipAlpha }));
+      await p.screenshot({ path: `${SHOTS}/e19_cutin_return_${vw}x${vh}.png` });
+      await p.evaluate(() => window.__hr.render.stage({ m: 4, mass: 0.2, returning: true, vx: -300 })); await step(p, 12);
+      const near = await p.evaluate(() => ({ s: window.__hr.render.vfx.pipScale, a: window.__hr.render.vfx.pipAlpha, ttH: window.__hr.game.ticksToHand }));
+      await calm(); await step(p, 4);
+      await p.evaluate(() => window.__hr.game.forceEnd('ground')); await step(p, 8); await mood('miss');
+      const want = { fly: 'fly', combo: 'combo', boost: 'boost', cheer: 'cheer', heavy: 'heavy', miss: 'miss' };
+      const lab = mob && vh > vw ? Object.values(labels).every((l) => l === null) : labels.combo === 'NICE!' && labels.miss === 'NOOO!' && labels.heavy === 'SO HEAVY!';
+      const ok = JSON.stringify(moods) === JSON.stringify(want) && lab && labelGone === null && clashes.length === 0 && outside === 0
+        && ret.s <= 0.7 && ret.a <= 0.62 && near.s <= 0.56 && near.a <= 0.5 && p.errs.length === 0;
+      out.push(`${vw}x${vh} ${ok ? 'ok' : 'BAD'} moods=${JSON.stringify(moods)} labels=${JSON.stringify(labels)} gone=${labelGone === null} clash=${clashes.join(',')} out=${outside} ret=${ret.s.toFixed(2)}/${ret.a.toFixed(2)} catch=${near.s.toFixed(2)}/${near.a.toFixed(2)}`);
       errs.push(...p.errs); await p.ctx.close();
     }
     return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];

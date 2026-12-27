@@ -315,6 +315,15 @@ SPACE = { altPx: 1500, starsPerChunk: 2.2, firstChunk: 1, cometEvery: 3, marginP
 // liftPx moved to sim/Lift.ts (render/Altitude re-exports it): the one formula for drawn height
 ```
 
+## Reaction cut-in (IMPROVEMENTS E19, `src/render/PipCam.ts`, render only)
+```ts
+type PipCamMode = 'desktop' | 'land' | 'portrait';           // renderer.mobile / renderer.portrait (main.ts, on resize)
+SIZE = { desktop: 340×242, land: 380×272, portrait: 176×126 (alpha 0.8, no bubble) }
+pipCamBox(mode, buttons)   // bottom-right; right edge 12 px left of the round buttons (DOM-measured), above them in portrait
+// shrink (scale, alpha): RETURN 0.62 / 0.55; catch window open or blade within 80 px of the box 0.5 / 0.45; ~0.15 s ease
+// bubble: one line, 1.0 s (pop 0.15, fade 0.2), top ≥ 390; locales pip.whoa / heavy / nice / yes / space / miss (EN shouts)
+```
+
 ## Altitude tiers (IMPROVEMENTS E17, `src/game/data/altitude.ts`)
 ```ts
 type TierId = 'ground' | 'clouds' | 'strato' | 'satellite' | 'moon' | 'mars' | 'jupiter' | 'sun' | 'galaxy';

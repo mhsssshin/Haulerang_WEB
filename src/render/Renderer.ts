@@ -1,7 +1,7 @@
 // Frame composition for the M1 slice: world → Pip → boomerang → ghost → HUD. Reads Game state, never writes it.
 import { drawWalls, WALL_COLORS } from './WallRenderer';
 import { drawBouncers } from './BouncerRenderer';
-import { drawPipCam, PIP_CAM, type PipMood } from './PipCam';
+import { drawPipCam, pipCamBox, LABEL_SEC, type PipMood, type PipRect } from './PipCam';
 import { drawLootHud, chipXY, pocketCentre } from './LootHud';
 import { drawItemQueue, QUEUE_FRONT, type BuffGauge } from './ItemQueueHud';
 import { drawSlotReels } from './SlotReels';
@@ -43,6 +43,9 @@ import { updraftColumnX, UPDRAFT_COLUMN_HALF_PX } from '../game/sim/Wind';
 import { OBJECTS } from '../game/data/objects';
 /** E16: the blade resting in the glove stays in proportion to Pip's hand (the flying blade is the big one) */
 const GLOVE_BLADE_MUL = 0.72;
+/** E19 ③④: Pip's line per reaction, and the cut-in's (scale, alpha) on the way home / with the catch window open */
+const PIP_LABEL: Record<PipMood, LocaleKey> = { fly: 'pip.yes', boost: 'pip.whoa', combo: 'pip.nice', heavy: 'pip.heavy', cheer: 'pip.yes', miss: 'pip.miss' };
+const PIP_SHRINK_RETURN: readonly [number, number] = [0.62, 0.55], PIP_SHRINK_CATCH: readonly [number, number] = [0.5, 0.45];
 /** E17: each tier's toast colour */
 const TIER_TOAST_COLOR = ['#ffffff', '#eaf7ff', '#9fd0ff', '#b9c6ff', '#e4e6ee', '#ff8a5c', '#f1c48f', '#ffd23f', '#d9b8ff'];
 import { activeObjects, twinY } from '../game/sim/Pickup';
@@ -155,6 +158,15 @@ export class Renderer {
   /** E4: Pip cam mood now (null when hidden), seconds in it, and the timers of the short moods */
   pipMood: PipMood | null = null;
   private pipAge = 0;
+  /** IMPROVEMENTS E19: a portrait viewport (main.ts, on resize) and the round buttons' box in logical px (DOM-measured) */
+  portrait = false;
+  pipButtons: PipRect | null = null;
+  /** E19: seconds the cut-in has been up, its eased shrink / fade, the speech bubble, and what was drawn (test hook) */
+  private pipShown = 0;
+  pipScale = 1;
+  pipAlpha = 1;
+  private pipLabel: { key: LocaleKey; age: number } | null = null;
+  pipView: { scale: number; alpha: number; label: string | null; box: PipRect | null } = { scale: 1, alpha: 1, label: null, box: null };
   private cheerT = 0;
   private boostMoodT = 0;
   /** E10: the pad that bounced the blade this throw and how long ago (squash) */
@@ -183,7 +195,7 @@ export class Renderer {
       if (st && e.type === 'itemUse') { // E7: each item fires with its own burst
         const ty = altY(st.x, st.y), sx = this.cam.sx(st.x), sy = this.cam.sy(ty), col = ITEM_TINT[e.item];
         this.fx.ring(sx, sy, col); this.fx.ring(QUEUE_FRONT.x, QUEUE_FRONT.y, col); this.queuePop = 1;
-        this.say(`item.${e.item}` as LocaleKey, col); this.cues.push('item');
+        this.say(`item.${e.item}` as LocaleKey, col); this.cues.push('item'); this.pipSay('pip.yes'); // E19 ③
         if (e.item === 'rocket') this.cues.push('burn'); // E14: the sustained burn's rumble
         if (e.item === 'slowmo') this.slowmoLeft = ITEMS.slowmoSec;
         if (e.item === 'rocket') { this.rocketT = 0.9; this.boostT = BOOST_SEC; this.boostMoodT = BOOST_MOOD_SEC; this.fx.speedBurst(st.x, ty, '#ffae2e', 16); this.cam.shake = Math.max(this.cam.shake, 10); }
@@ -304,20 +316,42 @@ export class Renderer {
     this.pocketShown = true;
   }
   /** E4: Pip's reaction cam while the blade is out (FLIGHT, MISSED): pick the mood, draw it, add its box to the HUD */
-  private pipCam(c: CanvasRenderingContext2D, g: Game, bladeSx: number, dtSec: number): void {
-    if (!g.st || (g.state !== 'FLIGHT' && g.state !== 'MISSED')) { this.pipMood = null; return; }
+  private pipCam(c: CanvasRenderingContext2D, g: Game, bladeSx: number, bladeSy: number, dtSec: number): void {
+    const st = g.st;
+    if (!st || (g.state !== 'FLIGHT' && g.state !== 'MISSED')) {
+      this.pipMood = null; this.pipShown = 0; this.pipLabel = null; this.pipScale = 1; this.pipAlpha = 1;
+      this.pipView = { scale: 1, alpha: 1, label: null, box: null }; return;
+    }
     const mood: PipMood = g.state === 'MISSED' ? 'miss' : this.cheerT > 0 ? 'cheer' : this.boostMoodT > 0 ? 'boost'
       : this.combo >= 2 && this.time - this.comboAt < COMBO_MOOD_SEC ? 'combo' : this.overload > 0 ? 'heavy' : 'fly';
-    if (mood !== this.pipMood) { this.pipMood = mood; this.pipAge = 0; } else this.pipAge += dtSec;
-    drawPipCam(c, { mood, t: this.time, age: this.pipAge, gaze: Math.max(-1, Math.min(1, (bladeSx - PIP_CAM.x) / 420)) });
-    hudRects.push({ id: 'pipCam', x: PIP_CAM.x - PIP_CAM.r - 5, y: PIP_CAM.y - PIP_CAM.r - 5, w: PIP_CAM.r * 2 + 10, h: PIP_CAM.r * 2 + 10 });
+    if (mood !== this.pipMood) {
+      this.pipMood = mood; this.pipAge = 0;
+      if (mood !== 'fly' && !(this.pipLabel && this.pipLabel.age < 0.05)) this.pipSay(PIP_LABEL[mood]); // E19 ③: one short line a reaction
+    } else this.pipAge += dtSec;
+    this.pipShown += dtSec;
+    if (this.pipLabel) { this.pipLabel.age += dtSec; if (this.pipLabel.age >= LABEL_SEC) this.pipLabel = null; }
+    const box = pipCamBox(this.portrait ? 'portrait' : this.mobile ? 'land' : 'desktop', this.pipButtons);
+    // E19 ④: shrink and fade on the way home, more when the catch window opens or the blade comes near the cut-in
+    const returning = st.phase === 'RETURN', w = catchWindow(st);
+    const catchOpen = returning && ticksToHand(st) <= w.goodTicks + TUNING.passTicks;
+    const near = bladeSx > box.x - 80 && bladeSx < box.x + box.w + 80 && bladeSy > box.y - 80 && bladeSy < box.y + box.h + 80;
+    const [ts, ta] = catchOpen || near ? PIP_SHRINK_CATCH : returning ? PIP_SHRINK_RETURN : [1, 1];
+    const k = dtSec > 0 ? 1 - Math.exp(-dtSec / 0.05) : 0; // settles in ~0.15 s
+    this.pipScale += (ts - this.pipScale) * k; this.pipAlpha += (ta - this.pipAlpha) * k;
+    const label = box.label && this.pipLabel ? { text: t(this.locale, this.pipLabel.key), age: this.pipLabel.age } : null;
+    const drawn = drawPipCam(c, { mood, t: this.time, age: this.pipAge, shown: this.pipShown, gaze: Math.max(-1, Math.min(1, (bladeSx - (box.x + box.w / 2)) / 420)),
+      box, scale: this.pipScale, alpha: this.pipAlpha * box.alpha, label });
+    this.pipView = { scale: this.pipScale, alpha: this.pipAlpha * box.alpha, label: label?.text ?? null, box: drawn };
+    hudRects.push({ id: 'pipCam', ...drawn });
   }
+  /** E19 ③: Pip's speech bubble (replaces the one showing) */
+  private pipSay(key: LocaleKey): void { this.pipLabel = { key, age: 0 }; }
   /** E5: breaking into space (stardust, "SPACE!", a zero-g tone, Pip cheers) and the comic burning re-entry on the way home */
   private spaceWatch(st: ThrowState, g: Game, bx: number, ay: number, dtSec: number): void {
     if (g.state !== 'FLIGHT') return;
     if (!this.inSpace && ay >= SPACE.altPx) {
       this.inSpace = true; this.spaceVisits++;
-      this.fx.stardust(bx, ay); this.say('fx.space', '#c9b6ff'); this.cheerT = CHEER_SEC; this.cues.push('space');
+      this.fx.stardust(bx, ay); this.say('fx.space', '#c9b6ff'); this.cheerT = CHEER_SEC; this.cues.push('space'); this.pipSay('pip.space'); // E19 ③
       this.cam.shake = Math.max(this.cam.shake, 6);
     } else if (this.inSpace && ay < SPACE.altPx && st.phase !== 'OUT') {
       this.inSpace = false; this.reentryT = REENTRY_SEC;
@@ -328,7 +362,7 @@ export class Renderer {
   /** E5: sounds the renderer finds (not sim events): main hands them to the audio each frame */
   takeCues(): string[] { const q = this.cues; this.cues = []; return q; }
   /** a fresh throw's juice state: no combo, cheer, boost or squashed pad (a new throw, or a staged test scene) */
-  resetJuice(): void { this.pocketPop.clear(); this.combo = 0; this.comboAt = -99; this.cheerT = 0; this.boostMoodT = 0; this.padHit = null; this.inSpace = false; this.reentryT = 0; this.tierToast = null; this.tierShown = 0; }
+  resetJuice(): void { this.pocketPop.clear(); this.combo = 0; this.comboAt = -99; this.cheerT = 0; this.boostMoodT = 0; this.padHit = null; this.inSpace = false; this.reentryT = 0; this.tierToast = null; this.tierShown = 0; this.pipLabel = null; }
   /** the callout on screen now (test hook) */
   get calloutText(): string | null { return this.callout?.text ?? null; }
   /** E17: the tier toast on screen now (test hook) */
@@ -466,7 +500,7 @@ export class Renderer {
       goals: g.state === 'READY' && g.save.throwsTotal > 0 && !coach ? this.goalLines(g) : null,
     });
     if (coach) { const b = drawCoach(c, coach, this.time); hudRects.push({ id: 'coach', ...b }); }
-    this.pipCam(c, g, st ? this.cam.sx(bx) : PIP_CAM.x, dtSec);
+    this.pipCam(c, g, st ? this.cam.sx(bx) : LOGICAL_W, st ? this.cam.sy(ay) : LOGICAL_H, dtSec);
     this.pocket(c, g, dtSec);
     if (this.queuePop > 0) this.queuePop = Math.max(0, this.queuePop - dtSec * 4);
     if (this.swapPop > 0) this.swapPop = Math.max(0, this.swapPop - dtSec * 4);
