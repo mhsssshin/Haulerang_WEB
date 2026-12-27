@@ -39,12 +39,13 @@ export function drawWindColumn(c: CanvasRenderingContext2D, x: number, halfPx: n
   c.restore();
 }
 
-export function drawObjects(c: CanvasRenderingContext2D, cam: Camera, objs: readonly Spawn[], t: number, magnet: { x: number; y: number; r: number } | null, altY: (x: number, y: number) => number): void {
+export function drawObjects(c: CanvasRenderingContext2D, cam: Camera, objs: readonly Spawn[], t: number, magnet: { x: number; y: number; r: number; drawn?: boolean } | null, altY: (x: number, y: number) => number): void {
   const k = Math.max(0.55, cam.z);
   for (const o of objs) {
     let x = cam.sx(o.x), ky = 0;
     if (magnet && o.kind !== 'relic' && !o.band && !OBJECTS[o.kind].hazard) { // Magno: loot leans towards the blade before it snaps on
-      const dx = magnet.x - o.x, dy = magnet.y - o.y, d = Math.hypot(dx, dy), f = Math.max(0, 1 - d / (magnet.r * 2.4));
+      const dx = magnet.x - o.x, dy = magnet.y - (magnet.drawn ? altY(o.x, o.y) : o.y); // E23: drawn heights on the way home
+      const d = Math.hypot(dx, dy), f = Math.max(0, 1 - d / (magnet.r * 2.4));
       x += dx * f * 0.6 * cam.z; ky = -dy * f * 0.6 * cam.z;
     }
     if (x < -120 || x > W + 120) continue;

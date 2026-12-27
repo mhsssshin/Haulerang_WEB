@@ -20,6 +20,7 @@ import { stepVertical, gustKick } from './GlideLine';
 import { turnAcc } from './Horizontal';
 import { judgeCatch, autoCatchDue, ticksToHand } from './Catch';
 import { stepPickup } from './Pickup';
+import { traceReturn } from './ReturnCurve';
 import { stepBiomeWind } from './Wind';
 import type { ThrowState, TickInput, SimEvent, EndReason, CatchQuality } from './types';
 import type { ThrowResult } from '../data/types';
@@ -35,7 +36,7 @@ export function createThrow(seed: number, loadout: Loadout, opts: ThrowOpts = {}
     phase: 'WINDUP', tick: 0, flightTicks: 0, windTicks: 0, p: 0, perfect: false, v0: 0,
     reels: opts.reels ? [...opts.reels] : opts.slot ? reelsFor(seed >>> 0) : null,
     x: TUNING.hand.x, y: TUNING.hand.y, vx: 0, vy: 0, s: 1, m: 1, maxX: 0,
-    stretching: false, stretchTicks: 0, windAx: 0, turnX: 0,
+    stretching: false, stretchTicks: 0, windAx: 0, turnX: 0, home: null,
     endReason: null, quality: null, turned: false, kinked: false, bounced: 0, rocketed: false, looped: false, windRides: 0, hopped: 0, snowed: 0, wallsBroken: opts.world === false ? WALLS.length : 0, padsUsed: opts.world === false ? BOUNCER.perThrow : 0, // E8/E10: an empty world has no walls or pads
     maxAltPx: TUNING.hand.y, tier: 0,
     queue: loadout.startItem ? [loadout.startItem] : [], canSwap: loadout.swap === true, magnetTicks: 0, megaTicks: 0, rocketTicks: 0, rescueTicks: 0,
@@ -163,13 +164,15 @@ export function stepThrow(st: ThrowState, input: TickInput): SimEvent[] {
         st.gustVy = Math.max(st.gustVy, gustKick(TUNING.kinkLiftVy, st.x));
         ev.push({ type: 'kink' });
       }
-      if (st.phase === 'OUT' && st.vx <= 0) {
-        st.phase = 'RETURN'; st.turned = true; st.turnX = st.x;
+      const turning = st.phase === 'OUT' && st.vx <= 0;
+      if (turning) {
+        st.phase = 'RETURN'; st.turned = true; st.turnX = st.x; st.home = null;
         endStretch(st, ev);
         ev.push({ type: 'turn', distanceM: st.maxX / 10 });
       }
       stepVertical(st);
       stepPickup(st, ax, ay, ev);
+      if (turning) st.home = traceReturn(st); // E21: after this tick's snags, so the curve starts with the haul it has
       if (st.y <= 0) {
         st.y = 0;
         const pad = st.padsUsed < BOUNCER.perThrow ? bouncerAt(st.seed, st.x) : null;

@@ -8,6 +8,7 @@ import { chunkCached, ID_STRIDE, type Spawn } from './ChunkSpawner';
 import { mulberry32 } from '../../core/rng';
 import { RELIC_ORDER } from '../data/biomes';
 import { gustKick, takeGust } from './GlideLine';
+import { altY, returnMix, throwAltY } from './Lift';
 import type { ThrowState, SimEvent } from './types';
 
 /** squared distance from point p to segment a→b */
@@ -18,10 +19,10 @@ function segDist2(px: number, py: number, ax: number, ay: number, bx: number, by
   return cx * cx + cy * cy;
 }
 
-export function hits(o: Spawn, ax: number, ay: number, bx: number, by: number, radius: number): boolean {
+export function hits(o: Spawn, ax: number, ay: number, bx: number, by: number, radius: number, oy: number = o.y): boolean {
   if (o.band) return Math.max(ax, bx) >= o.x - o.r && Math.min(ax, bx) <= o.x + o.r;
   const rr = radius + o.r;
-  return segDist2(o.x, o.y, ax, ay, bx, by) <= rr * rr;
+  return segDist2(o.x, oy, ax, ay, bx, by) <= rr * rr;
 }
 
 /** objects of the chunks around x that are still in the world (the active pool) */
@@ -110,13 +111,20 @@ export function stepPickup(st: ThrowState, ax: number, ay: number, ev: SimEvent[
   const lo = Math.min(ci - 1, Math.floor((Math.min(ax, st.x) - 100) / L)), hi = Math.max(ci + 1, Math.floor((Math.max(ax, st.x) + 100) / L));
   // geometry first (cheap), the snagged list only on a hit; the pool size = objects in range − snagged in range
   let total = 0;
-  const R = pickupRadius(st), y1 = st.y; // E7: magnet / mega widen it
-  const twin = st.stats.twinPx > 0, t0 = twin ? twinY(st, st.flightTicks - 1, ay) : 0, t1 = twin ? twinY(st) : 0; // the twin only collects
+  const R = pickupRadius(st); // E7: magnet / mega widen it
+  // E23: on the way home the blade is drawn on the return curve while loot stays on altY, so a touch is judged between
+  // those drawn heights; on the way out it stays in sim space
+  const home = returnMix(st) > 0;
+  const bladeY = (x: number, y: number): number => (home ? throwAltY(st, x, y) : y);
+  const y0 = bladeY(ax, ay), y1 = bladeY(st.x, st.y);
+  const twin = st.stats.twinPx > 0; // the twin only collects
+  const t0 = twin ? bladeY(ax, twinY(st, st.flightTicks - 1, ay)) : 0, t1 = twin ? bladeY(st.x, twinY(st)) : 0;
   for (let c = lo; c <= hi; c++) {
     const objs = chunkCached(st.seed, c, { relicsRetrieved: st.relics.length });
     total += objs.length;
     for (const o of objs) {
-      const hit = hits(o, ax, ay, st.x, y1, R) || (twin && !o.band && !OBJECTS[o.kind].hazard && hits(o, ax, t0, st.x, t1, R));
+      const oy = home ? altY(o.x, o.y) : o.y;
+      const hit = hits(o, ax, y0, st.x, y1, R, oy) || (twin && !o.band && !OBJECTS[o.kind].hazard && hits(o, ax, t0, st.x, t1, R, oy));
       if (hit && !st.snagged.includes(o.id)) applyObject(st, o, ev);
     }
   }

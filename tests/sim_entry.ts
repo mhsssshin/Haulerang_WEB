@@ -12,6 +12,7 @@ import './launchpad.test';
 import './clusters.test';
 import './tiers.test';
 import './returnarc.test';
+import './returnpickup.test';
 import './slot.test';
 import './codex.test';
 import './space.test';
