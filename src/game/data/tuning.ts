@@ -11,13 +11,8 @@ export const TUNING: Tuning = {
   streakV0Step: 0.03, streakV0Cap: 0.15,
   stretchTurnMul: 0.35, stretchDecayMul: 3.0,
   stallSpin: 0.12, stallFallVy: -300, stallDragMul: 3.0,
-  arcK: 0.18, arcCapPx: 900, returnArcMul: 0.6, returnPullMul: 2.0,
+  arcK: 0.18, arcCapPx: 900, returnArcMul: 1.0, returnPullMul: 2.0, returnMinFallVy: 240, returnSettlePx: 2000,
   sagK: 180, outSagMul: 0.3,
-  // IMPROVEMENTS E18: the way home is a loop — from the turn it falls on a quarter ellipse to returnDipPx near the
-  // ground (bottom at returnBottomFrac of the way from the rise point to the turn), then climbs back to the hand over
-  // the last returnRiseFrac·maxX (300…1,600 px: the catch window opens well after); never below returnFloorPx there.
-  // Short throws keep the old glide (loop weight 0 below loopFromPx of maxX, full from loopFromPx + loopFullPx).
-  returnLoop: { dipPx: 54, floorPx: 40, bottomFrac: 0.45, riseFrac: 0.35, riseMinPx: 300, riseMaxPx: 1600, loopFromPx: 400, loopFullPx: 800 },
   kTrack: 4.0,
   maxVy: 900, maxVx: 2550,
   passMarginPx: 60, passTicks: 3, whiffLockTicks: 15,

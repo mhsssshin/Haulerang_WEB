@@ -9,13 +9,10 @@ export function liftPx(x: number): number {
   return x <= 0 ? 0 : LIFT_MAX_PX * (1 - Math.exp(-LIFT_SLOPE * x / LIFT_MAX_PX));
 }
 
-/** IMPROVEMENTS E18: below hand height the lift fades out on a square from here, so the return loop's bottom (sim y
- *  ~54), the low fruit band and the bouncers are all drawn down by the ground, the same for everything (no phase) */
-export const LIFT_LOW_FROM_PX = 48;
-
-/** drawn height of a sim point (x, y): full lift from hand height up, fading to 0 near the ground (render/Altitude altY;
- *  here too so the E17 altitude tiers are measured where the blade is seen). Rising in y: heights keep their order. */
+/** drawn height of a sim point (x, y): full lift from hand height up, fading to 0 at the ground (render/Altitude altY;
+ *  here too so the E17 altitude tiers are measured where the blade is seen). Rising in y: heights keep their order.
+ *  IMPROVEMENTS E20: the fade is linear — the gentlest one that still draws the ground on the ground — so a blade
+ *  sagging a little under the hand never falls off a cliff on screen. */
 export function drawnAlt(x: number, y: number, handY: number): number {
-  const f = Math.max(0, Math.min(1, (y - LIFT_LOW_FROM_PX) / (handY - LIFT_LOW_FROM_PX)));
-  return y + liftPx(x) * f * f;
+  return y + liftPx(x) * Math.max(0, Math.min(1, y / handY));
 }

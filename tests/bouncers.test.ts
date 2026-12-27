@@ -1,5 +1,4 @@
 // E10: ground bouncers — pure placement from (seed, chunk), rare, early biomes only, one save per throw.
-import { TUNING } from '../src/game/data/tuning';
 import { test, eq, assert } from './lib/t';
 import { loadout, IDLE, HOLD, PRESS, RELEASE } from './lib/loadout';
 import { createThrow, stepThrow, isOver } from '../src/game/sim/Flight';
@@ -40,12 +39,8 @@ test('bouncers: a ground hit on a pad leaps (pad event, gust up), once per throw
   const ev = slam(st, pad.x);
   eq(ev.filter((e) => e.type === 'pad').length, 1, 'pad event'); eq([st.padsUsed, st.gustVy > 0, isOver(st)], [1, true, false]);
   for (let i = 0; i < 4; i++) stepThrow(st, IDLE);
-  st.phase = 'OUT'; st.x = pad.x; st.vx = 600; st.gustVy = -80000; stepThrow(st, IDLE); // going out: no loop floor there
+  slam(st, pad.x);
   eq([isOver(st), st.endReason], [true, 'ground'], 'one save per throw');
-  // E18: inside the return loop a slam is held at the floor (the loop skims the ground, never hits it)
-  const loop = launched(seed - 1); loop.phase = 'RETURN'; loop.maxX = 6000; loop.x = 4000; loop.vx = -600; loop.gustVy = -80000;
-  stepThrow(loop, IDLE);
-  eq([isOver(loop), loop.y], [false, TUNING.returnLoop.floorPx], 'the loop skims, no ground');
   const off = launched(seed - 1); slam(off, pad.x + BOUNCER.widthPx);
   eq(off.endReason, 'ground', 'off the pad: a plain miss');
   const empty = createThrow(seed - 1, loadout(), { world: false });

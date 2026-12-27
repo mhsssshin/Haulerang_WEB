@@ -76,12 +76,9 @@ Star Lantern spin burn × 0.87 (lasts 15 % longer).
 | `stallDragMul` | 3.0 | |
 | `arcK` | 0.18 | arc height = 0.18 × maxX … |
 | `arcCapPx` | 900 | … capped |
-| `returnArcMul` | 0.6 | arc on the way back (short throws; reference for the E18 loop's blend) |
-| `returnLoop.dipPx` / `floorPx` | 54 / 40 | E18: the return loop's flat bottom (sim y) and the floor it never goes under while looping |
-| `returnLoop.bottomFrac` | 0.45 | the bottom sits this far from the rise point toward the turn |
-| `returnLoop.riseFrac`, `riseMinPx`, `riseMaxPx` | 0.35, 300, 1,600 | the climb back to hand − sag ends this far out (also ≤ 0.6·maxX): the catch window opens on the level glide |
-| `returnLoop.loopFromPx` / `loopFullPx` | 400 / 800 | loop weight 0 below 40 m of maxX, full from 120 m (early taps keep the old glide) |
-| `LIFT_LOW_FROM_PX` (sim/Lift) | 48 | E18: below hand height the display lift fades on a square from here, so the loop bottom draws ~60–75 px over the ground |
+| `returnArcMul` | 1.0 | E20: the way back follows the climb's arc, `arcK × x` (capped), so it mirrors the way out |
+| `returnMinFallVy` | 240 px/s | E20: far out the fall home is at most 45° (\|vx\|), and at least this much at the turn |
+| `returnSettlePx` | 2,000 | E20: inside this distance the fall limit opens up (to `maxVy` at the hand), so a gust never costs the catch |
 | `returnPullMul` | 2.0 (T17) | RETURN pull = turnPull × s × 2.0, **no mass divisor**: the way home is quicker (late throws 25–45 s) and a heavy haul costs height (sag), not 90 s of drifting |
 | OUT pull | turnPull × s / √m × (stretch 0.35) | T17: √m (was m) — a heavy haul still flies a little further, not twice as far |
 | `sagK` | 180 px (T17; 400 → 220 → 180) | sag = sagK × max(0, m/(H·s) − 1) |
@@ -249,7 +246,17 @@ how punishing haul is; `goodTicks` table for catch difficulty.
 | `skilled` | 100 % no sooner than 60 min |
 | Determinism | each profile run twice with the same seeds → identical report hash |
 
-## 7o. The return loop (IMPROVEMENTS E18, 2026-12-27) — 19/19, report hash `523a96873eb2abad`
+## 7p. The mirrored return arc (IMPROVEMENTS E20, 2026-12-27) — 19/19, report hash `507798c5ec78e5be`
+The E18 loop (7o) is gone: it dived to the ground and the display lift switched off with it, which read as a sudden
+drop. The target on the way home is now hand + `arcPx(x)` − sag, the climb's own line, with the arc's slope fed forward
+so the blade does not trail ~90 px over the glove. Far out the fall is limited to 45° (`returnMinFallVy`,
+`returnSettlePx`). The display lift fades linearly below hand height again. With no tracking lag above the glove, a
+weighed-down blade now arrives at a true hand − sag, so the bots see more `cause.short` ground misses than under E18
+(reasonable 34 → 188, skilled 38 → 176). 2,000 seeded throws with a perfect press: 1,972 caught (E18 1,967, before E18
+1,985), no ground miss with sag inside reach. Measured: reasonable relics 6.4 / 20.5 / 46.6 / 77.4 / 104.5 min, catch
+0.79; casual catch 0.65 (the top of its 40–65 % band); skilled catch 0.97; ads gain 0.13 (was 0.18).
+
+## 7o. The return loop (IMPROVEMENTS E18, 2026-12-27, replaced by 7p) — 19/19, report hash `523a96873eb2abad`
 The way home is a big loop instead of a gentle glide: from the turn the target height falls on a quarter ellipse to a
 flat bottom at sim y 54 (`returnLoop.dipPx`), then eases back up to hand − sag by the rise point (0.35·maxX from the
 hand, 300…1,600 px), so the catch window always opens on the level glide and the catch judge is unchanged. While

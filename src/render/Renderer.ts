@@ -36,7 +36,6 @@ import { TIERS } from '../game/data/altitude';
 import { drawHud, drawGhost, hudRects, TIER_TOAST_SEC } from './Hud';
 import { readyGoals } from '../game/meta/Goals';
 import { altY, turnFactor } from './Altitude';
-import { loopWeight } from '../game/sim/GlideLine';
 import { windGoalView } from '../game/meta/WindGoal';
 import { drawObjects, drawWindColumn, WIND_UP, WIND_DOWN } from './ObjectRenderer';
 import { updraftColumnX, UPDRAFT_COLUMN_HALF_PX } from '../game/sim/Wind';
@@ -58,8 +57,6 @@ const HINT_KEYS: Record<HintId, LocaleKey> = {
 /** where the wallet coin sits on screen (coin stream target) */
 const WALLET_XY: [number, number] = [LOGICAL_W - 120, 60];
 const TRAIL_LEN = 26;
-/** E18 ⑥: ribbon points kept on the return loop (~0.9 s) and the drawn height under which the loop skims the ground */
-const TRAIL_LOOP_LEN = 54, SKIM_DRAWN_PX = 95;
 /** E2: the updraft squash-and-stretch length (real seconds) */
 const BOOST_SEC = 0.35;
 /** E3: snags closer together than this (real s) build a combo; the blade swell per snag lasts POP_SEC */
@@ -91,11 +88,6 @@ export class Renderer {
   /** recent boomerang world positions for the rainbow trail */
   private trailPts: Array<[number, number]> = [];
   private trailTick = 0;
-  /** E18 ⑥: the return-loop ribbon's strength (0..1) and the one ground-skim puff a throw */
-  private loopRibbon = 0;
-  private skimmed = false;
-  /** E18: skim puffs so far (test hook) */
-  skims = 0;
   /** wallet as drawn: counts up once the coin stream lands (render only) */
   private shownCoins: number | null = null;
   private walletDelay = 0;
@@ -607,21 +599,10 @@ export class Renderer {
   private trail(c: CanvasRenderingContext2D, g: Game, bx: number, by: number, dt: number): void {
     const kind = g.save.trails.equipped;
     const flying = g.state === 'FLIGHT' && g.st && g.st.phase !== 'WINDUP';
-    if (!flying) { this.trailPts.length = 0; this.skimmed = false; return; }
-    const st = g.st;
-    // E18 ⑥: on the return loop every blade keeps a long ribbon, so the whole circle — turn, bottom, climb — reads
-    const looping = !!st && st.phase === 'RETURN' && loopWeight(st.maxX) > 0;
-    this.loopRibbon = Math.max(0, Math.min(1, this.loopRibbon + (looping ? dt * 3 : -dt * 2)));
-    const keep = this.loopRibbon > 0 ? TRAIL_LOOP_LEN : TRAIL_LEN;
-    if (dt > 0) { this.trailPts.push([bx, by]); while (this.trailPts.length > keep) this.trailPts.shift(); }
-    // E18 ⑥: the loop's bottom skims the ground — one puff of dust and a scrape of wind
-    if (looping && st && !this.skimmed && by - 0 <= SKIM_DRAWN_PX && st.x > TUNING.hand.x + 200) {
-      this.skimmed = true; this.skims++;
-      this.fx.hazardPuff(bx, 14); this.fx.gust(bx, 24, 1, '#f3e2c0', 16); this.fx.speedBurst(bx, by, '#ffffff', 8);
-      this.cam.shake = Math.max(this.cam.shake, 4); this.cues.push('skim');
-    }
-    // E1: every blade draws a wide swoosh ribbon through the apex turn (E18: and all round the return loop)
-    const tf = st && st.phase !== 'STALL' ? Math.max(turnFactor(st.vx, st.v0), this.loopRibbon) : 0;
+    if (!flying) { this.trailPts.length = 0; return; }
+    if (dt > 0) { this.trailPts.push([bx, by]); if (this.trailPts.length > TRAIL_LEN) this.trailPts.shift(); }
+    // E1: every blade draws a wide swoosh ribbon through the apex turn
+    const st = g.st, tf = st && st.phase !== 'STALL' ? turnFactor(st.vx, st.v0) : 0;
     if (tf > 0.05 && this.trailPts.length > 2) {
       c.lineCap = 'round'; c.lineJoin = 'round';
       for (const [w, col, a] of [[26, '#ffffff', 0.22], [11, '#eaf7ff', 0.55]] as const) {

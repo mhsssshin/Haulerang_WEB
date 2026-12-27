@@ -11,7 +11,7 @@ import './items.test';
 import './launchpad.test';
 import './clusters.test';
 import './tiers.test';
-import './returnloop.test';
+import './returnarc.test';
 import './slot.test';
 import './codex.test';
 import './space.test';

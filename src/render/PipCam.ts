@@ -2,7 +2,7 @@
 // stuck to the bottom-right corner like a sticker (white border, ink line), tilted, over a spiky mood burst with speed
 // lines and halftone dots, and a short slanted speech bubble pops out beside it ("WOOHOO!", "SO HEAVY!", "NOOO!"). It
 // shrinks and fades on the way home and when the catch window opens, so it never covers the hand, the ring, the ghost
-// or the E18 loop's bottom. Canvas paths + atlas frames only (no new images; render only — sim and balance untouched).
+// or the blade on its way in. Canvas paths + atlas frames only (no new images; render only — sim and balance untouched).
 // E4 underneath: six moods — fly (blink + eyes follow the blade), boost (heart eyes, bob, sparkles), combo (sparkly
 // eyes, big grin), heavy (panting, sweat, shiver), cheer (star eyes) and miss (X eyes, sigh).
 import { frame } from './Art';

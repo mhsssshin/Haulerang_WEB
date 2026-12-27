@@ -1,7 +1,7 @@
 import { test, eq, assert, near } from './lib/t';
 import { loadout, IDLE, HOLD, PRESS, RELEASE, TAP } from './lib/loadout';
 import { createThrow, stepThrow, isOver, throwResult } from '../src/game/sim/Flight';
-import { arcPx, sagPx, yTarget, loopTarget, loopWeight } from '../src/game/sim/GlideLine';
+import { arcPx, sagPx, yTarget } from '../src/game/sim/GlideLine';
 import { judgeCatch, ticksToHand, catchWindow } from '../src/game/sim/Catch';
 import { predictArrival, cloneThrow } from '../src/game/sim/Predict';
 import { statAt } from '../src/game/sim/stats';
@@ -24,16 +24,14 @@ function atTicks(l: Loadout, t: number, dy = 0): ThrowState {
   return st;
 }
 
-test('glide line: arc grows with distance and caps at 900 px; RETURN arc × 0.6 (blended into the E18 loop); sag on the way out × 0.3', () => {
+test('glide line: arc grows with distance and caps at 900 px; RETURN follows the climb arc, by distance left to fly (E20); sag on the way out × 0.3', () => {
   eq([arcPx(0), arcPx(1000), arcPx(5000), arcPx(20000)], [0, 180, 900, 900]);
   const st = launched(loadout({ levels: { arm: 4, twist: 3 } }));
   for (let i = 0; i < 60; i++) stepThrow(st, IDLE);
   const want = 120 + arcPx(st.maxX) - 0.3 * sagPx(st.m, st.stats.hover, st.s);
   near(yTarget(st), want, 1e-9, 'OUT target');
   untilReturn(st); for (let i = 0; i < 30; i++) stepThrow(st, IDLE);
-  const pr = st.x / st.maxX;
-  const glide = 120 + arcPx(st.maxX) * Math.sin(Math.PI / 2 * pr) * 0.6 - sagPx(st.m, st.stats.hover, st.s), w = loopWeight(st.maxX);
-  near(yTarget(st), glide + (loopTarget(st.x, st.maxX, sagPx(st.m, st.stats.hover, st.s)) - glide) * w, 1e-9, 'RETURN target');
+  near(yTarget(st), 120 + arcPx(st.x) - sagPx(st.m, st.stats.hover, st.s), 1e-9, 'RETURN target');
   // vertical speed is clamped to ±900 px/s
   const c = launched(loadout()); c.y = 5000; stepThrow(c, IDLE); near(c.vy, -900, 1e-9, 'clamp');
 });
