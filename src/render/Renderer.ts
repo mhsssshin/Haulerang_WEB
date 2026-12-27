@@ -35,7 +35,7 @@ import { drawBoomerang, bladeRadius } from './BoomerangRenderer';
 import { TIERS } from '../game/data/altitude';
 import { drawHud, drawGhost, hudRects, TIER_TOAST_SEC } from './Hud';
 import { readyGoals } from '../game/meta/Goals';
-import { altY, turnFactor } from './Altitude';
+import { returnMix, throwAltY, turnFactor } from './Altitude';
 import { windGoalView } from '../game/meta/WindGoal';
 import { drawObjects, drawWindColumn, WIND_UP, WIND_DOWN } from './ObjectRenderer';
 import { updraftColumnX, UPDRAFT_COLUMN_HALF_PX } from '../game/sim/Wind';
@@ -57,6 +57,8 @@ const HINT_KEYS: Record<HintId, LocaleKey> = {
 /** where the wallet coin sits on screen (coin stream target) */
 const WALLET_XY: [number, number] = [LOGICAL_W - 120, 60];
 const TRAIL_LEN = 26;
+/** E21: real seconds the loot takes to slide onto the return curve after the turn */
+const RETURN_EASE_SEC = 0.4;
 /** E2: the updraft squash-and-stretch length (real seconds) */
 const BOOST_SEC = 0.35;
 /** E3: snags closer together than this (real s) build a combo; the blade swell per snag lasts POP_SEC */
@@ -85,6 +87,15 @@ export class Renderer {
   /** IMPROVEMENTS E17 ③: the tier toast (top centre) and the throw's tier so far (test hook) */
   private tierToast: { text: string; tag: string | null; color: string; age: number } | null = null;
   tierShown = 0;
+  /** E21: how far the world's loot has slid onto the return curve (0..1). The blade is on it at once (both mappings
+   *  agree at the turn); the loot around follows within RETURN_EASE_SEC instead of jumping. */
+  private worldMix = 0;
+  private mixThrow: ThrowState | null = null;
+  private easeReturn(st: ThrowState | null, dtSec: number): void {
+    if (st !== this.mixThrow) { this.mixThrow = st; this.worldMix = 0; }
+    const to = returnMix(st), step = dtSec / RETURN_EASE_SEC;
+    this.worldMix = to > this.worldMix ? Math.min(to, this.worldMix + step) : Math.max(to, this.worldMix - step);
+  }
   /** recent boomerang world positions for the rainbow trail */
   private trailPts: Array<[number, number]> = [];
   private trailTick = 0;
@@ -174,6 +185,7 @@ export class Renderer {
 
   onEvents(ev: SimEvent[], g?: Game): void {
     const st = g?.st;
+    const altY = (x: number, y: number): number => throwAltY(st, x, y); // E21: this throw's mapping
     for (const e of ev) {
       if (st && e.type === 'turn') { // E1: the apex swing — a wind ring and a spray of sparks where it comes round
         const ty = altY(st.x, st.y);
@@ -380,14 +392,16 @@ export class Renderer {
     const flying = g.state === 'FLIGHT' && !!st;
     const bx = st ? g.prevX + (st.x - g.prevX) * alpha : TUNING.hand.x;
     const by = st ? g.prevY + (st.y - g.prevY) * alpha : TUNING.hand.y;
-    const ay = altY(bx, by); // E1: drawn height (the sim's glide line plus the display lift)
+    const altY = (x: number, y: number): number => throwAltY(st, x, y);
+    const ay = altY(bx, by); // E1/E21: drawn height (the lift on the way out, the 2^x curve home)
+    this.easeReturn(st, dtSec);
     if (this.coverShot?.cam) this.cam.snap(this.coverShot.cam); else { this.cam.update(this.camTarget(g, alpha), dtSec); if (flying) this.cam.keepBelowTop(ay); }
     this.world.labels = !this.coverShot?.noHud;
     // idle on READY: prepare the biomes this player can reach, one every 8th frame, so flights never stall on a bake
     if (g.state === 'READY' && this.readyFrames++ % 8 === 7) this.world.warm(c, biomeAtM(g.save.bestM).id + 1);
     this.worldGoal(g);
     this.world.draw(c, this.cam, g.save.bestM, g.save.relics.length, this.time);
-    if (st && (g.state === 'FLIGHT' || g.state === 'MISSED')) drawObjects(c, this.cam, activeObjects(st, this.cam.x), this.time, st.stats.pickupRadiusPx > 0 && MODELS[g.save.models.equipped].mods.pickupMul ? { x: bx, y: by, r: st.stats.pickupRadiusPx } : null);
+    if (st && (g.state === 'FLIGHT' || g.state === 'MISSED')) drawObjects(c, this.cam, activeObjects(st, this.cam.x), this.time, st.stats.pickupRadiusPx > 0 && MODELS[g.save.models.equipped].mods.pickupMul ? { x: bx, y: by, r: st.stats.pickupRadiusPx } : null, (x, y) => throwAltY(st, x, y, this.worldMix));
     if (st && g.state !== 'READY') { if (this.padHit) this.padHit.age += dtSec; drawBouncers(c, this.cam, st.seed, this.padHit); } // E10
     drawWalls(c, this.cam, st && (g.state === 'FLIGHT' || g.state === 'MISSED' || g.state === 'CAUGHT') ? st.wallsBroken : 0, this.time); // E8
     this.wind(c, g, bx, ay, dtSec);
@@ -571,7 +585,7 @@ export class Renderer {
   private camTarget(g: Game, alpha: number): CamTarget {
     const st = g.st, flying = g.state === 'FLIGHT' && !!st;
     const bx = st ? g.prevX + (st.x - g.prevX) * alpha : TUNING.hand.x;
-    const by = altY(bx, st ? g.prevY + (st.y - g.prevY) * alpha : TUNING.hand.y);
+    const by = throwAltY(st, bx, st ? g.prevY + (st.y - g.prevY) * alpha : TUNING.hand.y);
     const tth = st && st.phase === 'RETURN' ? ticksToHand(st) : null;
     return cameraTarget({ flying, returning: st?.phase === 'RETURN', bx, by, maxX: st?.maxX ?? 0, ticksToHand: tth });
   }

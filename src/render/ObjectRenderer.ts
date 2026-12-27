@@ -1,6 +1,5 @@
 // World objects (the same painted sprites as the haul stack). Draws the sim's active pool (read-only).
 import { drawCapsule } from './ItemIcons';
-import { altY } from './Altitude';
 import { LOGICAL_W as W, LOGICAL_H as H } from '../config';
 import type { Spawn } from '../game/sim/ChunkSpawner';
 import type { Camera } from './Camera';
@@ -40,7 +39,7 @@ export function drawWindColumn(c: CanvasRenderingContext2D, x: number, halfPx: n
   c.restore();
 }
 
-export function drawObjects(c: CanvasRenderingContext2D, cam: Camera, objs: readonly Spawn[], t: number, magnet: { x: number; y: number; r: number } | null = null): void {
+export function drawObjects(c: CanvasRenderingContext2D, cam: Camera, objs: readonly Spawn[], t: number, magnet: { x: number; y: number; r: number } | null, altY: (x: number, y: number) => number): void {
   const k = Math.max(0.55, cam.z);
   for (const o of objs) {
     let x = cam.sx(o.x), ky = 0;

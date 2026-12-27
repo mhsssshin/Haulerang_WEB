@@ -911,33 +911,52 @@ export const cases = {
     }
     return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
   },
-  async E52() { // IMPROVEMENTS E20: the way home mirrors the 45° climb — a real throw turns and comes down one arc: drawn height only falls, no steeper than about 52° (even from high on a gust), never down by the ground, on screen, caught; 3 sizes
+  async E52() { // IMPROVEMENTS E21: the way home is drawn as y = 2^x — a real throw turns, drops steeply and flattens into the glove: drawn height only falls, concave up, never down by the ground, on screen, caught; 3 sizes + the traced curve (e21 screenshot)
     const out = [], errs = [];
     const save = JSON.stringify({ v: 1, coins: 0, throwsTotal: 20, upgrades: { arm: 8, twist: 7, aerofoil: 6, grip: 6, snag: 4, counterweight: 6 }, relics: ['kite'], daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch', 'holdToStretch'] });
     for (const [vw, vh, mob] of [[1280, 720, false], [844, 390, true], [390, 844, true]]) {
       const p = await open({ init: `localStorage.setItem('haulerang_save_v1', ${JSON.stringify(save)});`, viewport: { width: vw, height: vh }, query: DEFAULT_QUERY + (mob ? '&device=mobile' : '') });
       await hookReady(p); await step(p, 2);
       await holdSpace(p, 36);
-      let g = await G(p), n = 0, shot = false, offscreen = 0, caughtTry = false, rise = 0, slope = 0, bottom = Infinity, prev = null, turnX = null;
+      let g = await G(p), n = 0, shot = false, offscreen = 0, caughtTry = false, rise = 0, bottom = Infinity, prev = null, turnX = null;
+      const out21 = [], ret21 = [];
       while (g.state === 'FLIGHT' && n++ < 1500) {
         const c = await p.evaluate(() => window.__hr.render.cam);
+        if (g.phase === 'OUT' && c.ay !== null) out21.push([g.x, c.ay]);
         if (g.phase === 'RETURN' && c.ay !== null && g.x >= 0) {
+          ret21.push([g.x, c.ay]);
           turnX ??= g.x;
           // the apex itself is left out: a spent updraft may still lift a little there, and with next to no forward speed
           // a slope means nothing
           if (prev && g.x < 0.98 * turnX) rise = Math.max(rise, c.ay - prev[1]);
-          if (prev && prev[0] - g.x > 15) slope = Math.max(slope, (prev[1] - c.ay) / (prev[0] - g.x));
           prev = [g.x, c.ay];
           bottom = Math.min(bottom, c.ay);
           if (c.by !== null && (c.by < -40 || c.by > 760)) offscreen++;
-          if (!shot && g.x <= 1500) { await p.screenshot({ path: `${SHOTS}/e20_return_arc_${vw}x${vh}.png` }); shot = true; }
+          if (!shot && g.x <= 1500) { await p.screenshot({ path: `${SHOTS}/e21_return_game_${vw}x${vh}.png` }); shot = true; }
           if (!caughtTry && g.ttH !== null && g.ttH <= 4) { caughtTry = true; await p.keyboard.press('Space'); }
         }
         await step(p, 2); g = await G(p);
       }
       const v = await p.evaluate(() => ({ r: window.__hr.game.lastResult }));
-      const ok = rise <= 2 && slope > 0.9 && slope <= 1.3 && bottom >= 90 && shot && offscreen === 0 && v.r && v.r.endReason === 'caught' && p.errs.length === 0;
-      out.push(`${vw}x${vh} ${ok ? 'ok' : 'BAD'} rise=${rise.toFixed(0)} slope=${slope.toFixed(2)} bottom=${bottom.toFixed(0)} off=${offscreen} end=${v.r?.endReason}/${v.r?.quality ?? ''}`);
+      // the drawn height at each share of the way still to fly, and the four chords between them (flatter each time)
+      const at = (u) => ret21.reduce((b, q) => (Math.abs(q[0] - u * turnX) < Math.abs(b[0] - u * turnX) ? q : b))[1];
+      const hs = [1, 0.75, 0.5, 0.25, 0].map(at), chords = hs.slice(1).map((h, i) => (hs[i] - h) / (turnX / 4));
+      const convex = chords.every((c, i) => i === 0 || c < chords[i - 1]) && chords[0] > 3 * chords[3];
+      if (vw === 1280) { // the whole flight traced over the game frame: the measured path, one world scale on both axes
+        await p.evaluate(({ up, down }) => {
+          const all = up.concat(down), maxX = Math.max(...all.map((q) => q[0])), maxY = Math.max(...all.map((q) => q[1]));
+          const k = Math.min(1100 / maxX, 480 / maxY), X = (x) => 90 + x * k, Y = (y) => 620 - y * k;
+          const line = (pts, col, w, dash) => `<polyline fill="none" stroke="${col}" stroke-width="${w}" stroke-dasharray="${dash}" points="${pts.map((q) => `${X(q[0]).toFixed(1)},${Y(q[1]).toFixed(1)}`).join(' ')}"/>`;
+          const d = document.createElement('div'); d.id = 'e21trace';
+          d.style.cssText = 'position:fixed;left:0;top:0;z-index:9999;pointer-events:none';
+          d.innerHTML = `<svg width="1280" height="720"><rect x="40" y="60" width="1200" height="600" rx="16" fill="rgba(12,20,40,0.88)"/><line x1="90" y1="620" x2="1210" y2="620" stroke="#8a93a8" stroke-width="2"/>${line(up, '#9aa4bd', 3, '8 8')}${line(down, '#ff3b30', 6, '')}<g fill="#fff" font-family="sans-serif" font-size="20"><text x="70" y="96">E21 measured drawn path (world scale 1:1)</text><text x="70" y="124" fill="#9aa4bd">dashed: out · red: return home (hand on the left)</text></g></svg>`;
+          document.body.appendChild(d);
+        }, { up: out21, down: ret21 });
+        await p.screenshot({ path: `${SHOTS}/e21_return_exp_1280x720.png` });
+        await p.evaluate(() => document.getElementById('e21trace').remove());
+      }
+      const ok = rise <= 2 && convex && bottom >= 90 && shot && offscreen === 0 && v.r && v.r.endReason === 'caught' && p.errs.length === 0;
+      out.push(`${vw}x${vh} ${ok ? 'ok' : 'BAD'} rise=${rise.toFixed(0)} h=${hs.map((h) => h.toFixed(0)).join('/')} chords=${chords.map((c) => c.toFixed(2)).join('>')} bottom=${bottom.toFixed(0)} off=${offscreen} end=${v.r?.endReason}/${v.r?.quality ?? ''}`);
       errs.push(...p.errs); await p.ctx.close();
     }
     return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];

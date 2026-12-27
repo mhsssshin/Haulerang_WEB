@@ -35,7 +35,7 @@ export function createThrow(seed: number, loadout: Loadout, opts: ThrowOpts = {}
     phase: 'WINDUP', tick: 0, flightTicks: 0, windTicks: 0, p: 0, perfect: false, v0: 0,
     reels: opts.reels ? [...opts.reels] : opts.slot ? reelsFor(seed >>> 0) : null,
     x: TUNING.hand.x, y: TUNING.hand.y, vx: 0, vy: 0, s: 1, m: 1, maxX: 0,
-    stretching: false, stretchTicks: 0, windAx: 0,
+    stretching: false, stretchTicks: 0, windAx: 0, turnX: 0,
     endReason: null, quality: null, turned: false, kinked: false, bounced: 0, rocketed: false, looped: false, windRides: 0, hopped: 0, snowed: 0, wallsBroken: opts.world === false ? WALLS.length : 0, padsUsed: opts.world === false ? BOUNCER.perThrow : 0, // E8/E10: an empty world has no walls or pads
     maxAltPx: TUNING.hand.y, tier: 0,
     queue: loadout.startItem ? [loadout.startItem] : [], canSwap: loadout.swap === true, magnetTicks: 0, megaTicks: 0, rocketTicks: 0, rescueTicks: 0,
@@ -164,7 +164,7 @@ export function stepThrow(st: ThrowState, input: TickInput): SimEvent[] {
         ev.push({ type: 'kink' });
       }
       if (st.phase === 'OUT' && st.vx <= 0) {
-        st.phase = 'RETURN'; st.turned = true;
+        st.phase = 'RETURN'; st.turned = true; st.turnX = st.x;
         endStretch(st, ev);
         ev.push({ type: 'turn', distanceM: st.maxX / 10 });
       }

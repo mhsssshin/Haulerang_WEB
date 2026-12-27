@@ -59,6 +59,8 @@ export interface ThrowState {
   endReason: EndReason | null;
   quality: CatchQuality | null;
   turned: boolean;
+  /** IMPROVEMENTS E21: world x of the latest turn home (0 before it): where the drawn return curve starts */
+  turnX: number;
   /** per-throw use of the model behaviours */
   kinked: boolean; bounced: number; rocketed: boolean; looped: boolean; windRides: number; hopped: number; snowed: number;
   /** E8: walls smashed this throw (the next one is WALLS[wallsBroken]) */

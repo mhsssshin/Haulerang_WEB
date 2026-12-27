@@ -4,7 +4,7 @@ import type { ItemId } from '../game/data/items';
 import { bouncerIn } from '../game/sim/Bouncers';
 import type { SimEvent } from '../game/sim/types';
 // window.__hr test hooks (ARCHITECTURE §1 testing/), installed only with ?test=1 (AGENTS §7). Grows with the game.
-import { altY, liftPx } from '../render/Altitude';
+import { altY, liftPx, throwAltY } from '../render/Altitude';
 import { TUNING } from '../game/data/tuning';
 import { tierAt } from '../game/data/altitude';
 import type { CrazyGamesAdapter } from '../sdk/CrazyGamesAdapter';
@@ -147,7 +147,7 @@ export function installHooks(b: BootInfo): void {
       /** E1: the camera (world centre, zoom) and the blade's on-screen position in logical px */
       get cam(): { x: number; y: number; z: number; bx: number | null; by: number | null; ay: number | null } {
         const st = b.game.st, cam = b.renderer.cam;
-        return { x: cam.x, y: cam.y, z: cam.z, bx: st ? cam.sx(st.x) : null, by: st ? cam.sy(altY(st.x, st.y)) : null, ay: st ? altY(st.x, st.y) : null };
+        return { x: cam.x, y: cam.y, z: cam.z, bx: st ? cam.sx(st.x) : null, by: st ? cam.sy(throwAltY(st, st.x, st.y)) : null, ay: st ? throwAltY(st, st.x, st.y) : null };
       },
       get perf(): { frames: number; avgMs: number; maxMs: number; p95Ms: number } {
         const p = b.perf, n = Math.min(p.frames, p.samples.length);
