@@ -148,7 +148,45 @@
   - ④ **스토어 정책 안전성**: 크레이지게임즈 심사 리스크 회피를 위해 도박 용어·칩·베팅·현금 연상 UI를 절대 쓰지 않고 **아케이드 "부스터 룰렛/파워 슬롯"** 테마로 표현.
   - 완료 기준: `npm test`·`test:e2e`·`balance` 19/19 통과, 원버튼 탭 후 0.4초 내 발사 확인, `777` 포함 3릴 연출 및 시작 아이템 `E7` 큐 연동 스크린샷 검증. (발견 2026-12-26)
 
+- [ ] **E14. [P1] 액티브 아이템 효과·지속시간 대폭 강화 및 캡슐 빈도 상향** — 2026-12-27 MH 확정. 목표: `E7` 아이템이 장식이 아니라 **한 판의 비행 거리·코인 수확 흐름을 바꾸는 선택**이 되게 효과와 지속시간을 키우고 캡슐을 자주 만나게 한다.
+  - 현재 코드 확인: `src/game/data/items.ts` — `magnetTicks: 150`(2.5초), `megaTicks: 300`(5.0초), `rescueTicks: 120`(2.0초) + `rescueVy: 2200` 단발 킥, `slowmoSec: 1.6`(렌더 전용 0.3×), `rocketV0: 0.3`·`rocketVy: 1700` 단발 가속, `capsulesPerChunk: 0.55`(100 m 청크 2개에 1개꼴, `capsuleMinXPx: 300`). 효과 구현은 `src/game/sim/Items.ts` `useItem()`, 캡슐 스폰은 `src/game/sim/ChunkSpawner.ts` `capsules()`.
+  - ① **지속시간 상향 (`src/game/data/items.ts`)**: `magnetTicks 150 → 390`(6.5초) · `megaTicks 300 → 570`(9.5초) · `rescueTicks 120 → 270`(4.5초) + `rescue`에 지속 상승/감쇠 완화 틱 효과 부여 · `slowmoSec 1.6 → 2.5`(렌더 0.3× 유지, sim 결정론 불변).
+  - ② **`rocket` 지속 추진 버프 (`src/game/sim/Items.ts`, `Flight.ts`)**: 단발 킥(`rocketV0`·`rocketVy`)에 더해 **150틱(2.5초) 지속 추진 + 상승 버프**(속도 하한 유지·연속 화염 VFX·추진 사운드). `ThrowState`에 틱 카운터를 추가하고 `Predict`·복제 시뮬레이션과 시드 결정론 일치.
+  - ③ **캡슐 밀도**: `capsulesPerChunk: 0.55 → 1.0`(청크당 평균 1개꼴, `capsuleMinXPx: 300` 유지). 캡슐 스폰은 기존 별도 해시(`'capsule'`) 뒤에 붙어 과일·별·골든 id가 밀리지 않게 한다.
+  - ④ **지속시간 게이지 UI (`src/render/Hud.ts`, `src/render/BoomerangRenderer.ts`)**: 아이템 발동 중 남은 지속시간을 **큐/블레이드 주변 링 게이지**로 표시해 체감 가독성 확보. 기존 `E7` 큐 HUD·`E4` Pip캠·`E12` 전리품 HUD와 겹침 없음.
+  - ⑤ **밸런스·테스트**: 시드 결정론 유지, 밸런스 봇으로 아이템 1~2개 사용 시 비행 거리/코인 체감이 뚜렷이 달라지는지 확인하고 `npm run balance` 19/19 재통과(필요 시 `ITEM_PRICE`·`rocketV0` 미세 조정).
+  - 완료 기준: `npm test`·`npm run test:e2e`·`npm run balance` 19/19 통과, 아이템 발동 링 게이지·로켓 지속 화염 VFX 스크린샷 확인. (발견 2026-12-27)
+
+- [ ] **E15. [P1] 과일·전리품 대량 스폰(호·줄 클러스터) & 기본 수거 반경 상향** — 2026-12-27 MH 확정. 목표: 5~8개가 한 줄/곡선으로 놓인 과일을 한 번에 훑어 먹는 **연속 콤보 도파민**을 만들고, 초반 수거 실패를 줄인다.
+  - 현재 코드 확인: `src/game/data/biomes.ts` — `orchard`(0~100 m) 100 m 청크당 `apple: 6`, `pear: 2`(총 8개)뿐이고 `bandAboveHandPx: [-60, 1.0]`에 흩어져 있으며, biome 2~6으로 갈수록 `apple`은 `5→4→3→2→2`로 더 줄어든다. `src/game/data/upgrades.ts` `snag` Lv.0 `pickupRadiusPx: 28` vs 사과 반지름 `14`(`src/game/data/objects.ts` `apple.radiusPx: 14`)라 몇 개밖에 못 먹는다.
+  - ① **밀도 2~2.5배 상향 (`src/game/data/biomes.ts`)**: 예: `orchard` `apple: 6 → 14~16`, `pear: 2 → 4~5`, 상위 바이옴도 전반적으로 2~2.5배 상향.
+  - ② **클러스터/라인(호·아크) 스폰 (`src/game/sim/ChunkSpawner.ts`, `src/game/data/biomes.ts`)**: 흩뿌리기 대신 5~8개씩 한 줄/곡선(아크)으로 묶어 한 번에 연속 콤보로 훑어 먹는 구조. 별도 해시(`'cluster'`)로 기존 스폰 스트림 뒤에 붙이거나 스트림을 확장하되 골든 스냅샷·`Predict` 결정론을 정리한다. 클러스터는 `maxActiveObjects: 120` 상한 안에서 유지.
+  - ③ **기본 수거 반경 상향 (`src/game/data/upgrades.ts`)**: `snag` Lv.0 `pickupRadiusPx 28 → 42px`, 레벨 테이블 전체 상향(현 `[28, 34, …, 82]` 비율을 유지한 예: Lv0~10 `42 → 114` 수준).
+  - ④ **경제 인플레 방지 (`biomes.ts` `coinMul`·`objects.ts` `coins`·`economy.ts`)**: 과일 수 증가에 따라 필요 시 코인 단가·`coinMul` 미세 조정. **첫 던지기 20코인 이상 + 첫 강화 구매 가능 조건(`A1`, 현 `firstCatchMin: 40`, 최저 강화 `arm` Lv0→1 36코인) 반드시 유지**, `npm run balance` 19/19(유물 1 6~10분·skilled 100 % 60분 이상 포함) 재통과.
+  - ⑤ **검증**: `maxActiveObjects: 120` 상한 초과 없이 모바일(`844×390`) 프레임 유지(`E24`·소크), 스폰 스냅샷·`npm test`·`npm run test:e2e` 통과.
+  - 완료 기준: `npm test`·`npm test:e2e`·`npm run balance` 19/19 통과, 클러스터 과일을 연속 콤보로 훑는 화면·`maxActiveObjects` 상한 로그 확인. (발견 2026-12-27)
+
+- [ ] **E16. [P1] 부메랑 기본 크기 확대 (`E12` 이후 `n=0` 축소 해소)** — 2026-12-27 MH 확정. 목표: `E12`로 전리품 스택이 주머니 HUD로 빠진 뒤 부메랑이 최소 크기로 그려져 작아 보이는 문제를 고치고, 휴대폰 `844×390`·데스크톱 `1280×720` 모두에서 줌아웃 시에도 시원하고 잘 읽히게 한다.
+  - 현재 코드 확인: `src/render/BoomerangRenderer.ts` — `const r = Math.max(n > 0 ? 34 : 24, 36 * opts.z);`. `E12`로 전리품을 블레이드에서 주머니 HUD로 옮긴 뒤 비행 중 `drawBoomerang`(`src/render/Renderer.ts`)에 `haul`이 빠져 `n === 0`이 들어가 최소 **`24px`**로 축소됨. (`mega` 2배 확대는 `Renderer.ts`의 `z * … * (1 + mega)`로 정상 연결돼 있음.)
+  - ① **기본 반지름 확대**: `r = Math.max(40, 56 * opts.z)` 수준(약 1.6배).
+  - ② **비례 확대**: 회전 잔상(ghosts), 속도 스우시(`lineWidth = r * (0.34 - k * 0.035)`, 호 반경 `r * 0.98`), 아공간 오라 반경(`R = r * (1.25 + …)`)이 새 `r`에 맞춰 함께 커지도록 확인·조정.
+  - ③ **`mega` 일관성**: `mega` 발동 시 `2×` 스케일과 충돌 반경(`pickupRadius` — `src/game/sim/Items.ts` `pickupRadius()`)의 시각적 일관성 확인.
+  - ④ **대기 상태 미세 조정**: `READY`/글러브 대기 상태(`Renderer.ts` `caughtHaul` 전달 호출)와 `twin` 블레이드(`z * 0.85`)도 손과 비율이 어색하지 않게 미세 조정.
+  - 완료 기준: `844×390`·`1280×720` 스크린샷에서 부메랑 크기·오라·스우시 확인, e2e 전체 통과(렌더 전용이라 sim·밸런스 영향 0). (발견 2026-12-27)
+
+- [ ] **E17. [P1] 땅 → 우주 직행 제거, 9단계 수직 고도 층 도입** — 2026-12-27 MH 확정. 사용자 지정 순서 그대로: **`땅 → 구름위 → 성층권 → 위성 → 달 → 화성 → 목성 → 태양 → 은하`** (그 너머 기존 `E6` 블랙홀 `NEXT?` 실루엣 떡밥 연결).
+  - 현재 코드 확인: `src/game/data/space.ts` — `SPACE.altPx = 1500` 하나로 `skyFromPx: 250` → `skyFadePx: 600` 만에 땅에서 바로 검은 우주(별·혜성)로 점프한다. 그릴 높이는 `src/render/Altitude.ts` `altY` = `y + liftPx(x)·clamp(y/hand.y)`(`src/game/sim/Lift.ts` `LIFT_MAX_PX = 1100`, 110 m).
+  - ① **9단계 고도 테이블 (`src/game/data/space.ts`, `src/render/Altitude.ts`)**: 각 층마다 명확한 높이 구간(`altPx`)을 정의. 기존 `E5` 별·혜성 밴드와 `E6` 블랙홀 떡밥(깊이 70 %)도 이 테이블 위로 다시 매핑.
+  - ② **배경·랜드마크 단계 전환 (`src/render/WorldRenderer.ts`)**: 층별 팔레트(그라데이션 보간)와 고유 랜드마크 — 구름 바다(구름위), 성층권 대기 곡선, 인공위성, 달 크레이터, 붉은 화성, 목성 줄무늬/대적점, 태양 코로나/광휘, 은하수 나선. 캐시 하늘 굽기 원칙(`E24`) 유지.
+  - ③ **층 도달 연출**: 고도 층 도달 시 짧은 상단 배너/토스트 팝업 + VFX + `E4` Pip 리액션 표정 변화.
+  - ④ **층별 전리품·배수**: 희귀도 단계화 — 저층 과일/깃털 → 중층 구름/위성 캡슐 → 고층 별/혜성/행성 보석. 기존 `E5` 별(7코인)·혜성(25코인) 등 경제 수치는 `npm run balance` 19/19에 맞춰 재조정.
+  - ⑤ **최고 도달 층 기록**: 판 요약(RUN_SUMMARY)·`READY` 화면에 **최고 도달 층(예: `최고 도달: 달`)** 표시로 `D1`·재도전 목표 제공. 세이브 필드 추가 시 기존 세이브 호환(마이그레이션) 필수.
+  - ⑥ **고도 커브 조율 (`src/game/sim/Lift.ts`, `src/game/sim/ChunkSpawner.ts`)**: 초반 `arm 3~4` + 상승기류에서 구름위~성층권을 먼저 맛보게 하고, `E14` 로켓/아이템 + 강화 성장으로 달→화성→목성→태양→은하를 밟아 올라가도록 45° 리프트(`liftPx`)와 고도 커브를 조율. (기존 E5 높이 프로브 참고: L3 1,180/1,520 · L4 1,540/1,950 · L6 2,500/2,800 · L8+ 4,200~9,800.)
+  - 완료 기준: `npm test`·`npm run test:e2e`·`npm run balance` 19/19 통과, 9단계 각 층 스크린샷과 `최고 도달` 표시 확인, `E41`(우주 진입)·`E46`(블랙홀 떡밥) 갱신 통과. (발견 2026-12-27)
+
 - **권장 구현 순서 (밤샘 Claude Code용)**: A1→A2→A3 → E1→E2→E3 → E9→E8→E10 → E4→E5→E12→E7→E13 → C1→C2→C3→E11 → E6(떡밥 실루엣만). 각 항목마다 npm test · npm run test:e2e · npm run balance(19/19) 통과 후 커밋.
+
+- **후속 권장 구현 순서 (2026-12-27 추가)**: `E14 → E15 → E16 → E17`. ① `E14`·`E15`는 `sim`(아이템 틱·스폰·수거 반경)과 밸런스에 직접 닿으니 먼저 넣고 `npm run balance` 19/19·골든 스냅샷을 다시 잠근다. ② `E16`은 렌더 전용(부메랑 시각 크기)이라 밸런스 영향 0 — 바로 이어서 처리. ③ `E17`은 `E1` 리프트·`E5` 우주 밴드·`E6` 블랙홀 떡밥을 9단계 고도 테이블로 다시 매핑하는 대공사라 마지막에 `E14`(로켓 버프)·`E15`(전리품 밀도) 위에서 고도 커브를 조율한다.
 
 ## 🐛 버그 / 품질 저하 (Bugs & Quality Issues)
 
