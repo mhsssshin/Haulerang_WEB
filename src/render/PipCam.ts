@@ -1,5 +1,5 @@
 // IMPROVEMENTS E19 (2026-12-27 MH): the reaction cam grows into a big comic cut-in — no round window: Pip's bust is
-// stuck to the bottom-right corner like a sticker (white border, ink line), tilted, over a spiky mood burst with speed
+// stuck to the bottom-right corner, tilted, over a spiky mood burst (its only border: white rim, ink line) with speed
 // lines and halftone dots, and a short slanted speech bubble pops out beside it ("WOOHOO!", "SO HEAVY!", "NOOO!").
 // E25: it keeps its full size and opacity on the way home too (its bottom-right box stays clear of the hand and ring).
 // Canvas paths + atlas frames only (no new images; render only — sim and balance untouched).
@@ -65,7 +65,7 @@ export function drawPipCam(c: Ctx, p: PipCamInput): PipRect {
   // drawn live, straight from the sprite atlas: an offscreen cache of these layers measured ~6 ms a frame in the E24
   // soak (the extra texture forced a sync flush mid-frame), the direct paths ~0.3 ms
   c.translate(ax, ay); c.scale(k * pop, k * pop); c.translate(-REF_W / 2, -REF_H / 2 - bump); c.rotate(TILT); c.translate(-REF_W / 2, -REF_H / 2);
-  burst(c, p.mood); sticker(c, p.mood);
+  burst(c, p.mood); sticker(c);
   bust(c, p);
   c.restore();
   const bw = box.w * p.scale, bh = box.h * p.scale;
@@ -82,22 +82,29 @@ function union(a: PipRect, b: PipRect): PipRect {
   return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
 }
 
-/** the spiky comic burst behind the bust: mood colour, a darker core, speed lines and a halftone corner */
+/** the spiky comic burst behind the bust, the cut-in's only border: a white outer rim and an ink line round the
+ *  spikes, the mood colour, speed lines and halftone dots clipped to the spikes */
 function burst(c: Ctx, mood: PipMood): void {
   const cx = REF_W * 0.55, cy = REF_H * 0.55, n = 14, wob = 0;
-  c.beginPath();
-  for (let i = 0; i < n * 2; i++) { const r = i % 2 ? 118 : 168 + wob, t = (i / (n * 2)) * Math.PI * 2; c.lineTo(cx + Math.cos(t) * r * 1.15, cy + Math.sin(t) * r * 0.82); }
-  c.closePath(); c.fillStyle = BACK[mood]; c.fill(); c.strokeStyle = INK; c.lineWidth = 6; c.stroke();
-  c.fillStyle = RIM[mood]; c.beginPath(); c.ellipse(cx, cy, 120, 84, 0, 0, Math.PI * 2); c.fill();
+  const spikes = (): void => {
+    c.beginPath();
+    for (let i = 0; i < n * 2; i++) { const r = i % 2 ? 118 : 168 + wob, t = (i / (n * 2)) * Math.PI * 2; c.lineTo(cx + Math.cos(t) * r * 1.15, cy + Math.sin(t) * r * 0.82); }
+    c.closePath();
+  };
+  c.lineJoin = 'round';
+  spikes(); c.strokeStyle = '#ffffff'; c.lineWidth = 18; c.stroke(); c.fillStyle = BACK[mood]; c.fill();
+  c.save(); c.clip();
   c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath();
   for (let i = 0; i < 12; i++) { const t = i * 0.52, r0 = 92, r1 = 150 + 12 * Math.sin(i * 2.3); c.moveTo(cx + Math.cos(t) * r0 * 1.15, cy + Math.sin(t) * r0 * 0.8); c.lineTo(cx + Math.cos(t) * r1 * 1.15, cy + Math.sin(t) * r1 * 0.8); }
   c.stroke(); c.lineCap = 'butt';
   c.fillStyle = 'rgba(23,17,31,0.22)'; c.beginPath(); // halftone dots fading toward the centre (one path)
   for (let row = 0; row < 5; row++) for (let col = 0; col < 7; col++) { const r = 5.5 - (row + col) * 0.45; if (r <= 0.6) continue; const x = 12 + col * 16 + (row % 2) * 8, y = REF_H - 12 - row * 15; c.moveTo(x + r, y); c.arc(x, y, r, 0, Math.PI * 2); }
   c.fill();
+  c.restore();
+  spikes(); c.strokeStyle = INK; c.lineWidth = 6; c.stroke(); // last, so nothing inside crosses the ink line
 }
 
-/** Pip's bust as a sticker: a white border and an ink line round the head + shoulders blob, the painted body and head */
+/** Pip's animated head over the body: eyes, mouth and mood extras */
 function bust(c: Ctx, p: PipCamInput): void {
   let dx = 0, dy = 0;
   if (p.mood === 'boost') dy += Math.sin(p.t * 14) * 5;
@@ -116,14 +123,9 @@ function bust(c: Ctx, p: PipCamInput): void {
   c.restore();
 }
 
-/** the sticker: a white border and an ink line round the head + shoulders blob, filled, with the painted body */
-function sticker(c: Ctx, mood: PipMood): void {
+/** the painted body, straight on the burst (no border of its own) */
+function sticker(c: Ctx): void {
   const hx = REF_W * 0.56, hy = REF_H * 0.42, bodyW = 176, bodyH = (bodyW * BODY_H) / BODY_W;
-  const blob = (): void => { c.beginPath(); c.ellipse(hx, hy, 112, 92, 0, 0, Math.PI * 2); c.roundRect(hx - 92, hy + 30, 184, 140, 40); };
-  c.lineJoin = 'round';
-  blob(); c.strokeStyle = '#ffffff'; c.lineWidth = 34; c.stroke();
-  blob(); c.strokeStyle = INK; c.lineWidth = 14; c.stroke();
-  blob(); c.fillStyle = BACK[mood]; c.fill();
   frame(c, 'pip_body', hx - bodyW / 2, hy + 18, bodyW, bodyH);
 }
 
@@ -154,7 +156,6 @@ function bubble(c: Ctx, p: PipCamInput, bust: PipRect): PipRect | null {
 
 const INK = '#17111f';
 const BACK: Record<PipMood, string> = { fly: '#bfe6ff', boost: '#ffd6ec', combo: '#fff1b8', heavy: '#ffd9c7', cheer: '#fff1b8', miss: '#d9d4e0' };
-const RIM: Record<PipMood, string> = { fly: '#ffffff', boost: '#ff7fb8', combo: '#ffd23f', heavy: '#ff7a5c', cheer: '#ffd23f', miss: '#9a92a8' };
 
 function eye(c: Ctx, p: PipCamInput, x: number, y: number, r: number, blink: boolean): void {
   if (blink) return; // the blink frame has its lids shut
