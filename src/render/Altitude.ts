@@ -17,7 +17,7 @@ function traceOf(st: ThrowState): ReturnTrace {
   return t;
 }
 
-/** E21: 1 once the throw has turned home (blade, loot, trail and camera then use the return curve), 0 on the way out */
+/** E21: 1 once the throw has turned home (blade, trail, effects and camera then use the return curve; loot stays on altY), 0 on the way out */
 export function returnMix(st: ThrowState | null | undefined): number {
   return st && st.turnX > 0 && st.phase !== 'OUT' ? 1 : 0;
 }
