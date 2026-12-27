@@ -39,6 +39,14 @@ export function gustAt(gustVy: number, y: number): number {
   return gustVy < 0 ? gustVy * Math.max(0, Math.min(1, (y - lo) / (hi - lo))) : gustVy;
 }
 
+/** E22: on the way home a lift fades out towards the glove, so it never carries the boomerang over it. Below hand
+ *  height it still pushes up to the hand (a bounce, a pad or a lift-up saving it from the ground). */
+export function returnGust(vy: number, x: number, y: number): number {
+  if (vy <= 0) return vy;
+  const faded = vy * Math.max(0, Math.min(1, x / TUNING.gustReturnCushionPx));
+  return Math.max(faded, Math.min(vy, (TUNING.hand.y - y) / FIXED_DT));
+}
+
 export function arcPx(maxX: number): number { return Math.min(TUNING.arcK * Math.max(0, maxX), TUNING.arcCapPx); }
 
 /** sag = sagK × sagMul × max(0, m / (H·s) − 1); updraft rings scale it by 0.4 */
@@ -73,7 +81,8 @@ export function stepVertical(st: ThrowState, env: GlideEnv = glideEnv(st)): void
   const settle = Math.max(0, 1 - Math.max(0, st.x) / TUNING.returnSettlePx);
   const maxFall = st.phase === 'RETURN' ? Math.min(TUNING.maxVy, Math.max(TUNING.returnMinFallVy, -st.vx) + TUNING.maxVy * settle) : TUNING.maxVy;
   const track = Math.max(-maxFall, Math.min(TUNING.maxVy, (yTarget(st, env) - st.y) * TUNING.kTrack + arcFall(st)));
-  st.vy = track + gustAt(st.gustVy, st.y);
+  const gust = gustAt(st.gustVy, st.y);
+  st.vy = track + (st.phase === 'RETURN' ? returnGust(gust, st.x, st.y) : gust);
   st.y += st.vy * FIXED_DT;
   if (st.phase === 'RETURN') st.y += (TUNING.hand.y - st.y) * st.stats.homing; // Pidge steers itself to the glove
   st.gustVy *= st.phase === 'RETURN' ? GUST_DECAY_RETURN : GUST_DECAY_OUT;

@@ -36,6 +36,9 @@ export function activeObjects(st: ThrowState, x: number = st.x): Spawn[] {
 /** effective mass of one picked object: mass × Counterweight massMul × model.massMul (BALANCE §4.1) */
 export function effMass(kind: Spawn['kind'], massMul: number): number { return OBJECTS[kind].mass * massMul; }
 
+const UPDRAFT = OBJECTS.updraftRing.effect;
+const UPDRAFT_TICKS = UPDRAFT.type === 'sagMul' ? UPDRAFT.ticks : 90;
+
 const FRUIT: readonly Spawn['kind'][] = ['apple', 'pear', 'melon'];
 /** coins of one item: fruit × Goldie × Dew Harvest day (PRD §10) */
 export function coinsOf(st: ThrowState, kind: Spawn['kind']): number {
@@ -73,9 +76,16 @@ export function applyObject(st: ThrowState, o: Spawn, ev: SimEvent[]): void {
       if (st.phase === 'OUT') { takeGust(st, Math.max(st.gustVy, gustKick(e.liftVy, st.x))); ev.push({ type: 'gust', sign: 1, x: o.x }); }
       break;
     case 'vxMul': st.vx *= e.mul; break;
-    case 'gust':
-      ev.push({ type: 'gust', sign: takeGust(st, gustKick(o.gustSign * e.vyImpulse * (WIND_OF_DAY[st.windOfDay].mods.gustMul ?? 1), st.x)), x: o.x });
-      break;
+    case 'gust': {
+      const vy = gustKick(o.gustSign * e.vyImpulse * (WIND_OF_DAY[st.windOfDay].mods.gustMul ?? 1), st.x);
+      // a downdraft is still a hazard (a Windrider turns it into a lift)
+      if (vy < 0 && st.stats.windRide <= 0) { ev.push({ type: 'gust', sign: takeGust(st, vy), x: o.x }); break; }
+      // E22: a rising gust is a bonus: it holds the sag like an updraft ring, and lifts on the way out only
+      st.updraftTicks = Math.max(st.updraftTicks, UPDRAFT_TICKS);
+      if (st.phase === 'OUT') takeGust(st, vy);
+      ev.push({ type: 'gust', sign: 1, x: o.x });
+      return;
+    }
     case 'item': loadItem(st, itemFor(st.seed, o.id), ev); return; // E7
     case 'relic': {
       const r = RELIC_ORDER[st.relics.length];

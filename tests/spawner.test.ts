@@ -7,7 +7,9 @@ import { resolveStats } from '../src/game/sim/stats';
 import { OBJECTS, HAUL_KINDS } from '../src/game/data/objects';
 import { biomeAtM } from '../src/game/data/biomes';
 import { TUNING } from '../src/game/data/tuning';
-import { gustKick } from '../src/game/sim/GlideLine';
+import { gustKick, returnGust } from '../src/game/sim/GlideLine';
+import { ticksToHand, inReach } from '../src/game/sim/Catch';
+import { UPDRAFT_COLUMN_HALF_PX } from '../src/game/sim/Wind';
 import { hash32 } from '../src/core/rng';
 import { CHUNK_GOLDEN } from './fixtures/chunkGolden';
 import type { ThrowState, SimEvent } from '../src/game/sim/types';
@@ -68,7 +70,7 @@ test('pickup effects table: haul mass, feather +0.15 (cap 1), dandelion −0.06,
   st = base(); applyObject(st, o('gustZone', -1), ev); near(st.gustVy, gustKick(-1700, st.x), 1e-9); near(gustKick(-1700, 0), -1700, 1e-9);
   st = launched(loadout({ windOfDay: 'gusty' })); applyObject(st, o('gustZone'), ev); near(st.gustVy, gustKick(3400, st.x), 1e-9, 'gusty day doubles');
   near(gustKick(1700, 2500), 1700 * 2.2, 1e-9, 'stronger far out'); eq(gustKick(3400, 9000), 4500, 'capped');
-  eq(ev.filter((e) => e.type === 'hazard').map((e) => e.type === 'hazard' && e.kind), ['dandelionCloud', 'kiteString', 'gustZone', 'gustZone']);
+  eq(ev.filter((e) => e.type === 'hazard').map((e) => e.type === 'hazard' && e.kind), ['dandelionCloud', 'kiteString', 'gustZone']); // the downdraft only (E22)
   eq(ev.filter((e) => e.type === 'snag').length, 4);
 });
 
@@ -151,6 +153,73 @@ test('updraft ring: lifts on the way out, only holds the sag on the way home', (
   const st = launched(loadout()), ev: SimEvent[] = [];
   applyObject(st, ring, ev); near(st.gustVy, gustKick(1200, st.x), 1e-9); assert(ev.some((e) => e.type === 'gust' && e.sign === 1), 'gust event');
   st.phase = 'RETURN'; st.gustVy = 0; ev.length = 0; applyObject(st, ring, ev); eq([st.gustVy, st.updraftTicks, ev.filter((e) => e.type === 'gust').length], [0, 90, 0]);
+});
+
+const ZONE: Spawn = { id: 999998, kind: 'gustZone', x: 500, y: 150, r: OBJECTS.gustZone.radiusPx, band: true, gustSign: 1 };
+const RING: Spawn = { id: 999999, kind: 'updraftRing', x: 500, y: 150, r: OBJECTS.updraftRing.radiusPx, band: false, gustSign: 1 };
+
+/** a throw flown to the first tick of the way home */
+function turned(levels: Record<string, number>, model: Loadout['model'] = 'woodie'): ThrowState {
+  const st = createThrow(1, loadout({ throwIndex: 50, levels, model }), { world: false });
+  stepThrow(st, PRESS); for (let i = 1; i < 36; i++) stepThrow(st, HOLD); stepThrow(st, RELEASE);
+  while (st.phase === 'OUT') stepThrow(st, IDLE);
+  return st;
+}
+/** presses once, at the hand */
+function catchAtHand(st: ThrowState): void {
+  while (!isOver(st)) stepThrow(st, ticksToHand(st) <= 1 ? PRESS : IDLE);
+}
+
+test('rising gust on the way home (E22): no lift, never out of reach, a timed catch succeeds; it holds the sag', () => {
+  for (const arm of [1, 4, 8, 12]) for (const model of ['woodie', 'windrider'] as const) for (const share of [1, 0.5, 0.2, 0.05]) {
+    const levels = { arm, twist: Math.round(arm * 10 / 12) };
+    const st = turned(levels, model), calm = turned(levels, model), x = st.x * share, ev: SimEvent[] = [];
+    while (!isOver(st) && st.x > x) { stepThrow(st, IDLE); stepThrow(calm, IDLE); }
+    applyObject(st, ZONE, ev);
+    eq([st.gustVy, st.updraftTicks], [0, 90], `arm ${arm} ${model} at ${share}: sag held, no impulse`);
+    eq(ev.map((e) => e.type), ['gust'], 'a gust, not a hazard');
+    calm.updraftTicks = st.updraftTicks; // the same sag relief, so only a lift could tell them apart
+    while (!isOver(st) && st.x > 0) {
+      stepThrow(st, IDLE); stepThrow(calm, IDLE);
+      assert(Math.abs(st.y - calm.y) < 1e-9, `arm ${arm} ${model} at ${share}: not lifted (${st.y.toFixed(1)} vs ${calm.y.toFixed(1)})`);
+    }
+    assert(inReach(st), `arm ${arm} ${model} at ${share}: y ${st.y.toFixed(0)}`);
+    catchAtHand(st); eq(st.endReason, 'caught', `arm ${arm} ${model} at ${share}`);
+  }
+});
+
+test('updraft ring, column and rising gust by the turn (E22): still in reach at the hand, a timed catch succeeds', () => {
+  // 'column' renews its lift every tick the boomerang is inside its width, as sim/Wind does
+  const bad: string[] = [];
+  for (let arm = 0; arm <= 16; arm++) for (const model of ['woodie', 'windrider'] as const) for (const kind of ['ring', 'column', 'gust'] as const) for (const at of [600, 300, 100, 5]) {
+    const st = createThrow(1, loadout({ throwIndex: 50, levels: { arm, twist: Math.round(arm * 10 / 12) }, model, windOfDay: 'gusty' }), { world: false });
+    stepThrow(st, PRESS); for (let i = 1; i < 36; i++) stepThrow(st, HOLD); stepThrow(st, RELEASE);
+    let cx: number | null = null;
+    while (st.phase === 'OUT') {
+      const near = st.vx < at;
+      if (near && cx === null) { cx = st.x + UPDRAFT_COLUMN_HALF_PX; if (kind !== 'column') applyObject(st, kind === 'ring' ? RING : ZONE, []); }
+      if (kind === 'column' && cx !== null && Math.abs(st.x - cx) <= UPDRAFT_COLUMN_HALF_PX) { st.updraftTicks = 90; st.gustVy = Math.max(st.gustVy, gustKick(1200, st.x)); }
+      stepThrow(st, IDLE);
+    }
+    while (!isOver(st) && st.x > 0) stepThrow(st, IDLE);
+    const y = st.y, reach = inReach(st);
+    catchAtHand(st);
+    if (!reach || st.endReason !== 'caught') bad.push(`arm ${arm} ${model} ${kind} vx<${at}: y ${y.toFixed(0)} reach ${st.stats.reachPx} ${st.endReason}`);
+  }
+  eq(bad, []);
+});
+
+test('lift near the glove on the way home (E22): faded above the hand, still saves from the ground', () => {
+  for (const x of [0, 100, 300, 600, 2000]) near(returnGust(4500, x, TUNING.hand.y), 4500 * Math.min(1, x / TUNING.gustReturnCushionPx), 1e-9, `at ${x}`);
+  eq(returnGust(1500, 0, 1), 1500, 'under the hand it still pushes up');
+  near(returnGust(4500, 0, TUNING.hand.y - 10), 600, 1e-9, 'but only up to the hand');
+  eq(returnGust(-900, 0, 500), -900, 'downdraft untouched');
+  // the worst case: a full-strength lift still blowing as it arrives
+  const st = turned({ arm: 4, twist: 3 });
+  while (!isOver(st) && st.x > 400) stepThrow(st, IDLE);
+  while (!isOver(st) && st.x > 0) { st.gustVy = TUNING.gustMaxVy * Math.min(1, st.x / 400); stepThrow(st, IDLE); }
+  st.gustVy = 0;
+  assert(st.y < TUNING.hand.y + 400, `held down: ${st.y.toFixed(0)}`);
 });
 
 test('spawner (E2): no downdrafts anywhere; updrafts keep their old share (about half the gust rolls)', () => {

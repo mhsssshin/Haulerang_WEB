@@ -43,6 +43,8 @@ export interface Tuning {
   /** gusts: × (1 + gustFarMul) at gustFarPx and beyond (the camera zooms out), capped at gustMaxVy; they die out
    *  gustReturnDecayMul × faster on the way home; a downdraft fades to nothing between these two heights */
   gustFarMul: number; gustFarPx: number; gustMaxVy: number; gustReturnDecayMul: number; windRideLiftMul: number; gustCushionPx: readonly [number, number];
+  /** E22: on the way home a lift fades out inside this distance of the hand */
+  gustReturnCushionPx: number;
   slowMo: { relicScale: number; relicRealSec: number };
 }
 
