@@ -173,7 +173,7 @@ export function installHooks(b: BootInfo): void {
       pads: (seed: number): Array<{ x: number; kind: string }> => { const out = []; for (let k = 0; k < 8; k++) { const p = bouncerIn(seed, k); if (p) out.push(p); } return out; },
       get cacheRebuilds(): number { return b.renderer.world.rebuilds; },
       /** test-only staged scene: a throw in flight at `m` metres carrying `haul` (no input, no ticks) */
-      stage: (o: { m: number; haul?: ObjectKind[]; returning?: boolean; trail?: string; mass?: number; vx?: number; slam?: boolean; queue?: ItemId[] }): void => {
+      stage: (o: { m: number; haul?: ObjectKind[]; returning?: boolean; trail?: string; mass?: number; vx?: number; slam?: boolean; queue?: ItemId[]; canSwap?: boolean }): void => {
         const g = b.game;
         const st = createThrow(1234, { ...g.loadout(), relics: RELIC_ORDER.map((r) => r.id) });
         stepThrow(st, { pressed: true, released: false, down: true });
@@ -186,6 +186,7 @@ export function installHooks(b: BootInfo): void {
         if (o.mass !== undefined) st.m = o.mass;
         if (o.vx !== undefined) st.vx = o.vx;
         if (o.queue) st.queue = [...o.queue]; // E7
+        if (o.canSwap !== undefined) st.canSwap = o.canSwap; // E7 ⑤
         if (o.slam) st.gustVy = -80000; // E10 test: hits the ground on the next tick
         if (o.trail) (g.save.trails as { equipped: string }).equipped = o.trail;
         g.st = st; g.prevX = st.x; g.prevY = st.y; (g as unknown as { state: string }).state = 'FLIGHT';

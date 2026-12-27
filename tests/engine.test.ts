@@ -45,7 +45,7 @@ test('input: press and release in the same tick are both reported; overlapping s
 });
 
 test('input: key map by KeyboardEvent.code; Escape and Ctrl/Cmd+W never bound; AZERTY-safe', () => {
-  eq(KEY_MAP, { Space: 'button', KeyP: 'pause', KeyM: 'mute' });
+  eq(KEY_MAP, { Space: 'button', KeyP: 'pause', KeyM: 'mute', KeyS: 'swap' }); // E7 ⑤: S swaps the front two items
   eq(keyAction('Escape'), null); eq(keyAction('KeyW'), null); eq(keyAction('Tab'), null);
   // AZERTY: the key printed 'M' sends code 'Semicolon' (not mute); the physical KeyM position (printed ',') is mute
   eq(keyAction('Semicolon'), null); eq(keyAction('KeyM'), 'mute');

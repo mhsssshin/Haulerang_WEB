@@ -67,6 +67,8 @@ export interface ThrowState {
   padsUsed: number;
   /** E7: the active-item queue (front fires first) and the timed effects running */
   queue: ItemId[];
+  /** E7 ⑤: the front and the next item may trade places (Swap unlocked) */
+  canSwap: boolean;
   magnetTicks: number;
   megaTicks: number;
   /** T05: catch judge + vertical */
@@ -89,6 +91,7 @@ export type SimEvent =
   | { type: 'pad'; x: number; kind: 'cushion' | 'cart' }
   | { type: 'itemGet'; item: ItemId; lost: boolean }
   | { type: 'itemUse'; item: ItemId }
+  | { type: 'itemSwap'; front: ItemId }
   /** model behaviours firing: second bend, ground bounce, rocket, second chance */
   | { type: 'kink' } | { type: 'bounce' } | { type: 'rocket' } | { type: 'loop' }
   /** hop in the air, hazard shrugged off, lucky item */

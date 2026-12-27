@@ -244,6 +244,15 @@ how punishing haul is; `goodTicks` table for catch difficulty.
 | `skilled` | 100 % no sooner than 60 min |
 | Determinism | each profile run twice with the same seeds → identical report hash |
 
+## 7k. Launch Pad and Swap (E7 ①⑤, 2026-12-27) — 19/19, report hash `81b2512b8bfcb5a7`
+Workshop → Launch Pad: unlock an item with coins (slow-mo 400, lift-up 700, magnet 900, mega 1,800, rocket 4,000;
+`ITEM_PRICE`), equip one at a time; it sits at the front of the queue from the first tick of every throw (slot items
+queue behind it). Swap (`SWAP_PRICE` 1,500, once) lets the front and the next item trade places in flight. The bots buy
+both like the boomerangs (price order, once the price ≤ 1.5 × the next upgrade), fly with the dearest item they own and
+never swap. First try at rocket 2,400 / mega 1,200: 19/19 but skilled 100 % at 61.5 min (1.5 min above the floor) and
+relic 4 at 65.2 → the two strong items were priced up. Measured: reasonable relics 6.9 / 25.2 / 45.9 / 73.9 / 106.0 min,
+catch 0.79; casual relic 1 11.1, catch 0.65; skilled 100 % 68.1.
+
 ## 7j. Silhouette codex (E11, 2026-12-27) — 19/19, report hash `ecaf09f1259f5d69`
 13 entries: apple 10, pear 10, melon 15, gem 20, golden acorn 25, gold star 25, comet 40 (found when they come home
 in a caught haul), relics 50 each (once retrieved), and a locked "?" (the E6 teaser, 0). A first find pays its one-off

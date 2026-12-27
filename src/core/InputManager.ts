@@ -3,12 +3,12 @@
 // only on the real-time input timeline, not on the frame rate. Keys are read by KeyboardEvent.code (layout
 // independent); Escape and Ctrl/Cmd+W are never bound; Space/arrows never scroll; no context menu.
 
-export interface TickInput { pressed: boolean; released: boolean; down: boolean; use?: boolean }
-export type KeyAction = 'button' | 'pause' | 'mute';
+export interface TickInput { pressed: boolean; released: boolean; down: boolean; use?: boolean; swap?: boolean }
+export type KeyAction = 'button' | 'pause' | 'mute' | 'swap';
 export type UiAction = 'pause' | 'mute';
 
 /** physical key → action (by `code`) */
-export const KEY_MAP: Readonly<Record<string, KeyAction>> = { Space: 'button', KeyP: 'pause', KeyM: 'mute' };
+export const KEY_MAP: Readonly<Record<string, KeyAction>> = { Space: 'button', KeyP: 'pause', KeyM: 'mute', KeyS: 'swap' };
 /** keys whose browser default (scrolling) is always blocked */
 export const PREVENT_DEFAULT_CODES: readonly string[] = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown'];
 
@@ -16,6 +16,7 @@ export function keyAction(code: string): KeyAction | null { return Object.protot
 
 interface RawEvent { t: number; down: boolean; src: string }
 const USE_SRC = 'use';
+const SWAP_SRC = 'swap';
 
 /** Pure queue: push timestamped source up/down events, drain one TickInput per tick boundary. */
 export class InputQueue {
@@ -31,15 +32,18 @@ export class InputQueue {
 
   /** E7: the item button (an edge of its own: never the catch, never held) */
   pushUse(t: number): void { this.push(t, true, USE_SRC); }
+  /** E7 ⑤: the swap control (front ↔ next; an edge of its own like use) */
+  pushSwap(t: number): void { this.push(t, true, SWAP_SRC); }
 
   /** Consume every event before `boundaryMs` into this tick's input. */
   drainForTick(boundaryMs: number): TickInput {
-    let pressed = false, released = false, use = false;
+    let pressed = false, released = false, use = false, swap = false;
     let n = 0;
     for (const e of this.q) {
       if (e.t >= boundaryMs) break;
       n++;
       if (e.src === USE_SRC) { use = true; continue; }
+      if (e.src === SWAP_SRC) { swap = true; continue; }
       const wasDown = this.held.size > 0;
       if (e.down) this.held.add(e.src); else this.held.delete(e.src);
       const isDown = this.held.size > 0;
@@ -47,7 +51,10 @@ export class InputQueue {
       if (wasDown && !isDown) released = true;
     }
     if (n) this.q.splice(0, n);
-    return use ? { pressed, released, down: this.held.size > 0, use } : { pressed, released, down: this.held.size > 0 };
+    const out: TickInput = { pressed, released, down: this.held.size > 0 };
+    if (use) out.use = true;
+    if (swap) out.swap = true;
+    return out;
   }
 
   /** release every held source (window blur, ad start): no stuck button */
@@ -67,6 +74,8 @@ export class InputManager {
   onAction: (a: UiAction) => void = () => undefined;
   /** E7: a pointer press on the item button (decided by main from the canvas layout) is `use`, never the button */
   useHit: ((e: PointerEvent) => boolean) | null = null;
+  /** E7 ⑤: a pointer press on the queue's next slot is `swap` (when Swap is unlocked; decided by main) */
+  swapHit: ((e: PointerEvent) => boolean) | null = null;
   enabled = true;
   private detachFns: Array<() => void> = [];
 
@@ -81,6 +90,7 @@ export class InputManager {
       const a = keyAction(e.code);
       if (!a || e.repeat) return;
       if (a === 'button') { if (this.enabled) this.queue.push(e.timeStamp, true, 'key:' + e.code); }
+      else if (a === 'swap') { if (this.enabled) this.queue.pushSwap(e.timeStamp); }
       else this.onAction(a);
     }, { passive: false });
     on(win, 'keyup', (e: KeyboardEvent) => {
@@ -92,6 +102,7 @@ export class InputManager {
       e.preventDefault();
       if (!this.enabled) return;
       if (this.useHit?.(e)) { this.queue.pushUse(e.timeStamp); return; }
+      if (this.swapHit?.(e)) { this.queue.pushSwap(e.timeStamp); return; }
       this.queue.push(e.timeStamp, true, 'ptr:' + e.pointerId);
     }, { passive: false });
     const up = (e: PointerEvent): void => { this.queue.push(e.timeStamp, false, 'ptr:' + e.pointerId); };

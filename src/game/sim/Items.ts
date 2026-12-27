@@ -39,6 +39,15 @@ export function useItem(st: ThrowState, ev: SimEvent[]): boolean {
   return true;
 }
 
+/** E7 ⑤: the front and the next item trade places (Swap unlocked, two or more queued); false otherwise */
+export function swapItems(st: ThrowState, ev: SimEvent[]): boolean {
+  const a = st.queue[0], b = st.queue[1];
+  if (!st.canSwap || !a || !b) return false;
+  st.queue[0] = b; st.queue[1] = a;
+  ev.push({ type: 'itemSwap', front: b });
+  return true;
+}
+
 /** pickup radius with the magnet / mega running */
 export function pickupRadius(st: ThrowState): number {
   return st.stats.pickupRadiusPx * (st.magnetTicks > 0 ? ITEMS.magnetMul : 1) * (st.megaTicks > 0 ? ITEMS.megaMul : 1);

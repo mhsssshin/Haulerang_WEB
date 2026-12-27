@@ -8,6 +8,7 @@ import './flight.test';
 import './walls.test';
 import './bouncers.test';
 import './items.test';
+import './launchpad.test';
 import './slot.test';
 import './codex.test';
 import './space.test';

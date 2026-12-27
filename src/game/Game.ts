@@ -92,6 +92,7 @@ export class Game {
       levels: { ...s.upgrades }, model: s.models.equipped, streak: this.streak,
       tailwind: s.tailwindThrowsLeft > 0, windOfDay: this.windOfDay, relics: [...s.relics], bestM: s.bestM,
       throwIndex: s.throwsTotal, assistSetting: s.settings.assist,
+      startItem: s.items.equipped, swap: s.items.swap,
     };
   }
 

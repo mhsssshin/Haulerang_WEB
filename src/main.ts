@@ -15,7 +15,7 @@ import { pickLocale } from './game/data/locales';
 import { windOfDayFor } from './game/data/windOfDay';
 import { TUNING } from './game/data/tuning';
 import { ITEMS } from './game/data/items';
-import { onQueueFront } from './render/ItemQueueHud';
+import { onQueueFront, onQueueNext } from './render/ItemQueueHud';
 import { Renderer, windP } from './render/Renderer';
 import { AudioManager } from './core/AudioManager';
 import { Sfx } from './audio/Sfx';
@@ -37,8 +37,9 @@ import { affordable, cheapestNext, fetchPrice, fetchAdReward } from './game/meta
 import type { OfferView } from './ui/Panels';
 import { TAILWIND_MAX_THROWS } from './game/data/ids';
 import { Settings, type SettingKey } from './ui/Settings';
-import { buyUpgrade, equipModel, buyModel, canBuyModel, equipTrail, buyTailwind } from './game/meta/Shop';
+import { buyUpgrade, equipModel, buyModel, canBuyModel, equipTrail, buyTailwind, buyItem, equipItem, buySwap } from './game/meta/Shop';
 import { BoomerangShop } from './ui/BoomerangShop';
+import { LaunchPad } from './ui/LaunchPad';
 import type { RankingUi } from './ui/Leaderboard';
 import type { Leaderboard } from './leaderboard';
 import { domEl, domButton } from './ui/dom';
@@ -183,6 +184,12 @@ async function boot(): Promise<void> {
     const r = canvas.getBoundingClientRect();
     return r.width > 0 && onQueueFront(((e.clientX - r.left) / r.width) * LOGICAL_W, ((e.clientY - r.top) / r.height) * LOGICAL_H);
   };
+  // E7 ⑤: with Swap unlocked, a press on the queue's next slot trades it with the front one
+  input.swapHit = (e) => {
+    if (game.state !== 'FLIGHT' || !game.st || !game.st.canSwap || game.st.queue.length < 2) return false;
+    const r = canvas.getBoundingClientRect();
+    return r.width > 0 && onQueueNext(((e.clientX - r.left) / r.width) * LOGICAL_W, ((e.clientY - r.top) / r.height) * LOGICAL_H);
+  };
   const engine = new Engine(
     { raf: (cb) => window.requestAnimationFrame(cb), cancel: (h) => window.cancelAnimationFrame(h as number) },
     {
@@ -306,6 +313,7 @@ async function boot(): Promise<void> {
   // Workshop: every purchase / equip is saved immediately (T12, E17)
   let wsFocus: UpgradeId | null = null;
   let workshop: Workshop | null = null;
+  let padPanel: LaunchPad | null = null;
   const shopDone = (ok: boolean): void => { if (ok) { save.flush(); renderer.world.invalidate(); } workshop?.render(); };
   let ctxSet = false;
   function canBuy(): boolean { return affordable(game.save.upgrades, game.save.coins).length > 0; }
@@ -335,11 +343,21 @@ async function boot(): Promise<void> {
         buyTailwind: () => shopDone(buyTailwind(game.save).ok),
         tailwindAd: () => { if (game.save.tailwindThrowsLeft > 0 || adFlow.unavailable) return; adFlow.request('rewarded', (ok) => { if (ok) { game.save.tailwindThrowsLeft = TAILWIND_MAX_THROWS; adUi?.toast(t(renderer.locale, 'ws.tailwindOn', { n: TAILWIND_MAX_THROWS })); } shopDone(ok); }); },
         adsOff: () => adFlow.unavailable,
-        back: () => game.closeWorkshop(),
+        back: () => { padPanel?.remove(); padPanel = null; game.closeWorkshop(); },
+        openPad: () => {
+          if (!uiRoot || padPanel) return;
+          const done = (ok: boolean): void => { if (ok) save.flush(); padPanel?.render(); workshop?.render(); };
+          padPanel = new LaunchPad(uiRoot, renderer.locale, game.save, {
+            buy: (id) => done(buyItem(game.save, id).ok),
+            equip: (id) => done(equipItem(game.save, id)),
+            buySwap: () => done(buySwap(game.save).ok),
+            back: () => { padPanel?.remove(); padPanel = null; },
+          });
+        },
       }, wsFocus);
       wsFocus = null;
       sdk.setContext(gameContext('workshop'));
-    } else { workshop?.remove(); workshop = null; }
+    } else { workshop?.remove(); workshop = null; padPanel?.remove(); padPanel = null; }
     if (inMenu(s)) ctxSet = true;
     else if (ctxSet) { sdk.clearContext(); ctxSet = false; }
     save.save();

@@ -12,7 +12,8 @@ import { hash32, mulberry32 } from '../../src/core/rng';
 import { bank, cheapestNext, fetchPrice, fetchAdReward, affordable, upgradeCost } from '../../src/game/meta/Economy';
 import { newRun, runCatch, runMiss, missCause } from '../../src/game/meta/Run';
 import { applyThrowProgress } from '../../src/game/meta/Progress';
-import { buyUpgrade, buyTailwind, buyModel } from '../../src/game/meta/Shop';
+import { buyUpgrade, buyTailwind, buyModel, buyItem, buySwap } from '../../src/game/meta/Shop';
+import { ITEM_IDS, ITEM_PRICE, SWAP_PRICE } from '../../src/game/data/items';
 import { newAdSession, summaryOffer, onRunEnd, onOfferShown, onFetchAdPaid, fetchAdCooldownSec } from '../../src/game/meta/AdRules';
 import { MODEL_IDS, UPGRADE_IDS, UPGRADE_MAX, TAILWIND_MAX_THROWS, type UpgradeId } from '../../src/game/data/ids';
 import { MODELS } from '../../src/game/data/models';
@@ -86,6 +87,7 @@ export function runCareer(p: Policy, seed: number, limitMin = 400): Career {
     const lo: Loadout = {
       levels: { ...s.upgrades }, model: s.models.equipped, streak: run.streak, tailwind: s.tailwindThrowsLeft > 0,
       windOfDay: 'calm', relics: [...s.relics], bestM: s.bestM, throwIndex: s.throwsTotal, assistSetting: s.settings.assist,
+      startItem: s.items.equipped, swap: s.items.swap,
     };
     // E13: one tap spins the power slot; the throw leaves on the last reel (0.4 s). The old wind-up timing skill
     // (releaseTick) is gone with it — the line is the seed's.
@@ -176,6 +178,14 @@ export function runCareer(p: Policy, seed: number, limitMin = 400): Career {
       if (s.models.owned.includes(id) || MODELS[id].price > (cheapestNext(s.upgrades) ?? Infinity) * 1.5) continue;
       if (buyModel(s, id).ok) bought++;
     }
+    // E7 ①⑤ Launch Pad: the same rule as the boomerangs (price order, once one costs no more than 1.5× the next
+    // upgrade); the bots ride out with the dearest item they own. Swap is a coin sink to them (they never reorder).
+    for (const id of [...ITEM_IDS].sort((a, b) => ITEM_PRICE[a] - ITEM_PRICE[b])) {
+      if (s.items.owned.includes(id) || ITEM_PRICE[id] > (cheapestNext(s.upgrades) ?? Infinity) * 1.5) continue;
+      if (buyItem(s, id).ok) bought++;
+    }
+    if (s.items.owned.length) s.items.equipped = s.items.owned.reduce((a, b) => (ITEM_PRICE[b] > ITEM_PRICE[a] ? b : a));
+    if (!s.items.swap && SWAP_PRICE <= (cheapestNext(s.upgrades) ?? Infinity) * 1.5 && buySwap(s).ok) bought++;
     if (s.models.owned.includes('featherlight')) { s.models.equipped = 'featherlight'; if (c.featherMin === null) c.featherMin = t / 60; }
     if (bought) { t += 15; goalThisRun = true; }
     // Tailwind ad when it matters: the next relic is within 20 % of the bot's best distance

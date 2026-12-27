@@ -7,6 +7,7 @@ import {
 } from '../game/data/ids';
 import { parseDayKey } from './dayKey';
 import { CODEX_IDS, type CodexId } from '../game/data/codex';
+import { ITEM_IDS, type ItemId } from '../game/data/items';
 
 export const SAVE_VERSION = 1;
 export const SAVE_MAX_BYTES = 16384;
@@ -26,6 +27,8 @@ export interface SaveV1 {
   hintsSeen: HintId[];
   /** E11: codex entries found (a save from before E11 gets its retrieved relics here on load) */
   codex: CodexId[];
+  /** E7 ①⑤: Launch Pad items unlocked, the one equipped (rides out every throw), Swap unlocked */
+  items: { owned: ItemId[]; equipped: ItemId | null; swap: boolean };
   orders: { day: string | null; active: OrderState[]; rerolledToday: boolean };
   daily: {
     lastBasketDay: string | null; loginStreak: number; lastSeenDay: string | null;
@@ -45,6 +48,7 @@ export function defaultSave(): SaveV1 {
     models: { owned: [DEFAULT_MODEL], equipped: DEFAULT_MODEL },
     trails: { owned: [DEFAULT_TRAIL], equipped: DEFAULT_TRAIL },
     tailwindThrowsLeft: 0, throwsTotal: 0, runsTotal: 0, hintsSeen: [], codex: [],
+    items: { owned: [], equipped: null, swap: false },
     orders: { day: null, active: [], rerolledToday: false },
     daily: { lastBasketDay: null, loginStreak: 0, lastSeenDay: null, dailyRunDay: null, windGoal: { day: null, progress: 0, done: false } },
     settings: { muted: false, locale: 'auto', catchCam: true, assist: false },
@@ -102,6 +106,11 @@ export function sanitize(input: unknown): SaveV1 {
   const tEq = tr['equipped'];
   const trailEquipped = typeof tEq === 'string' && (trailsOwned as string[]).includes(tEq) ? (tEq as TrailId) : DEFAULT_TRAIL;
 
+  const it = obj(o['items']);
+  const itemsOwned = idList(it['owned'], ITEM_IDS);
+  const iEq = it['equipped'];
+  const itemEquipped = typeof iEq === 'string' && (itemsOwned as string[]).includes(iEq) ? (iEq as ItemId) : null;
+
   const ord = obj(o['orders']);
   const active: OrderState[] = [];
   if (Array.isArray(ord['active'])) {
@@ -128,6 +137,7 @@ export function sanitize(input: unknown): SaveV1 {
     runsTotal: num(o['runsTotal'], 0, 0, BIG),
     hintsSeen: idList(o['hintsSeen'], HINT_IDS),
     codex: [...new Set<CodexId>([...idList(o['codex'], CODEX_IDS.filter((id) => id !== 'mystery')), ...relics])],
+    items: { owned: itemsOwned, equipped: itemEquipped, swap: bool(it['swap'], false) },
     orders: { day: day(ord['day']), active, rerolledToday: bool(ord['rerolledToday'], false) },
     daily: {
       lastBasketDay: day(da['lastBasketDay']), loginStreak: num(da['loginStreak'], 0, 0, 10000), lastSeenDay: day(da['lastSeenDay']),

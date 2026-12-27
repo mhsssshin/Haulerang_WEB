@@ -12,7 +12,8 @@ type Ctx = CanvasRenderingContext2D;
 export const QUEUE_FRONT = { x: 92, y: H - 104, r: 54 } as const;
 const SMALL_R = 30;
 
-export interface QueueView { queue: readonly ItemId[]; t: number; key: string; pop: number; }
+/** swapKey: the label under the next slot when Swap is unlocked (E7 ⑤), null otherwise */
+export interface QueueView { queue: readonly ItemId[]; t: number; key: string; pop: number; swapKey?: string | null; swapPop?: number }
 
 export function drawItemQueue(c: Ctx, v: QueueView): void {
   const { x, y, r } = QUEUE_FRONT;
@@ -35,8 +36,28 @@ export function drawItemQueue(c: Ctx, v: QueueView): void {
     c.font = `800 ${HUD_BODY_PX - 4}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
     outlined(c, v.key, x, y + r + 4, '#fff8e8');
   }
+  // E7 ⑤: Swap — a two-way arrow between the front and the next slot, the key under the next one
+  if (v.swapKey && v.queue[1]) {
+    const nx = nextX(), ny = y + r - SMALL_R, mx = x + r + 11, my = ny - SMALL_R - 2, sp = 1 + 0.35 * (v.swapPop ?? 0);
+    c.save(); c.translate(mx, my); c.scale(sp, sp);
+    c.strokeStyle = '#2f2338'; c.lineWidth = 7; c.lineCap = 'round'; c.lineJoin = 'round';
+    const arrows = (): void => { c.beginPath(); c.moveTo(-12, -4); c.lineTo(12, -4); c.lineTo(6, -10); c.moveTo(12, 4); c.lineTo(-12, 4); c.lineTo(-6, 10); c.stroke(); };
+    arrows(); c.strokeStyle = '#ffcf3f'; c.lineWidth = 3.5; arrows();
+    c.restore();
+    c.font = `800 ${HUD_BODY_PX - 8}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    outlined(c, v.swapKey, nx, ny + SMALL_R + 12, '#ffcf3f');
+  }
   c.restore();
   hudRects.push({ id: 'itemQueue', x: x - r - 4, y: y - r - 4, w: r * 2 + 30 + (ITEMS.queueMax - 1) * (SMALL_R * 2 + 12), h: r * 2 + 20 });
+}
+
+/** centre x of the next slot (the swap target) */
+function nextX(): number { return QUEUE_FRONT.x + QUEUE_FRONT.r + 22 + SMALL_R; }
+
+/** E7 ⑤: is the logical point on the next slot? (the swap touch target) */
+export function onQueueNext(lx: number, ly: number): boolean {
+  const dx = lx - nextX(), dy = ly - (QUEUE_FRONT.y + QUEUE_FRONT.r - SMALL_R), R = SMALL_R + 12;
+  return dx * dx + dy * dy <= R * R;
 }
 
 /** is the logical point on the front slot? (touch / click target) */

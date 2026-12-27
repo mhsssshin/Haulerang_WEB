@@ -15,7 +15,7 @@ src/
   core/
     Engine.ts                   RAF loop, fixed-step accumulator, render tick-rate scale (catch cam, relic slow-mo, hit-stop), alpha
     Stage.ts                    16:9 letterbox, ResizeObserver + visualViewport + DPR, backing-store cap, safe area
-    InputManager.ts             pointer/keyboard/touch → event queue → TickInput at tick boundaries (KeyboardEvent.code)
+    InputManager.ts             pointer/keyboard/touch → event queue → TickInput at tick boundaries (KeyboardEvent.code); own edges `use` (item slot) and `swap` (next slot / KeyS)
     AudioManager.ts             Web Audio synth, master gain, mute sources {sdk, user, ad}, iOS resume on touchend/click
                                 (T10: context created on the first gesture — no autoplay warning; `adMuteHooks` wraps ad
                                 hooks so `ad` is on only adStarted→done; voices in `audio/Sfx.ts`; toggle `ui/MuteButton.ts` + KeyM)
@@ -38,7 +38,7 @@ src/
       ChunkSpawner.ts           chunkContent(seed, chunkIndex, ctx) → ObjectSpawn[] ; pool bookkeeping
       Pickup.ts                 circle vs object, haul add (mass × massMul), helper/hazard effects, relic
       Slot.ts                   E13 power slot: reelsFor(seed), matchOf, payOf (WINDUP = 24 ticks of reels when the throw has them)
-      Items.ts                  E7 active items: FIFO queue of 3, itemFor(seed, id), useItem, pickupRadius (magnet / mega)
+      Items.ts                  E7 active items: FIFO queue of 3, itemFor(seed, id), useItem, swapItems (Swap: front ↔ next), pickupRadius (magnet / mega)
       Predict.ts                predictArrival(state, levels, maxTicks) on a cloned state (used by render ghost + bots)
     meta/
       Economy.ts                bank(result, ctx), upgradeCost(id, lv), dynamic prices
@@ -78,7 +78,7 @@ src/
     BootScreen.ts               finishes and removes #boot (the boot screen itself is HTML + CSS in index.html, up before any script)
     icons.ts                    inline SVG icons of the panels
     Overlay.ts                  DOM modal host, focus/keyboard nav, equal-size button rows (shared CSS class)
-    RunSummary.ts Workshop.ts BoomerangShop.ts (buy / equip + relic powers, own READY button) Pause.ts Settings.ts DailyBasket.ts Orders.ts Toasts.ts Spinner.ts
+    RunSummary.ts Workshop.ts LaunchPad.ts (E7 ①⑤: start item + Swap, from the Workshop) BoomerangShop.ts (buy / equip + relic powers, own READY button) Pause.ts Settings.ts DailyBasket.ts Orders.ts Toasts.ts Spinner.ts
     Codex.ts (E11 silhouette codex panel: found in colour, the rest silhouettes, the mystery locked; READY button from 3 throws)
     Leaderboard.ts              ranking (ADR 0004): Run Summary line "Post +N? [Post] [Skip]", Top 20 panel (READY button), nickname form beside the Top 10
     rankingEntry.ts leaderboard.css  lazy chunk loaded after the first frame: creates Leaderboard + RankingUi, injects the CSS (no runtime imports from the entry)

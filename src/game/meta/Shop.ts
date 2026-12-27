@@ -5,6 +5,7 @@ import { MODELS } from '../data/models';
 import { TRAILS } from '../data/trails';
 import { ECONOMY } from '../data/economy';
 import { MODEL_IDS, TAILWIND_MAX_THROWS, type ModelId, type TrailId, type UpgradeId } from '../data/ids';
+import { ITEM_PRICE, SWAP_PRICE, type ItemId } from '../data/items';
 import { statAt } from '../sim/stats';
 import { upgradeCost, tailwindPrice } from './Economy';
 import type { SaveV1 } from '../../core/saveSchema';
@@ -47,6 +48,26 @@ export function buyTailwind(save: SaveV1): BuyResult {
   if (save.coins < cost) return { ok: false, reason: 'funds', cost };
   save.coins -= cost; save.tailwindThrowsLeft = TAILWIND_MAX_THROWS;
   return { ok: true, reason: null, cost };
+}
+/** E7 ①: unlock a Launch Pad item; it is equipped at once (one rides out per throw) */
+export function buyItem(save: SaveV1, id: ItemId): BuyResult {
+  const cost = ITEM_PRICE[id];
+  if (save.items.owned.includes(id)) return { ok: false, reason: 'active', cost };
+  if (save.coins < cost) return { ok: false, reason: 'funds', cost };
+  save.coins -= cost; save.items.owned.push(id); save.items.equipped = id;
+  return { ok: true, reason: null, cost };
+}
+/** E7 ①: equip an unlocked item on the Launch Pad, or take the equipped one off (null) */
+export function equipItem(save: SaveV1, id: ItemId | null): boolean {
+  if (id !== null && !save.items.owned.includes(id)) return false;
+  save.items.equipped = id; return true;
+}
+/** E7 ⑤: unlock Swap (front ↔ next in flight), once */
+export function buySwap(save: SaveV1): BuyResult {
+  if (save.items.swap) return { ok: false, reason: 'active', cost: SWAP_PRICE };
+  if (save.coins < SWAP_PRICE) return { ok: false, reason: 'funds', cost: SWAP_PRICE };
+  save.coins -= SWAP_PRICE; save.items.swap = true;
+  return { ok: true, reason: null, cost: SWAP_PRICE };
 }
 export const TAILWIND_V0_MUL = ECONOMY.tailwind.v0Mul;
 

@@ -118,6 +118,7 @@ export class Renderer {
   /** E7: the item queue is on screen; its pop (1 → 0) when an item joins or fires */
   queueShown = false;
   private queuePop = 0;
+  private swapPop = 0;
   private pocketPop = new Map<ObjectKind, number>();
   /** E4: Pip cam mood now (null when hidden), seconds in it, and the timers of the short moods */
   pipMood: PipMood | null = null;
@@ -157,6 +158,7 @@ export class Renderer {
         else if (e.item === 'magnet') this.fx.speedBurst(st.x, ty, '#e8453c', 10);
         else this.fx.gust(st.x, ty, 1, '#5cc8ff', 14);
       }
+      if (st && e.type === 'itemSwap') { this.swapPop = 1; this.queuePop = 1; this.fx.ring(QUEUE_FRONT.x, QUEUE_FRONT.y, ITEM_TINT[e.front]); this.cues.push('swap'); } // E7 ⑤
       if (st && e.type === 'pad') { // E10: BOING — the pad squashes, puffs, and the blade leaps
         this.padHit = { x: e.x, age: 0 }; this.boostMoodT = BOOST_MOOD_SEC;
         this.fx.hazardPuff(st.x, 12); this.fx.gust(st.x, 20, 1, e.kind === 'cart' ? '#ffd23f' : '#ffffff', 24);
@@ -415,8 +417,9 @@ export class Renderer {
     this.pipCam(c, g, st ? this.cam.sx(bx) : PIP_CAM.x, dtSec);
     this.pocket(c, g, dtSec);
     if (this.queuePop > 0) this.queuePop = Math.max(0, this.queuePop - dtSec * 4);
+    if (this.swapPop > 0) this.swapPop = Math.max(0, this.swapPop - dtSec * 4);
     this.queueShown = !!st && g.state === 'FLIGHT' && st.queue.length > 0;
-    if (st && this.queueShown) drawItemQueue(c, { queue: st.queue, t: this.time, key: t(this.locale, this.mobile ? 'item.key.mobile' : 'item.key.desktop'), pop: this.queuePop }); // E7
+    if (st && this.queueShown) drawItemQueue(c, { queue: st.queue, t: this.time, key: t(this.locale, this.mobile ? 'item.key.mobile' : 'item.key.desktop'), pop: this.queuePop, swapKey: st.canSwap ? t(this.locale, this.mobile ? 'item.swap.mobile' : 'item.swap.desktop') : null, swapPop: this.swapPop }); // E7
     this.pullTip(c, g, dtSec);
     if (g.coach && flying && st && st.haul.length > 0) drawKeepBubble(c, t(this.locale, 'coach.keep'), this.time);
   }

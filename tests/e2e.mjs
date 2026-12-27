@@ -756,6 +756,47 @@ export const cases = {
     }
     return [out.every((x) => /ok/.test(x) && !/BAD/.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
   },
+  async E47() { // E7 ①⑤: the Launch Pad from the Workshop — 6 cards fit without scroll; buy = equip, one at a time, saved at once; the next throw rides out with it; Swap unlocked → S and a tap on the next slot trade front and next; 3 sizes
+    const out = [], errs = [];
+    const save = `if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', ${JSON.stringify(JSON.stringify({ v: 1, coins: 4000, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] }))}); }`;
+    for (const [vw, vh, mob] of [[1280, 720, false], [844, 390, true], [390, 844, true]]) {
+      const p = await open({ init: save, viewport: { width: vw, height: vh }, query: DEFAULT_QUERY + (mob ? '&device=mobile' : '') });
+      await hookReady(p); await step(p, 2);
+      await p.click('#workshopBtn'); await step(p, 2);
+      await p.click('#btnPad'); await step(p, 2);
+      const geo = () => p.evaluate(() => {
+        const pn = document.getElementById('launchPad'); if (!pn) return null; const r = pn.getBoundingClientRect();
+        const cards = [...pn.querySelectorAll('.hr-bcard')], btns = [...pn.querySelectorAll('.hr-buy')].map((b) => b.getBoundingClientRect());
+        return { cards: cards.length, inside: r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1, scroll: pn.scrollHeight > pn.clientHeight + 2,
+          btnsIn: btns.every((b) => b.width > 0 && b.bottom <= r.bottom + 1), on: cards.filter((c) => c.classList.contains('on')).map((c) => c.id.slice(4)) };
+      });
+      const g0 = await geo();
+      await p.click('#item_magnet'); await step(p, 1);
+      await p.click('#buySwap'); await step(p, 1);
+      await p.click('#item_slowmo'); await step(p, 1);
+      const g1 = await geo();
+      await sleep(p, 450); await p.screenshot({ path: `${SHOTS}/e7_pad_${vw}x${vh}.png` });
+      const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('haulerang_save_v1')).items);
+      await p.click('#btnPadBack'); await step(p, 1); await p.click('#btnBack'); await step(p, 2);
+      // the next throw rides out with the equipped item at the front; restage a full queue with Swap on
+      await holdSpace(p, 36); await step(p, 3);
+      const first = await p.evaluate(() => window.__hr.render.vfx.queue);
+      await step(p, 15);
+      await p.evaluate(() => window.__hr.render.stage({ m: 40, vx: 900, queue: ['slowmo', 'rocket', 'mega'], canSwap: true }));
+      await step(p, 3);
+      await p.screenshot({ path: `${SHOTS}/e7_swap_${vw}x${vh}.png` });
+      await p.keyboard.down('KeyS'); await step(p, 1); await p.keyboard.up('KeyS'); await step(p, 2);
+      const afterKey = await p.evaluate(() => window.__hr.render.vfx.queue);
+      const r = await p.evaluate(() => { const c = document.querySelector('canvas').getBoundingClientRect(); return { x: c.left + ((92 + 54 + 22 + 30) / 1280) * c.width, y: c.top + ((720 - 104 + 54 - 30) / 720) * c.height }; });
+      await p.mouse.click(r.x, r.y); await step(p, 3);
+      const afterTap = await p.evaluate(() => ({ q: window.__hr.render.vfx.queue, state: window.__hr.game.state }));
+      const ok = g0 && g0.cards === 6 && g0.inside && !g0.scroll && g0.btnsIn && g1 && g1.on.join() === 'slowmo,swap' && saved.owned.join() === 'magnet,slowmo' && saved.equipped === 'slowmo' && saved.swap === true
+        && first[0] === 'slowmo' && afterKey.join() === 'rocket,slowmo,mega' && afterTap.q.join() === 'slowmo,rocket,mega' && afterTap.state === 'FLIGHT' && p.errs.length === 0;
+      out.push(`${vw}x${vh} ${ok ? 'ok' : 'BAD'} ${g0 ? `cards=${g0.cards} inside=${g0.inside} scroll=${g0.scroll} btns=${g0.btnsIn}` : 'no panel'} on=${g1?.on.join('+')} saved=${JSON.stringify(saved)} first=${first.join('+')} key=${afterKey.join('+')} tap=${afterTap.q.join('+')}/${afterTap.state}`);
+      errs.push(...p.errs); await p.ctx.close();
+    }
+    return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
+  },
   async E46() { // E6 teaser: deep in space a turning black hole with a small NEXT? badge (render only) — none near the ground; 3 sizes
     const out = [], errs = [];
     for (const [vw, vh] of [[1280, 720], [844, 390], [390, 844]]) {

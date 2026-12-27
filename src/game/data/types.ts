@@ -8,6 +8,8 @@ export interface TickInput {
   down: boolean;      // held at the end of this tick
   /** E7: the item button was pressed this tick (fires the queue's front item; not the catch) */
   use?: boolean;
+  /** E7 ⑤: the swap control was pressed this tick (front ↔ next, Swap unlocked) */
+  swap?: boolean;
 }
 
 export interface Tuning {
@@ -181,6 +183,10 @@ export interface Loadout {
   bestM: number;
   throwIndex: number;      // lifetime, drives assist
   assistSetting: boolean;
+  /** E7 ①: the Launch Pad item that rides out at the front of the queue (null/absent: none) */
+  startItem?: import('./items').ItemId | null;
+  /** E7 ⑤: Swap unlocked (front ↔ next in flight) */
+  swap?: boolean;
 }
 
 export type ObjectKindT = ObjectKind;

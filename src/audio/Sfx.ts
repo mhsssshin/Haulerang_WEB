@@ -50,6 +50,7 @@ export class Sfx {
   cue(name: string): void {
     if (name === 'space') { this.tone(220, 440, 1.2, 'sine', 0.14); this.tone(330, 660, 1.4, 'sine', 0.1, 0.1); for (let i = 0; i < 5; i++) this.tone(1760 + i * 220, 1760 + i * 220, 0.18, 'triangle', 0.05, 0.15 + i * 0.09); }
     else if (name === 'item') { this.tone(520, 1040, 0.16, 'square', 0.08); this.tone(780, 1560, 0.2, 'triangle', 0.12, 0.06); } // E7: an arcade "pow-wing"
+    else if (name === 'swap') { this.tone(700, 520, 0.07, 'triangle', 0.1); this.tone(520, 700, 0.07, 'triangle', 0.1, 0.07); } // E7 ⑤: a quick "tick-tock" shuffle
     else if (name === 'reentry') { this.burst(1.1, 'lowpass', 1800, 300, 0.5); this.tone(160, 90, 0.9, 'sawtooth', 0.06); }
   }
 

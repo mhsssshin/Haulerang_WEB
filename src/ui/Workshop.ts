@@ -14,6 +14,8 @@ import { icon } from './icons';
 
 export interface WorkshopActions {
   buy(id: UpgradeId): void; equipTrail(id: TrailId): void; buyTailwind(): void; back(): void;
+  /** E7 ①⑤: the Launch Pad (start item + Swap) */
+  openPad(): void;
   /** rewarded Tailwind (hidden while one is active) */
   tailwindAd(): void;
   adsOff(): boolean;
@@ -53,6 +55,7 @@ export class Workshop {
     head.appendChild(el('h2', undefined, this.tr('workshop.title')));
     const coins = el('div', 'hr-ws-coins'); coins.appendChild(el('span', 'hr-coin')); const cv = el('b', undefined, `${s.coins}`); cv.id = 'wsCoins'; coins.appendChild(cv);
     head.appendChild(coins);
+    head.appendChild(btn('hr-btn alt hr-ws-pad', this.tr('btn.pad'), 'btnPad', () => this.act.openPad()));
     head.appendChild(btn('hr-btn hr-ws-back', this.tr('btn.back'), 'btnBack', () => this.act.back()));
     e.appendChild(head);
 

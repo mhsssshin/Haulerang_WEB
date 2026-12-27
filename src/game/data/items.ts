@@ -25,3 +25,9 @@ export const ITEMS = {
   rescueVy: 2200,
   rescueTicks: 120,
 } as const;
+
+// E7 ① / ⑤ (IMPROVEMENTS 2026-12-26, BALANCE §7k): the Workshop's Launch Pad. Items are unlocked with coins and one of
+// them rides out at the front of the queue on every throw; Swap is a one-off unlock that lets the player trade the
+// front item with the next one in flight (tap the next slot, PC: S). Never a rewarded ad (no ads in FLIGHT).
+export const ITEM_PRICE: Readonly<Record<ItemId, number>> = { slowmo: 400, rescue: 700, magnet: 900, mega: 1800, rocket: 4000 };
+export const SWAP_PRICE = 1500;
