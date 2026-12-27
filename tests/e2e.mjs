@@ -797,6 +797,32 @@ export const cases = {
     }
     return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
   },
+  async E48() { // IMPROVEMENTS E14: stronger items — Space fires the rocket and its burn runs on (flame, gauge); duration rings round the queue slot (one per running effect), no HUD overlap, on screen; 3 sizes
+    const out = [], errs = [];
+    const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    for (const [vw, vh, mob] of [[1280, 720, false], [844, 390, true], [390, 844, true]]) {
+      const p = await open({ init: seasonedSave, viewport: { width: vw, height: vh }, query: DEFAULT_QUERY + (mob ? '&device=mobile' : '') });
+      await hookReady(p); await step(p, 2);
+      await holdSpace(p, 36); await step(p, 20);
+      await p.evaluate(() => window.__hr.render.stage({ m: 40, vx: 900, queue: ['rocket', 'magnet'] }));
+      await step(p, 2);
+      await p.keyboard.down('Space'); await step(p, 1); await p.keyboard.up('Space'); await step(p, 40);
+      const burn = await p.evaluate(() => window.__hr.render.vfx);
+      await p.screenshot({ path: `${SHOTS}/e14_burn_${vw}x${vh}.png` });
+      await p.evaluate(() => window.__hr.render.stage({ m: 40, vx: 900, queue: ['mega', 'slowmo'], buffs: { rocketTicks: 90, magnetTicks: 300, megaTicks: 120 } }));
+      await step(p, 3);
+      const v = await p.evaluate(() => window.__hr.render.vfx);
+      const boxes = await p.evaluate(() => window.__hr.render.hudBoxes);
+      const q = boxes.find((b) => b.id === 'itemQueue');
+      const clash = q ? boxes.filter((b) => b !== q && hit(q, b)).map((b) => b.id) : ['missing'];
+      const inside = q && q.x >= 0 && q.y >= 0 && q.x + q.w <= 1280 && q.y + q.h <= 720;
+      await p.screenshot({ path: `${SHOTS}/e14_gauges_${vw}x${vh}.png` });
+      const ok = burn.rocketTicks > 0 && burn.buffs >= 1 && burn.queue.join() === 'magnet' && v.buffs === 3 && clash.length === 0 && inside && p.errs.length === 0;
+      out.push(`${vw}x${vh} ${ok ? 'ok' : 'BAD'} burnTicks=${burn.rocketTicks} burnGauges=${burn.buffs} queue=${burn.queue.join('+')} gauges=${v.buffs} clash=${clash.join(',')} inside=${inside}`);
+      errs.push(...p.errs); await p.ctx.close();
+    }
+    return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
+  },
   async E46() { // E6 teaser: deep in space a turning black hole with a small NEXT? badge (render only) — none near the ground; 3 sizes
     const out = [], errs = [];
     for (const [vw, vh] of [[1280, 720], [844, 390], [390, 844]]) {

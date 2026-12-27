@@ -67,3 +67,20 @@ test('items: InputQueue — the item button is its own edge (use), never a press
   eq(q.drainForTick(10), { pressed: false, released: false, down: false, use: true });
   eq(q.drainForTick(20), { pressed: false, released: false, down: false });
 });
+
+test('items (E14): rocket burns on for rocketTicks (forward out, rising), lift-up rises for rescueTicks; both end cleanly', () => {
+  const st = launched(), ev: SimEvent[] = [];
+  loadItem(st, 'rocket', ev); useItem(st, ev);
+  eq(st.rocketTicks, ITEMS.rocketTicks);
+  const ref = launched(); ref.vx = st.vx; ref.gustVy = st.gustVy; ref.x = st.x; ref.y = st.y;
+  for (let i = 0; i < 60; i++) { stepThrow(st, IDLE); stepThrow(ref, IDLE); }
+  assert(st.vx > ref.vx + 1, `thrust keeps it faster (${st.vx.toFixed(0)} vs ${ref.vx.toFixed(0)})`);
+  assert(st.gustVy >= ITEMS.rocketHoldVy * 0.9, 'still rising (the floor, less one tick of gust decay)');
+  for (let i = 0; i < ITEMS.rocketTicks; i++) stepThrow(st, IDLE);
+  eq(st.rocketTicks, 0, 'burn over');
+  const r = launched(); loadItem(r, 'rescue', ev); useItem(r, ev);
+  eq([r.rescueTicks, r.updraftTicks >= ITEMS.rescueTicks - 1], [ITEMS.rescueTicks, true]);
+  for (let i = 0; i < 100; i++) stepThrow(r, IDLE);
+  assert(r.gustVy >= ITEMS.rescueHoldVy * 0.9, 'sustained lift');
+  assert(ITEMS.magnetTicks >= 390 && ITEMS.megaTicks >= 570 && ITEMS.slowmoSec >= 2.5 && ITEMS.capsulesPerChunk >= 1, 'E14 durations / density');
+});

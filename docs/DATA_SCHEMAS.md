@@ -295,7 +295,9 @@ ITEMS = { queueMax: 3, capsulesPerChunk: 0.55, capsuleMinXPx: 300, rocketV0: 0.3
 // ObjectKind += 'capsule' (effect { type: 'item' }, no coins, no mass); item = itemFor(seed, id)
 // ThrowState += queue: ItemId[], magnetTicks, megaTicks;  TickInput += use?: boolean (the item button edge)
 // SimEvent += { type: 'itemGet', item, lost } | { type: 'itemUse', item }
-// E7 ①⑤ Launch Pad: ITEM_PRICE: Record<ItemId, number> = { slowmo 400, rescue 700, magnet 900, mega 1800, rocket 4000 }; SWAP_PRICE = 1500
+// E14: ITEMS += rocketTicks 150, rocketThrust 60, rocketHoldVy 450, rescueHoldVy 380; magnetTicks 390, megaTicks 570, rescueTicks 270,
+//   slowmoSec 2.5, capsulesPerChunk 1.0;  ThrowState += rocketTicks, rescueTicks (stepItemBuffs each tick)
+// E7 ①⑤ Launch Pad: ITEM_PRICE: Record<ItemId, number> = { slowmo 400, rescue 700, magnet 900, mega 1800, rocket 5000 }; SWAP_PRICE = 1500
 // Loadout += startItem?: ItemId | null (front of the queue from createThrow), swap?: boolean;  ThrowState += canSwap
 // TickInput += swap?: boolean (its own edge: tap on the next slot, PC KeyS);  SimEvent += { type: 'itemSwap', front }
 // SaveV1 += items: { owned: ItemId[]; equipped: ItemId | null; swap: boolean } — sanitize keeps known ids (deduped),

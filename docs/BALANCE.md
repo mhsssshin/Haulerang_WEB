@@ -244,6 +244,17 @@ how punishing haul is; `goodTicks` table for catch difficulty.
 | `skilled` | 100 % no sooner than 60 min |
 | Determinism | each profile run twice with the same seeds → identical report hash |
 
+## 7l. Stronger items (IMPROVEMENTS E14, 2026-12-27) — 19/19, report hash `af911754b8ccc1c3`
+Durations: magnet 150 → 390 ticks (6.5 s), mega 300 → 570 (9.5 s), lift-up 120 → 270 (4.5 s) and now a sustained rise
+(gust floor 380 px/s while it runs), slow-mo 1.6 → 2.5 s (render only). Capsules 0.55 → 1.0 a chunk. The rocket keeps
+its kick (+30 % of v0, 1,700 up) and burns on for 150 ticks: + 60 px/s² forward on the out leg and a rise floor of
+450 px/s on either leg (`rocketThrust`, `rocketHoldVy`). Tuning, 16 seeds each: durations + density alone 19/19; a burn
+of 700 px/s² → 15/19 at 50 seeds (relic 5 at 81 min, 100 % throws over 45 s); 300 / 120 → relic 5 and skilled under
+the floor; the forward push compounds through v², so it stays small and the burn is mostly the climb. Rocket on the
+Launch Pad 4,000 → 5,000. Measured: reasonable relics 6.9 / 19.2 / 46.9 / 76.7 / 98.6 min, catch 0.78; casual 11.1,
+catch 0.65; skilled 100 % 69.4; ads gain 0.14. Relic 2 sits nearer its floor (19.2 vs 18): free rockets from capsules
+and the slot now carry a throw past it a few runs sooner.
+
 ## 7k. Launch Pad and Swap (E7 ①⑤, 2026-12-27) — 19/19, report hash `81b2512b8bfcb5a7`
 Workshop → Launch Pad: unlock an item with coins (slow-mo 400, lift-up 700, magnet 900, mega 1,800, rocket 4,000;
 `ITEM_PRICE`), equip one at a time; it sits at the front of the queue from the first tick of every throw (slot items

@@ -3,7 +3,7 @@ import { drawWalls, WALL_COLORS } from './WallRenderer';
 import { drawBouncers } from './BouncerRenderer';
 import { drawPipCam, PIP_CAM, type PipMood } from './PipCam';
 import { drawLootHud, chipXY, pocketCentre } from './LootHud';
-import { drawItemQueue, QUEUE_FRONT } from './ItemQueueHud';
+import { drawItemQueue, QUEUE_FRONT, type BuffGauge } from './ItemQueueHud';
 import { drawSlotReels } from './SlotReels';
 import { SLOT, type SlotSymbol } from '../game/data/slot';
 import { ITEM_TINT } from './ItemIcons';
@@ -119,6 +119,20 @@ export class Renderer {
   queueShown = false;
   private queuePop = 0;
   private swapPop = 0;
+  /** E14: the slow-mo's remaining seconds (render-only effect; drives its gauge) */
+  private slowmoLeft = 0;
+  /** E14: how many duration gauges are on screen (tests) */
+  buffsShown = 0;
+  /** E14: the running item effects, each with the share of its time left (the ring gauges round the queue's front slot) */
+  private buffs(st: ThrowState): BuffGauge[] {
+    const out: BuffGauge[] = [];
+    if (st.rocketTicks > 0) out.push({ item: 'rocket', frac: st.rocketTicks / ITEMS.rocketTicks });
+    if (st.magnetTicks > 0) out.push({ item: 'magnet', frac: st.magnetTicks / ITEMS.magnetTicks });
+    if (st.megaTicks > 0) out.push({ item: 'mega', frac: st.megaTicks / ITEMS.megaTicks });
+    if (st.rescueTicks > 0) out.push({ item: 'rescue', frac: st.rescueTicks / ITEMS.rescueTicks });
+    if (this.slowmoLeft > 0) out.push({ item: 'slowmo', frac: this.slowmoLeft / ITEMS.slowmoSec });
+    return out;
+  }
   private pocketPop = new Map<ObjectKind, number>();
   /** E4: Pip cam mood now (null when hidden), seconds in it, and the timers of the short moods */
   pipMood: PipMood | null = null;
@@ -152,6 +166,8 @@ export class Renderer {
         const ty = altY(st.x, st.y), sx = this.cam.sx(st.x), sy = this.cam.sy(ty), col = ITEM_TINT[e.item];
         this.fx.ring(sx, sy, col); this.fx.ring(QUEUE_FRONT.x, QUEUE_FRONT.y, col); this.queuePop = 1;
         this.say(`item.${e.item}` as LocaleKey, col); this.cues.push('item');
+        if (e.item === 'rocket') this.cues.push('burn'); // E14: the sustained burn's rumble
+        if (e.item === 'slowmo') this.slowmoLeft = ITEMS.slowmoSec;
         if (e.item === 'rocket') { this.rocketT = 0.9; this.boostT = BOOST_SEC; this.boostMoodT = BOOST_MOOD_SEC; this.fx.speedBurst(st.x, ty, '#ffae2e', 16); this.cam.shake = Math.max(this.cam.shake, 10); }
         else if (e.item === 'rescue') { this.boostT = BOOST_SEC; this.boostMoodT = BOOST_MOOD_SEC; this.fx.gust(st.x, ty, 1, '#9cf08a', 22); this.cam.shake = Math.max(this.cam.shake, 7); }
         else if (e.item === 'mega') { this.fx.confettiBurst(sx, sy); this.cheerT = CHEER_SEC; }
@@ -357,7 +373,9 @@ export class Renderer {
         c.globalAlpha = 1;
       }
       this.spaceWatch(st, g, bx, ay, dtSec);
-      if (this.rocketT > 0) { this.rocketT -= dtSec; if (dtSec > 0) this.fx.flame(bx, ay); }
+      if (st.rocketTicks > 0 && g.state === 'FLIGHT') this.rocketT = Math.max(this.rocketT, 0.12); // E14: the burn keeps the flame lit
+      if (this.rocketT > 0) { this.rocketT -= dtSec; if (dtSec > 0) { this.fx.flame(bx, ay); if (st.rocketTicks > 0 && this.trailTick % 3 === 0) this.fx.flame(bx, ay); } }
+      if (st.rescueTicks > 0 && g.state === 'FLIGHT' && dtSec > 0 && this.trailTick % 5 === 0) this.fx.gust(bx, ay, 1, '#9cf08a', 4); // E14: the lift-up keeps pushing
       if (st.phase === 'STALL' && (this.trailTick++ % 4 === 0)) this.fx.sputter(bx, ay);
     } else {
       // resting in the glove (READY, WINDUP pull-back, CAUGHT)
@@ -418,8 +436,11 @@ export class Renderer {
     this.pocket(c, g, dtSec);
     if (this.queuePop > 0) this.queuePop = Math.max(0, this.queuePop - dtSec * 4);
     if (this.swapPop > 0) this.swapPop = Math.max(0, this.swapPop - dtSec * 4);
-    this.queueShown = !!st && g.state === 'FLIGHT' && st.queue.length > 0;
-    if (st && this.queueShown) drawItemQueue(c, { queue: st.queue, t: this.time, key: t(this.locale, this.mobile ? 'item.key.mobile' : 'item.key.desktop'), pop: this.queuePop, swapKey: st.canSwap ? t(this.locale, this.mobile ? 'item.swap.mobile' : 'item.swap.desktop') : null, swapPop: this.swapPop }); // E7
+    if (this.slowmoLeft > 0) this.slowmoLeft = g.state === 'FLIGHT' ? Math.max(0, this.slowmoLeft - dtSec) : 0;
+    const buffs = st && g.state === 'FLIGHT' ? this.buffs(st) : [];
+    this.buffsShown = buffs.length;
+    this.queueShown = !!st && g.state === 'FLIGHT' && (st.queue.length > 0 || buffs.length > 0);
+    if (st && this.queueShown) drawItemQueue(c, { queue: st.queue, t: this.time, key: t(this.locale, this.mobile ? 'item.key.mobile' : 'item.key.desktop'), pop: this.queuePop, swapKey: st.canSwap ? t(this.locale, this.mobile ? 'item.swap.mobile' : 'item.swap.desktop') : null, swapPop: this.swapPop, buffs }); // E7 (+ E14 gauges)
     this.pullTip(c, g, dtSec);
     if (g.coach && flying && st && st.haul.length > 0) drawKeepBubble(c, t(this.locale, 'coach.keep'), this.time);
   }

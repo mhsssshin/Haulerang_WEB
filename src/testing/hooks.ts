@@ -166,14 +166,14 @@ export function installHooks(b: BootInfo): void {
       get hudPx(): { number: number; body: number } { const k = b.stage.layout.h / LOGICAL_H; return { number: HUD_NUMBER_PX * k, body: HUD_BODY_PX * k }; },
       get particles(): number { return b.renderer.fx.live; },
       /** E3: snag combo and overload tell as the renderer sees them */
-      get vfx(): { combo: number; overload: number; callout: string | null; walls: number; pip: string | null; space: number; inSpace: boolean; pocket: boolean; load: number; queue: string[]; queueShown: boolean; blackHole: number } { return { combo: b.renderer.combo, overload: b.renderer.overload, callout: b.renderer.calloutText, walls: b.game.st?.wallsBroken ?? 0, pip: b.renderer.pipMood, space: b.renderer.world.space, inSpace: b.renderer.inSpace, pocket: b.renderer.pocketShown, load: b.renderer.load, queue: [...(b.game.st?.queue ?? [])], queueShown: b.renderer.queueShown, blackHole: b.renderer.world.blackHole }; },
+      get vfx(): { combo: number; overload: number; callout: string | null; walls: number; pip: string | null; space: number; inSpace: boolean; pocket: boolean; load: number; queue: string[]; queueShown: boolean; blackHole: number; buffs: number; rocketTicks: number } { return { combo: b.renderer.combo, overload: b.renderer.overload, callout: b.renderer.calloutText, walls: b.game.st?.wallsBroken ?? 0, pip: b.renderer.pipMood, space: b.renderer.world.space, inSpace: b.renderer.inSpace, pocket: b.renderer.pocketShown, load: b.renderer.load, queue: [...(b.game.st?.queue ?? [])], queueShown: b.renderer.queueShown, blackHole: b.renderer.world.blackHole, buffs: b.renderer.buffsShown, rocketTicks: b.game.st?.rocketTicks ?? 0 }; },
       /** E3 test-only: feed sim events to the renderer and audio as if the sim had sent them (no sim change) */
       inject: (ev: SimEvent[]): void => { b.renderer.onEvents(ev, b.game); },
       /** E10: the ground bouncers of a throw seed (the staged throw uses 1234) */
       pads: (seed: number): Array<{ x: number; kind: string }> => { const out = []; for (let k = 0; k < 8; k++) { const p = bouncerIn(seed, k); if (p) out.push(p); } return out; },
       get cacheRebuilds(): number { return b.renderer.world.rebuilds; },
       /** test-only staged scene: a throw in flight at `m` metres carrying `haul` (no input, no ticks) */
-      stage: (o: { m: number; haul?: ObjectKind[]; returning?: boolean; trail?: string; mass?: number; vx?: number; slam?: boolean; queue?: ItemId[]; canSwap?: boolean }): void => {
+      stage: (o: { m: number; haul?: ObjectKind[]; returning?: boolean; trail?: string; mass?: number; vx?: number; slam?: boolean; queue?: ItemId[]; canSwap?: boolean; buffs?: { rocketTicks?: number; magnetTicks?: number; megaTicks?: number; rescueTicks?: number } }): void => {
         const g = b.game;
         const st = createThrow(1234, { ...g.loadout(), relics: RELIC_ORDER.map((r) => r.id) });
         stepThrow(st, { pressed: true, released: false, down: true });
@@ -187,6 +187,7 @@ export function installHooks(b: BootInfo): void {
         if (o.vx !== undefined) st.vx = o.vx;
         if (o.queue) st.queue = [...o.queue]; // E7
         if (o.canSwap !== undefined) st.canSwap = o.canSwap; // E7 ⑤
+        if (o.buffs) Object.assign(st, o.buffs); // E14: running effects (gauges)
         if (o.slam) st.gustVy = -80000; // E10 test: hits the ground on the next tick
         if (o.trail) (g.save.trails as { equipped: string }).equipped = o.trail;
         g.st = st; g.prevX = st.x; g.prevY = st.y; (g as unknown as { state: string }).state = 'FLIGHT';

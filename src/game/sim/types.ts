@@ -70,6 +70,9 @@ export interface ThrowState {
   /** E7 ⑤: the front and the next item may trade places (Swap unlocked) */
   canSwap: boolean;
   magnetTicks: number;
+  /** E14: the rocket's sustained burn and the lift-up's sustained rise (ticks left) */
+  rocketTicks: number;
+  rescueTicks: number;
   megaTicks: number;
   /** T05: catch judge + vertical */
   whiffLock: number;

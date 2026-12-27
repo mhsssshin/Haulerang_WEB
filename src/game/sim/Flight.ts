@@ -5,7 +5,7 @@ import { BIOMES } from '../data/biomes';
 import { WALLS, WALL_BOOST, WALL_REBOUND } from '../data/walls';
 import { BOUNCER } from '../data/bouncers';
 import { bouncerAt } from './Bouncers';
-import { useItem, swapItems } from './Items';
+import { useItem, swapItems, stepItemBuffs } from './Items';
 import { reelsFor, payOf, matchOf, type Reels } from './Slot';
 import { SLOT } from '../data/slot';
 import { ITEMS } from '../data/items';
@@ -35,7 +35,7 @@ export function createThrow(seed: number, loadout: Loadout, opts: ThrowOpts = {}
     x: TUNING.hand.x, y: TUNING.hand.y, vx: 0, vy: 0, s: 1, m: 1, maxX: 0,
     stretching: false, stretchTicks: 0, windAx: 0,
     endReason: null, quality: null, turned: false, kinked: false, bounced: 0, rocketed: false, looped: false, windRides: 0, hopped: 0, snowed: 0, wallsBroken: opts.world === false ? WALLS.length : 0, padsUsed: opts.world === false ? BOUNCER.perThrow : 0, // E8/E10: an empty world has no walls or pads
-    queue: loadout.startItem ? [loadout.startItem] : [], canSwap: loadout.swap === true, magnetTicks: 0, megaTicks: 0,
+    queue: loadout.startItem ? [loadout.startItem] : [], canSwap: loadout.swap === true, magnetTicks: 0, megaTicks: 0, rocketTicks: 0, rescueTicks: 0,
     whiffLock: 0, sagPx: 0, gustVy: 0, updraftTicks: 0, lastTicksToHand: null, whiffTicksToHand: null,
   };
 }
@@ -122,6 +122,7 @@ export function stepThrow(st: ThrowState, input: TickInput): SimEvent[] {
   if (st.whiffLock > 0) st.whiffLock--;
   if (st.magnetTicks > 0) st.magnetTicks--;
   if (st.megaTicks > 0) st.megaTicks--;
+  stepItemBuffs(st);
   // E7: the item button fires the front item on either leg; on the way out a press does too while the queue holds one
   // (then that press is the item's, not Comet's rocket or Froggy's hop). On the way home a press stays the catch.
   let itemPress = false;

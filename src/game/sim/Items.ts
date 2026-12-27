@@ -2,6 +2,7 @@
 // replays and Predict agree; using one changes the state only through these functions.
 import { ITEMS, ITEM_IDS, type ItemId } from '../data/items';
 import { TUNING } from '../data/tuning';
+import { FIXED_DT } from '../../config';
 import { hash32 } from '../../core/rng';
 import { takeGust, gustKick } from './GlideLine';
 import type { ThrowState, SimEvent } from './types';
@@ -26,6 +27,7 @@ export function useItem(st: ThrowState, ev: SimEvent[]): boolean {
     case 'rocket':
       if (st.phase === 'OUT') st.vx = Math.min(TUNING.maxVx, st.vx + ITEMS.rocketV0 * Math.min(TUNING.maxVx, st.v0));
       takeGust(st, Math.max(st.gustVy, 0) + gustKick(ITEMS.rocketVy, st.x));
+      st.rocketTicks = ITEMS.rocketTicks;
       break;
     case 'magnet': st.magnetTicks = ITEMS.magnetTicks; break;
     case 'mega': st.megaTicks = ITEMS.megaTicks; break;
@@ -33,6 +35,7 @@ export function useItem(st: ThrowState, ev: SimEvent[]): boolean {
     case 'rescue':
       st.gustVy = Math.max(st.gustVy, 0) + ITEMS.rescueVy;
       st.updraftTicks = Math.max(st.updraftTicks, ITEMS.rescueTicks);
+      st.rescueTicks = ITEMS.rescueTicks;
       break;
   }
   ev.push({ type: 'itemUse', item });
@@ -46,6 +49,18 @@ export function swapItems(st: ThrowState, ev: SimEvent[]): boolean {
   st.queue[0] = b; st.queue[1] = a;
   ev.push({ type: 'itemSwap', front: b });
   return true;
+}
+
+/** E14: one tick of the sustained buffs — the rocket keeps burning (forward on the out leg, up on both), the lift-up
+ *  keeps rising. Gusts and the glide line still act; these only set floors, so they end cleanly when the timer does. */
+export function stepItemBuffs(st: ThrowState): void {
+  if (st.phase !== 'OUT' && st.phase !== 'RETURN') { st.rocketTicks = 0; st.rescueTicks = 0; return; }
+  if (st.rocketTicks > 0) {
+    st.rocketTicks--;
+    if (st.phase === 'OUT') st.vx = Math.min(TUNING.maxVx, st.vx + ITEMS.rocketThrust * FIXED_DT);
+    st.gustVy = Math.max(st.gustVy, ITEMS.rocketHoldVy);
+  }
+  if (st.rescueTicks > 0) { st.rescueTicks--; st.gustVy = Math.max(st.gustVy, ITEMS.rescueHoldVy); }
 }
 
 /** pickup radius with the magnet / mega running */
