@@ -28,7 +28,9 @@ import { DailyBasket } from './ui/DailyBasket';
 import { visitDay, basketClaimable, claimBasketGift, dayNumber } from './game/meta/Daily';
 import { basketCoins } from './game/meta/Economy';
 import { offlineVisit, claimOffline } from './game/meta/Offline';
-import { newSessionRewards, setSessionHidden, sessionElapsedMs, claimSessionRewards, nextSessionReward } from './game/meta/Session';
+import { newSessionRewards, setSessionHidden, sessionElapsedMs, claimSessionRewards, nextSessionReward, sessionCoins } from './game/meta/Session';
+import { summaryHook } from './game/meta/Goals';
+import { bindQuickRetry } from './ui/QuickRetry';
 import { ensureOrdersDay, rerollOrders, progressOf } from './game/meta/Orders';
 import { TRAILS } from './game/data/trails';
 import type { LocaleKey } from './game/data/locales';
@@ -274,6 +276,8 @@ async function boot(): Promise<void> {
     },
     summaryExtra: (s) => ranking?.summaryStrip(s) ?? null,
     sessionNote: () => summaryPaid ?? sessionCountdown(),
+    hook: (s) => summaryHook(s, game.save),
+    mobile: () => renderer.mobile,
     throwAgain: () => game.throwAgain(),
     openWorkshop: (focus) => { wsFocus = focus ?? null; game.openWorkshop(); },
     offer: (choice) => takeOffer(choice),
@@ -315,18 +319,19 @@ async function boot(): Promise<void> {
     sessionPaid = { text, atMs: performance.now() };
     return text;
   }
-  function sessionCountdown(): string | null {
+  /** `reward`: the READY chip also says what the milestone pays (the summary's title bar has no room for it) */
+  function sessionCountdown(reward = false): string | null {
     const next = nextSessionReward(sessionRewards, sessionElapsed());
     if (!next) return null;
     const clock = `${Math.floor(next.leftSec / 60)}:${`${next.leftSec % 60}`.padStart(2, '0')}`;
-    return t(renderer.locale, 'session.next', { m: next.min, t: clock });
+    return t(renderer.locale, reward ? 'session.chip' : 'session.next', { m: next.min, t: clock, n: sessionCoins(game.save) });
   }
   /** every frame: pay on READY, and keep the HUD chip's line current */
   function sessionTick(): void {
     if (game.state !== 'READY') { renderer.sessionChip = null; return; }
     if (overlay === null && !adFlow.busy) paySession();
     if (sessionPaid && performance.now() - sessionPaid.atMs < SESSION_PAID_MS) { renderer.sessionChip = { text: sessionPaid.text, done: true }; return; }
-    const line = sessionCountdown();
+    const line = sessionCountdown(true);
     renderer.sessionChip = line ? { text: line, done: false } : { text: t(renderer.locale, 'session.done'), done: true };
   }
   const offerView = (o: SummaryOffer): OfferView | null => {
@@ -457,6 +462,12 @@ async function boot(): Promise<void> {
     muteBtn?.setLabels({ mute: t(loc, 'ui.mute'), unmute: t(loc, 'ui.unmute') });
     if (game.state === 'RUN_SUMMARY' && game.summary) panels?.showSummary(game.summary, game.save.upgrades);
   }
+  // E27: one press on the summary (Space, a click or a tap off the controls) starts the next run's throw
+  bindQuickRetry({
+    win: window, canvas, queue: input.queue,
+    ready: () => game.state === 'RUN_SUMMARY' && overlay === null && !adFlow.busy && !paused && input.enabled,
+    retry: () => game.throwAgain(),
+  });
   input.onAction = (a) => {
     actions.push(a);
     if (a === 'pause') togglePause();

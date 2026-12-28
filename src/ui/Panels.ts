@@ -4,6 +4,7 @@ import { TIERS } from '../game/data/altitude';
 import { t, type LocaleKey } from '../game/data/locales';
 import type { LocaleId, UpgradeId } from '../game/data/ids';
 import type { Summary } from '../game/meta/Run';
+import type { SummaryHook } from '../game/meta/Goals';
 import { upgradeCost } from '../game/meta/Economy';
 import { adButton } from './AdUi';
 import { icon } from './icons';
@@ -26,6 +27,10 @@ export interface PanelActions {
   claimOffline(): void;
   /** B3: the session milestone line in the summary's title bar (null = nothing to say) */
   sessionNote?(): string | null;
+  /** E27: the summary's one "why one more run" line (null = none) */
+  hook?(s: Summary): SummaryHook | null;
+  /** E27: the retry hint says "tap" on a touch device */
+  mobile?(): boolean;
   /** the ranking strip for this run, placed above the button row (null = none) */
   summaryExtra?(s: Summary): HTMLElement | null;
 }
@@ -106,13 +111,21 @@ export class Panels {
     this.hideSummary();
     const p = el('div', 'hr-panel hr-sum'); p.id = 'summary';
     const title = el('h2', undefined, this.tr('summary.title'));
-    if (s.saved?.length) { // E25: in the title bar, so the panel grows no taller (844×390 has no room for a row)
-      const items = s.saved.map((i) => this.tr(`pad.${i}` as LocaleKey)).join(', ');
-      const note = el('span', 'hr-saved', this.tr('item.saved', { items })); note.id = 'sumSaved'; title.appendChild(note);
-    }
     const session = this.act.sessionNote?.();
     if (session) { const note = el('span', 'hr-saved', session); note.id = 'sumSession'; title.appendChild(note); } // B3: title bar too, no extra row
     p.appendChild(title);
+    // E27: one line — what waits in the next run, and that one press gets there
+    const hookRow = el('div', 'hr-hook'); hookRow.id = 'sumHook';
+    const h = this.act.hook?.(s) ?? null;
+    if (h?.kind === 'carry') { // E25: the items the next throw starts with
+      const note = el('b', undefined, this.tr('item.saved', { items: h.items.map((i) => this.tr(`pad.${i}` as LocaleKey)).join(', ') })); note.id = 'sumSaved'; hookRow.appendChild(note);
+    } else if (h) {
+      const name = this.tr(`upgrade.${h.id}` as LocaleKey);
+      hookRow.appendChild(el('b', undefined, this.tr(h.left === 0 ? 'goal.upgradeReady' : 'goal.upgrade', { name, lv: h.toLevel, n: h.left })));
+    }
+    // two or more item names fill the row by themselves
+    if (!(h?.kind === 'carry' && h.items.length > 1)) hookRow.appendChild(el('span', undefined, this.tr(this.act.mobile?.() ? 'summary.retryTouch' : 'summary.retry')));
+    p.appendChild(hookRow);
     // what the run earned (big), then what happened (three tiles)
     const top = el('div', 'hr-sumtop');
     const bank = el('div', `hr-bank${s.runBank > 0 ? '' : ' none'}`);

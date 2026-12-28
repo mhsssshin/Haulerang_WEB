@@ -251,6 +251,11 @@ how punishing haul is; `goodTicks` table for catch difficulty.
 | `skilled` | 100 % no sooner than 60 min |
 | Determinism | each profile run twice with the same seeds → identical report hash |
 
+## 7s. Session milestones (IMPROVEMENTS B3 + E27, 2026-12-28, `data/economy.ts` `SESSION`)
+Visible minutes of one visit 2 / 5 / 8 / 10 / 12, each paid once. One payment = `max(5, min(floor(basket / 2), round(0.15 × cheapestNext)))`,
+8 when everything is maxed (was 5 / 10 at 35 %, floor 10, maxed 20), so five payments stay near one upgrade price. The bots
+claim none of them, so §7 is unchanged: 18/19, hash `9df106d5f8ceab0a`, casual catch 0.6509 as in 7r, left as is.
+
 ## 7r. Sky lane and item carry-over (IMPROVEMENTS E25, 2026-12-27) — 18/19, report hash `246c8a59a04d4dab`
 Sky lane (`data/space` SKY): 0.55 chance of one formation per clear chunk, 90–170 px above the fruit band's top (6 pears,
 5 star coins or 4 gems; 25 % a capsule, else 15 % an updraft ring). A probe put a boosted blade 90–220 px over the top

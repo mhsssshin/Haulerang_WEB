@@ -1,6 +1,6 @@
 // READY goals (IMPROVEMENTS A2, PRD §11): the two reasons to throw again, always on screen while READY —
 // the next relic (metres to go past the best) and the next Arm Power level (coins to go). Pure over the save.
-import { nextGoal, nextMilestone, type MilestoneGoal } from './Run';
+import { nextGoal, nextMilestone, type MilestoneGoal, type Summary } from './Run';
 import { upgradeCost } from './Economy';
 import { UPGRADE_IDS, type RelicId, type UpgradeId } from '../data/ids';
 import type { SaveV1 } from '../../core/saveSchema';
@@ -16,6 +16,22 @@ export interface ReadyGoals {
 }
 
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
+
+/** E27: the summary's one "why one more run" line. Items carried over beat an upgrade that can be bought now, which beats
+ *  the closest upgrade (coins to go); with everything maxed there is only the distance (null = the goal box has it) */
+export type SummaryHook =
+  | { kind: 'carry'; items: NonNullable<Summary['saved']> }
+  | { kind: 'upgrade'; id: UpgradeId; toLevel: number; left: number };
+
+export function summaryHook(s: Pick<Summary, 'saved'>, save: Pick<SaveV1, 'coins' | 'upgrades'>): SummaryHook | null {
+  if (s.saved?.length) return { kind: 'carry', items: s.saved };
+  let pick: { id: UpgradeId; cost: number } | null = null;
+  for (const id of UPGRADE_IDS) { const c = upgradeCost(id, save.upgrades[id]); if (c !== null && (pick === null || c < pick.cost)) pick = { id, cost: c }; }
+  // the distance track first once it is affordable; otherwise the cheapest one (the closest goal)
+  const arm = upgradeCost('arm', save.upgrades.arm);
+  if (arm !== null && arm <= save.coins) pick = { id: 'arm', cost: arm };
+  return pick ? { kind: 'upgrade', id: pick.id, toLevel: save.upgrades[pick.id] + 1, left: Math.max(0, pick.cost - save.coins) } : null;
+}
 
 export function readyGoals(save: Pick<SaveV1, 'relics' | 'bestM' | 'coins' | 'upgrades'>): ReadyGoals {
   const g = nextGoal(save.relics.length, save.bestM);

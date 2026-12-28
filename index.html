@@ -161,6 +161,12 @@
     /* E25: "saved for next throw", inside the summary's title bar */
     .hr-saved { display: inline-block; margin-left: 1em; vertical-align: middle; font-size: 0.45em; font-weight: 700; letter-spacing: 0; white-space: nowrap; }
     #sumSession { font-size: 0.55em; } /* B3: on every summary, so it keeps the 11.5 px floor at 800×450 */
+    /* E27: the one "why one more run" line under the title, and the one-press hint */
+    .hr-hook { display: flex; align-items: baseline; justify-content: center; gap: 1.6em; white-space: nowrap; margin: -0.7em 0 0.6em; line-height: 1.15; }
+    .hr-hook b { font-size: 2.2em; font-weight: 700; color: #b3470e; } .hr-hook span { font-size: 2em; font-weight: 600; color: #7a5c42; }
+    /* the row's height comes out of the summary's own spacing, so the panel still fits 844×390 */
+    .hr-sum.hr-panel { padding-bottom: 1.4em; } .hr-sum .hr-why, .hr-sum .hr-goalbox { margin-top: 0.6em; padding-top: 0.5em; padding-bottom: 0.5em; }
+    .hr-sum .hr-btnrow { margin-top: 0.9em; }
     .hr-tile { border-radius: 1.4em; padding: 0.9em 0.4em; background: #fffdf6; border: 0.2em solid #dcbf92; display: flex; flex-direction: column; justify-content: center; gap: 0.2em; }
     .hr-tile b { font-size: 2.9em; font-weight: 700; color: #3b2a48; line-height: 1.1; }
     .hr-why, .hr-goalbox { display: flex; align-items: center; gap: 1.2em; text-align: left; margin-top: 1em; padding: 0.7em 1.2em; border-radius: 1.4em; }

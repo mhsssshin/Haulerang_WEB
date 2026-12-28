@@ -1045,7 +1045,7 @@ export const cases = {
     await q.ctx.close();
     return [bad.length === 0, `${seen.join('; ')} problems=${JSON.stringify(bad)}`];
   },
-  async E55() { // IMPROVEMENTS B3: session milestones — a countdown chip on READY, 5 and 10 min each pay once, told on READY or in the summary title; a reload starts over; 0 overlap at 3 sizes
+  async E55() { // IMPROVEMENTS B3 + E27: session milestones — a countdown chip on READY, 2/5/8/10/12 min each pay once, told on READY or in the summary title; a reload starts over; 0 overlap at 3 sizes
     const bad = [], seen = [];
     for (const [w, h, mob, locale] of [[1280, 720, false, 'en-US'], [844, 390, true, 'ko-KR'], [390, 844, true, 'ko-KR']]) {
       const tag = `${w}x${h}`;
@@ -1061,14 +1061,17 @@ export const cases = {
       const ready = async (label) => { const v = await look(); bad.push(...await hudCheck(p, `${tag} ${label}`, w, h)); if (!v.box || v.over.length) bad.push(`${tag} ${label} chip ${JSON.stringify(v)}`); return v; };
       const first = await ready('countdown');
       await p.screenshot({ path: `${SHOTS}/session_next_${tag}.png` });
-      await p.evaluate(() => window.__hr.ads.age(301)); await step(p, 2);
+      await p.evaluate(() => window.__hr.ads.age(121)); await step(p, 2);
+      const two = await look();
+      await p.evaluate(() => window.__hr.ads.age(180)); await step(p, 2);
       const five = await ready('5 min');
       await p.screenshot({ path: `${SHOTS}/session_paid_${tag}.png` });
       await step(p, 30);
       const still = await look();
-      // the 10-minute mark passes in flight: paid when the summary opens, told in its title bar
+      // the 8- and 10-minute marks pass in flight: paid when the summary opens, told in its title bar
       await holdSpace(p, 36);
       await p.evaluate(() => { window.__hr.ads.age(300); window.__hr.game.forceEnd('stall'); });
+      // (12 minutes is still ahead: it is paid on the READY that follows)
       for (let i = 0; i < 100 && (await p.evaluate(() => window.__hr.game.state)) !== 'RUN_SUMMARY'; i++) await step(p, 4);
       const sum = await p.evaluate(() => {
         const n = document.getElementById('sumSession'), h2 = n?.parentElement;
@@ -1083,20 +1086,79 @@ export const cases = {
       });
       await sleep(p, 250);
       await p.screenshot({ path: `${SHOTS}/session_summary_${tag}.png` });
-      await p.click('#btnAgain'); await sleep(p, 6200); await step(p, 2);
+      await p.click('#btnAgain'); await step(p, 2);
+      await p.evaluate(() => window.__hr.ads.age(121)); await step(p, 2);
+      await sleep(p, 6200); await step(p, 2);
       const done = await ready('done');
       await p.evaluate(() => window.__hr.ads.age(3600)); await step(p, 2);
       const later = await look();
       await p.reload(); await hookReady(p); await step(p, 2);
       const again = await look();
       const ko = locale === 'ko-KR';
-      const ok = first.coins === 120 && (ko ? /^5분 보상까지 [45]:\d\d$/ : /^5-min bonus in [45]:\d\d$/).test(first.text ?? '') && first.done === false
-        && five.coins === 132 && five.done && (ko ? '5분 보상 +12코인' : '5-min bonus +12') === five.text && still.coins === 132
-        && sum.coins > 132 && (ko ? /^10분 보상 \+1[0-9]코인$/ : /^10-min bonus \+1[0-9]$/).test(sum.text ?? '') && sum.grown < 2 && !sum.out
-        && done.done && done.coins === sum.coins && done.text === (ko ? '이번 접속 보상 완료' : 'Session bonuses done') && later.coins === sum.coins
-        && (ko ? /^5분 보상까지 / : /^5-min bonus in /).test(again.text ?? '') && again.coins === sum.coins && p.errs.length === 0;
-      if (!ok) bad.push(`${tag} ${JSON.stringify({ first, five, still, sum, done, later, again, errs: p.errs })}`);
+      const ok = first.coins === 120 && (ko ? /^2분 보상까지 [12]:\d\d \(\+5\)$/ : /^2-min bonus in [12]:\d\d \(\+5\)$/).test(first.text ?? '') && first.done === false
+        && two.coins === 125 && two.text === (ko ? '2분 보상 +5코인' : '2-min bonus +5')
+        && five.coins === 130 && five.done && (ko ? '5분 보상 +5코인' : '5-min bonus +5') === five.text && still.coins === 130
+        && sum.coins === 140 && (ko ? /^10분 보상 \+10코인$/ : /^10-min bonus \+10$/).test(sum.text ?? '') && sum.grown < 2 && !sum.out
+        && done.done && done.coins === 145 && done.text === (ko ? '이번 접속 보상 완료' : 'Session bonuses done') && later.coins === 145
+        && (ko ? /^2분 보상까지 / : /^2-min bonus in /).test(again.text ?? '') && again.coins === 145 && p.errs.length === 0;
+      if (!ok) bad.push(`${tag} ${JSON.stringify({ first, two, five, still, sum, done, later, again, errs: p.errs })}`);
       seen.push(`${tag} "${first.text}" "${five.text}" "${sum.text}" "${done.text}" coins ${sum.coins}`);
+      await p.ctx.close();
+    }
+    return [bad.length === 0, `${seen.join('; ')} problems=${JSON.stringify(bad)}`];
+  },
+  async E56() { // IMPROVEMENTS E27: on the summary one press (Space / click or tap off the controls) throws again; buttons and the offer keep their own; the hook line fits, Korean included; 4 sizes
+    const bad = [], seen = [];
+    for (const [w, h, mob, locale] of [[1280, 720, false, 'en-US'], [800, 450, false, 'ko-KR'], [844, 390, true, 'ko-KR'], [390, 844, true, 'ko-KR']]) {
+      const tag = `${w}x${h}`;
+      const p = await open({ viewport: { width: w, height: h }, locale, query: DEFAULT_QUERY + (mob ? '&device=mobile' : ''), init: seasonedSave });
+      await hookReady(p); await step(p, 2);
+      const state = () => p.evaluate(() => window.__hr.game.state);
+      const toSummary = async () => {
+        await holdSpace(p, 36); await p.evaluate(() => window.__hr.game.forceEnd('stall'));
+        for (let i = 0; i < 100 && (await state()) !== 'RUN_SUMMARY'; i++) await step(p, 4);
+      };
+      await toSummary();
+      const look = await p.evaluate(() => {
+        const row = document.getElementById('sumHook'), panel = document.getElementById('summary');
+        if (!row || !panel) return null;
+        const r = row.getBoundingClientRect(), b = panel.getBoundingClientRect();
+        return { text: row.textContent, inside: r.left >= b.left && r.right <= b.right && b.top >= 0 && b.bottom <= innerHeight + 0.5 && b.left >= 0 && b.right <= innerWidth + 0.5, scroll: panel.scrollHeight - panel.clientHeight,
+          font: Math.min(...[...row.children].map((e) => parseFloat(getComputedStyle(e).fontSize))) };
+      });
+      await p.screenshot({ path: `${SHOTS}/retry_summary_${tag}.png` });
+      // the widest hook rows (three carried items; one item + the hint) stay on one line inside the panel
+      const wide = await p.evaluate((ko) => {
+        const row = document.getElementById('sumHook'), kept = [...row.childNodes];
+        const fits = (texts) => { row.replaceChildren(...texts.map(([tag, t]) => Object.assign(document.createElement(tag), { textContent: t }))); return row.scrollWidth <= row.clientWidth + 1; };
+        const three = fits([['b', ko ? '다음 투척에도 보유: 자동 캐치 장갑, 세 갈래 분신, 무중력 날개' : 'Saved for next throw: Auto-Reel Glove, Magnet Blast, Zero-G Feather']]);
+        const one = fits([['b', ko ? '다음 투척에도 보유: 자동 캐치 장갑' : 'Saved for next throw: Auto-Reel Glove'], ['span', ko ? '누르면 바로 던지기 (Space)' : 'Click or Space: throw again']]);
+        row.replaceChildren(...kept);
+        return { three, one };
+      }, locale === 'ko-KR');
+      // too soon: the press is ignored
+      await p.keyboard.press('Space'); await step(p, 2);
+      const early = await state();
+      await sleep(p, 450);
+      await p.keyboard.press('Space'); await step(p, 2);
+      const space = await state();
+      for (let i = 0; i < 200 && (await state()) !== 'RUN_SUMMARY'; i++) { if ((await state()) === 'FLIGHT') await p.evaluate(() => window.__hr.game.forceEnd('stall')); await step(p, 4); }
+      await sleep(p, 450);
+      await p.mouse.click(4, Math.round(h / 2)); await step(p, 2); // off the panel
+      const off = await state();
+      for (let i = 0; i < 200 && (await state()) !== 'RUN_SUMMARY'; i++) { if ((await state()) === 'FLIGHT') await p.evaluate(() => window.__hr.game.forceEnd('stall')); await step(p, 4); }
+      await sleep(p, 450);
+      await p.click('#sumCause'); await step(p, 2); // the panel body
+      const body = await state();
+      for (let i = 0; i < 200 && (await state()) !== 'RUN_SUMMARY'; i++) { if ((await state()) === 'FLIGHT') await p.evaluate(() => window.__hr.game.forceEnd('stall')); await step(p, 4); }
+      await sleep(p, 450);
+      await p.click('#btnWorkshop'); await step(p, 2); // a button keeps its own press
+      const ws = await state();
+      // font floor at the landscape QA sizes (portrait is letterboxed)
+      const ok = look && look.inside && look.scroll <= 1 && wide.three && wide.one &&(h > w || look.font >= 11.5) && early === 'RUN_SUMMARY'
+        && ['WINDUP', 'FLIGHT'].includes(space) && ['WINDUP', 'FLIGHT'].includes(off) && ['WINDUP', 'FLIGHT'].includes(body) && ws === 'WORKSHOP' && p.errs.length === 0;
+      if (!ok) bad.push(`${tag} ${JSON.stringify({ look, wide, early, space, off, body, ws, errs: p.errs })}`);
+      seen.push(`${tag} "${look?.text}" font ${look?.font?.toFixed(1)}`);
       await p.ctx.close();
     }
     return [bad.length === 0, `${seen.join('; ')} problems=${JSON.stringify(bad)}`];

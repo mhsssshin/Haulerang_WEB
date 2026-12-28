@@ -36,6 +36,10 @@
 .hr-mobile .hr-sum:has(#lbStrip) .hr-why, .hr-mobile .hr-sum:has(#lbStrip) .hr-goalbox { margin-top: 0.55em; }
 .hr-mobile .hr-sum:has(#lbStrip) .hr-chips { margin-top: 0.4em; } .hr-mobile .hr-sum:has(#lbStrip) .hr-btnrow { margin-top: 0.8em; }
 .hr-mobile .hr-lbstrip { margin-top: 0.45em; padding-top: 0; padding-bottom: 0; }
+/* E27: the hook row's height on a landscape phone comes out of the title bar (its session line keeps its size) */
+.hr-mobile .hr-sum:has(#lbStrip) h2 { font-size: 2.6em; margin-bottom: 0.2em; padding-top: 0.1em; padding-bottom: 0.14em; }
+.hr-mobile .hr-sum:has(#lbStrip) #sumSession { font-size: 0.7em; }
+.hr-mobile .hr-sum:has(#lbStrip) .hr-hook { margin: -0.1em 0 0.2em; line-height: 1.05; }
 /* touch + the ranking question: "why" and "next goal" share one row so the 48 px buttons still fit a landscape phone */
 .hr-mobile .hr-sum:has(#lbStrip.ask) .hr-why, .hr-mobile .hr-sum:has(#lbStrip.ask) .hr-goalbox { display: inline-flex; vertical-align: top; box-sizing: border-box; width: calc(50% - 0.5em); min-height: 6.4em; padding: 0.5em 0.9em; gap: 0.8em; }
 .hr-mobile .hr-sum:has(#lbStrip.ask) .hr-why { margin-right: 1em; }

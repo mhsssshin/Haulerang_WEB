@@ -1,4 +1,4 @@
-// Session milestones (IMPROVEMENTS B3): a small coin reward at 5 and at 10 minutes of one visit, each once. The session
+// Session milestones (IMPROVEMENTS B3, E27): a small coin reward at 2, 5, 8, 10 and 12 minutes of a visit, each once. The session
 // is AdRules' (it starts at boot, a reload starts a new one); time in a hidden tab does not count. What was paid lives
 // in memory only — just the coins reach the save. Pure: the shell passes the clock in.
 import { SESSION } from '../data/economy';
