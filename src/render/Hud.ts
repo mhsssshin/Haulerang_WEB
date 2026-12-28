@@ -22,6 +22,8 @@ export interface HudData {
   bestTail?: string | null;
   /** small line bottom-left (wind of the day on READY) */
   footer: string | null;
+  /** B2: the free save is still there — a small shield chip at the top centre */
+  save?: string | null;
   /** A2: READY goal card under the wallet — two lines with a progress bar each (frac 0–1, done = gold) */
   goals?: readonly { text: string; frac: number; done: boolean }[] | null;
 }
@@ -126,6 +128,7 @@ export function drawHud(c: CanvasRenderingContext2D, d: HudData): void {
     pill(c, 24, H - 66, w, 46, 'rgba(47,35,56,0.6)'); box('footer', 24, H - 66, w, 46);
     c.fillStyle = '#e8f6ff'; c.fillText(d.footer, 44, H - 42);
   }
+  if (d.save) drawSaveChip(c, d.save);
   if (d.callout) {
     const a = d.callout.age, s = 1 + Math.max(0, 0.25 - a) * 1.6;
     c.save(); c.translate(W / 2, H * 0.36); c.scale(s, s);
@@ -156,6 +159,18 @@ export function drawHud(c: CanvasRenderingContext2D, d: HudData): void {
     c.font = `900 72px ${FONT}`; c.textAlign = 'center';
     outlined(c, d.paused, W / 2, H / 2, '#fff', 10);
   }
+}
+
+/** B2: shield + label at the top centre — the one free row on READY (the DOM button bar fills the bottom; the coach and
+ *  the hint pill start lower; the tier toast is in flight only) */
+function drawSaveChip(c: CanvasRenderingContext2D, text: string): void {
+  c.font = `800 ${HUD_BODY_PX}px ${FONT}`; c.textAlign = 'left'; c.textBaseline = 'middle';
+  const w = c.measureText(text).width + 66, x = W / 2 - w / 2, y = 37;
+  pill(c, x, y, w, 46, 'rgba(47,35,56,0.6)'); box('freeSave', x, y, w, 46);
+  const sx = x + 28, sy = y + 23;
+  c.beginPath(); c.moveTo(sx, sy - 14); c.lineTo(sx + 12, sy - 9); c.quadraticCurveTo(sx + 11, sy + 8, sx, sy + 15); c.quadraticCurveTo(sx - 11, sy + 8, sx - 12, sy - 9); c.closePath();
+  c.fillStyle = '#9cf08a'; c.strokeStyle = OUT; c.lineWidth = 3; c.lineJoin = 'round'; c.fill(); c.stroke();
+  c.fillStyle = '#eaffe4'; c.fillText(text, x + 48, y + 24);
 }
 
 /** A2: right-aligned card below the haul (y ≥ 184: clear of the coach chips and the top-centre hint pill) */

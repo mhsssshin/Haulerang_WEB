@@ -1,5 +1,6 @@
 // Runs (PRD §3.2, §7.1): a run is a chain of catches. A catch banks and grows the streak; a miss banks 0, resets
 // the streak and ends the run (→ RUN_SUMMARY); going to the Workshop from READY ends it too, banked coins safe.
+// B2: once a session, a miss that would break a streak is saved — the run goes on, streak kept (the haul is still lost).
 // Never persisted (the streak dies with the tab — AGENTS §3).
 import { RELIC_ORDER } from '../data/biomes';
 import { MILESTONES } from '../data/milestones';
@@ -23,6 +24,11 @@ export function runCatch(run: RunState, banked: number, distanceM: number): void
 }
 export function runMiss(run: RunState, distanceM: number): void {
   run.throws++; run.streak = 0; run.bestM = Math.max(run.bestM, distanceM);
+}
+
+/** B2: a saved miss — the throw counts, the streak stands. No coins: paying any pulled relic 1 under its 6-minute floor */
+export function runSave(run: RunState, distanceM: number): void {
+  run.throws++; run.bestM = Math.max(run.bestM, distanceM);
 }
 
 export interface Cause { key: LocaleKey; params: Record<string, string | number> }

@@ -29,6 +29,8 @@ const en = {
   'tier.toast': '{n}/9 {name}', 'tier.new': 'NEW HEIGHT!',
   // IMPROVEMENTS E19: Pip's comic speech bubble (short English shouts by default in every language)
   'pip.whoa': 'WOOHOO!', 'pip.heavy': 'SO HEAVY!', 'pip.nice': 'NICE!', 'pip.yes': 'YES!', 'pip.space': 'SPACE!!', 'pip.miss': 'NOOO!',
+  // IMPROVEMENTS B2: the session's one free save
+  'pip.saved': 'PHEW!', 'save.ready': 'STREAK SAVE ×1', 'save.callout': 'SAVE! Streak of {n} kept',
   'summary.tier': 'Top: {best}', 'summary.tierNew': 'NEW: {run}!',
   'fx.reentry': 'Re-entry! Hot hot hot!',
   'fx.pad': 'BOING! Back up!',
@@ -327,6 +329,7 @@ const ko: Record<LocaleKey, string> = {
   'tier.mars': '화성', 'tier.jupiter': '목성', 'tier.sun': '태양', 'tier.galaxy': '은하',
   'tier.toast': '{n}/9 {name}', 'tier.new': '새 기록!',
   'pip.whoa': 'WOOHOO!', 'pip.heavy': 'SO HEAVY!', 'pip.nice': 'NICE!', 'pip.yes': 'YES!', 'pip.space': 'SPACE!!', 'pip.miss': 'NOOO!',
+  'pip.saved': 'PHEW!', 'save.ready': '연속 구제 ×1', 'save.callout': '아슬아슬! {n}연속 그대로!',
   'summary.tier': '최고 도달: {best}', 'summary.tierNew': '새 기록: {run}!',
   'fx.reentry': '재돌입! 뜨거워!',
   'fx.pad': '통! 다시 날아올라요!',

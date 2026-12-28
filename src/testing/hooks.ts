@@ -133,6 +133,9 @@ export function installHooks(b: BootInfo): void {
       /** E13: the slot while it spins (wind ticks so far), and a test-only fixed line for the spin in progress */
       get windTicks(): number | null { return b.game.st?.windTicks ?? null; },
       forceReels(r: SlotSymbol[]): void { const st = b.game.st; if (st && st.phase === 'WINDUP' && r.length === 3) st.reels = [r[0] ?? 'fire', r[1] ?? 'fire', r[2] ?? 'fire']; },
+      /** B2: the free save — whether it is still there, whether it took the last throw, and a test-only way to spend it */
+      get save(): { ready: boolean; rescued: boolean } { return { ready: b.game.saveReady, rescued: b.game.rescued }; },
+      spendSave(): void { b.game.saveUsed = true; },
       /** test-only: end the current flight next tick with this reason (and sag), through the real finish path */
       forceEnd(reason: 'ground' | 'stall', sagPx?: number): void {
         const st = b.game.st; if (!st || b.game.state !== 'FLIGHT') return;

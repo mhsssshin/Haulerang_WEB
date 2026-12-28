@@ -35,7 +35,9 @@ async function open({ query = DEFAULT_QUERY, viewport = { width: 1280, height: 7
   page.ctx = ctx;
   return page;
 }
-const hookReady = (p) => p.waitForFunction(() => window.__hr && window.__hr.ready === true, null, { timeout: 15000 });
+const bootReady = (p) => p.waitForFunction(() => window.__hr && window.__hr.ready === true, null, { timeout: 15000 });
+// B2: the cases below test what a miss does without the session's free save, so it is spent at boot (E53 keeps it)
+const hookReady = async (p) => { await bootReady(p); await p.evaluate(() => window.__hr.game.spendSave()); };
 
 // ── M1 helpers: drive the one button in ?manual=1 (each step = one frame of one tick) ──
 const step = (p, n) => p.evaluate((k) => window.__hr.step(k), n);
@@ -963,6 +965,44 @@ export const cases = {
       errs.push(...p.errs); await p.ctx.close();
     }
     return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
+  },
+  async E53() { // IMPROVEMENTS B2: the free save — chip on READY once there is a streak (no overlap), a real missed throw keeps the streak and returns to READY without a summary; the next miss ends the run; 3 sizes
+    const bad = [], seen = [];
+    for (const [w, h, mob, locale] of [[1280, 720, false, 'en-US'], [844, 390, true, 'ko-KR'], [390, 844, true, 'en-US']]) {
+      const tag = `${w}x${h}`;
+      const p = await open({ viewport: { width: w, height: h }, locale, query: DEFAULT_QUERY + (mob ? '&device=mobile' : ''), init: seasonedSave });
+      await bootReady(p); await step(p, 2);
+      const chip = () => p.evaluate(() => {
+        const b = window.__hr.render.hudBoxes.find((x) => x.id === 'freeSave'); if (!b) return null;
+        const dom = Array.from(document.querySelectorAll('#ui button')).filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.left < b.x + b.w && b.x < r.right && r.top < b.y + b.h && b.y < r.bottom; }).map((e) => e.id);
+        return { dom };
+      });
+      if ((await chip()) !== null) bad.push(`${tag} chip with no streak`);
+      await throwAnd(p, 'catch'); await step(p, 40);
+      const coins = await p.evaluate(() => window.__hr.game.coins);
+      const ready = await chip();
+      if (!ready || ready.dom.length) bad.push(`${tag} chip ${JSON.stringify(ready)}`);
+      bad.push(...await hudCheck(p, `${tag} READY`, w, h)); await p.screenshot({ path: `${SHOTS}/b2_ready_${tag}.png` });
+      const miss = async () => {
+        await holdSpace(p, 36);
+        let n = 0; while ((await G(p)).state === 'FLIGHT' && n++ < 1500) await step(p, 2);
+        await step(p, 10);
+        return p.evaluate(() => ({ state: window.__hr.game.state, save: window.__hr.game.save, callout: window.__hr.render.vfx.callout, pip: window.__hr.render.vfx.pipLabel, coins: window.__hr.game.coins }));
+      };
+      const first = await miss();
+      bad.push(...await hudCheck(p, `${tag} SAVED`, w, h)); await p.screenshot({ path: `${SHOTS}/b2_saved_${tag}.png` });
+      await step(p, 80);
+      const after = await p.evaluate(() => ({ state: window.__hr.game.state, summary: !!document.getElementById('summary') }));
+      const gone = (await chip()) === null;
+      const second = await miss(); await step(p, 80);
+      const end = (await G(p)).state;
+      const ok = first.state === 'MISSED' && first.save.rescued && first.coins === coins && /SAVE! Streak of 1|1연속/.test(first.callout ?? '')
+        && (mob && h > w ? first.pip === null : first.pip === 'PHEW!') && after.state === 'READY' && !after.summary && gone && !second.save.rescued && end === 'RUN_SUMMARY' && p.errs.length === 0;
+      if (!ok) bad.push(`${tag} ${JSON.stringify({ coins, first, after, gone, second, end, errs: p.errs })}`);
+      seen.push(`${tag} "${first.callout}"`);
+      await p.ctx.close();
+    }
+    return [bad.length === 0, `${seen.join('; ')} problems=${JSON.stringify(bad)}`];
   },
   async E46() { // E6 teaser (E17: beyond the galaxy tier): deep in space a turning black hole with a small NEXT? badge (render only) — none near the ground; 3 sizes
     const out = [], errs = [];

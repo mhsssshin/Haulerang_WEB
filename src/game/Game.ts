@@ -13,7 +13,7 @@ import type { Loadout, ThrowResult } from './data/types';
 import type { HintId, WindOfDayIdT } from './data/ids';
 import { applyThrowProgress, type ProgressEvents } from './meta/Progress';
 import { bank, affordable, type Bank } from './meta/Economy';
-import { newRun, runCatch, runMiss, missCause, nextGoal, nextMilestone, type RunState, type Summary } from './meta/Run';
+import { newRun, runCatch, runMiss, runSave,missCause,nextGoal, nextMilestone, type RunState, type Summary } from './meta/Run';
 import { tomorrowPreview, dayNumber } from './meta/Daily';
 import { ensureWindGoalDay, applyWindGoalThrow, windGoalCoins } from './meta/WindGoal';
 import { ensureOrdersDay, applyOrderThrow, payOrder, progressOf, type OrderPay } from './meta/Orders';
@@ -84,6 +84,12 @@ export class Game {
   /** consecutive PERFECT catches (orders: perfectStreak); not saved, like the streak */
   perfectStreak = 0;
   private sessionThrows = 0;
+  /** B2: the session's one free save is spent (in memory only: a new page load has it again) */
+  saveUsed = false;
+  /** B2: the free save took the throw that just ended */
+  rescued = false;
+  /** B2: the Midas shield fired on this throw — it has its own save, so the free one does not stack on it */
+  private midasThrow = false;
   /** C3: the day key while this run is the Daily Run (same seeds for everyone that day); dies with the run, never saved */
   dailyRun: string | null = null;
 
@@ -161,6 +167,9 @@ export class Game {
     return (this.state === 'READY' || this.state === 'WINDUP') && (this.coach !== null || this.sessionThrows === 0);
   }
 
+  /** B2: the free save would take a miss now: unspent, a streak to protect, not in the ranked Daily Run */
+  get saveReady(): boolean { return !this.saveUsed && this.run.streak > 0 && this.dailyRun === null; }
+
   /** C3: the Daily Run can start now (READY, coach over, not played today) */
   get dailyRunOffered(): boolean {
     const s = this.save;
@@ -210,7 +219,10 @@ export class Game {
         if (this.stateTicks >= CAUGHT_TICKS) this.toReady();
         break;
       case 'MISSED':
-        if (this.stateTicks >= MISSED_TICKS) { this.st = null; this.setState('RUN_SUMMARY'); }
+        if (this.stateTicks >= MISSED_TICKS) {
+          if (this.rescued) this.toReady(); // B2: saved — no summary, the run goes on
+          else { this.st = null; this.setState('RUN_SUMMARY'); }
+        }
         break;
       case 'RUN_SUMMARY':
       case 'WORKSHOP':
@@ -226,7 +238,9 @@ export class Game {
     if (!st) return [];
     const ev = stepThrow(st, input);
     for (const e of ev) {
+      if (e.type === 'itemUse' && e.item === 'midas') this.midasThrow = true;
       if (e.type === 'throw') {
+        this.midasThrow = false; this.rescued = false;
         this.setState('FLIGHT');
         this.markSeen('releaseToThrow');
         const s = this.save;
@@ -251,6 +265,7 @@ export class Game {
     // bank before progress: the PB bonus and misty zones use the state the throw was flown in (BALANCE §5)
     const b = bank({ r, bestM: s.bestM, relicsRetrieved: s.relics.length, streak: this.run.streak, windOfDay: this.windOfDay, firstCatchEver: s.stats.catches === 0, bonusMul: relicBonus(s.relics, 'coins') });
     this.lastBank = b;
+    this.rescued = !r.caught && this.saveReady && !this.midasThrow;
     if (r.caught) {
       s.coins += b.bank;
       runCatch(this.run, b.bank, r.distanceM);
@@ -259,7 +274,8 @@ export class Game {
       s.stats.bestStreak = Math.max(s.stats.bestStreak, this.run.streak);
       this.setState('CAUGHT');
     } else {
-      runMiss(this.run, r.distanceM);
+      if (this.rescued) { this.saveUsed = true; runSave(this.run, r.distanceM); }
+      else runMiss(this.run, r.distanceM);
       s.stats.misses++;
       this.setState('MISSED');
     }
@@ -278,7 +294,7 @@ export class Game {
     if (tier > s.bestTier) { s.bestTier = tier; this.runNewTier = true; }
     const prog = applyThrowProgress(s, r);
     const codex = discover(s, r); // E11: first finds pay their bonus
-    if (!r.caught) {
+    if (!r.caught && !this.rescued) {
       this.summary = {
         runBank: this.run.bank, dropped: b.dropped, bestStreak: this.run.bestStreak, distanceM: r.distanceM, runBestM: this.run.bestM,
         cause: missCause(r), nextGoal: nextGoal(s.relics.length, s.bestM), nextMilestone: nextMilestone(s.relics.length, s.bestM), affordable: affordable(s.upgrades, s.coins), tomorrow: tomorrowPreview(s),
@@ -296,7 +312,7 @@ export class Game {
     if (paid.length) this.hooks.onOrders?.(paid, this);
     if (windPaid) this.hooks.onWindGoal?.(windPaid, this);
     // E25: a miss says it on the summary; a catch has no panel, so it gets a toast (last, with the codex note on it)
-    if (r.caught && s.carryItems.length) this.hooks.onCarry?.([...s.carryItems], this);
+    if ((r.caught || this.rescued) &&s.carryItems.length)this.hooks.onCarry?.([...s.carryItems], this);
   }
 
   /** RUN_SUMMARY → READY: a new run */

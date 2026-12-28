@@ -80,6 +80,7 @@ test('E25 carry: saved at the end of the throw (catch or miss), spent at the nex
   for (const miss of [false, true]) {
     let dirty = 0; const toasts: string[][] = [];
     const g = new Game(defaultSave(), 7, { onSaveDirty: () => { dirty++; }, onEvents: () => undefined, onCarry: (i) => { toasts.push(i); } });
+    g.saveUsed = true; // B2: the miss under test ends the run
     const launch = (): ThrowState => {
       g.step(PRESS); let n = 0;
       while (g.state === 'WINDUP' && n++ < 100) g.step(IDLE);

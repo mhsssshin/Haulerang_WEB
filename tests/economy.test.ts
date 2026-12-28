@@ -102,6 +102,7 @@ test('run: catches bank into the wallet with the streak; a miss banks 0, resets 
   for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE);
   for (let k = 0; k < 2; k++) { play(g, true); for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE); }
   const before = g.save.coins;
+  g.saveUsed = true; // B2: the ordinary miss, the free save already spent
   play(g, false);
   eq([g.state, g.streak, g.save.coins, g.lastBank?.bank], ['MISSED', 0, before, 0]);
   assert((g.lastBank?.dropped ?? 0) > 0, 'dropped haul > 0');

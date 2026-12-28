@@ -45,6 +45,7 @@ test('game: the TAP TO CATCH hint shows on the first return only; a miss resets 
   }
   assert((hintsPerThrow[0] ?? 0) > 0 && hintsPerThrow[1] === 0 && hintsPerThrow[2] === 0, `hints ${hintsPerThrow}`);
   eq(g.streak, 3);
+  g.saveUsed = true;                       // B2: the free save is covered by its own tests
   throwOnce(g); let n = 0;                 // throw 4: no assist, no press → passes the hand
   while (g.state === 'FLIGHT' && n++ < 4000) g.step(IDLE);
   eq([g.state, g.streak, g.lastResult?.endReason], ['MISSED', 0, 'passed']);
@@ -55,6 +56,53 @@ test('game: the TAP TO CATCH hint shows on the first return only; a miss resets 
   // presses during CAUGHT/MISSED never start a throw
   const { g: g2 } = newGame(); throwOnce(g2); n = 0; while (g2.state === 'FLIGHT' && n++ < 2000) g2.step(IDLE);
   g2.step(TAP); eq(g2.state, 'CAUGHT');
+});
+
+/** a seasoned save throws and never presses: the blade passes the hand (B2 helpers) */
+function missThrow(g: Game): void {
+  throwOnce(g); let n = 0;
+  while (g.state === 'FLIGHT' && n++ < 4000) g.step(IDLE);
+}
+
+test('free save (B2): the first miss that would break a streak keeps the run and streak, pays nothing, goes back to READY; the next miss ends the run', () => {
+  const states: string[] = [];
+  const g = new Game({ ...defaultSave(), throwsTotal: 20 }, 7, { onSaveDirty: () => undefined, onEvents: () => undefined, onStateChange: (s) => states.push(s) });
+  g.run.streak = 2; g.run.bank = 50;
+  eq(g.saveReady, true);
+  missThrow(g);
+  eq([g.state, g.rescued, g.streak, g.run.bank, g.save.coins, g.save.stats.misses, g.saveReady], ['MISSED', true, 2, 50, 0, 1, false]);
+  for (let i = 0; i < MISSED_TICKS; i++) g.step(IDLE);
+  eq([g.state, g.st, g.summary, g.save.runsTotal], ['READY', null, null, 0], 'no summary, the run goes on');
+  missThrow(g);
+  eq([g.state, g.rescued, g.streak], ['MISSED', false, 0], 'once a session');
+  for (let i = 0; i < MISSED_TICKS; i++) g.step(IDLE);
+  eq([g.state, g.summary?.runBank, g.save.runsTotal], ['RUN_SUMMARY', 50, 1]);
+  eq(states.filter((x) => x === 'RUN_SUMMARY').length, 1);
+});
+
+test('free save (B2): a miss with no streak ends the run as before and leaves the save unspent', () => {
+  const g = newGame({ throwsTotal: 20 }).g;
+  eq(g.saveReady, false, 'nothing to protect yet');
+  missThrow(g);
+  eq([g.rescued, g.saveUsed], [false, false]);
+  for (let i = 0; i < MISSED_TICKS; i++) g.step(IDLE);
+  eq(g.state, 'RUN_SUMMARY');
+});
+
+test('free save (B2): no stacking on a throw where the Midas shield fired; the save stays for a later miss', () => {
+  const g = newGame({ throwsTotal: 20 }).g;
+  g.run.streak = 2;
+  g.step(PRESS); let n = 0;
+  while (g.state === 'WINDUP' && n++ < 100) g.step(IDLE);
+  const st = g.st; assert(!!st, 'in flight'); st.world = false; st.queue = ['midas']; st.kept = [false];
+  g.step(PRESS); // the queue's front item fires
+  eq(st.queue, [], 'Midas fired');
+  n = 0; while (g.state === 'FLIGHT' && n++ < 4000) g.step(IDLE);
+  eq([g.state, g.rescued, g.saveUsed], ['MISSED', false, false]);
+  for (let i = 0; i < MISSED_TICKS; i++) g.step(IDLE);
+  eq(g.state, 'RUN_SUMMARY');
+  g.throwAgain(); g.run.streak = 1; missThrow(g);
+  eq(g.rescued, true, 'the next plain miss is saved');
 });
 
 test('game: seeds come from (runSeed, lifetime throw index); ghost predicted only in RETURN; catch cam near the hand', () => {

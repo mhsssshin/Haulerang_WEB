@@ -193,6 +193,7 @@ bank          = round(base × catchMul × clutchMul × streakMul × windOfDay.co
 ```
 - 잡으면 `bank`가 즉시 지갑으로, `streak += 1`, 다음 투척 추진력 +3%(최대 +15%, T17).
 - 놓치면 `bank = 0`(화면에 "떨어뜨린 짐: N 코인"), `streak = 0`, 런 종료 → RUN SUMMARY.
+- 예외(IMPROVEMENTS B2): 세션(페이지 로드)당 1회, 연쇄가 1 이상일 때의 첫 미스는 연쇄와 런을 유지한 채 READY로(짐은 그대로 잃고 입금 없음). 오늘의 판(Daily Run)과 황금 방패를 쓴 투척에는 적용하지 않음.
 - 시작값: `coinPerM = 0.4`, `coinMul = [1, 1.8, 3, 5, 8]`, `pbPerM = 0.2`.
 
 ### 7.2 동적 가격 (후반에도 의미 있게)

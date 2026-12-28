@@ -91,6 +91,7 @@ test('daily run (C3): offered after the coach, once a day; starting it uses the 
   eq(g.dailyRun, null, 'the run ended');
   g.throwAgain();
   eq(g.dailyRunOffered, false, 'one try a day');
+  eq(g.saveUsed, false, 'B2: the ranked run left the free save alone');
   missOnce(g);
   eq(g.summary?.daily ?? null, null, 'the next run is a normal one');
   eq(daily(NEXT, 7, { daily: { ...defaultSave().daily, dailyRunDay: DAY } }).dailyRunOffered, true, 'tomorrow is a new try');

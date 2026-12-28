@@ -10,7 +10,7 @@ import { sagPx } from '../../src/game/sim/GlideLine';
 import { defaultSave } from '../../src/core/saveSchema';
 import { hash32, mulberry32 } from '../../src/core/rng';
 import { bank, cheapestNext, fetchPrice, fetchAdReward, affordable, upgradeCost } from '../../src/game/meta/Economy';
-import { newRun, runCatch, runMiss, missCause } from '../../src/game/meta/Run';
+import { newRun, runCatch, runMiss, runSave,missCause } from '../../src/game/meta/Run';
 import { applyThrowProgress } from '../../src/game/meta/Progress';
 import { buyUpgrade, buyTailwind, buyModel, buyItem, buySwap } from '../../src/game/meta/Shop';
 import { ITEM_IDS, ITEM_PRICE, SWAP_PRICE } from '../../src/game/data/items';
@@ -76,7 +76,8 @@ export function runCareer(p: Policy, seed: number, limitMin = 400): Career {
   const runSeed = hash32('career', seed);
   const mem: BotMemory = { stretch: 0, recent: [] };
   const ad = newAdSession(0, true);
-  let run = newRun(), t = 0, runThrows = 0, sinceGoal = 0, goalThisRun = false, maxTicks = 0;
+  let saveUsed = false; // B2: the free save — a career counts as one session
+  let run = newRun(), t = 0,runThrows = 0, sinceGoal = 0, goalThisRun = false, maxTicks = 0;
   const c: Career = {
     profile: p.name, seed, relicMin: [], relicThrows: [], allMaxMin: null, endMin: 0, throws: 0,
     catchByPhase: [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]], runLengths: [], durStart: [], durEnd: [], maxTicks: 0,
@@ -137,12 +138,15 @@ export function runCareer(p: Policy, seed: number, limitMin = 400): Career {
     c.throws++; runThrows++;
     (c.catchByPhase[phase] as [number, number])[1]++;
     mem.recent.push(r.caught); if (mem.recent.length > 10) mem.recent.shift();
+    const rescued = !r.caught && !saveUsed && run.streak > 0;// the bots never fire Midas and never fly the Daily Run
     if (r.caught) {
       (c.catchByPhase[phase] as [number, number])[0]++;
       s.coins += b.bank; runCatch(run, b.bank, r.distanceM); s.stats.catches++;
       if (p.stretch) mem.stretch = Math.min(p.stretch.max, mem.stretch + p.stretch.up);
     } else {
-      runMiss(run, r.distanceM); s.stats.misses++;
+      if (rescued) { saveUsed = true; runSave(run, r.distanceM); }
+      else runMiss(run, r.distanceM);
+      s.stats.misses++;
       const k = missCause(r).key; c.misses[k] = (c.misses[k] ?? 0) + 1;
       if (p.stretch) mem.stretch = Math.max(0, mem.stretch - p.stretch.down);
     }
@@ -158,7 +162,7 @@ export function runCareer(p: Policy, seed: number, limitMin = 400): Career {
     }
     if (pb) goalThisRun = true;
     // a caught throw keeps the run going, unless the bot cashes out to the Workshop (READY → Workshop ends the run)
-    if (r.caught && !(runThrows >= p.cashOutAt && affordable(s.upgrades, s.coins).length > 0)) continue;
+    if (rescued || (r.caught && !(runThrows >= p.cashOutAt && affordable(s.upgrades, s.coins).length > 0))) continue;
     c.runLengths.push(runThrows); runThrows = 0;
     if (!r.caught) {
       // run over by a miss: summary (+ the one rewarded offer)
