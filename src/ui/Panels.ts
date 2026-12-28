@@ -24,6 +24,8 @@ export interface PanelActions {
   startDaily(): void;
   /** READY: take the orchard coins that grew while away (offlineProgress) */
   claimOffline(): void;
+  /** B3: the session milestone line in the summary's title bar (null = nothing to say) */
+  sessionNote?(): string | null;
   /** the ranking strip for this run, placed above the button row (null = none) */
   summaryExtra?(s: Summary): HTMLElement | null;
 }
@@ -108,6 +110,8 @@ export class Panels {
       const items = s.saved.map((i) => this.tr(`pad.${i}` as LocaleKey)).join(', ');
       const note = el('span', 'hr-saved', this.tr('item.saved', { items })); note.id = 'sumSaved'; title.appendChild(note);
     }
+    const session = this.act.sessionNote?.();
+    if (session) { const note = el('span', 'hr-saved', session); note.id = 'sumSession'; title.appendChild(note); } // B3: title bar too, no extra row
     p.appendChild(title);
     // what the run earned (big), then what happened (three tiles)
     const top = el('div', 'hr-sumtop');

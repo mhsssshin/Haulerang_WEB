@@ -1045,6 +1045,62 @@ export const cases = {
     await q.ctx.close();
     return [bad.length === 0, `${seen.join('; ')} problems=${JSON.stringify(bad)}`];
   },
+  async E55() { // IMPROVEMENTS B3: session milestones — a countdown chip on READY, 5 and 10 min each pay once, told on READY or in the summary title; a reload starts over; 0 overlap at 3 sizes
+    const bad = [], seen = [];
+    for (const [w, h, mob, locale] of [[1280, 720, false, 'en-US'], [844, 390, true, 'ko-KR'], [390, 844, true, 'ko-KR']]) {
+      const tag = `${w}x${h}`;
+      // the offline pill waits too: the fullest READY screen
+      const init = `if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 120, throwsTotal: 20, lastVisitMs: Date.now() - 13 * 3600000, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'], stats: { catches: 20 } })); }`;
+      const p = await open({ viewport: { width: w, height: h }, locale, query: DEFAULT_QUERY + (mob ? '&device=mobile' : ''), init });
+      await hookReady(p); await step(p, 2);
+      const look = () => p.evaluate(() => {
+        const c = window.__hr.render.sessionChip, b = window.__hr.render.hudBoxes.find((x) => x.id === 'session');
+        const over = !b ? [] : Array.from(document.querySelectorAll('#ui button')).filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && getComputedStyle(e).visibility !== 'hidden' && r.left < b.x + b.w - 0.5 && b.x < r.right - 0.5 && r.top < b.y + b.h - 0.5 && b.y < r.bottom - 0.5; }).map((e) => e.id);
+        return { text: c?.text ?? null, done: c?.done ?? null, box: !!b, over, coins: window.__hr.game.coins };
+      });
+      const ready = async (label) => { const v = await look(); bad.push(...await hudCheck(p, `${tag} ${label}`, w, h)); if (!v.box || v.over.length) bad.push(`${tag} ${label} chip ${JSON.stringify(v)}`); return v; };
+      const first = await ready('countdown');
+      await p.screenshot({ path: `${SHOTS}/session_next_${tag}.png` });
+      await p.evaluate(() => window.__hr.ads.age(301)); await step(p, 2);
+      const five = await ready('5 min');
+      await p.screenshot({ path: `${SHOTS}/session_paid_${tag}.png` });
+      await step(p, 30);
+      const still = await look();
+      // the 10-minute mark passes in flight: paid when the summary opens, told in its title bar
+      await holdSpace(p, 36);
+      await p.evaluate(() => { window.__hr.ads.age(300); window.__hr.game.forceEnd('stall'); });
+      for (let i = 0; i < 100 && (await p.evaluate(() => window.__hr.game.state)) !== 'RUN_SUMMARY'; i++) await step(p, 4);
+      const sum = await p.evaluate(() => {
+        const n = document.getElementById('sumSession'), h2 = n?.parentElement;
+        if (!n || !h2) return { text: null };
+        const panel = document.getElementById('summary').getBoundingClientRect(), before = h2.getBoundingClientRect().height;
+        // the longest neighbour the title can have (E25 "saved for next throw", two items): still one line, inside the panel
+        const s = document.createElement('span'); s.className = 'hr-saved'; s.textContent = document.documentElement.lang === 'ko' || /[가-힣]/.test(n.textContent) ? '다음 던지기에 남음: 로켓, 자석' : 'Saved for next throw: Rocket, Magnet';
+        h2.insertBefore(s, n);
+        const r = n.getBoundingClientRect(), grown = h2.getBoundingClientRect().height - before;
+        s.remove();
+        return { text: n.textContent, grown, out: r.left < panel.left || r.right > panel.right || panel.left < 0 || panel.right > innerWidth || panel.top < 0 || panel.bottom > innerHeight, coins: window.__hr.game.coins };
+      });
+      await sleep(p, 250);
+      await p.screenshot({ path: `${SHOTS}/session_summary_${tag}.png` });
+      await p.click('#btnAgain'); await sleep(p, 6200); await step(p, 2);
+      const done = await ready('done');
+      await p.evaluate(() => window.__hr.ads.age(3600)); await step(p, 2);
+      const later = await look();
+      await p.reload(); await hookReady(p); await step(p, 2);
+      const again = await look();
+      const ko = locale === 'ko-KR';
+      const ok = first.coins === 120 && (ko ? /^5분 보상까지 [45]:\d\d$/ : /^5-min bonus in [45]:\d\d$/).test(first.text ?? '') && first.done === false
+        && five.coins === 132 && five.done && (ko ? '5분 보상 +12코인' : '5-min bonus +12') === five.text && still.coins === 132
+        && sum.coins > 132 && (ko ? /^10분 보상 \+1[0-9]코인$/ : /^10-min bonus \+1[0-9]$/).test(sum.text ?? '') && sum.grown < 2 && !sum.out
+        && done.done && done.coins === sum.coins && done.text === (ko ? '이번 접속 보상 완료' : 'Session bonuses done') && later.coins === sum.coins
+        && (ko ? /^5분 보상까지 / : /^5-min bonus in /).test(again.text ?? '') && again.coins === sum.coins && p.errs.length === 0;
+      if (!ok) bad.push(`${tag} ${JSON.stringify({ first, five, still, sum, done, later, again, errs: p.errs })}`);
+      seen.push(`${tag} "${first.text}" "${five.text}" "${sum.text}" "${done.text}" coins ${sum.coins}`);
+      await p.ctx.close();
+    }
+    return [bad.length === 0, `${seen.join('; ')} problems=${JSON.stringify(bad)}`];
+  },
   async E46() { // E6 teaser (E17: beyond the galaxy tier): deep in space a turning black hole with a small NEXT? badge (render only) — none near the ground; 3 sizes
     const out = [], errs = [];
     for (const [vw, vh] of [[1280, 720], [844, 390], [390, 844]]) {

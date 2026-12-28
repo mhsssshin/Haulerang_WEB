@@ -16,3 +16,6 @@ export const ECONOMY: EconomyDef = {
 
 /** offlineProgress (meta/Offline): away ≥ minMs earns coins, linear up to capMs = one basket without streak bonus */
 export const OFFLINE = { minMs: 30 * 60_000, capMs: 12 * 60 * 60_000 } as const;
+
+/** session milestones (meta/Session): minutes of one visit; coins = a fraction of the cheapest next upgrade, within limits */
+export const SESSION = { atMin: [5, 10], fraction: 0.35, minCoins: 10, maxedCoins: 20 } as const;

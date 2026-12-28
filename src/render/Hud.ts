@@ -24,6 +24,8 @@ export interface HudData {
   footer: string | null;
   /** B2: the free save is still there — a small shield chip at the top centre */
   save?: string | null;
+  /** B3: the next session milestone, or what was just paid (done = gold with a check) */
+  session?: { text: string; done: boolean } | null;
   /** A2: READY goal card under the wallet — two lines with a progress bar each (frac 0–1, done = gold) */
   goals?: readonly { text: string; frac: number; done: boolean }[] | null;
 }
@@ -129,6 +131,7 @@ export function drawHud(c: CanvasRenderingContext2D, d: HudData): void {
     c.fillStyle = '#e8f6ff'; c.fillText(d.footer, 44, H - 42);
   }
   if (d.save) drawSaveChip(c, d.save);
+  if (d.session) drawSessionChip(c, d.session, d.goals?.length ?? 0);
   if (d.callout) {
     const a = d.callout.age, s = 1 + Math.max(0, 0.25 - a) * 1.6;
     c.save(); c.translate(W / 2, H * 0.36); c.scale(s, s);
@@ -173,12 +176,26 @@ function drawSaveChip(c: CanvasRenderingContext2D, text: string): void {
   c.fillStyle = '#eaffe4'; c.fillText(text, x + 48, y + 24);
 }
 
+/** B3: right column, right under the goal card (or in its place) — the left one has the Daily Run button and Pip's tip */
+function drawSessionChip(c: CanvasRenderingContext2D, d: { text: string; done: boolean }, goalRows: number): void {
+  c.font = `700 ${HUD_BODY_PX}px ${FONT}`; c.textAlign = 'left'; c.textBaseline = 'middle';
+  const w = c.measureText(d.text).width + (d.done ? 72 : 40), x = W - 24 - w, y = goalRows > 0 ? GOALS_TOP + goalsHeight(goalRows) + 10 : GOALS_TOP;
+  pill(c, x, y, w, 46, 'rgba(47,35,56,0.6)'); box('session', x, y, w, 46);
+  if (d.done) { // check mark, drawn: the font subsets have no such glyph
+    c.strokeStyle = '#ffd23f'; c.lineWidth = 6; c.lineCap = 'round'; c.lineJoin = 'round';
+    c.beginPath(); c.moveTo(x + 20, y + 24); c.lineTo(x + 29, y + 33); c.lineTo(x + 45, y + 14); c.stroke(); c.lineCap = 'butt';
+  }
+  c.fillStyle = d.done ? '#ffe066' : '#ffffff'; c.fillText(d.text, x + (d.done ? 54 : 20), y + 24);
+}
+
+const GOALS_TOP = 184;
+const goalsHeight = (rows: number): number => rows * (HUD_BODY_PX + 26) + 18;
 /** A2: right-aligned card below the haul (y ≥ 184: clear of the coach chips and the top-centre hint pill) */
 function drawGoals(c: CanvasRenderingContext2D, goals: readonly { text: string; frac: number; done: boolean }[]): void {
-  const fs = HUD_BODY_PX, padX = 22, rowH = fs + 26, top = 184;
+  const fs = HUD_BODY_PX, padX = 22, rowH = fs + 26, top = GOALS_TOP;
   c.font = `700 ${fs}px ${FONT}`;
   const w = Math.min(560, Math.max(260, ...goals.map((g) => c.measureText(g.text).width)) + padX * 2);
-  const x = W - 24 - w, h = goals.length * rowH + 18;
+  const x = W - 24 - w, h = goalsHeight(goals.length);
   c.fillStyle = 'rgba(47,35,56,0.66)'; c.beginPath(); c.roundRect(x, top, w, h, 22); c.fill();
   box('goals', x, top, w, h);
   c.textAlign = 'left'; c.textBaseline = 'middle';

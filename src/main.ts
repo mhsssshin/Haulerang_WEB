@@ -28,6 +28,7 @@ import { DailyBasket } from './ui/DailyBasket';
 import { visitDay, basketClaimable, claimBasketGift, dayNumber } from './game/meta/Daily';
 import { basketCoins } from './game/meta/Economy';
 import { offlineVisit, claimOffline } from './game/meta/Offline';
+import { newSessionRewards, setSessionHidden, sessionElapsedMs, claimSessionRewards, nextSessionReward } from './game/meta/Session';
 import { ensureOrdersDay, rerollOrders, progressOf } from './game/meta/Orders';
 import { TRAILS } from './game/data/trails';
 import type { LocaleKey } from './game/data/locales';
@@ -223,6 +224,7 @@ async function boot(): Promise<void> {
         if (stage.contextLost) return;
         const t0 = performance.now();
         if (fullArt || deepArt) swapArt();
+        sessionTick(); // B3
         // render tick scale: hit-stop 0, catch cam 0.6, else 1 (sim results never depend on it — T05 tests)
         let scale: TickScale = game.catchCamActive() ? (TUNING.catchCamScale as TickScale) : 1;
         if (catchSlowLeft > 0) { scale = 0.6; catchSlowLeft -= dt; }
@@ -271,6 +273,7 @@ async function boot(): Promise<void> {
       readyButtons(game.state === 'READY' && overlay === null);
     },
     summaryExtra: (s) => ranking?.summaryStrip(s) ?? null,
+    sessionNote: () => summaryPaid ?? sessionCountdown(),
     throwAgain: () => game.throwAgain(),
     openWorkshop: (focus) => { wsFocus = focus ?? null; game.openWorkshop(); },
     offer: (choice) => takeOffer(choice),
@@ -293,6 +296,39 @@ async function boot(): Promise<void> {
   });
   const adSession = newAdSession(performance.now(), data.runsTotal === 0);
   let currentOffer: SummaryOffer = null;
+
+  // ── B3 session milestones: paid by themselves on READY or on entering the summary, told in place (no toast, no tap) ──
+  const SESSION_PAID_MS = 6000;
+  const sessionRewards = newSessionRewards();
+  setSessionHidden(sessionRewards, document.visibilityState === 'hidden', performance.now());
+  let sessionPaid: { text: string; atMs: number } | null = null;
+  /** what the summary on screen paid, kept for its redraws */
+  let summaryPaid: string | null = null;
+  const sessionElapsed = (): number => sessionElapsedMs(sessionRewards, adSession.startMs, performance.now());
+  /** pays what is due; returns the line that says so */
+  function paySession(): string | null {
+    const got = claimSessionRewards(sessionRewards, game.save, sessionElapsed());
+    const last = got[got.length - 1];
+    if (!last) return null;
+    save.flush();
+    const text = t(renderer.locale, 'session.paid', { m: last.min, n: got.reduce((a, g) => a + g.coins, 0) });
+    sessionPaid = { text, atMs: performance.now() };
+    return text;
+  }
+  function sessionCountdown(): string | null {
+    const next = nextSessionReward(sessionRewards, sessionElapsed());
+    if (!next) return null;
+    const clock = `${Math.floor(next.leftSec / 60)}:${`${next.leftSec % 60}`.padStart(2, '0')}`;
+    return t(renderer.locale, 'session.next', { m: next.min, t: clock });
+  }
+  /** every frame: pay on READY, and keep the HUD chip's line current */
+  function sessionTick(): void {
+    if (game.state !== 'READY') { renderer.sessionChip = null; return; }
+    if (overlay === null && !adFlow.busy) paySession();
+    if (sessionPaid && performance.now() - sessionPaid.atMs < SESSION_PAID_MS) { renderer.sessionChip = { text: sessionPaid.text, done: true }; return; }
+    const line = sessionCountdown();
+    renderer.sessionChip = line ? { text: line, done: false } : { text: t(renderer.locale, 'session.done'), done: true };
+  }
   const offerView = (o: SummaryOffer): OfferView | null => {
     const s = game.summary;
     if (!s || !o) return null;
@@ -359,6 +395,7 @@ async function boot(): Promise<void> {
     if (s === 'RUN_SUMMARY' && game.summary) {
       const sm = game.summary;
       onRunEnd(adSession);
+      summaryPaid = paySession(); // B3: before the offer, so its price check sees the coins
       currentOffer = summaryOffer(adSession, { dropped: sm.dropped, runBank: sm.runBank, cheapestNext: cheapestNext(game.save.upgrades) });
       onOfferShown(adSession, currentOffer);
       panels?.showSummary(sm, game.save.upgrades, offerView(currentOffer));
@@ -428,6 +465,7 @@ async function boot(): Promise<void> {
   // hidden tab: freeze the loop (the platform reports the blur itself, so no gameplayStop here — AGENTS §6)
   document.addEventListener('visibilitychange', () => {
     // no gameplayStop here: the platform reports the blur itself; held buttons are released so nothing sticks
+    setSessionHidden(sessionRewards, document.visibilityState === 'hidden', performance.now()); // B3
     if (document.visibilityState === 'hidden') { data.lastVisitMs = Date.now(); save.flush(); input.queue.releaseAll(performance.now()); engine.setPaused(true); audio.setSuspended(true); }
     else {
       renderer.world.invalidate(); engine.setPaused(paused); audio.setSuspended(paused);

@@ -107,6 +107,8 @@ export class Renderer {
   /** a DOM modal (Summary, Workshop, Orders, Basket, Pause, Settings) is open: the canvas HUD is not drawn, so its
    *  wallet/haul numbers never show through or beside the card (set by main each frame) */
   modalOpen = false;
+  /** B3: the session milestone line for READY, set by the shell each frame */
+  sessionChip: { text: string; done: boolean } | null = null;
   private readyFrames = 0;
   /** gusts that just fired, still drawn while they fade */
   private gusts: Array<{ x: number; sign: 1 | -1; age: number }> = [];
@@ -513,6 +515,7 @@ export class Renderer {
       goals: g.state === 'READY' && g.save.throwsTotal > 0 && !coach ? this.goalLines(g) : null,
       // B2: shown while armed (a streak to protect), once the auto-catch throws are over
       save: g.state === 'READY' && g.saveReady && g.save.throwsTotal >= TUNING.assist.autoCatchThrows ? t(this.locale, 'save.ready') : null,
+      session: g.state === 'READY' && g.save.throwsTotal > 0 && !coach ? this.sessionChip : null,
     });
     if (coach) { const b = drawCoach(c, coach, this.time); hudRects.push({ id: 'coach', ...b }); }
     this.pipCam(c, g, st ? this.cam.sx(bx) : LOGICAL_W, dtSec);
