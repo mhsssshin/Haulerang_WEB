@@ -75,12 +75,12 @@ covers downscaled to 120 px and checked for title legibility (👁).
 - `npm run covers` = `scripts/art/covers.py` (since 2026-12-17, replaces the staged in-game renders): landscape = the owner's key art
   `docs/art_reference_cover.png` at 1920×1080; portrait and square = Pip, the boomerang, the fruit and the lettering cut from it over an
   orchard painted with the in-game art kit (`scripts/art/`). Title only, no tagline.
-- `npm run preview_video` = `scripts/record_store.mjs video` (4 deterministic segments at 30 fps through `__hr.stepExact`: Orchard
-  wind-up → catch, Lighthouse Cliffs PERFECT catch with the coin burst, Cloud Isles at 1,750 m with the rainbow trail, Workshop Arm
-  upgrade) → `scripts/encode_preview.mjs` (ffmpeg from `$FFMPEG` / PATH / the `imageio-ffmpeg` Python package; cover 1 s, 0.5 s fade,
-  0.3 s cross-fades). Portrait: the dimmed portrait cover as the backdrop, gameplay 1080×608 in the middle, a 1080×400 detail crop
-  below (faded out before the Workshop segment); no black bars.
-- Differences from §3: no deliberate miss/scatter shot and no relic slow-mo (16.9 s total kept every segment readable); the Workshop
-  Tailwind row (it carries a rewarded "Ad" button) is hidden in the video.
+- `npm run preview_video` = `scripts/record_store.mjs video` (deterministic scenes at 30 fps through `__hr.stepExact`: rainbow-trail
+  hook throw → PERFECT catch → first miss taken by the free save → Grandma's Kite brought home → Workshop Arm upgrade) →
+  `scripts/encode_preview.mjs` (ffmpeg from `$FFMPEG` / PATH / the `imageio-ffmpeg` Python package). Since 2026-12-28 (D2) the cover
+  is a single first frame, so the throw starts at once; 3-frame dissolves; about 15.5 s. Portrait: the full game 1080×608 over a
+  follow-cam crop 1080×1012 of the same tick; no still backdrop, no black bars.
+- Differences from §3: the miss is shown as the free save; no Cloud Isles shot; game toasts and the Workshop Tailwind row (it
+  carries a rewarded "Ad" button) are hidden in the video.
 - `npm run store:check` re-runs every check (sizes, title = `GAME_TITLE`, durations, no audio, ≤ 50 MB, first-frame SSIM ≥ 0.98) and
   writes 120 px thumbnails to `store_assets/.thumbs/`.

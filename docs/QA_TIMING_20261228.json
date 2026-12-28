@@ -1,0 +1,271 @@
+{
+ "at": "2026-12-28T04:11:52.016Z",
+ "build": {
+  "files": 7,
+  "bytes": 2071823
+ },
+ "runs": {
+  "mobile": [
+   {
+    "seed": 101,
+    "errors": [],
+    "notes": [],
+    "loadingSec": 0.47,
+    "firstFrameSec": 0.04919999998807907,
+    "fcpSec": 0.032,
+    "firstActionSec": 0.17159999999403955,
+    "firstRewardSec": 4.8331999999880795,
+    "firstUpgradeSec": 5.453299999982119,
+    "throwsToUpgrade": 1,
+    "loopSec": 20.790200000017883,
+    "loopThrowSec": [
+     6.997300000011921,
+     7.013,
+     6.6296999999880795
+    ],
+    "retryFrictionSec": 1.16625,
+    "retrySamples": [
+     1.133,
+     1.1995
+    ],
+    "nextGoalSec": 12.065149999991059,
+    "goalSamples": [
+     {
+      "sec": 11.96309999999404,
+      "throws": 2
+     },
+     {
+      "sec": 12.167199999988078,
+      "throws": 2
+     }
+    ],
+    "ticksPerSec": 56.50388204026053,
+    "avgFrameMs": 0.39660231686620334
+   },
+   {
+    "seed": 102,
+    "errors": [],
+    "notes": [],
+    "loadingSec": 0.46510000002384183,
+    "firstFrameSec": 0.043700000017881394,
+    "fcpSec": 0.04,
+    "firstActionSec": 0.17120000001788138,
+    "firstRewardSec": 4.831600000023842,
+    "firstUpgradeSec": 5.465800000011921,
+    "throwsToUpgrade": 1,
+    "loopSec": 20.740299999982117,
+    "loopThrowSec": [
+     7.015199999988079,
+     6.81190000000596,
+     6.764699999988079
+    ],
+    "retryFrictionSec": 1.1670499999970199,
+    "retrySamples": [
+     1.133699999988079,
+     1.2004000000059605
+    ],
+    "nextGoalSec": 9.559600000008942,
+    "goalSamples": [
+     {
+      "sec": 13.047,
+      "throws": 2
+     },
+     {
+      "sec": 6.072200000017881,
+      "throws": 1
+     }
+    ],
+    "ticksPerSec": 56.602329082912966,
+    "avgFrameMs": 0.4125852271914482
+   },
+   {
+    "seed": 103,
+    "errors": [],
+    "notes": [],
+    "loadingSec": 0.4765,
+    "firstFrameSec": 0.0495,
+    "fcpSec": 0.04,
+    "firstActionSec": 0.17190000000596045,
+    "firstRewardSec": 4.99740000000596,
+    "firstUpgradeSec": 5.632300000011921,
+    "throwsToUpgrade": 1,
+    "loopSec": 20.655,
+    "loopThrowSec": [
+     6.746,
+     6.112099999994039,
+     7.648
+    ],
+    "retryFrictionSec": 1.1665,
+    "retrySamples": [
+     1.1333999999761581,
+     1.1996000000238418
+    ],
+    "nextGoalSec": 9.683450000002981,
+    "goalSamples": [
+     {
+      "sec": 6.6123000000119205,
+      "throws": 1
+     },
+     {
+      "sec": 12.75459999999404,
+      "throws": 2
+     }
+    ],
+    "ticksPerSec": 56.60199676512257,
+    "avgFrameMs": 0.3982896551592597
+   }
+  ],
+  "desktop": [
+   {
+    "seed": 101,
+    "errors": [],
+    "notes": [],
+    "loadingSec": 0.4691999999880791,
+    "firstFrameSec": 0.04519999998807907,
+    "fcpSec": 0.048,
+    "firstActionSec": 0.18059999999403953,
+    "firstRewardSec": 4.814399999976158,
+    "firstUpgradeSec": 5.455199999988079,
+    "throwsToUpgrade": 1,
+    "loopSec": 20.74,
+    "loopThrowSec": [
+     5.91590000000596,
+     7.078,
+     7.527099999994039
+    ],
+    "retryFrictionSec": 1.2528999999910593,
+    "retrySamples": [
+     1.2374000000059604,
+     1.2683999999761582
+    ],
+    "nextGoalSec": 9.17709999999404,
+    "goalSamples": [
+     {
+      "sec": 12.28169999998808,
+      "throws": 2
+     },
+     {
+      "sec": 6.0725,
+      "throws": 1
+     }
+    ],
+    "ticksPerSec": 56.161868903380615,
+    "avgFrameMs": 0.5276140959138198
+   },
+   {
+    "seed": 102,
+    "errors": [],
+    "notes": [],
+    "loadingSec": 0.46759999999403956,
+    "firstFrameSec": 0.04719999998807907,
+    "fcpSec": 0.052,
+    "firstActionSec": 0.18690000000596046,
+    "firstRewardSec": 4.8335,
+    "firstUpgradeSec": 5.47309999999404,
+    "throwsToUpgrade": 1,
+    "loopSec": 20.58419999998808,
+    "loopThrowSec": [
+     5.905599999994039,
+     7.16,
+     7.312800000011921
+    ],
+    "retryFrictionSec": 1.2429500000029803,
+    "retrySamples": [
+     1.2319000000059606,
+     1.254
+    ],
+    "nextGoalSec": 6.624399999991059,
+    "goalSamples": [
+     {
+      "sec": 6.157399999976158,
+      "throws": 1
+     },
+     {
+      "sec": 7.091400000005961,
+      "throws": 1
+     }
+    ],
+    "ticksPerSec": 56.10303073998957,
+    "avgFrameMs": 0.5589487266536683
+   },
+   {
+    "seed": 103,
+    "errors": [],
+    "notes": [],
+    "loadingSec": 0.469,
+    "firstFrameSec": 0.04890000000596047,
+    "fcpSec": 0.056,
+    "firstActionSec": 0.18440000000596046,
+    "firstRewardSec": 5.0098000000119205,
+    "firstUpgradeSec": 5.649300000011921,
+    "throwsToUpgrade": 1,
+    "loopSec": 20.60459999999404,
+    "loopThrowSec": [
+     6.670800000011921,
+     6.078199999988079,
+     7.624900000005961
+    ],
+    "retryFrictionSec": 1.2318999999910591,
+    "retrySamples": [
+     1.198199999988079,
+     1.2655999999940395
+    ],
+    "nextGoalSec": 9.852150000020861,
+    "goalSamples": [
+     {
+      "sec": 6.824600000023842,
+      "throws": 1
+     },
+     {
+      "sec": 12.87970000001788,
+      "throws": 2
+     }
+    ],
+    "ticksPerSec": 56.253210235861694,
+    "avgFrameMs": 0.5262952647003291
+   }
+  ]
+ },
+ "throttled": {
+  "mobile": [
+   {
+    "seed": 101,
+    "errors": [],
+    "firstFrameSec": 0.6114000000059605,
+    "loadingSec": 1.111199999988079
+   },
+   {
+    "seed": 102,
+    "errors": [],
+    "firstFrameSec": 0.6099000000059605,
+    "loadingSec": 1.0966000000238418
+   },
+   {
+    "seed": 103,
+    "errors": [],
+    "firstFrameSec": 0.6007999999821186,
+    "loadingSec": 1.0295
+   }
+  ],
+  "desktop": [
+   {
+    "seed": 101,
+    "errors": [],
+    "firstFrameSec": 0.6,
+    "loadingSec": 1.1535
+   },
+   {
+    "seed": 102,
+    "errors": [],
+    "firstFrameSec": 0.6096999999880791,
+    "loadingSec": 1.1130999999940396
+   },
+   {
+    "seed": 103,
+    "errors": [],
+    "firstFrameSec": 0.613,
+    "loadingSec": 1.1727000000178813
+   }
+  ]
+ }
+}

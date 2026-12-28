@@ -53,9 +53,10 @@
 
 ### D. CTR — 목표 모바일 3.0%+ · 데스크톱 1.0%+ [로롱: 커버·프리뷰·문구]
 
-- [ ] **[P1] D1. 250px·120px에서 읽히는 커버 2안** — 2026-12-26 120px 축소 확인: 제목 `Haulerang`(7글자 스타일 폰트)이 흐릿하고, 사과·배·멜론·보석 10여 개가 화면을 채워 시선이 흩어진다. 얼굴·부메랑을 키우고 과일을 3~4개로 줄인 2안을 만들어 120px·250px 가독성 비교. 계획서 `docs/STORE_ASSETS_PLAN.md §5`의 아트 실험은 Full Launch 이후라 Basic Launch에는 교체 반영만 가능(아트는 Published 즉시 반영).
-- [ ] **[P1] D2. 프리뷰 영상에 '미스 = 짐 흩어짐'과 '유물 슬로모' 컷 추가** — 현재 16.9초 영상(12-18 재인코딩)은 `docs/STORE_ASSETS_PLAN.md §6`대로 의도적 미스/흩어짐·유물 슬로모가 빠져 "잡아야 은행"이라는 규칙이 영상에 안 보인다. → 0~3초 던져서 과일→캐치(+코인), 3~6초 무거운 짐→처짐→미스 흩어짐, 6~11초 유물 회수 슬로모, 11~16초 강화 후 장거리, 16~20초 공방. 30fps 실플레이, 16:9 + 2:3(1080×1620), 무음 H.264 yuv420p. `npm run preview_video && npm run store:check`.
-- [ ] **[P2] D3. 리스팅 첫 2줄을 훅으로** — `store_assets/listing.md` 설명 첫 줄(`Haulerang is a one-button throwing game about greed and good timing.`) 대신 "Only what you catch on the way back is banked — the more you haul, the harder it flies home."를 앞세운다(짧은 설명에 이미 있는 문장).
+- [x] **[P1] D1. 250px·120px에서 읽히는 커버 2안** — 2026-12-26 120px 축소 확인: 제목 `Haulerang`(7글자 스타일 폰트)이 흐릿하고, 사과·배·멜론·보석 10여 개가 화면을 채워 시선이 흩어진다. 얼굴·부메랑을 키우고 과일을 3~4개로 줄인 2안을 만들어 120px·250px 가독성 비교. 계획서 `docs/STORE_ASSETS_PLAN.md §5`의 아트 실험은 Full Launch 이후라 Basic Launch에는 교체 반영만 가능(아트는 Published 즉시 반영).
+- [x] **[P1] D2. 프리뷰 영상에 '미스 = 짐 흩어짐'과 '유물 슬로모' 컷 추가** — 현재 16.9초 영상(12-18 재인코딩)은 `docs/STORE_ASSETS_PLAN.md §6`대로 의도적 미스/흩어짐·유물 슬로모가 빠져 "잡아야 은행"이라는 규칙이 영상에 안 보인다. → 0~3초 던져서 과일→캐치(+코인), 3~6초 무거운 짐→처짐→미스 흩어짐, 6~11초 유물 회수 슬로모, 11~16초 강화 후 장거리, 16~20초 공방. 30fps 실플레이, 16:9 + 2:3(1080×1620), 무음 H.264 yuv420p. `npm run preview_video && npm run store:check`.
+  - **D2 완료 (2026-12-28)**: `preview_landscape_1920x1080.mp4` 15.57초 · `preview_portrait_1080x1620.mp4` 15.53초(30fps H.264 yuv420p 무음). 커버 1프레임 → 0.5초 PERFECT 발사·리액션캠·과일 콤보·무지개 → PERFECT 캐치+코인 → 첫 미스 구제 → 연 유물 회수 → 강화 구매. 위 계획과 다른 점: 미스는 구제(SAVE) 장면으로 보여 주고, 장거리(Cloud Isles) 컷은 뺐다.
+- [x] **[P2] D3. 리스팅 첫 2줄을 훅으로** — `store_assets/listing.md` 설명 첫 줄(`Haulerang is a one-button throwing game about greed and good timing.`) 대신 "Only what you catch on the way back is banked — the more you haul, the harder it flies home."를 앞세운다(짧은 설명에 이미 있는 문장).
 - 참고(트렌드, 2026-12-26 확인): 12-22~24 `GamePix`에 `Boomerang Orchard Catch`(과일·바람·데일리 오차드·부메랑 해금)·`Boomerang Return Catch`(캐치 콤보)가, itch.io·aigamemaker.art에도 `Boomerang Ranger`(12-14)·`MANY HAPPY RETURNS`·`Boomerang Bend`가 나왔다. "던지고 잡기" 겹침이 커졌으니 커버·설명은 '잡기'가 아니라 **짐의 무게 때문에 돌아오지 못하는 탐욕**을 전면에 낸다.
 
 ### E. 부메랑 궤적·연출 — "갔다 오는 느낌" 제거 [MH: Claude Code]

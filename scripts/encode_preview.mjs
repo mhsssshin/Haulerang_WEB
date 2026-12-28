@@ -1,7 +1,8 @@
 // npm run preview_video (step 2 of 2): store_assets/.frames/<seg>/ (scripts/record_store.mjs video) → the two preview
 // videos, then the self-checks (STORE_ASSETS_PLAN §3; docs.crazygames.com/requirements/game-covers):
-//   preview_landscape_1920x1080.mp4 — the landscape cover held 1 s, cross-fade into the gameplay segments
-//   preview_portrait_1080x1620.mp4  — the portrait cover held 1 s, then the gameplay on the dimmed cover (never black bars)
+//   preview_landscape_1920x1080.mp4 — one frame of the landscape cover, then live gameplay from the first throw
+//   preview_portrait_1080x1620.mp4  — one frame of the portrait cover, then the full game (1080×608) over a follow-cam
+//                                     crop of the same tick (1080×1012): live everywhere, no still backdrop, no black bars
 // H.264 yuv420p, CRF 16, no audio stream (-an), +faststart, 30 fps. ffmpeg: $FFMPEG, else `ffmpeg` on PATH, else the
 // binary of the Python package imageio-ffmpeg (dev tooling, AGENTS §2).
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -9,10 +10,10 @@ import { existsSync, readdirSync, statSync, renameSync } from 'node:fs';
 
 const OUT = 'store_assets';
 const FR = `${OUT}/.frames`;
-const SEGS = ['orchard', 'cliffs', 'isles', 'workshop'];
-const XF = 0.3;            // cross-fade between segments (s)
-const COVER_HOLD = 1.0;    // cover alone (s), then a 0.5 s fade into gameplay
-const MAX_TOTAL = 19.5;    // CrazyGames: 15–20 s
+const SEGS = ['hook', 'catch', 'rescue', 'relic', 'workshop'];
+const XF = 0.3;            // default cross-fade between segments (s)
+const CUT_XF = 0.1;        // the previews cut fast: a 3-frame dissolve
+const GAMEPLAY_MAX = 18;   // s; the cover is a single frame on top (CrazyGames: 15–20 s)
 
 export function findFfmpeg() {
   if (process.env.FFMPEG) return process.env.FFMPEG;
@@ -56,20 +57,21 @@ export function normalizeRange(ff, file) {
   return file;
 }
 
-/** filter graph: segments cross-faded (each trimmed so the whole video ≤ MAX_TOTAL), as [g] */
-export function gameplayGraph(counts, firstInput) {
+/** filter graph: segments cross-faded (each trimmed so the gameplay ≤ GAMEPLAY_MAX), as [g] */
+export function gameplayGraph(counts, firstInput, xf = XF, label = (i) => `${firstInput + i}:v`) {
   const lens = counts.map((n) => n / 30);
-  const budget = MAX_TOTAL - COVER_HOLD - 0.5;
-  let total = lens.reduce((a, b) => a + b, 0) - XF * (lens.length - 1);
+  const budget = GAMEPLAY_MAX;
+  let total = lens.reduce((a, b) => a + b, 0) - xf * (lens.length - 1);
   // trim the longest segment(s) evenly if over budget
   const cut = Math.max(0, total - budget);
   const trimmed = lens.map((l) => Math.max(1.2, l - cut * (l / lens.reduce((a, b) => a + b, 0))));
-  total = trimmed.reduce((a, b) => a + b, 0) - XF * (trimmed.length - 1);
-  const parts = trimmed.map((l, i) => `[${firstInput + i}:v]trim=duration=${l.toFixed(3)},setpts=PTS-STARTPTS,format=yuv420p,settb=AVTB,fps=30[s${i}]`);
+  total = trimmed.reduce((a, b) => a + b, 0) - xf * (trimmed.length - 1);
+  // frames are full-range JPEG: convert to the limited range the portal requires, once
+  const parts = trimmed.map((l, i) => `[${label(i)}]trim=duration=${l.toFixed(3)},setpts=PTS-STARTPTS,scale=in_range=full:out_range=tv,format=yuv420p,setsar=1,settb=AVTB,fps=30[s${i}]`);
   let prev = 's0', off = trimmed[0] ?? 0;
   for (let i = 1; i < trimmed.length; i++) {
-    const o = off - XF;
-    parts.push(`[${prev}][s${i}]xfade=transition=fade:duration=${XF}:offset=${o.toFixed(3)}[x${i}]`);
+    const o = off - xf;
+    parts.push(`[${prev}][s${i}]xfade=transition=fade:duration=${xf}:offset=${o.toFixed(3)}[x${i}]`);
     prev = `x${i}`; off = o + (trimmed[i] ?? 0);
   }
   parts.push(`[${prev}]null[g]`);
@@ -77,32 +79,23 @@ export function gameplayGraph(counts, firstInput) {
 }
 
 function encode(ff, mode) {
-  const counts = SEGS.map((s) => readdirSync(`${FR}/${s}`).filter((f) => f.endsWith('.jpg')).length);
-  const inputs = SEGS.flatMap((s) => ['-framerate', '30', '-i', `${FR}/${s}/f%04d.jpg`]);
+  const counts = SEGS.map((s) => readdirSync(`${FR}/${s}`).filter((f) => /^f\d+\.jpg$/.test(f)).length);
   const landscape = mode === 'landscape';
+  const inputs = SEGS.flatMap((s) => (landscape ? ['f'] : ['f', 'p']).flatMap((k) => ['-framerate', '30', '-i', `${FR}/${s}/${k}%04d.jpg`]));
   const cover = landscape ? `${OUT}/cover_landscape_1920x1080.png` : `${OUT}/src/cover_portrait_1080x1620.png`;
   const out = landscape ? `${OUT}/preview_landscape_1920x1080.mp4` : `${OUT}/preview_portrait_1080x1620.mp4`;
-  const { graph, seconds, lastStart } = gameplayGraph(counts, landscape ? 1 : 2); // inputs: cover, [portrait backdrop], segments
-  const hold = COVER_HOLD + 0.5;
-  let tail;
-  if (landscape) {
-    tail = `[0:v]format=yuv420p,settb=AVTB,fps=30[c];[c][g]xfade=transition=fade:duration=0.5:offset=${COVER_HOLD}[v]`;
-  } else {
-    // portrait: the dimmed portrait cover as the backdrop (title stays readable on top), gameplay 1080×608 in the middle,
-    // a 1:1 detail crop of the action below it (under the banner line, so no cut-off text); it fades out before the
-    // Workshop, whose panel would be cropped to fragments
-    tail = `[g]split=2[g1][g2];[g1]scale=1080:608:flags=lanczos[main];[g2]crop=1080:400:420:470,format=yuva420p,fade=t=out:st=${(lastStart - 0.1).toFixed(2)}:d=0.4:alpha=1[det];`
-      + `[1:v]format=yuv420p,colorchannelmixer=rr=0.72:gg=0.72:bb=0.72[bg];[bg][main]overlay=0:560:shortest=1[t];[t][det]overlay=0:1196,format=yuv420p,settb=AVTB,fps=30[comp];`
-      + `[0:v]format=yuv420p,settb=AVTB,fps=30[c];[c][comp]xfade=transition=fade:duration=0.5:offset=${COVER_HOLD}[v]`;
-  }
+  // portrait: stack the two shots of each tick before the cross-fades
+  const stacks = landscape ? '' : SEGS.map((_, i) => `[${1 + 2 * i}:v]scale=1080:608:flags=lanczos[a${i}];[${2 + 2 * i}:v]scale=1080:1012:flags=lanczos[b${i}];[a${i}][b${i}]vstack[st${i}];`).join('');
+  const { graph } = gameplayGraph(counts, 1, CUT_XF, landscape ? undefined : (i) => `st${i}`);
+  // first frame = the cover (portal requirement), one frame only so the throw starts at once
+  const tail = `[0:v]trim=end_frame=1,setpts=PTS-STARTPTS,scale=out_range=tv,format=yuv420p,setsar=1,settb=AVTB,fps=30[c];[c][g]concat=n=2:v=1:a=0[v]`;
   const args = ['-hide_banner', '-loglevel', 'error', '-y',
-    '-loop', '1', '-framerate', '30', '-t', String(hold), '-i', cover,
-    ...(landscape ? [] : ['-loop', '1', '-framerate', '30', '-t', String(seconds + 1), '-i', cover]),
+    '-loop', '1', '-framerate', '30', '-t', '1', '-i', cover,
     ...inputs,
-    '-filter_complex', `${graph};${tail}`,
-    '-map', '[v]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '16', '-pix_fmt', 'yuv420p', '-r', '30', '-an', '-movflags', '+faststart', out];
+    '-filter_complex', `${stacks}${graph};${tail}`,
+    '-map', '[v]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-pix_fmt', 'yuv420p', '-color_range', 'tv', '-colorspace', 'bt470bg', '-r', '30', '-an', '-movflags', '+faststart', out];
   execFileSync(ff, args, { stdio: 'inherit' });
-  normalizeRange(ff, out);
+  if (probe(ff, out).range === 'pc') normalizeRange(ff, out);
   return { out, cover };
 }
 
