@@ -7,12 +7,13 @@ Draft for the developer portal. Controls and content checked against the build o
 Haulerang
 
 ## Short description (≤ 160 characters)
-Throw your boomerang far, snag fruit and treasure — but it only counts if you catch it on the way back. The more you haul, the harder it flies home!
+Only what you catch on the way back is banked — the more you haul, the harder it flies home! Hurl, catch, upgrade, and soar into space.
 
-(147 characters)
+(135 characters)
 
 ## Description
-Haulerang is a one-button throwing game about greed and good timing.
+Only what you catch on the way back is banked — the more you haul, the harder it flies home.
+Miss the catch and your whole haul scatters on the ground!
 
 **Hold** to wind up, **release** to throw. While your boomerang flies out, **hold** again to stretch the throw a little further — but every second costs spin. On the way out it snags apples, pears, melons, gems and golden acorns, and every piece of loot weighs it down. When it swings back, **tap** as it reaches your glove to catch it. Only what you catch is banked: miss, and the whole haul scatters on the ground.
 
@@ -66,3 +67,8 @@ Regenerate: `npm run build && npm run covers && npm run preview_video` (checks i
 | 2026-12-15 | Steam search suggest "haulerang" | 0 results |
 | 2026-12-15 | Web search `"Haulerang" game` | No game of that name (only "Hauler"/"Haulin'" board and trucking games) |
 | 2026-12-15 | Web search "boomerang catch game" on CrazyGames/Poki | Boomerang Chang (CrazyGames, 2018: throw at enemies); **Koala Bros Bash** (Poki: drag-aim a boomerang to knock down fruit). Neither has catch-to-bank, haul weight, distance or upgrades, and Pip the raccoon looks nothing like either. Koala Bros Bash shares "boomerang + fruit", so the owner should glance at it before upload (not in ORIGINALITY_REPORT §1). |
+
+## Localized short descriptions (D3 draft, 2026-12-28)
+- **KO:** 돌아올 때 잡아야 내 코인! 욕심내서 많이 긁을수록 무거워서 집까지 못 돌아와요.
+- **JA:** 帰り道にキャッチして初めて獲得！欲張るほど重くなり、手元に戻りにくくなるブーメランアクション。
+- **ES:** ¡Solo cobras lo que atrapas al volver! Cuanto más cargas tu bumerán, más cuesta hacerlo regresar a tu mano.
