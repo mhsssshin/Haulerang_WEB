@@ -1978,6 +1978,48 @@ export const cases = {
     return [ok, `env=${r.env} boot=${r.boot.join(',')} backend=${r.kind} ad=${JSON.stringify(r.ad)} adLog=${adLog.join(',')} play→ad flow=${flow.join(',')} errors=${p.errs.join('|')}`];
   },
 };
+/** E28: the run event's READY banner (every kind, EN/KO) keeps clear of the HUD, after a catch too (streak, free-save
+ *  chip, goal card and session chip all up); a throw carries the event and the chain event pays through the real path */
+function e28(vw, vh, mobile) {
+  return async () => {
+    const tag = `${vw}x${vh}`, bad = [];
+    const query = DEFAULT_QUERY + (mobile ? '&device=mobile' : '');
+    for (const locale of ['en', 'ko']) {
+      const p = await open({ query, viewport: { width: vw, height: vh }, init: adSave({ runsTotal: 2, settings: { locale } }) });
+      await hookReady(p); await step(p, 2);
+      const armed = await p.evaluate(() => window.__hr.game.event);
+      if (armed?.id !== 'gold' || armed.left !== 3) bad.push(`${locale} third run not armed: ${JSON.stringify(armed)}`);
+      const check = async (label) => {
+        for (const id of ['gold', 'wind', 'chain']) {
+          await p.evaluate((i) => { window.__hr.game.setEvent(i); window.__hr.step(1); }, id);
+          const boxes = await p.evaluate(() => window.__hr.render.hudBoxes.map((b) => b.id));
+          if (!boxes.includes('event')) bad.push(`${locale} ${label} ${id}: no banner (${boxes})`);
+          bad.push(...await hudCheck(p, `${locale} ${label} ${id}`, vw, vh));
+          await p.screenshot({ path: `${SHOTS}/qa/event_${id}_${locale}_${label}_${tag}.jpg`, type: 'jpeg', quality: 72 });
+        }
+      };
+      await check('ready');
+      await p.evaluate(() => window.__hr.game.setEvent('chain'));
+      const g = await throwAnd(p, 'catch');
+      const after = await p.evaluate(() => ({ e: window.__hr.game.event, streak: window.__hr.game.streak }));
+      if (g.state !== 'READY' || after.streak !== 1 || after.e?.left !== 2 || after.e.catches !== 1) bad.push(`${locale} after catch ${g.state} ${JSON.stringify(after)}`);
+      await check('streak');
+      await p.evaluate(() => window.__hr.game.setEvent('gold'));
+      await p.keyboard.down('Space'); await step(p, 30); await p.keyboard.up('Space'); await step(p, 20);
+      const flown = await p.evaluate(() => window.__hr.game.throwEvent);
+      if (flown !== 'gold') bad.push(`${locale} throw event ${flown}`);
+      bad.push(...await hudCheck(p, `${locale} OUT gold`, vw, vh));
+      await p.evaluate(() => window.__hr.render.stage({ m: 90 }));
+      await p.screenshot({ path: `${SHOTS}/qa/event_flight_${locale}_${tag}.jpg`, type: 'jpeg', quality: 72 });
+      if (p.errs.length) bad.push(`errors=${p.errs.join('|')}`);
+      await p.ctx.close();
+    }
+    return [bad.length === 0, bad.length ? bad.join('; ') : `banner clear of the HUD: 3 kinds × 2 states × en/ko at ${tag}${mobile ? ' mobile' : ''}`];
+  };
+}
+cases['E28e_821x462'] = e28(821, 462, false);
+cases['E28e_844x390m'] = e28(844, 390, true);
+cases['E28e_1920x1080'] = e28(1920, 1080, false);
 for (const [w, h] of QA_SIZES) cases[`E14_${w}x${h}`] = e14(w, h);
 for (const [name, m] of [['biome1', 60], ['biome2', 200], ['biome3', 500], ['biome4', 1000], ['biome5', 1800], ['biome6', 2700]]) cases[`E24_${name}`] = e24(name, m);
 export { open, hookReady };

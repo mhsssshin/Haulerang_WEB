@@ -36,6 +36,8 @@ import { drawBoomerang, bladeRadius } from './BoomerangRenderer';
 import { TIERS } from '../game/data/altitude';
 import { drawHud, drawGhost, hudRects, TIER_TOAST_SEC } from './Hud';
 import { readyGoals } from '../game/meta/Goals';
+import { chainCoins } from '../game/meta/Events';
+import { EVENT } from '../game/data/events';
 import { altY, returnMix, throwAltY, turnFactor } from './Altitude';
 import { windGoalView } from '../game/meta/WindGoal';
 import { drawObjects, drawWindColumn, WIND_UP, WIND_DOWN } from './ObjectRenderer';
@@ -506,7 +508,7 @@ export class Renderer {
     drawHud(c, {
       distanceM: st ? Math.max(0, (flying ? st.x : st.maxX) / 10) : (g.lastResult?.distanceM ?? 0),
       bestM: g.save.bestM, bestLabel: t(this.locale, 'hud.best'), coins: this.wallet(g.save.coins, dtSec),
-      haulCoins: st && (g.state === 'FLIGHT' || g.state === 'WINDUP') ? haulValue(perBiomeMetres(st.maxX), st.haul.reduce((a, h) => a + h.coins, 0), g.save.relics.length, g.streak, g.windOfDay, relicBonus(g.save.relics, 'coins')) : 0,
+      haulCoins: st && (g.state === 'FLIGHT' || g.state === 'WINDUP') ? haulValue(perBiomeMetres(st.maxX), st.haul.reduce((a, h) => a + h.coins, 0), g.save.relics.length, g.bankStreak, g.windOfDay, relicBonus(g.save.relics, 'coins')) : 0,
       spin: st && g.state !== 'WINDUP' ? st.s : null, streak: g.streak,
       hint: coach ? null : this.hintText ?? (this.toast ? this.toast.text : null), callout: this.callout,
       banner: this.banner, tierToast: this.tierToast,
@@ -516,6 +518,7 @@ export class Renderer {
       // B2: shown while armed (a streak to protect), once the auto-catch throws are over
       save: g.state === 'READY' && g.saveReady && g.save.throwsTotal >= TUNING.assist.autoCatchThrows ? t(this.locale, 'save.ready') : null,
       session: g.state === 'READY' && g.save.throwsTotal > 0 && !coach ? this.sessionChip : null,
+      event: g.state === 'READY' && !coach ? this.eventBanner(g) : null,
     });
     if (coach) { const b = drawCoach(c, coach, this.time); hudRects.push({ id: 'coach', ...b }); }
     this.pipCam(c, g, st ? this.cam.sx(bx) : LOGICAL_W, dtSec);
@@ -536,6 +539,17 @@ export class Renderer {
     this.world.nextText = t(this.locale, 'space.next'); // E6
     this.world.bestText = s.bestM > 0 ? t(this.locale, 'world.best', { m: Math.round(s.bestM) }) : null;
     this.world.goal = r.milestone ? { m: r.milestone.atM, text: t(this.locale, 'world.marker', { coins: r.milestone.coins }) } : null;
+  }
+
+  /** E28: the READY banner of this run's event: what it is, what it does, throws left */
+  eventBanner(g: Game): { title: string; sub: string } | null {
+    const e = g.events.current;
+    if (!e || g.dailyRun !== null) return null;
+    const vars = { n: e.id === 'chain' ? chainCoins(g.save) : EVENT.gold.coinMul };
+    return {
+      title: t(this.locale, 'event.head', { name: t(this.locale, `event.${e.id}` as LocaleKey) }),
+      sub: `${t(this.locale, `event.${e.id}.desc` as LocaleKey, vars)} · ${t(this.locale, 'event.left', { n: e.left })}`,
+    };
   }
 
   /** A2: the READY goal card — next relic (metres) and next Arm Power level (coins) */

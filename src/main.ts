@@ -179,6 +179,7 @@ async function boot(): Promise<void> {
       adUi?.toast(withCodex(saved)); save.flush();
     },
     onWindGoal: (coins) => { adUi?.toast(withCodex(t(renderer.locale, 'windGoal.toast', { n: coins }))); save.flush(); },
+    onEventBonus: (coins) => { adUi?.toast(withCodex(t(renderer.locale, 'event.paid', { n: coins }))); save.flush(); }, // E28
     onCodex: (f) => { // E11: one toast for the throw's first finds
       const names = f.found.map((id) => t(renderer.locale, (CODEX.find((e) => e.id === id)?.nameKey ?? 'codex.mystery') as LocaleKey)).join(', ');
       codexNote = { text: t(renderer.locale, 'codex.toast', { names, n: f.coins }), throwN: game.save.throwsTotal };

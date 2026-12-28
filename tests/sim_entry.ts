@@ -35,4 +35,5 @@ import './altitude.test';
 import './e25.test';
 import './offline.test';
 import './session.test';
+import './events.test';
 export { cases } from './lib/t';

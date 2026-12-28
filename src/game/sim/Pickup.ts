@@ -2,6 +2,7 @@
 // at 3,000 px/s); objects are circles or vertical bands. Both legs pick; a snagged id never comes back this throw.
 import { loadItem, itemFor, pickupRadius, cloneY } from './Items';
 import { ITEMS } from '../data/items';
+import { EVENT } from '../data/events';
 import { TUNING } from '../data/tuning';
 import { OBJECTS } from '../data/objects';
 import { WIND_OF_DAY } from '../data/windOfDay';
@@ -31,7 +32,7 @@ export function activeObjects(st: ThrowState, x: number = st.x): Spawn[] {
   if (!st.world) return [];
   const L = TUNING.chunkLengthPx, ci = Math.floor(x / L);
   const out: Spawn[] = [];
-  for (let c = ci - 1; c <= ci + 1; c++) for (const o of chunkCached(st.seed, c, { relicsRetrieved: st.relics.length })) if (!st.snagged.includes(o.id)) out.push(o);
+  for (let c = ci - 1; c <= ci + 1; c++) for (const o of chunkCached(st.seed, c, { relicsRetrieved: st.relics.length, event: st.event })) if (!st.snagged.includes(o.id)) out.push(o);
   return out;
 }
 
@@ -62,10 +63,10 @@ export function applyObject(st: ThrowState, o: Spawn, ev: SimEvent[], weightless
   if ((st.stats.shield || st.midasTicks > 0) && (e.type === 'gust' ? o.gustSign < 0 : def.hazard)) { ev.push({ type: 'block' }); return; }
   const light = weightless || st.magnetTicks > 0; // E24: magnet and clone loot weighs nothing
   const lucky = st.stats.luckyMul > 1 && def.coins > 0 && isLucky(st.seed, o.id);
-  const coins = coinsOf(st, o.kind) * (lucky ? st.stats.luckyMul : 1) * (st.midasTicks > 0 ? ITEMS.midasCoinMul : 1);
+  const coins = coinsOf(st, o.kind) * (lucky ? st.stats.luckyMul : 1) * (st.midasTicks > 0 ? ITEMS.midasCoinMul : 1) * (o.gold ? EVENT.gold.coinMul : 1);
   switch (e.type) {
     case 'haul': {
-      const m = light ? 0 : effMass(o.kind, st.stats.massMul);
+      const m = light ? 0 : effMass(o.kind, st.stats.massMul) * (o.gold ? EVENT.gold.massMul : 1); // E28
       st.haul.push({ kind: o.kind, coins, effMass: m, atM: o.x / TUNING.pxPerM, leg });
       st.m += m;
       if (st.stats.snowV0 > 0 && st.phase === 'OUT' && st.snowed < TUNING.snowMax) { st.snowed++; st.vx = Math.min(TUNING.maxVx, st.vx + st.stats.snowV0 * Math.min(TUNING.maxVx, st.v0)); }
@@ -124,7 +125,7 @@ export function stepPickup(st: ThrowState, ax: number, ay: number, ev: SimEvent[
   // E24: the tri-split clones only collect, like the twin, and what they alone touch weighs nothing
   const clones = st.trisplitTicks > 0 ? ([1, -1] as const).map((side) => [bladeY(ax, cloneY(st, side, st.flightTicks - 1, ay)), bladeY(st.x, cloneY(st, side))] as const) : [];
   for (let c = lo; c <= hi; c++) {
-    const objs = chunkCached(st.seed, c, { relicsRetrieved: st.relics.length });
+    const objs = chunkCached(st.seed, c, { relicsRetrieved: st.relics.length, event: st.event });
     total += objs.length;
     for (const o of objs) {
       const oy = home ? altY(o.x, o.y) : o.y;

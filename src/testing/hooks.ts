@@ -26,6 +26,7 @@ import { LOGICAL_H } from '../config';
 import { createThrow, stepThrow, endMiss } from '../game/sim/Flight';
 import { biomeAtM, RELIC_ORDER } from '../game/data/biomes';
 import type { ObjectKind } from '../game/data/types';
+import type { RunEventId } from '../game/data/events';
 
 export interface BootInfo {
   adFlow: AdFlow; adSession: AdSession;
@@ -124,6 +125,11 @@ export function installHooks(b: BootInfo): void {
       /** C3: the Daily Run day while one is on; whether it is on offer; the READY goal card's lines */
       get dailyRun(): string | null { return b.game.dailyRun; },
       get dailyOffered(): boolean { return b.game.dailyRunOffered; },
+      /** E28: the run event on now, its READY banner, the throw's, and a test-only way to set one */
+      get event(): { id: string; left: number; catches: number } | null { const e = b.game.events.current; return e ? { ...e } : null; },
+      get eventBanner(): { title: string; sub: string } | null { return b.renderer.eventBanner(b.game); },
+      get throwEvent(): string | null { return b.game.st?.event ?? null; },
+      setEvent(id: RunEventId | null): void { b.game.events.current = id ? { id, left: 3, catches: 0 } : null; },
       get goals(): string[] { return b.renderer.goalLines(b.game).map((g) => g.text); },
       /** E9: the PB flag label and the goal planted in the field */
       get world(): unknown { return { best: b.renderer.world.bestText, goal: b.renderer.world.goal }; },

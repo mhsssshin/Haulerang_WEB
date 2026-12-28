@@ -33,6 +33,8 @@ export interface ResolvedStats {
 export interface ThrowState {
   seed: number;
   stats: ResolvedStats;
+  /** E28: the run event this throw is flown in (spawns, bank); null = a plain throw */
+  event: import('../data/events').RunEventId | null;
   throwIndex: number; assistSetting: boolean; relics: RelicId[]; windOfDay: WindOfDayIdT;
   /** false = empty world (physics unit tests, BALANCE "no haul" sweeps) */
   world: boolean;

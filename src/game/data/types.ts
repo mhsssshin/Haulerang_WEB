@@ -202,6 +202,8 @@ export interface Loadout {
   swap?: boolean;
   /** E25: unused items snagged on the last throw's way home, queued behind startItem */
   carry?: import('./items').ItemId[];
+  /** E28: the mid-game run event on for this throw */
+  event?: import('./events').RunEventId | null;
 }
 
 export type ObjectKindT = ObjectKind;

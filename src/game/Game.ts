@@ -19,6 +19,7 @@ import { ensureWindGoalDay, applyWindGoalThrow, windGoalCoins } from './meta/Win
 import { ensureOrdersDay, applyOrderThrow, payOrder, progressOf, type OrderPay } from './meta/Orders';
 import { chunkCached, isMistyBiome } from './sim/ChunkSpawner';
 import { carryOver } from './sim/Items';
+import { newEventState, armEvent, settleEventThrow, eventStreakAdd, type EventState } from './meta/Events';
 import type { ItemId } from './data/items';
 import { biomeAtM, relicBonus } from './data/biomes';
 
@@ -46,6 +47,8 @@ export interface GameHooks {
   onCodex?(find: CodexFind, game: Game): void;
   /** E25: a caught throw saved these items for the next one */
   onCarry?(items: ItemId[], game: Game): void;
+  /** E28: the chain event was completed and paid */
+  onEventBonus?(coins: number, game: Game): void;
 }
 
 /** the throw-long contextual hints (T16, PRD §10): first seen → pinned for that throw while its condition holds */
@@ -94,9 +97,18 @@ export class Game {
   dailyRun: string | null = null;
 
   lastProgress: ProgressEvents | null = null;
+  /** E28: the mid-game run event (in memory only, like the streak) */
+  readonly events: EventState = newEventState();
 
   constructor(readonly save: SaveV1, private readonly runSeed: number, private readonly hooks: GameHooks, readonly windOfDay: WindOfDayIdT = 'calm', readonly day: string = '1970-01-01') {
+    this.arm();
     this.refreshHint();
+  }
+
+  /** E28: streak steps the bank uses for the throw in the air */
+  get bankStreak(): number { return this.run.streak + eventStreakAdd(this.st?.event ?? null); }
+  private arm(): void {
+    armEvent(this.events, { runsTotal: this.save.runsTotal, throwsTotal: this.save.throwsTotal, runThrows: this.run.throws, daily: this.dailyRun !== null });
   }
 
   loadout(): Loadout {
@@ -106,6 +118,7 @@ export class Game {
       tailwind: s.tailwindThrowsLeft > 0, windOfDay: this.windOfDay, relics: [...s.relics], bestM: s.bestM,
       throwIndex: s.throwsTotal, assistSetting: s.settings.assist,
       startItem: s.items.equipped, swap: s.items.swap, carry: [...s.carryItems],
+      event: this.dailyRun !== null ? null : this.events.current?.id ?? null, // E28: the ranked course stays plain
     };
   }
 
@@ -126,7 +139,7 @@ export class Game {
     if (!st.world) return false;
     const c0 = Math.floor(st.x / 1000);
     for (let c = c0; c <= c0 + 1; c++) {
-      for (const o of chunkCached(st.seed, c, { relicsRetrieved: st.relics.length })) {
+      for (const o of chunkCached(st.seed, c, { relicsRetrieved: st.relics.length, event: st.event })) {
         if (o.kind === 'relic' && o.x >= st.x && o.x <= st.x + RELIC_VIEW_PX && !st.snagged.includes(o.id)) return true;
       }
     }
@@ -180,6 +193,7 @@ export class Game {
     if (!this.dailyRunOffered) return false;
     if (this.run.throws > 0) this.endRun();
     this.dailyRun = this.day;
+    this.events.current = null; // E28
     this.save.daily.dailyRunDay = this.day;
     this.hooks.onSaveDirty();
     return true;
@@ -195,7 +209,7 @@ export class Game {
 
   step(input: TickInput): SimEvent[] {
     let ev: SimEvent[] = [];
-    this.stateTicks++;
+    this.stateTicks++; this.events.ticks++;
     if (this.st) { this.prevX = this.st.x; this.prevY = this.st.y; }
     switch (this.state) {
       case 'READY':
@@ -263,7 +277,7 @@ export class Game {
     s.stats.stretchTicks += r.stretchTicks;
     s.carryItems = carryOver(st, s.items.equipped); // E25: caught or not
     // bank before progress: the PB bonus and misty zones use the state the throw was flown in (BALANCE §5)
-    const b = bank({ r, bestM: s.bestM, relicsRetrieved: s.relics.length, streak: this.run.streak, windOfDay: this.windOfDay, firstCatchEver: s.stats.catches === 0, bonusMul: relicBonus(s.relics, 'coins') });
+    const b = bank({ r, bestM: s.bestM, relicsRetrieved: s.relics.length, streak: this.run.streak + eventStreakAdd(st.event), windOfDay: this.windOfDay, firstCatchEver: s.stats.catches === 0, bonusMul: relicBonus(s.relics, 'coins') });
     this.lastBank = b;
     this.rescued = !r.caught && this.saveReady && !this.midasThrow;
     if (r.caught) {
@@ -287,6 +301,8 @@ export class Game {
     ensureWindGoalDay(s.daily.windGoal, this.day);
     const windPaid = applyWindGoalThrow(s.daily.windGoal, this.windOfDay, r, this.run.streak) ? windGoalCoins(s) : 0;
     if (windPaid) s.coins += windPaid;
+    const eventPaid = settleEventThrow(this.events, st.event, r.caught, s); // E28
+    s.coins += eventPaid;
     if (!r.caught && missCause(r).key === 'cause.heavy' && !this.seen('heavyHaul')) { this.pinned = { id: 'heavyHaul', seed: st.seed }; this.markSeen('heavyHaul'); }
     // IMPROVEMENTS E17: the run's highest tier and the record (shown on the summary and READY)
     const tier = r.tier ?? 0;
@@ -311,6 +327,7 @@ export class Game {
     if (codex.found.length) this.hooks.onCodex?.(codex, this); // first: a later toast this throw carries it on
     if (paid.length) this.hooks.onOrders?.(paid, this);
     if (windPaid) this.hooks.onWindGoal?.(windPaid, this);
+    if (eventPaid) this.hooks.onEventBonus?.(eventPaid, this);
     // E25: a miss says it on the summary; a catch has no panel, so it gets a toast (last, with the codex note on it)
     if ((r.caught || this.rescued) &&s.carryItems.length)this.hooks.onCarry?.([...s.carryItems], this);
   }
@@ -334,10 +351,11 @@ export class Game {
     this.run = newRun();
     this.runTier = 0; this.runNewTier = false;
     this.dailyRun = null;
+    this.events.current = null; // E28: the event belongs to its run
     this.hooks.onSaveDirty();
   }
 
-  private toReady(): void { this.st = null; this.setState('READY'); }
+  private toReady(): void { this.st = null; this.arm(); this.setState('READY'); }
   private setState(s: AppState): void {
     const changed = s !== this.state;
     this.state = s; this.stateTicks = 0;

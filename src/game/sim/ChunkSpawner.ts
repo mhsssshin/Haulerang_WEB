@@ -10,12 +10,15 @@ import { SPACE, SKY } from '../data/space';
 import { ITEMS } from '../data/items';
 import { PLANET_GEMS } from '../data/altitude';
 import type { ObjectKind, SpawnTable } from '../data/types';
+import { EVENT, type RunEventId } from '../data/events';
 
 export interface ChunkCtx {
   /** relics retrieved so far, in order: biome b + 1 is misty until relic b is retrieved */
   relicsRetrieved: number;
+  /** E28: the throw's run event (extra loot, appended last) */
+  event?: RunEventId | null;
 }
-export interface Spawn { id: number; kind: ObjectKind; x: number; y: number; r: number; band: boolean; gustSign: 1 | -1; /** E25: sky lane loot */ sky?: true }
+export interface Spawn { id: number; kind: ObjectKind; x: number; y: number; r: number; band: boolean; gustSign: 1 | -1; /** E25: sky lane loot */ sky?: true; /** E28: golden fruit */ gold?: true }
 
 /** no objects this close to the thrower (they would be snagged on release) */
 export const SPAWN_MIN_X_PX = 150;
@@ -74,7 +77,8 @@ export function chunkContent(seed: number, chunkIndex: number, ctx: ChunkCtx): S
   n = capsules(seed, chunkIndex, x0, L, table.bandAboveHandPx, out, n);
   if (table.clusters && !misty) n = clusters(seed, chunkIndex, x0, L, table, out, n);
   if (chunkIndex >= PLANET_GEMS.firstChunk && !misty) n = planetGems(seed, chunkIndex, x0, L, out, n);
-  if (!misty) skyLane(seed, chunkIndex, x0, L, out, n);
+  if (!misty) n = skyLane(seed, chunkIndex, x0, L, out, n);
+  if (ctx.event && !misty) eventLoot(ctx.event, seed, chunkIndex, x0, L, table.bandAboveHandPx, out, n);
   return out;
 }
 
@@ -149,13 +153,13 @@ function planetGems(seed: number, chunkIndex: number, x0: number, L: number, out
 /** IMPROVEMENTS E25: the sky lane, a formation above the fruit band that only a boost reaches (their own hash, after
  *  everything else, so no older id moves): an arc of pears or star coins, or a gem cluster, sometimes with a capsule or
  *  an updraft ring past it. Heights are measured from the band's top at each x, so the lane follows the climb. */
-function skyLane(seed: number, chunkIndex: number, x0: number, L: number, out: Spawn[], n0: number): void {
+function skyLane(seed: number, chunkIndex: number, x0: number, L: number, out: Spawn[], n0: number): number {
   const rnd = mulberry32(hash32(seed, chunkIndex, 'sky'));
   const spawns = rnd() < SKY.chance, pick = rnd(), rx = rnd(), bonus = rnd();
-  if (!spawns) return;
+  if (!spawns) return n0;
   const f = SKY.formations.find((s) => pick < s.upTo) ?? SKY.formations[0];
   const span = (f.count - 1) * SKY.gapPx, sx = x0 + rx * (L - span - SKY.gapPx);
-  if (sx < SKY.minXPx) return;
+  if (sx < SKY.minXPx) return n0;
   let n = n0;
   const put = (kind: ObjectKind, x: number, above: number): void => {
     out.push({ id: chunkIndex * ID_STRIDE + n++, kind, x, y: TUNING.hand.y + arcPx(x) + above, r: OBJECTS[kind].radiusPx, band: false, gustSign: 1, sky: true });
@@ -167,19 +171,46 @@ function skyLane(seed: number, chunkIndex: number, x0: number, L: number, out: S
   }
   if (bonus < SKY.capsuleUpTo) put('capsule', sx + span + SKY.gapPx, SKY.floorPx + SKY.bowPx / 2);
   else if (bonus < SKY.ringUpTo) put('updraftRing', sx + span + SKY.gapPx, SKY.floorPx + SKY.bowPx / 2);
+  return n;
+}
+
+/** E28: the run event's extra loot (their own hash, after everything else, so no older id moves). Gold rush: a line of
+ *  golden fruit in the band. Wind fever: an updraft ring with stars above it. The chain event adds nothing here. */
+function eventLoot(event: RunEventId, seed: number, chunkIndex: number, x0: number, L: number, band: readonly [number, number], out: Spawn[], n0: number): void {
+  if (event === 'chain') return;
+  const rnd = mulberry32(hash32(seed, chunkIndex, 'event'));
+  const spawns = rnd() < EVENT[event].chance, rx = rnd(), ry = rnd(), pick = rnd();
+  if (!spawns) return;
+  let n = n0;
+  const put = (kind: ObjectKind, x: number, y: number, extra: { gold?: true; sky?: true }): void => {
+    out.push({ id: chunkIndex * ID_STRIDE + n++, kind, x, y, r: OBJECTS[kind].radiusPx, band: false, gustSign: 1, ...extra });
+  };
+  const lo = TUNING.hand.y + band[0], top = (x: number): number => TUNING.hand.y + band[1] * arcPx(x);
+  if (event === 'gold') {
+    const g = EVENT.gold, sx = x0 + rx * (L - (g.count - 1) * g.gapPx);
+    if (sx < SPAWN_MIN_X_PX) return;
+    const y = lo + ry * Math.max(0, top(sx) - lo), kind = pick < 0.5 ? 'apple' : 'pear';
+    for (let i = 0; i < g.count; i++) put(kind, sx + i * g.gapPx, y, { gold: true });
+    return;
+  }
+  const w = EVENT.wind, sx = x0 + rx * (L - (w.stars + 1) * w.gapPx);
+  if (sx < SKY.minXPx) return;
+  put('updraftRing', sx, lo + Math.max(0, top(sx) - lo) * w.ringAt, {});
+  for (let i = 1; i <= w.stars; i++) put('star', sx + i * w.gapPx, TUNING.hand.y + arcPx(sx + i * w.gapPx) + SKY.floorPx, { sky: true });
 }
 
 // Memo of the pure function above: one numeric-keyed map per (seed, relics) context, the 8 most recent kept. The sim
 // asks for the 3 chunks around the boomerang every tick (Predict runs 120 ticks on a clone), so lookups must be cheap.
-interface ThrowMemo { seed: number; relics: number; chunks: Map<number, Spawn[]> }
+interface ThrowMemo { seed: number; relics: number; event: RunEventId | null; chunks: Map<number, Spawn[]> }
 const MEMOS: ThrowMemo[] = [];
 const MEMO_THROWS = 8;
 export function chunkCached(seed: number, chunkIndex: number, ctx: ChunkCtx): readonly Spawn[] {
   let m = MEMOS[0];
-  if (!m || m.seed !== seed || m.relics !== ctx.relicsRetrieved) {
-    const i = MEMOS.findIndex((x) => x.seed === seed && x.relics === ctx.relicsRetrieved);
+  const event = ctx.event ?? null;
+  if (!m || m.seed !== seed || m.relics !== ctx.relicsRetrieved || m.event !== event) {
+    const i = MEMOS.findIndex((x) => x.seed === seed && x.relics === ctx.relicsRetrieved && x.event === event);
     if (i >= 0) { m = MEMOS[i] as ThrowMemo; MEMOS.splice(i, 1); }
-    else m = { seed, relics: ctx.relicsRetrieved, chunks: new Map() };
+    else m = { seed, relics: ctx.relicsRetrieved, event, chunks: new Map() };
     MEMOS.unshift(m);
     if (MEMOS.length > MEMO_THROWS) MEMOS.pop();
   }

@@ -51,6 +51,13 @@ function skyBadge(c: CanvasRenderingContext2D, x: number, y: number, r: number, 
   c.fillStyle = '#ffffff'; c.fill();
 }
 
+/** E28: golden fruit — a solid gold disc with a bright rim and a slow pulse, under the same fruit sprite */
+function goldMark(c: CanvasRenderingContext2D, x: number, y: number, r: number, t: number): void {
+  c.beginPath(); c.arc(x, y, r * (1.4 + 0.08 * Math.sin(t * 6)), 0, Math.PI * 2);
+  c.fillStyle = 'rgba(255,206,46,0.85)'; c.fill();
+  c.lineWidth = 3; c.strokeStyle = '#fff6b8'; c.stroke();
+}
+
 export function drawObjects(c: CanvasRenderingContext2D, cam: Camera, objs: readonly Spawn[], t: number, magnet: { x: number; y: number; r: number; drawn?: boolean } | null, altY: (x: number, y: number) => number): void {
   const k = Math.max(0.55, cam.z);
   for (const o of objs) {
@@ -78,6 +85,7 @@ export function drawObjects(c: CanvasRenderingContext2D, cam: Camera, objs: read
     }
     const y = cam.sy(altY(o.x, o.y)) + ky, r = o.r * k;
     if (o.sky) skyBadge(c, x, y, r, t + o.id);
+    if (o.gold) goldMark(c, x, y, r, t + o.id); // E28
     if (o.kind === 'capsule') { halo(c, x, y, r * (2.2 + 0.3 * Math.sin(t * 6 + o.id)), 0.9); drawCapsule(c, x, y, r, t); continue; } // E7
     if (o.kind === 'star' || o.kind === 'comet' || o.kind === 'planetGem') { halo(c, x, y, r * (2.3 + 0.25 * Math.sin(t * 5 + o.id)), 0.9); drawItem(c, o.kind, x, y, r); continue; } // E5
     if (o.kind === 'apple' || o.kind === 'pear' || o.kind === 'melon' || o.kind === 'gem' || o.kind === 'goldenAcorn') {

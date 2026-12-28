@@ -15,6 +15,7 @@ import { applyThrowProgress } from '../../src/game/meta/Progress';
 import { buyUpgrade, buyTailwind, buyModel, buyItem, buySwap } from '../../src/game/meta/Shop';
 import { ITEM_IDS, ITEM_PRICE, SWAP_PRICE } from '../../src/game/data/items';
 import { carryOver } from '../../src/game/sim/Items';
+import { newEventState, armEvent, settleEventThrow, eventStreakAdd } from '../../src/game/meta/Events';
 import { newAdSession,summaryOffer, onRunEnd, onOfferShown, onFetchAdPaid, fetchAdCooldownSec } from '../../src/game/meta/AdRules';
 import { MODEL_IDS, UPGRADE_IDS, UPGRADE_MAX, TAILWIND_MAX_THROWS, type UpgradeId } from '../../src/game/data/ids';
 import { MODELS } from '../../src/game/data/models';
@@ -77,6 +78,7 @@ export function runCareer(p: Policy, seed: number, limitMin = 400): Career {
   const mem: BotMemory = { stretch: 0, recent: [] };
   const ad = newAdSession(0, true);
   let saveUsed = false; // B2: the free save — a career counts as one session
+  const events = newEventState(); // E28: the same schedule as Game
   let run = newRun(), t = 0,runThrows = 0, sinceGoal = 0, goalThisRun = false, maxTicks = 0;
   const c: Career = {
     profile: p.name, seed, relicMin: [], relicThrows: [], allMaxMin: null, endMin: 0, throws: 0,
@@ -86,10 +88,12 @@ export function runCareer(p: Policy, seed: number, limitMin = 400): Career {
   const allMax = (): boolean => UPGRADE_IDS.every((id) => s.upgrades[id] >= UPGRADE_MAX[id]);
   // play until everything is maxed AND the last relic is home (or the limit): both medians stay unbiased
   while (t / 60 < limitMin && !(allMax() && s.relics.length >= 5) && c.throws < 6000) {
+    events.ticks = Math.round(t * 60);
+    armEvent(events, { runsTotal: s.runsTotal, throwsTotal: s.throwsTotal, runThrows, daily: false });
     const lo: Loadout = {
       levels: { ...s.upgrades }, model: s.models.equipped, streak: run.streak, tailwind: s.tailwindThrowsLeft > 0,
       windOfDay: 'calm', relics: [...s.relics], bestM: s.bestM, throwIndex: s.throwsTotal, assistSetting: s.settings.assist,
-      startItem: s.items.equipped, swap: s.items.swap, carry: s.carryItems,
+      startItem: s.items.equipped, swap: s.items.swap, carry: s.carryItems, event: events.current?.id ?? null,
     };
     // E13: one tap spins the power slot; the throw leaves on the last reel (0.4 s). The old wind-up timing skill
     // (releaseTick) is gone with it — the line is the seed's.
@@ -133,7 +137,7 @@ export function runCareer(p: Policy, seed: number, limitMin = 400): Career {
     if (c.throws % 25 === 0) c.distCurve.push(Math.round(r.distanceM));
     const phase = Math.min(5, s.relics.length);
     const pb = r.distanceM > s.bestM;
-    const b = bank({ r, bestM: s.bestM, relicsRetrieved: s.relics.length, streak: run.streak, windOfDay: 'calm', firstCatchEver: s.stats.catches === 0, bonusMul: relicBonus(s.relics, 'coins') });
+    const b = bank({ r, bestM: s.bestM, relicsRetrieved: s.relics.length, streak: run.streak + eventStreakAdd(st.event), windOfDay: 'calm', firstCatchEver: s.stats.catches === 0, bonusMul: relicBonus(s.relics, 'coins') });
     if (c.throws === 0) c.first = { m: r.distanceM, caught: r.caught, bank: b.bank };
     c.throws++; runThrows++;
     (c.catchByPhase[phase] as [number, number])[1]++;
@@ -150,6 +154,7 @@ export function runCareer(p: Policy, seed: number, limitMin = 400): Career {
       const k = missCause(r).key; c.misses[k] = (c.misses[k] ?? 0) + 1;
       if (p.stretch) mem.stretch = Math.max(0, mem.stretch - p.stretch.down);
     }
+    s.coins += settleEventThrow(events, st.event, r.caught, s);
     const relicsBefore = s.relics.length;
     const prog = applyThrowProgress(s, r);
     discover(s, r); // E11: first-find bonuses, as Game.finish
@@ -176,7 +181,7 @@ export function runCareer(p: Policy, seed: number, limitMin = 400): Career {
         else if (s.coins >= fetchPrice(b.dropped) && fetchPrice(b.dropped) < b.dropped) { s.coins += b.dropped - fetchPrice(b.dropped); c.ads.fetchCoins++; }
       } else if (offer === 'doubleRun' && p.ads) { t += AD_SEC; s.coins += run.bank; c.ads.watched++; }
     }
-    s.runsTotal++; run = newRun();
+    s.runsTotal++; run = newRun(); events.current = null;
     let bought = 0;
     for (let id = p.shop(s.upgrades, s.coins, mem); id; id = p.shop(s.upgrades, s.coins, mem)) { if (!buyUpgrade(s, id).ok) break; bought++; }
     // boomerangs: bought in price order once one costs no more than the next upgrade; the bots fly Featherlight (the one

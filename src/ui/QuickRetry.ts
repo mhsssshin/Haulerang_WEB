@@ -6,6 +6,8 @@ import type { InputQueue } from '../core/InputManager';
 export const RETRY_ARM_MS = 350;
 /** what keeps its own press */
 const CONTROLS = 'button, input, textarea, select, a, label, #offer, #lbStrip, #sumBuy';
+// E28 review: with an ad offer (#offer) up, presses inside it are its own, but one just outside it (panel gap, backdrop)
+// still retries and drops the offer. Left as is: arming differently while an offer shows would change the ad flow.
 
 export interface QuickRetryTargets {
   win: Window;

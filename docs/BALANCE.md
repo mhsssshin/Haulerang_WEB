@@ -251,6 +251,16 @@ how punishing haul is; `goodTicks` table for catch difficulty.
 | `skilled` | 100 % no sooner than 60 min |
 | Determinism | each profile run twice with the same seeds → identical report hash |
 
+## 7t. Mid-game run events (IMPROVEMENTS E28, 2026-12-28) — 18/19, report hash `d5eb48da5babafb8`
+`data/events.ts` + `meta/Events.ts`, the bots follow the same schedule as the game. Armed on READY when `runsTotal % 3 == 2`,
+or once after 150 s of a session with none; at least 2 runs apart; lasts 3 throws; off in the coach and the Daily Run.
+Gold rush: 0.5 chance per chunk of 3 golden fruit, coins ×2, mass ×0.5. Wind fever: 0.4 chance of an updraft ring + 2 stars.
+Chain: streak multiplier +1 step (cap unchanged); 3/3 caught pays `max(10, min(floor(basket / 2), round(0.15 × cheapestNext)))`.
+First tuning (×3, 0.8 chance, 3 stars, 25 %) gave 16/19 (relic 1 5.8 min, relic 5 89.5 min); ×2 / 4 fruit / 20 % gave
+17/19 (ads gain 9.8 %). Now, against the run before E28: reasonable relics 6.1/18.5/37.1/69.2/90.1 (was
+6.1/18.0/36.6/72.2/91.5), all maxed 296 (306) min, ads gain 14 % (12 %), casual catch 0.651 (0.651, the one FAIL, older
+than E28). The margins on relic 1 (6.1, floor 6) and relic 5 (90.1, floor 90) are thin.
+
 ## 7s. Session milestones (IMPROVEMENTS B3 + E27, 2026-12-28, `data/economy.ts` `SESSION`)
 Visible minutes of one visit 2 / 5 / 8 / 10 / 12, each paid once. One payment = `max(5, min(floor(basket / 2), round(0.15 × cheapestNext)))`,
 8 when everything is maxed (was 5 / 10 at 35 %, floor 10, maxed 20), so five payments stay near one upgrade price. The bots
