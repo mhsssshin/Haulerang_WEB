@@ -22,6 +22,8 @@ export interface PanelActions {
   openCodex(): void;
   /** READY: start today's Daily Run (C3) */
   startDaily(): void;
+  /** READY: take the orchard coins that grew while away (offlineProgress) */
+  claimOffline(): void;
   /** the ranking strip for this run, placed above the button row (null = none) */
   summaryExtra?(s: Summary): HTMLElement | null;
 }
@@ -55,6 +57,9 @@ export class Panels {
   readonly rankBtn: HTMLButtonElement;
   /** C3: top left under the distance HUD, only while today's Daily Run is on offer */
   readonly dailyBtn: HTMLButtonElement;
+  /** offlineProgress: a compact claim pill under the top-centre chips, only while coins wait on READY */
+  readonly offlineBtn: HTMLButtonElement;
+  private offlineCoins = 0;
   /** READY bar, bottom right next to pause/mute: Orders + Workshop in one flex row (never overlap) */
   private readonly bar: HTMLElement;
   private ordersDone = 0;
@@ -71,14 +76,19 @@ export class Panels {
     this.dailyBtn = button('hr-btn hr-float hr-dailybtn', this.tr('daily.btn'), 'dailyBtn', () => act.startDaily());
     this.dailyBtn.style.display = 'none';
     root.appendChild(this.dailyBtn);
+    this.offlineBtn = button('hr-btn alt hr-float hr-offline', '', 'offlineBtn', () => act.claimOffline());
+    this.offlineBtn.style.display = 'none';
+    root.appendChild(this.offlineBtn);
     this.relabel();
   }
 
   private tr(k: LocaleKey, p?: Record<string, string | number>): string { return t(this.locale, k, p); }
 
   /** language changed: relabel the READY button (open panels are rebuilt by the caller) */
-  relabel(): void { this.codexBtn.textContent = this.tr('btn.codex'); this.rankBtn.textContent = this.tr('btn.ranking'); this.boomBtn.textContent = this.tr('btn.boomerangs'); this.workshopBtn.textContent = this.tr('btn.workshop'); this.dailyBtn.textContent = this.tr('daily.btn'); this.ordersBtn.textContent = this.tr('btn.orders', { d: this.ordersDone }); }
+  relabel(): void { this.codexBtn.textContent = this.tr('btn.codex'); this.rankBtn.textContent = this.tr('btn.ranking'); this.boomBtn.textContent = this.tr('btn.boomerangs'); this.workshopBtn.textContent = this.tr('btn.workshop'); this.dailyBtn.textContent = this.tr('daily.btn'); this.ordersBtn.textContent = this.tr('btn.orders', { d: this.ordersDone }); this.offlineBtn.textContent = this.tr('offline.claim', { n: this.offlineCoins }); }
   setOrdersDone(n: number): void { this.ordersDone = n; this.relabel(); }
+  /** 0 hides the pill */
+  showOffline(coins: number): void { this.offlineCoins = coins; this.offlineBtn.style.display = coins > 0 ? '' : 'none'; this.relabel(); }
 
   /** `canBuy`: a red dot on the Workshop button while an upgrade is affordable; `canBuyBoom` the same for a new boomerang */
   /** `nudge` (A1): no upgrade bought yet and one is affordable → the button pulses under a "upgrade → farther" tag */

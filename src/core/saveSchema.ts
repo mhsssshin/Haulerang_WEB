@@ -34,6 +34,10 @@ export interface SaveV1 {
   carryItems: ItemId[];
   /** IMPROVEMENTS E17: the highest altitude tier ever reached (0 ground … 8 galaxy; a pre-E17 save loads 0) */
   bestTier: number;
+  /** offlineProgress: when the player was last here (UTC ms; null = never recorded, so a pre-offline save earns nothing) */
+  lastVisitMs: number | null;
+  /** offlineProgress: orchard coins waiting for the one-tap claim */
+  offlinePending: number;
   orders: { day: string | null; active: OrderState[]; rerolledToday: boolean };
   daily: {
     lastBasketDay: string | null; loginStreak: number; lastSeenDay: string | null;
@@ -54,6 +58,7 @@ export function defaultSave(): SaveV1 {
     trails: { owned: [DEFAULT_TRAIL], equipped: DEFAULT_TRAIL },
     tailwindThrowsLeft: 0, throwsTotal: 0, runsTotal: 0, hintsSeen: [], codex: [],
     items: { owned: [], equipped: null, swap: false }, carryItems: [], bestTier: 0,
+    lastVisitMs: null, offlinePending: 0,
     orders: { day: null, active: [], rerolledToday: false },
     daily: { lastBasketDay: null, loginStreak: 0, lastSeenDay: null, dailyRunDay: null, windGoal: { day: null, progress: 0, done: false } },
     settings: { muted: false, locale: 'auto', catchCam: true, assist: false },
@@ -149,6 +154,8 @@ export function sanitize(input: unknown): SaveV1 {
     items: { owned: itemsOwned, equipped: itemEquipped, swap: bool(it['swap'], false) },
     carryItems,
     bestTier: num(o['bestTier'], 0, 0, TIERS.length - 1),
+    lastVisitMs: num(o['lastVisitMs'], 0, 0, BIG) || null,
+    offlinePending: num(o['offlinePending'], 0, 0, BIG),
     orders: { day: day(ord['day']), active, rerolledToday: bool(ord['rerolledToday'], false) },
     daily: {
       lastBasketDay: day(da['lastBasketDay']), loginStreak: num(da['loginStreak'], 0, 0, 10000), lastSeenDay: day(da['lastSeenDay']),

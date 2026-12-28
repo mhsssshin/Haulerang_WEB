@@ -213,6 +213,8 @@ interface SaveV1 {
   tailwindThrowsLeft: number;                 // 0..3
   throwsTotal: number; runsTotal: number;     // assist gating, ad gating
   hintsSeen: HintId[];
+  lastVisitMs: number | null;                 // C5: last time the player was here (UTC ms); null on older saves
+  offlinePending: number;                     // C5: orchard coins waiting for the one-tap claim on READY
   orders: { day: string | null; active: OrderState[]; rerolledToday: boolean };
   daily: { lastBasketDay: string | null; loginStreak: number; lastSeenDay: string | null;
            dailyRunDay: string | null;                                    // C3: the day the Daily Run was started (one try a day)

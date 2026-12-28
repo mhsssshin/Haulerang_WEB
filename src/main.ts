@@ -27,6 +27,7 @@ import { OrdersPanel } from './ui/Orders';
 import { DailyBasket } from './ui/DailyBasket';
 import { visitDay, basketClaimable, claimBasketGift, dayNumber } from './game/meta/Daily';
 import { basketCoins } from './game/meta/Economy';
+import { offlineVisit, claimOffline } from './game/meta/Offline';
 import { ensureOrdersDay, rerollOrders, progressOf } from './game/meta/Orders';
 import { TRAILS } from './game/data/trails';
 import type { LocaleKey } from './game/data/locales';
@@ -74,8 +75,11 @@ async function boot(): Promise<void> {
   if (data.relics.length > 0) sdk.restoreCompletion(Math.min(5, data.relics.length) * 20);
   const day = resolveDayKey(Date.now(), host.query.get('day'), test);
   // daily systems (T16, PRD §10): the login strip and today's orders, keyed to the UTC day only
-  const dailyChanged = visitDay(data.daily, day);
-  if (ensureOrdersDay(data.orders, day, progressOf(data)) || dailyChanged) save.save();
+  visitDay(data.daily, day);
+  // offlineProgress: what the orchard grew since the last visit, before anything stamps a new one
+  offlineVisit(data, Date.now());
+  ensureOrdersDay(data.orders, day, progressOf(data));
+  save.save();
   // run seed: fixed with ?seed= in tests, otherwise from the boot time (the sim itself never reads a clock)
   const seedQ = Number(host.query.get('seed'));
   const runSeed = test && Number.isFinite(seedQ) && host.query.get('seed') !== null ? seedQ >>> 0 : hash32(Date.now() % 2147483647, Math.floor(performance.now()));
@@ -159,7 +163,7 @@ async function boot(): Promise<void> {
   let codexNote: { text: string; throwN: number } | null = null;
   const withCodex = (text: string): string => (codexNote && codexNote.throwN === game.save.throwsTotal ? `${text} · ${codexNote.text}` : text);
   const game = new Game(data, runSeed, {
-    onSaveDirty: () => save.save(),
+    onSaveDirty: () => { data.lastVisitMs = Date.now(); save.save(); }, // offlineProgress: still here
     onProgress: (p) => {
       // first retrieval of relic 1–5 only (AGENTS §6): happytime + completion; saved immediately
       if (p.relic) sfx?.fanfare();
@@ -251,6 +255,14 @@ async function boot(): Promise<void> {
   const panels = uiRoot ? new Panels(uiRoot, renderer.locale, {
     openRanking: () => rankOpen(),
     openCodex: () => codexOpen(),
+    claimOffline: () => {
+      if (overlay !== null || game.state !== 'READY') return;
+      const got = claimOffline(game.save);
+      if (!got) return;
+      save.flush();
+      adUi?.toast(t(renderer.locale, 'offline.claimed', { n: got }));
+      readyButtons(true);
+    },
     startDaily: () => {
       // C3: one try a day on the day's shared seeds; the run so far ends like opening the Workshop
       if (overlay !== null || !game.startDailyRun()) return;
@@ -336,7 +348,10 @@ async function boot(): Promise<void> {
   /** A1: until the first upgrade is bought, an affordable Workshop pulses with a one-line "upgrade → farther" tag */
   function firstUpgradeNudge(): boolean { return canBuy() && Object.values(game.save.upgrades).every((lv) => lv === 0); }
   /** the READY bar (+ red dots, the A1 nudge) and the C3 Daily Run button */
-  function readyButtons(on: boolean): void { panels?.showReadyButton(on, canBuy(), canBuyModel(game.save), firstUpgradeNudge(), game.dailyRunOffered, game.save.throwsTotal >= CODEX_MIN_THROWS); }
+  function readyButtons(on: boolean): void {
+    panels?.showReadyButton(on, canBuy(), canBuyModel(game.save), firstUpgradeNudge(), game.dailyRunOffered, game.save.throwsTotal >= CODEX_MIN_THROWS);
+    panels?.showOffline(on ? game.save.offlinePending : 0);
+  }
   function onState(s: AppState): void {
     sdk.setPlaying(live(s));
     readyButtons(s === 'READY' && game.save.throwsTotal > 0 && overlay === null);
@@ -413,8 +428,12 @@ async function boot(): Promise<void> {
   // hidden tab: freeze the loop (the platform reports the blur itself, so no gameplayStop here — AGENTS §6)
   document.addEventListener('visibilitychange', () => {
     // no gameplayStop here: the platform reports the blur itself; held buttons are released so nothing sticks
-    if (document.visibilityState === 'hidden') { save.flush(); input.queue.releaseAll(performance.now()); engine.setPaused(true); audio.setSuspended(true); }
-    else { renderer.world.invalidate(); engine.setPaused(paused); audio.setSuspended(paused); }
+    if (document.visibilityState === 'hidden') { data.lastVisitMs = Date.now(); save.flush(); input.queue.releaseAll(performance.now()); engine.setPaused(true); audio.setSuspended(true); }
+    else {
+      renderer.world.invalidate(); engine.setPaused(paused); audio.setSuspended(paused);
+      offlineVisit(data, Date.now()); save.save(); // offlineProgress: a tab left open overnight is a return too
+      readyButtons(game.state === 'READY' && game.save.throwsTotal > 0 && overlay === null);
+    }
   });
 
   // ?manual=1: a virtual clock that only moves when the test steps it (input events are stamped in real time,

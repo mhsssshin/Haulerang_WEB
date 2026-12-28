@@ -210,6 +210,12 @@
     #ui:has(.hr-panel, .hr-ws) .hr-readybar { visibility: hidden; }
     .hr-toast { font-weight: 700; }
     .hr-float { font-size: 1.2em; } .hr-dot { position: relative; } .hr-dot::after { content: ''; position: absolute; top: -0.35em; right: -0.2em; width: 0.95em; height: 0.95em; border-radius: 50%; background: #ff4b3a; border: 0.14em solid #fff; }
+    /* offlineProgress: claim pill, left of the goal card and under the streak-save chip and toasts */
+    .hr-offline { left: 44%; top: 22%; transform: translateX(-50%); white-space: nowrap; }
+    .hr-offline:active:not(:disabled) { transform: translateX(-50%) translateY(0.12em); }
+    .hr-mobile .hr-offline { height: 48px; font-size: 1.3em; }
+    @media (max-aspect-ratio: 1/1) { .hr-mobile .hr-offline { top: 23%; height: 32px; min-height: 32px; font-size: 1.15em; } }
+    #ui:has(.hr-panel, .hr-ws) .hr-offline { visibility: hidden; }
     /* A1: first-upgrade nudge — the Workshop pulses under a short tag until the first upgrade is bought */
     .hr-nudge { animation: hrnudge 0.9s ease-in-out infinite alternate; } @keyframes hrnudge { from { box-shadow: 0 0 0 0 rgba(255,210,63,0.4); } to { box-shadow: 0 0 0 0.35em #ffd23f; } } /* glow only: the box never moves, so taps (and Playwright) land on it */
     .hr-dailybtn { left: 2%; top: 21%; pointer-events: auto; white-space: nowrap; } /* C3: top left under the distance/best HUD, clear of Pip and the goal card */

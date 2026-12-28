@@ -199,6 +199,11 @@ Dynamic prices: Tailwind `max(120, round(0.35 × cheapestNext))` · Fetch (coins
 Daily basket `round(0.6 × cheapestNext × (1 + 0.1 × min(loginStreak, 6)))`, plus a trail on strip days 3 (Petals) and 7 (Sparkle)
 when not owned (C2, `data/dailyStrip.ts`) · Wind-of-the-day goal `max(20, round(0.5 × cheapestNext))` once a day (C3) · Orders reward `round(0.4 × cheapestNext)` or a trail.
 
+Offline orchard harvest (C5, `data/economy.ts` `OFFLINE`): away < 30 min → 0; otherwise
+`max(1, round(B × min(away, 12 h) / 12 h))` with `B = round(0.6 × cheapestNext)` (a Daily Basket without the streak
+bonus). Unclaimed coins stop at `B`. A clock that moved back, a first visit and a maxed account earn 0. Free, no ad.
+The bots have no time away, so it is outside §7.
+
 ## 6. Upgrade costs
 `cost(lv) = round(base × (lv + 1)^exp × geo^min(lv, lateFrom) × lateGeo^max(0, lv − lateFrom))`, lv = current level (cost of lv → lv+1).
 

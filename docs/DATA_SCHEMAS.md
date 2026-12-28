@@ -345,3 +345,10 @@ tierAt(altPx): number                                              // 0..8
 // ObjectKind += 'planetGem' (coins 30, mass 0.015, r 20; HAUL_KINDS; codex 'sky', 50)
 // SaveV1 += bestTier: number (0..8; a pre-E17 save loads 0); Summary += tier?: { run, best, isNew }
 ```
+
+## Offline orchard harvest (IMPROVEMENTS C5, `meta/Offline.ts`)
+```ts
+SaveV1.lastVisitMs: number | null  // stamped at boot, on progress and when the tab is hidden; missing or junk → null
+SaveV1.offlinePending: number      // ≥ 0, default 0; added on a visit ≥ 30 min later, zeroed by the claim
+OFFLINE = { minMs: 30 min, capMs: 12 h }   // data/economy.ts; the formula is BALANCE §5
+```

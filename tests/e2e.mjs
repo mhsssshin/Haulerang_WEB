@@ -1004,6 +1004,47 @@ export const cases = {
     }
     return [bad.length === 0, `${seen.join('; ')} problems=${JSON.stringify(bad)}`];
   },
+  async E54() { // offlineProgress: back after 13 h → the Daily Basket first, then a small claim pill on READY (no overlap, one tap, once); a throw hides it; 3 sizes
+    const bad = [], seen = [];
+    for (const [w, h, mob, locale] of [[1280, 720, false, 'en-US'], [844, 390, true, 'ko-KR'], [390, 844, true, 'en-US']]) {
+      const tag = `${w}x${h}`;
+      const init = `if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 50, throwsTotal: 20, lastVisitMs: Date.now() - 13 * 3600000, daily: { lastBasketDay: '2026-12-11', loginStreak: 1, lastSeenDay: '2026-12-11' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'], stats: { catches: 20 } })); }`;
+      const p = await open({ viewport: { width: w, height: h }, locale, query: DEFAULT_QUERY + (mob ? '&device=mobile' : ''), init });
+      await hookReady(p); await step(p, 2);
+      const pill = () => p.evaluate(() => {
+        const e = document.getElementById('offlineBtn'), r = e.getBoundingClientRect();
+        if (!r.width || getComputedStyle(e).visibility === 'hidden') return null;
+        const hit = (b) => b.x < r.right - 0.5 && r.left < b.x + b.w - 0.5 && b.y < r.bottom - 0.5 && r.top < b.y + b.h - 0.5;
+        const hud = window.__hr.render.hudBoxes.filter(hit).map((b) => b.id);
+        const dom = Array.from(document.querySelectorAll('#ui button')).filter((o) => { const q = o.getBoundingClientRect(); return o !== e && q.width > 0 && hit({ x: q.left, y: q.top, w: q.width, h: q.height }); }).map((o) => o.id);
+        return { text: e.textContent, over: [...hud, ...dom], out: r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight };
+      });
+      const underBasket = await pill();
+      await p.click('#basketClaim'); await step(p, 2);
+      const ready = await pill();
+      await p.screenshot({ path: `${SHOTS}/offline_${tag}.png` });
+      const coins = await p.evaluate(() => window.__hr.game.coins);
+      if (ready) { await p.click('#offlineBtn'); await step(p, 2); }
+      const after = await p.evaluate(() => ({ coins: window.__hr.game.coins, state: window.__hr.game.state, toast: document.getElementById('toast')?.textContent ?? '' }));
+      const gone = (await pill()) === null;
+      await p.reload(); await hookReady(p); await step(p, 2);
+      const again = { pill: await pill(), coins: await p.evaluate(() => window.__hr.game.coins) };
+      const ok = underBasket === null && ready && ready.over.length === 0 && !ready.out && after.coins === coins + 22 && after.state === 'READY' && gone
+        && /22/.test(ready.text) && again.pill === null && again.coins === after.coins && p.errs.length === 0;
+      if (!ok) bad.push(`${tag} ${JSON.stringify({ underBasket, ready, coins, after, gone, again, errs: p.errs })}`);
+      seen.push(`${tag} "${ready?.text}"`);
+      await p.ctx.close();
+    }
+    // a throw hides the pill and keeps the coins for the next READY
+    const q = await open({ init: `localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 50, throwsTotal: 20, lastVisitMs: Date.now() - 2 * 3600000, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'], stats: { catches: 20 } }));` });
+    await hookReady(q); await step(q, 2);
+    const shown = await q.isVisible('#offlineBtn');
+    await holdSpace(q, 30); await step(q, 2);
+    const flying = await q.isVisible('#offlineBtn');
+    if (!shown || flying) bad.push(`throw: shown=${shown} flying=${flying}`);
+    await q.ctx.close();
+    return [bad.length === 0, `${seen.join('; ')} problems=${JSON.stringify(bad)}`];
+  },
   async E46() { // E6 teaser (E17: beyond the galaxy tier): deep in space a turning black hole with a small NEXT? badge (render only) — none near the ground; 3 sizes
     const out = [], errs = [];
     for (const [vw, vh] of [[1280, 720], [844, 390], [390, 844]]) {

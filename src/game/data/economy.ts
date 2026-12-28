@@ -13,3 +13,6 @@ export const ECONOMY: EconomyDef = {
   basket: { fraction: 0.6, perStreakDay: 0.1, maxStreakDays: 6 },
   midgame: { minSessionSec: 180, minRunsFirstSession: 3 },
 };
+
+/** offlineProgress (meta/Offline): away ≥ minMs earns coins, linear up to capMs = one basket without streak bonus */
+export const OFFLINE = { minMs: 30 * 60_000, capMs: 12 * 60 * 60_000 } as const;

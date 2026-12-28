@@ -33,4 +33,5 @@ import './leaderboard.test';
 import './dailyrun.test';
 import './altitude.test';
 import './e25.test';
+import './offline.test';
 export { cases } from './lib/t';
