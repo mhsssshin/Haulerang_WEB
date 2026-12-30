@@ -41,4 +41,5 @@ import './quest.test';
 import './buycue.test';
 import './progression.test';
 import './cards.test';
+import './firstflight.test';
 export { cases } from './lib/t';

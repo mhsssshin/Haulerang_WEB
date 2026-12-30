@@ -64,6 +64,10 @@ export interface Summary {
   /** UPU 2: the distance goal in progress (null = all paid) and the goal coins this run earned */
   quest?: import('./Quest').QuestView | null;
   questPaid?: number;
+  /** this player's first ever summary (FIRST FLIGHT!) */
+  first?: boolean;
+  /** how far along the nine-stage journey the best throw is, in % (the journey bar's number) */
+  wayPct?: number;
   runBank: number;
   dropped: number;
   bestStreak: number;

@@ -223,6 +223,7 @@ interface SaveV1 {
   stats: { catches: number; perfects: number; misses: number; bestStreak: number; bestRunBank: number; stretchTicks: number };
   quest: { done: number; bestM: number };   // UPU 2 summary goals (DATA_SCHEMAS)
   growth: { level: number; xp: number; gems: number; perks: Record<PerkId, number> };  // BALANCE §5b; a v1 save gets level 1
+  summarySeen: boolean;   // FIRST FLIGHT! is the first summary ever; missing → runsTotal > 0
 }
 ```
 - `load()`: read → `JSON.parse` in try → `migrate(raw)` → `sanitize()` (types, clamps, unknown ids dropped, equipped ∈ owned) → defaults. Corrupt → defaults, never throw to the player.

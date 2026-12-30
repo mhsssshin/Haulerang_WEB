@@ -11,6 +11,7 @@ import type { SaveV1 } from '../core/saveSchema';
 import type { ThrowState, TickInput, SimEvent } from './sim/types';
 import type { Loadout, ThrowResult } from './data/types';
 import type { HintId, WindOfDayIdT } from './data/ids';
+import { journeyAt } from './meta/Journey';
 import { applyThrowProgress, type ProgressEvents } from './meta/Progress';
 import { bank, affordable, starterGrant, type Bank } from './meta/Economy';
 import { addThrowXp, incomeMul, costMul, type XpGain } from './meta/Progression';
@@ -334,7 +335,10 @@ export class Game {
         end: endLine(r.endReason, r.distanceM, b.dropped),
         quest: questView(s),
         questPaid: this.runQuestPaid,
+        first: !s.summarySeen,
+        wayPct: journeyAt(Math.max(s.bestM, s.quest.bestM)).pct,
       };
+      s.summarySeen = true;
       this.endRun();
     }
     this.lastProgress = prog;

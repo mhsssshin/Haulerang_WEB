@@ -126,6 +126,8 @@ export class Panels {
     const title = el('h2', undefined, this.tr('summary.title'));
     const session = this.act.sessionNote?.();
     if (session) { const note = el('span', 'hr-saved', session); note.id = 'sumSession'; title.appendChild(note); } // B3: title bar too, no extra row
+    if (s.first) { const b = el('span', 'hr-saved hr-first', this.tr('summary.firstFlight')); b.id = 'sumFirst'; title.appendChild(b); }
+    if (s.wayPct !== undefined) { const w = el('span', 'hr-saved hr-way', this.tr('summary.way', { p: s.wayPct.toFixed(1) })); w.id = 'sumWay'; title.appendChild(w); }
     p.appendChild(title);
     // E27: one line — what waits in the next run, and that one press gets there
     const hookRow = el('div', 'hr-hook'); hookRow.id = 'sumHook';

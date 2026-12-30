@@ -2183,6 +2183,43 @@ cases['E58_1280x720'] = e58(1280, 720, false, 'en-US');
 cases['E58_800x450'] = e58(800, 450, false, 'en-US');
 cases['E58_844x390m'] = e58(844, 390, true, 'ko-KR');
 cases['E58_390x844m'] = e58(390, 844, true, 'ko-KR');
+
+// UPU benchmark 3 item 4: BEST is drawn from the first READY frame; the first summary says FIRST FLIGHT! and how far along
+const e59 = (vw, vh, mobile, locale) => async () => {
+  const bad = [], tag = `${vw}x${vh}`;
+  const p = await open({ viewport: { width: vw, height: vh }, locale, query: DEFAULT_QUERY + (mobile ? '&device=mobile' : '') });
+  await hookReady(p); await step(p, 1);
+  bad.push(...await hudCheck(p, 'first frame', vw, vh));
+  const ids = await p.evaluate(() => window.__hr.render.hudBoxes.map((r) => r.id));
+  if (!ids.includes('best')) bad.push(`no BEST on the first frame: ${ids}`);
+  await p.screenshot({ path: `${SHOTS}/e59_ready_${tag}.png` });
+  const title = () => p.evaluate(() => {
+    const h = document.querySelector('#summary h2'), panel = document.getElementById('summary'), r = panel.getBoundingClientRect();
+    return { first: document.getElementById('sumFirst')?.textContent ?? null, way: document.getElementById('sumWay')?.textContent ?? null,
+      over: h.scrollWidth > h.clientWidth + 1, scroll: panel.scrollHeight - panel.clientHeight, inside: r.top >= 0 && r.bottom <= innerHeight + 0.5,
+      covered: [...document.querySelectorAll('.hr-toast')].some((x) => { const a = x.getBoundingClientRect(), b = h.getBoundingClientRect(); return a.height > 0 && a.top < b.bottom && a.bottom > b.top; }) };
+  });
+  // throw and never tap to catch; the first throws are assisted, so go on until a miss ends the run
+  let state = (await G(p)).state;
+  for (let i = 0; i < 400 && state !== 'RUN_SUMMARY'; i++) {
+    if (state === 'READY') await p.keyboard.press('Space');
+    await step(p, 60); state = (await G(p)).state;
+  }
+  if (state !== 'RUN_SUMMARY') bad.push(`state ${state}`);
+  else {
+    await p.waitForTimeout(250);
+    const a = await title();
+    if (!a.first || !/\d+\.\d%/.test(a.way ?? '') || a.over || a.scroll > 1 || !a.inside || a.covered) bad.push(`first summary ${JSON.stringify(a)}`);
+    await p.screenshot({ path: `${SHOTS}/e59_summary_${tag}.png` });
+  }
+  if (p.errs.length) bad.push(`errors=${p.errs.join('|')}`);
+  await p.ctx.close();
+  return [bad.length === 0, bad.length ? bad.join('; ') : `BEST from the first frame, FIRST FLIGHT! with the journey % (${tag})`];
+};
+cases['E59_1280x720'] = e59(1280, 720, false, 'en-US');
+cases['E59_800x450'] = e59(800, 450, false, 'en-US');
+cases['E59_844x390m'] = e59(844, 390, true, 'ko-KR');
+cases['E59_390x844m'] = e59(390, 844, true, 'ko-KR');
 export { open, hookReady };
 
 const t0 = Date.now();

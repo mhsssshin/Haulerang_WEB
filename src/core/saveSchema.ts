@@ -56,6 +56,8 @@ export interface SaveV1 {
   stats: { catches: number; perfects: number; misses: number; bestStreak: number; bestRunBank: number; stretchTicks: number };
   /** UPU 2: the summary's distance goals — how many are paid, and the longest throw (caught or not) */
   quest: { done: number; bestM: number };
+  /** a RUN_SUMMARY has been shown: the next one is not the first flight any more */
+  summarySeen: boolean;
 }
 
 export function defaultSave(): SaveV1 {
@@ -72,6 +74,7 @@ export function defaultSave(): SaveV1 {
     settings: { muted: false, locale: 'auto', catchCam: true, assist: false },
     stats: { catches: 0, perfects: 0, misses: 0, bestStreak: 0, bestRunBank: 0, stretchTicks: 0 },
     quest: { done: 0, bestM: 0 },
+    summarySeen: false,
   };
 }
 
@@ -191,6 +194,8 @@ export function sanitize(input: unknown): SaveV1 {
       bestStreak: num(st['bestStreak'], 0, 0, BIG), bestRunBank: num(st['bestRunBank'], 0, 0, BIG), stretchTicks: num(st['stretchTicks'], 0, 0, BIG),
     },
     quest: { done: num(qu['done'], 0, 0, QUESTS.length), bestM: num(qu['bestM'], 0, 0, 1e7) },
+    // an older save with a run behind it has had its first flight
+    summarySeen: typeof o['summarySeen'] === 'boolean' ? o['summarySeen'] : num(o['runsTotal'], 0, 0, BIG) > 0,
   };
 }
 

@@ -99,7 +99,8 @@ export function drawHud(c: CanvasRenderingContext2D, d: HudData): void {
   outlined(c, `${d.distanceM.toFixed(1)} m`, 108, ry, '#ffffff');
   box('distance', 108, ry - HUD_NUMBER_PX / 2, c.measureText(`${d.distanceM.toFixed(1)} m`).width, HUD_NUMBER_PX);
   c.font = `700 ${HUD_BODY_PX}px ${FONT}`;
-  if (d.bestM > 0) { const bt = `${d.bestLabel} ${d.bestM.toFixed(0)} m${d.bestTail ? ` · ${d.bestTail}` : ''}`; outlined(c, bt, 108, ry + 46, '#fff3c4', 6); box('best', 108, ry + 46 - HUD_BODY_PX / 2, c.measureText(bt).width, HUD_BODY_PX); }
+  // from the first READY frame, even at 0 m: the number to beat is always on screen
+  { const bt = `${d.bestLabel} ${d.bestM.toFixed(0)} m${d.bestTail ? ` · ${d.bestTail}` : ''}`; outlined(c, bt, 108, ry + 46, '#fff3c4', 6); box('best', 108, ry + 46 - HUD_BODY_PX / 2, c.measureText(bt).width, HUD_BODY_PX); }
   if (d.streak > 0) {
     const label = `×${(Math.min(1 + 0.2 * d.streak, 3)).toFixed(1)}`;
     c.font = `800 ${HUD_BODY_PX}px ${FONT}`;

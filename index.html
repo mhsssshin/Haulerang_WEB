@@ -183,6 +183,11 @@
     /* E25: "saved for next throw", inside the summary's title bar */
     .hr-saved { display: inline-block; margin-left: 1em; vertical-align: middle; font-size: 0.45em; font-weight: 700; letter-spacing: 0; white-space: nowrap; }
     #sumSession { font-size: 0.55em; } /* B3: on every summary, so it keeps the 11.5 px floor at 800×450 */
+    /* UPU 3 item 4: the first summary's badge and the share of the whole journey, in the title bar */
+    .hr-first, .hr-way { font-size: 0.55em; margin-left: 0.7em; padding: 0.05em 0.5em; border-radius: 0.8em; }
+    .hr-first { background: #ffd23f; color: #4a2c16; text-shadow: none; border: 0.12em solid #4a2c16; }
+    /* on the summary a toast (level up, codex...) goes under the panel, off the title bar and its badge */
+    #ui:has(.hr-sum) .hr-toast { top: auto; bottom: 0.3em; }
     /* E27: the one "why one more run" line under the title, and the one-press hint */
     .hr-hook { display: flex; align-items: baseline; justify-content: center; gap: 1.6em; white-space: nowrap; margin: -0.7em 0 0.6em; line-height: 1.15; }
     .hr-hook b { font-size: 2.2em; font-weight: 700; color: #b3470e; } .hr-hook span { font-size: 2em; font-weight: 600; color: #7a5c42; }
