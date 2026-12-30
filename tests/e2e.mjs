@@ -2113,6 +2113,35 @@ cases['E28e_844x390m'] = e28(844, 390, true);
 cases['E28e_1920x1080'] = e28(1920, 1080, false);
 for (const [w, h] of QA_SIZES) cases[`E14_${w}x${h}`] = e14(w, h);
 for (const [name, m] of [['biome1', 60], ['biome2', 200], ['biome3', 500], ['biome4', 1000], ['biome5', 1800], ['biome6', 2700]]) cases[`E24_${name}`] = e24(name, m);
+
+// UPU benchmark 3 item 1: "TAP TO EVOLVE!" only on a card the wallet just reached; buying pops it and Pip says a line
+const e57 = (vw, vh, mobile, locale) => async () => {
+  const bad = [], tag = `${vw}x${vh}`;
+  const p = await open({ viewport: { width: vw, height: vh }, locale, query: DEFAULT_QUERY + (mobile ? '&device=mobile' : ''),
+    init: `localStorage.setItem('haulerang_save_v1', ${JSON.stringify(JSON.stringify({ v: 1, coins: 50, throwsTotal: 20, runsTotal: 3, upgrades: { arm: 2, twist: 1 }, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] }))})` });
+  await hookReady(p); await step(p, 2);
+  const tags = () => p.evaluate(() => [...document.querySelectorAll('.hr-evolve')].map((c) => c.id).sort());
+  await p.click('#workshopBtn'); await step(p, 2);
+  const before = await tags(); // Grip (48) was affordable at boot; the rest are locked or too dear
+  if (before.length) bad.push(`already affordable cards speak: ${before}`);
+  await p.click('#btnBack'); await step(p, 2);
+  await p.evaluate(() => window.__hr.save.setCoins(400));
+  await p.click('#workshopBtn'); await step(p, 2);
+  const after = await tags();
+  if (after.join() !== 'card_arm,card_twist') bad.push(`newly affordable: ${after}`);
+  await p.screenshot({ path: `${SHOTS}/e57_cue_${tag}.png` });
+  await p.click('#buy_twist'); await p.waitForSelector('#buyQuip', { timeout: 2000 });
+  const pop = await p.evaluate(() => ({ quip: document.getElementById('buyQuip').textContent, burst: !!document.querySelector('#card_twist .hr-burst') }));
+  if (!pop.burst || !pop.quip.startsWith('Pip')) bad.push(`purchase ${JSON.stringify(pop)}`);
+  await p.click('#btnBack'); await step(p, 2);
+  await p.click('#workshopBtn'); await step(p, 2);
+  if ((await tags()).length) bad.push('a seen card speaks again');
+  if (p.errs.length) bad.push(`errors=${p.errs.join('|')}`);
+  await p.ctx.close();
+  return [bad.length === 0, bad.length ? bad.join('; ') : `cue on newly affordable cards only, gone once seen, Pip line on buy (${tag})`];
+};
+cases['E57_1280x720'] = e57(1280, 720, false, 'en-US');
+cases['E57_390x844m'] = e57(390, 844, true, 'ko-KR');
 export { open, hookReady };
 
 const t0 = Date.now();

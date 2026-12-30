@@ -263,6 +263,25 @@
     .hr-mobile .hr-dailybtn { left: 16px; top: 18%; height: 48px; font-size: 1.3em; }
     @media (max-aspect-ratio: 1/1) { .hr-mobile .hr-dailybtn { top: 17.5%; height: 40px; min-height: 40px; font-size: 1.1em; } } /* portrait letterboxes the stage to ~219 px: fit between BEST and the pull tip */
     .hr-nudge::before { content: attr(data-nudge); position: absolute; right: 0; bottom: calc(100% + 0.55em); white-space: nowrap; padding: 0.3em 0.7em; border-radius: 0.8em; background: #ffd23f; color: #4a2c16; border: 0.14em solid #4a2c16; font-size: 0.8em; font-weight: 700; pointer-events: none; }
+    /* UPU 3 item 1: "tap to evolve" on a card the wallet just reached, and the pop + Pip's line when it is bought.
+       Only the tag and the finger move: the card and its button stay put under a tap. */
+    .hr-card, .hr-say { position: relative; }
+    .hr-evolve { z-index: 1; outline: 0.2em solid #ff4b3a; outline-offset: 0.05em; }
+    .hr-evo { position: absolute; left: 50%; top: 0; transform: translate(-50%, -66%); display: flex; align-items: center; gap: 0.3em; white-space: nowrap; pointer-events: none;
+      font-size: 1.75em; font-weight: 700; line-height: 1; padding: 0.2em 0.6em; border-radius: 1em; background: #ffd23f; color: #4a2c16; border: 0.12em solid #4a2c16; animation: hrrise 0.7s ease-in-out infinite alternate; }
+    .hr-evodot { width: 0.7em; height: 0.7em; border-radius: 50%; background: #ff4b3a; border: 0.1em solid #fff; flex: none; }
+    .hr-finger { position: absolute; right: 0.6em; bottom: -0.3em; width: 3.4em; height: 3.4em; font-size: 1em; pointer-events: none; rotate: -28deg; animation: hrrise 0.5s ease-in-out infinite alternate; }
+    @keyframes hrrise { from { translate: 0 0.1em; } to { translate: 0 -0.3em; } }
+    .hr-finger svg { display: block; width: 100%; height: 100%; }
+    .hr-evolead { font-weight: 700; color: #b5331f; }
+    .hr-equip { animation: hrpop 0.6s ease-out; } @keyframes hrpop { 30% { scale: 1.06; } 60% { scale: 0.98; } }
+    .hr-equip .hr-ictile, .hr-equip .hr-bpic { animation: hrpart 0.7s ease-out; } @keyframes hrpart { 40% { scale: 1.3; rotate: -10deg; filter: brightness(1.35); } }
+    .hr-burst { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
+    .hr-burst i { position: absolute; left: -0.5em; top: -0.5em; width: 1em; height: 1em; background: #ffd23f; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); opacity: 0; animation: hrspark 0.7s ease-out; }
+    @keyframes hrspark { 0% { opacity: 1; transform: rotate(var(--a)) translateY(-1em) scale(1.4); } 100% { opacity: 0; transform: rotate(var(--a)) translateY(-5em) scale(0.6); } }
+    .hr-quip { position: absolute; left: 50%; bottom: 14%; z-index: 22; transform: translateX(-50%); white-space: nowrap; pointer-events: none; font-size: 1.35em; font-weight: 700;
+      padding: 0.35em 1em; border-radius: 1.2em; background: #fff; color: #2f2338; border: 0.15em solid #2f2338; box-shadow: 0 0.2em 0 rgba(47,35,56,0.4); animation: hrin 0.2s ease-out; }
+    .hr-say::before { content: attr(data-say); position: absolute; right: 0; bottom: calc(100% + 0.55em); white-space: nowrap; padding: 0.3em 0.7em; border-radius: 0.8em; background: #ffd23f; color: #4a2c16; border: 0.14em solid #ff4b3a; font-size: 0.8em; font-weight: 700; pointer-events: none; animation: hrrise 0.6s ease-in-out infinite alternate; }
     /* ── boot screen: drawn by this file alone, before any script. Transforms only (compositor), so it never stands still
        while the game parses; the bar slows down towards the end but never stops (src/ui/BootScreen.ts completes it). ── */
     #boot { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; color: #fff;

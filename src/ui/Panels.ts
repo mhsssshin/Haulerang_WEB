@@ -36,6 +36,8 @@ export interface PanelActions {
   /** UPU 2: the goal bar was skipped (hidden for the rest of this visit; the goal still counts and pays) */
   questHidden?(): boolean;
   skipQuest?(): void;
+  /** cards that just became affordable (meta/BuyCue) */
+  fresh?(): ReadonlySet<string>;
 }
 /** what the offer row shows; cooldownEndMs is on performance.now()'s clock */
 export type OfferView =
@@ -101,8 +103,14 @@ export class Panels {
   showOffline(coins: number): void { this.offlineCoins = coins; this.offlineBtn.style.display = coins > 0 ? '' : 'none'; this.relabel(); }
 
   /** `canBuy`: a red dot on the Workshop button while an upgrade is affordable; `canBuyBoom` the same for a new boomerang */
-  /** `nudge` (A1): no upgrade bought yet and one is affordable → the button pulses under a "upgrade → farther" tag */
-  showReadyButton(on: boolean, canBuy = false, canBuyBoom = false, nudge = false, daily = false, codex = false): void {
+  /** `nudge` (A1): no upgrade bought yet and one is affordable → the button pulses under a "upgrade → farther" tag.
+   *  `evolve`: the button whose shop holds a card that just became affordable speaks up ("TAP TO EVOLVE!") */
+  showReadyButton(on: boolean, canBuy = false, canBuyBoom = false, nudge = false, daily = false, codex = false, evolve: 'workshop' | 'boom' | null = null): void {
+    for (const [b, k] of [[this.workshopBtn, 'workshop'], [this.boomBtn, 'boom']] as const) {
+      const say = evolve === k && !(k === 'workshop' && nudge); // the first-upgrade tag already speaks there
+      b.classList.toggle('hr-say', say);
+      if (say) b.dataset.say = this.tr('cue.tap'); else delete b.dataset.say;
+    }
     this.codexBtn.style.display = codex ? '' : 'none';
     this.dailyBtn.style.display = on && daily ? '' : 'none';
     this.boomBtn.classList.toggle('hr-dot', canBuyBoom); this.bar.style.display = on ? '' : 'none'; this.workshopBtn.classList.toggle('hr-dot', canBuy);
@@ -185,11 +193,17 @@ export class Panels {
     if (quest) p.appendChild(quest);
     if (s.affordable.length > 0) {
       const chips = el('div', 'hr-chips'); chips.id = 'sumBuy';
-      chips.appendChild(el('span', undefined, this.tr('summary.canBuy')));
-      for (const id of s.affordable.slice(0, 3)) {
+      const fresh = this.act.fresh?.();
+      const news = s.affordable.filter((id) => fresh?.has(`up:${id}`));
+      const lead = el('span', news.length ? 'hr-evolead' : undefined, this.tr(news.length ? 'cue.tap' : 'summary.canBuy'));
+      if (news.length) lead.prepend(icon('finger'));
+      chips.appendChild(lead);
+      // the news first: only three chips fit
+      for (const id of [...news, ...s.affordable.filter((x) => !news.includes(x))].slice(0, 3)) {
         const b = button('hr-chip', '', `buy_${id}`, () => this.act.openWorkshop(id));
         b.appendChild(icon(id)); b.appendChild(document.createTextNode(` ${this.tr(`upgrade.${id}` as LocaleKey)} `));
         b.appendChild(el('span', 'hr-coin')); b.appendChild(document.createTextNode(` ${upgradePrice(levels, id) ?? ''}`));
+        if (news.includes(id)) b.classList.add('hr-dot');
         chips.appendChild(b);
       }
       p.appendChild(chips);

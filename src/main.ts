@@ -21,6 +21,9 @@ import { Sfx } from './audio/Sfx';
 import { MuteButton } from './ui/MuteButton';
 import { Panels } from './ui/Panels';
 import { Workshop } from './ui/Workshop';
+import { BuyCues } from './game/meta/BuyCue';
+import { celebrate } from './ui/BuyCueFx';
+import { quipFor, type QuipFamily } from './game/data/quips';
 import { Pause } from './ui/Pause';
 import { AdUi } from './ui/AdUi';
 import { OrdersPanel } from './ui/Orders';
@@ -266,7 +269,11 @@ async function boot(): Promise<void> {
   let ranking: RankingUi | null = null, leaderboard: Leaderboard | null = null, rankCard: RankingCard | null = null;
   /** UPU 2: Skip puts the goal bar away until the next visit */
   let questSkipped = false;
+  const cues = new BuyCues(data); // item 1: which cards just became affordable
+  let bought = 0; // this visit's purchases: Pip's lines take turns
+  const cheer = (family: QuipFamily, cardId: string): void => { if (uiRoot) celebrate(uiRoot, cardId, t(renderer.locale, quipFor(family, bought++))); };
   const panels = uiRoot ? new Panels(uiRoot, renderer.locale, {
+    fresh: () => cues.fresh(),
     questHidden: () => questSkipped,
     skipQuest: () => { questSkipped = true; },
     openRanking: () => rankOpen(),
@@ -396,13 +403,17 @@ async function boot(): Promise<void> {
   let workshop: Workshop | null = null;
   let padPanel: LaunchPad | null = null;
   const shopDone = (ok: boolean): void => { if (ok) { save.flush(); renderer.world.invalidate(); } workshop?.render(); };
+  /** a card bought: saved and redrawn, then the pop and Pip's line on the new card */
+  const afterBuy = (ok: boolean, done: (ok: boolean) => void, family: QuipFamily, cardId: string): void => { done(ok); if (ok) cheer(family, cardId); };
   let ctxSet = false;
   function canBuy(): boolean { return affordable(game.save.upgrades, game.save.coins).length > 0; }
   /** A1: until the first upgrade is bought, an affordable Workshop pulses with a one-line "upgrade → farther" tag */
   function firstUpgradeNudge(): boolean { return canBuy() && Object.values(game.save.upgrades).every((lv) => lv === 0); }
   /** the READY bar (+ red dots, the A1 nudge) and the C3 Daily Run button */
   function readyButtons(on: boolean): void {
-    panels?.showReadyButton(on, canBuy(), canBuyModel(game.save), firstUpgradeNudge(), game.dailyRunOffered, game.save.throwsTotal >= CODEX_MIN_THROWS);
+    const news = [...cues.fresh()];
+    const evolve = news.some((c) => !c.startsWith('model:')) ? 'workshop' : news.length ? 'boom' : null;
+    panels?.showReadyButton(on, canBuy(), canBuyModel(game.save), firstUpgradeNudge(), game.dailyRunOffered, game.save.throwsTotal >= CODEX_MIN_THROWS, evolve);
     panels?.showOffline(on ? game.save.offlinePending : 0);
     syncRankCard();
   }
@@ -426,20 +437,22 @@ async function boot(): Promise<void> {
     if (s === 'WORKSHOP' && uiRoot) {
       workshop?.remove();
       workshop = new Workshop(uiRoot, renderer.locale, game.save, {
-        buy: (id) => shopDone(buyUpgrade(game.save, id).ok),
+        fresh: () => cues.fresh(),
+        buy: (id) => afterBuy(buyUpgrade(game.save, id).ok, shopDone, 'upgrade', `card_${id}`),
         equipTrail: (id) => shopDone(equipTrail(game.save, id)),
         buyTailwind: () => shopDone(buyTailwind(game.save).ok),
         tailwindAd: () => { if (game.save.tailwindThrowsLeft > 0 || adFlow.unavailable) return; adFlow.request('rewarded', (ok) => { if (ok) { game.save.tailwindThrowsLeft = TAILWIND_MAX_THROWS; adUi?.toast(t(renderer.locale, 'ws.tailwindOn', { n: TAILWIND_MAX_THROWS })); } shopDone(ok); }); },
         adsOff: () => adFlow.unavailable,
-        back: () => { padPanel?.remove(); padPanel = null; game.closeWorkshop(); },
+        back: () => { cues.markSeen('up:'); padPanel?.remove(); padPanel = null; game.closeWorkshop(); },
         openPad: () => {
           if (!uiRoot || padPanel) return;
           const done = (ok: boolean): void => { if (ok) save.flush(); padPanel?.render(); workshop?.render(); };
           padPanel = new LaunchPad(uiRoot, renderer.locale, game.save, {
-            buy: (id) => done(buyItem(game.save, id).ok),
+            fresh: () => cues.fresh(),
+            buy: (id) => afterBuy(buyItem(game.save, id).ok, done, 'item', `pad_${id}`),
             equip: (id) => done(equipItem(game.save, id)),
-            buySwap: () => done(buySwap(game.save).ok),
-            back: () => { padPanel?.remove(); padPanel = null; },
+            buySwap: () => afterBuy(buySwap(game.save).ok, done, 'item', 'pad_swap'),
+            back: () => { cues.markSeen('item:', 'swap'); padPanel?.remove(); padPanel = null; workshop?.render(); },
           });
         },
       }, wsFocus);
@@ -549,9 +562,10 @@ async function boot(): Promise<void> {
     if (!uiRoot || game.state !== 'READY' || overlay) return;
     const done = (ok: boolean): void => { if (ok) save.flush(); boomShop?.render(); };
     boomShop = new BoomerangShop(uiRoot, renderer.locale, game.save, {
-      buy: (id) => done(buyModel(game.save, id).ok),
+      fresh: () => cues.fresh(),
+      buy: (id) => afterBuy(buyModel(game.save, id).ok, done, 'model', `boom_${id}`),
       equip: (id) => done(equipModel(game.save, id)),
-      back: () => { boomShop?.remove(); boomShop = null; setOverlay(null); },
+      back: () => { cues.markSeen('model:'); boomShop?.remove(); boomShop = null; setOverlay(null); },
     });
     setOverlay('boomerangs');
   };

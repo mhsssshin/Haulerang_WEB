@@ -13,6 +13,7 @@ import type { SaveV1 } from '../core/saveSchema';
 import type { StatKey } from '../game/data/types';
 import { adButton } from './AdUi';
 import { icon } from './icons';
+import { markCue } from './BuyCueFx';
 
 export interface WorkshopActions {
   buy(id: UpgradeId): void; equipTrail(id: TrailId): void; buyTailwind(): void; back(): void;
@@ -21,6 +22,8 @@ export interface WorkshopActions {
   /** rewarded Tailwind (hidden while one is active) */
   tailwindAd(): void;
   adsOff(): boolean;
+  /** cards that just became affordable (meta/BuyCue) */
+  fresh?(): ReadonlySet<string>;
 }
 
 function fmt(stat: StatKey, v: number): string {
@@ -58,12 +61,15 @@ export class Workshop {
     head.appendChild(this.gearPreview());
     const coins = el('div', 'hr-ws-coins'); coins.appendChild(el('span', 'hr-coin')); const cv = el('b', undefined, `${s.coins}`); cv.id = 'wsCoins'; coins.appendChild(cv);
     head.appendChild(coins);
-    head.appendChild(btn('hr-btn alt hr-ws-pad', this.tr('btn.pad'), 'btnPad', () => this.act.openPad()));
+    const pad = btn('hr-btn alt hr-ws-pad', this.tr('btn.pad'), 'btnPad', () => this.act.openPad());
+    if ([...(this.act.fresh?.() ?? [])].some((c) => c === 'swap' || c.startsWith('item:'))) pad.classList.add('hr-dot'); // item 1: something new on the Launch Pad
+    head.appendChild(pad);
     head.appendChild(btn('hr-btn hr-ws-back', this.tr('btn.back'), 'btnBack', () => this.act.back()));
     e.appendChild(head);
 
     const grid = el('div', 'hr-ws-grid');
     const gear = gearLook(s.upgrades);
+    const fresh = this.act.fresh?.();
     for (const id of UPGRADE_IDS) {
       const lv = s.upgrades[id], max = UPGRADES[id].maxLevel, cost = upgradePrice(s.upgrades, id), pv = upgradePreview(id, lv), need = lockedBy(s.upgrades, id);
       const card = el('div', `hr-card${this.focus === id ? ' focus' : ''}${need ? ' locked' : ''}`); card.id = `card_${id}`;
@@ -95,6 +101,7 @@ export class Workshop {
         b.dataset['cost'] = `${cost}`;
         card.appendChild(b);
       }
+      if (fresh?.has(`up:${id}`)) markCue(card, this.tr('cue.tap'));
       grid.appendChild(card);
     }
     e.appendChild(grid);

@@ -7,8 +7,9 @@ import { ITEM_IDS, ITEM_PRICE, SWAP_PRICE, type ItemId } from '../game/data/item
 import { drawItemIcon, ITEM_TINT } from '../render/ItemIcons';
 import type { LocaleId } from '../game/data/ids';
 import type { SaveV1 } from '../core/saveSchema';
+import { markCue } from './BuyCueFx';
 
-export interface LaunchPadActions { buy(id: ItemId): void; equip(id: ItemId | null): void; buySwap(): void; back(): void }
+export interface LaunchPadActions { buy(id: ItemId): void; equip(id: ItemId | null): void; buySwap(): void; back(): void; fresh?(): ReadonlySet<string> }
 const PIC = 120;
 /** price order: cheapest first */
 const ORDER: readonly ItemId[] = [...ITEM_IDS].sort((a, b) => ITEM_PRICE[a] - ITEM_PRICE[b]);
@@ -41,6 +42,7 @@ export class LaunchPad {
       card.appendChild(el('span', 'hr-bfx', this.tr(`pad.${id}.desc`)));
       if (owned) card.appendChild(button(`hr-buy${on ? ' active' : ' alt'}`, this.tr(on ? 'pad.equipped' : 'pad.equip'), `item_${id}`, () => this.act.equip(on ? null : id)));
       else card.appendChild(this.priceButton(`item_${id}`, price, () => this.act.buy(id), !can));
+      if (this.act.fresh?.().has(`item:${id}`)) markCue(card, this.tr('cue.tap'));
       grid.appendChild(card);
     }
     // Swap: the sixth card (the two-way arrow instead of an item)
@@ -51,6 +53,7 @@ export class LaunchPad {
     card.appendChild(el('span', 'hr-bfx', this.tr('pad.swap.desc')));
     if (sw) card.appendChild(button('hr-buy active', this.tr('pad.owned'), 'buySwap', () => undefined, true));
     else card.appendChild(this.priceButton('buySwap', SWAP_PRICE, () => this.act.buySwap(), !canSw));
+    if (this.act.fresh?.().has('swap')) markCue(card, this.tr('cue.tap'));
     grid.appendChild(card);
     e.appendChild(grid);
   }

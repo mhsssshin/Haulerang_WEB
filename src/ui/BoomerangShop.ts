@@ -2,6 +2,7 @@
 // Below: the permanent powers of the relics. Opened from READY (a menu: gameplayStop); never requests an ad.
 import { domButton as button, domEl as el } from './dom';
 import { icon } from './icons';
+import { markCue } from './BuyCueFx';
 import { t, type LocaleKey } from '../game/data/locales';
 import { MODELS } from '../game/data/models';
 import { RELIC_ORDER } from '../game/data/biomes';
@@ -9,7 +10,7 @@ import { MODEL_IDS, type LocaleId, type ModelId } from '../game/data/ids';
 import { sprite, aspect } from '../render/Art';
 import type { SaveV1 } from '../core/saveSchema';
 
-export interface BoomerangShopActions { buy(id: ModelId): void; equip(id: ModelId): void; back(): void }
+export interface BoomerangShopActions { buy(id: ModelId): void; equip(id: ModelId): void; back(): void; fresh?(): ReadonlySet<string> }
 const PIC_W = 240, PIC_H = 150;
 
 export class BoomerangShop {
@@ -43,6 +44,7 @@ export class BoomerangShop {
         b.appendChild(el('span', 'hr-coin')); b.appendChild(document.createTextNode(` ${m.price}`)); b.dataset['cost'] = `${m.price}`;
         card.appendChild(b);
       }
+      if (this.act.fresh?.().has(`model:${id}`)) markCue(card, this.tr('cue.tap'));
       grid.appendChild(card);
     }
     e.appendChild(grid);
