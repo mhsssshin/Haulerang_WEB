@@ -13,7 +13,8 @@ import type { Loadout, ThrowResult } from './data/types';
 import type { HintId, WindOfDayIdT } from './data/ids';
 import { applyThrowProgress, type ProgressEvents } from './meta/Progress';
 import { bank, affordable, starterGrant, type Bank } from './meta/Economy';
-import { newRun, runCatch, runMiss, runSave,missCause,nextGoal, nextMilestone, type RunState, type Summary } from './meta/Run';
+import { newRun, runCatch, runMiss, runSave,missCause,nextGoal, nextMilestone, endLine, type RunState, type Summary } from './meta/Run';
+import { applyQuestThrow, questView } from './meta/Quest';
 import { tomorrowPreview, dayNumber } from './meta/Daily';
 import { ensureWindGoalDay, applyWindGoalThrow, windGoalCoins } from './meta/WindGoal';
 import { ensureOrdersDay, applyOrderThrow, payOrder, progressOf, type OrderPay } from './meta/Orders';
@@ -49,6 +50,8 @@ export interface GameHooks {
   onCarry?(items: ItemId[], game: Game): void;
   /** E28: the chain event was completed and paid */
   onEventBonus?(coins: number, game: Game): void;
+  /** UPU 2: this throw reached a distance goal (its coins are in the wallet) */
+  onQuest?(coins: number, game: Game): void;
 }
 
 /** the throw-long contextual hints (T16, PRD §10): first seen → pinned for that throw while its condition holds */
@@ -80,6 +83,8 @@ export class Game {
   /** IMPROVEMENTS E17: this run's highest altitude tier, and whether it beat the saved best */
   runTier = 0;
   runNewTier = false;
+  /** UPU 2: goal coins paid during this run */
+  private runQuestPaid = 0;
   /** hint currently on screen (one-shot hints are marked seen when shown) */
   hint: HintId | null = null;
   /** a contextual hint pinned to one throw (seed) or to the MISSED screen after it */
@@ -310,6 +315,8 @@ export class Game {
     if (tier > s.bestTier) { s.bestTier = tier; this.runNewTier = true; }
     const prog = applyThrowProgress(s, r);
     const codex = discover(s, r); // E11: first finds pay their bonus
+    const questPaid = applyQuestThrow(s, r.distanceM); // UPU 2: caught or not
+    this.runQuestPaid += questPaid;
     if (!r.caught && !this.rescued) {
       const starter = starterGrant(s); // the first upgrade is always within reach after a first miss
       s.coins += starter;
@@ -320,6 +327,9 @@ export class Game {
         daily: this.dailyRun !== null ? { day: dayNumber(this.dailyRun) } : null,
         tier: { run: this.runTier, best: s.bestTier, isNew: this.runNewTier },
         saved: [...s.carryItems],
+        end: endLine(r.endReason, r.distanceM, b.dropped),
+        quest: questView(s),
+        questPaid: this.runQuestPaid,
       };
       this.endRun();
     }
@@ -328,6 +338,7 @@ export class Game {
     this.hooks.onSaveDirty();
     this.hooks.onProgress?.(prog, this);
     if (codex.found.length) this.hooks.onCodex?.(codex, this); // first: a later toast this throw carries it on
+    if (questPaid) this.hooks.onQuest?.(questPaid, this); // before the toasts below, which carry its note on
     if (paid.length) this.hooks.onOrders?.(paid, this);
     if (windPaid) this.hooks.onWindGoal?.(windPaid, this);
     if (eventPaid) this.hooks.onEventBonus?.(eventPaid, this);
@@ -352,7 +363,7 @@ export class Game {
     s.runsTotal++;
     s.stats.bestRunBank = Math.max(s.stats.bestRunBank, this.run.bank);
     this.run = newRun();
-    this.runTier = 0; this.runNewTier = false;
+    this.runTier = 0; this.runNewTier = false; this.runQuestPaid = 0;
     this.dailyRun = null;
     this.events.current = null; // E28: the event belongs to its run
     this.hooks.onSaveDirty();

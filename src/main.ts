@@ -165,7 +165,9 @@ async function boot(): Promise<void> {
   let relicSlowLeft = 0;
   /** E11: this throw's codex toast, carried on by an orders / wind-goal toast of the same throw (one toast at a time) */
   let codexNote: { text: string; throwN: number } | null = null;
-  const withCodex = (text: string): string => (codexNote && codexNote.throwN === game.save.throwsTotal ? `${text} · ${codexNote.text}` : text);
+  /** UPU 2: the goal note of this throw, carried on the same way so a later toast cannot hide it (and it cannot hide one) */
+  let questNote: { text: string; throwN: number } | null = null;
+  const withCodex = (text: string): string => [text, ...[questNote, codexNote].flatMap((n) => (n && n.throwN === game.save.throwsTotal ? [n.text] : []))].join(' · ');
   const game = new Game(data, runSeed, {
     onSaveDirty: () => { data.lastVisitMs = Date.now(); save.save(); }, // offlineProgress: still here
     onProgress: (p) => {
@@ -181,6 +183,10 @@ async function boot(): Promise<void> {
     },
     onWindGoal: (coins) => { adUi?.toast(withCodex(t(renderer.locale, 'windGoal.toast', { n: coins }))); save.flush(); },
     onEventBonus: (coins) => { adUi?.toast(withCodex(t(renderer.locale, 'event.paid', { n: coins }))); save.flush(); }, // E28
+    onQuest: (coins) => { // UPU 2: saved at once, paid once; fired before the other toasts of the throw
+      const text = t(renderer.locale, 'quest.paid', { n: coins });
+      adUi?.toast(withCodex(text)); questNote = { text, throwN: game.save.throwsTotal }; save.flush();
+    },
     onCodex: (f) => { // E11: one toast for the throw's first finds
       const names = f.found.map((id) => t(renderer.locale, (CODEX.find((e) => e.id === id)?.nameKey ?? 'codex.mystery') as LocaleKey)).join(', ');
       codexNote = { text: t(renderer.locale, 'codex.toast', { names, n: f.coins }), throwN: game.save.throwsTotal };
@@ -258,7 +264,11 @@ async function boot(): Promise<void> {
   let ordersOpen: () => void = () => undefined, boomOpen: () => void = () => undefined, rankOpen: () => void = () => undefined, codexOpen: () => void = () => undefined;
   // optional online ranking (ADR 0004), a lazy chunk loaded after boot (below); requests only on CrazyGames proper
   let ranking: RankingUi | null = null, leaderboard: Leaderboard | null = null, rankCard: RankingCard | null = null;
+  /** UPU 2: Skip puts the goal bar away until the next visit */
+  let questSkipped = false;
   const panels = uiRoot ? new Panels(uiRoot, renderer.locale, {
+    questHidden: () => questSkipped,
+    skipQuest: () => { questSkipped = true; },
     openRanking: () => rankOpen(),
     openCodex: () => codexOpen(),
     claimOffline: () => {

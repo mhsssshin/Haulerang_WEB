@@ -254,6 +254,11 @@ export interface ThrowResult {
 - Order ids unique; targets > 0; rewards > 0.
 - `JSON.stringify(defaultSave).length ≤ 16384`.
 
+## Summary goals and journey (UPU 2)
+- `src/game/data/quests.ts` `QUESTS: { distanceM, coins }[]`, ascending. `meta/Quest.ts` `applyQuestThrow` records the longest throw and pays every goal it reaches, once.
+- `save.quest: { done: number; bestM: number }` — goals paid (0..QUESTS.length) and the longest throw, caught or not. A save without it gets `{ done: 0, bestM: 0 }`.
+- `src/game/data/journey.ts` `JOURNEY_MARKS_M`: ten ascending distances bounding nine stages (0, relic 1, marker 1, relic 2, wall 3, relic 3, 1000, relic 4, 1900, relic 5 = 2450 m). `meta/Journey.ts` `journeyAt(m)`: each stage is 1/9 of the bar, % rounded down to 0.1.
+
 ## Break walls (E8, `src/game/data/walls.ts`)
 ```ts
 interface WallDef { id: 'fence' | 'clouds' | 'glass'; atM: number; minRemM: number }

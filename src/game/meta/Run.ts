@@ -52,7 +52,18 @@ export function missCause(r: ThrowResult): Cause {
   }
 }
 
+/** UPU 2: the summary's headline — how the run ended, how far the throw got and what was lost with it */
+export function endLine(reason: ThrowResult['endReason'], distanceM: number, dropped: number): Cause {
+  const how = reason === 'ground' || reason === 'stall' || reason === 'cap' ? reason : 'passed';
+  return { key: (dropped > 0 ? `end.${how}` : `end.${how}.none`) as LocaleKey, params: dropped > 0 ? { m: Math.round(distanceM), n: dropped } : { m: Math.round(distanceM) } };
+}
+
 export interface Summary {
+  /** UPU 2: the headline of how it ended */
+  end?: Cause;
+  /** UPU 2: the distance goal in progress (null = all paid) and the goal coins this run earned */
+  quest?: import('./Quest').QuestView | null;
+  questPaid?: number;
   runBank: number;
   dropped: number;
   bestStreak: number;

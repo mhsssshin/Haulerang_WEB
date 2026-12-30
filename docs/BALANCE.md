@@ -266,6 +266,13 @@ how punishing haul is; `goodTicks` table for catch difficulty.
 | `skilled` | 100 % no sooner than 60 min |
 | Determinism | each profile run twice with the same seeds → identical report hash |
 
+## 7u. Distance goals on the summary (UPU benchmark 2, 2026-12-30, `data/quests.ts`) — 19/19, report hash `44d232f210834e8b`
+| Goal (one throw, caught or not) | 200 m | 500 m | 1000 m |
+|---|---|---|---|
+| Coins, paid once | 350 | 600 | 1200 |
+
+Relic minutes, `reasonable` median: 6.1 / 18.5 / 36.5 / 71 / 90; all maxed 291.4; catch rate casual 0.65, reasonable 0.80, skilled 0.99. **Thin margins:** relic 1 6.1 (floor 6), relic 2 18.5 (floor 18), relic 5 90.0 (floor 90): any further income needs a re-run. The casual catch target, which failed in the §6b run (just above 0.65), passes in this run at the edge of the band.
+
 ## 7t. Mid-game run events (IMPROVEMENTS E28, 2026-12-28) — 18/19, report hash `d5eb48da5babafb8`
 `data/events.ts` + `meta/Events.ts`, the bots follow the same schedule as the game. Armed on READY when `runsTotal % 3 == 2`,
 or once after 150 s of a session with none; at least 2 runs apart; lasts 3 throws; off in the coach and the Daily Run.

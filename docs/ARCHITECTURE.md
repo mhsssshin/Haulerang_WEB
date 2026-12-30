@@ -221,6 +221,7 @@ interface SaveV1 {
            windGoal: { day: string | null; progress: number; done: boolean } };  // C3: today's wind goal
   settings: { muted: boolean; locale: 'auto' | LocaleId; catchCam: boolean; assist: boolean };
   stats: { catches: number; perfects: number; misses: number; bestStreak: number; bestRunBank: number; stretchTicks: number };
+  quest: { done: number; bestM: number };   // UPU 2 summary goals (DATA_SCHEMAS)
 }
 ```
 - `load()`: read → `JSON.parse` in try → `migrate(raw)` → `sanitize()` (types, clamps, unknown ids dropped, equipped ∈ owned) → defaults. Corrupt → defaults, never throw to the player.

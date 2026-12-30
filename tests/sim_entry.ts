@@ -37,4 +37,5 @@ import './e25.test';
 import './offline.test';
 import './session.test';
 import './events.test';
+import './quest.test';
 export { cases } from './lib/t';

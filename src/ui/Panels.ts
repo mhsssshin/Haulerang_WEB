@@ -33,6 +33,9 @@ export interface PanelActions {
   mobile?(): boolean;
   /** the ranking strip for this run, placed above the button row (null = none) */
   summaryExtra?(s: Summary): HTMLElement | null;
+  /** UPU 2: the goal bar was skipped (hidden for the rest of this visit; the goal still counts and pays) */
+  questHidden?(): boolean;
+  skipQuest?(): void;
 }
 /** what the offer row shows; cooldownEndMs is on performance.now()'s clock */
 export type OfferView =
@@ -129,7 +132,8 @@ export class Panels {
     // what the run earned (big), then what happened (three tiles)
     const top = el('div', 'hr-sumtop');
     const bank = el('div', `hr-bank${s.runBank > 0 ? '' : ' none'}`);
-    bank.appendChild(el('span', 'hr-cap', this.tr('summary.banked')));
+    const cap = el('span', 'hr-cap', s.starter ? this.tr('summary.starter', { n: s.starter }) : this.tr('summary.banked')); cap.id = 'sumBankCap';
+    bank.appendChild(cap);
     const line = el('div', 'hr-bankline'); line.appendChild(el('span', 'hr-coin'));
     const big = el('b', 'hr-big', `+${s.runBank}`); big.id = 'sumBank'; line.appendChild(big);
     if (s.tier && s.tier.best > 0) { // IMPROVEMENTS E17 ⑤: the best altitude tier (a record says so), beside the banked coins — no extra row, 844×390 fits
@@ -145,11 +149,15 @@ export class Panels {
     tile('summary.bestStreak', `${s.bestStreak}`, 'sumStreak');
     tile('summary.dropped', `${s.dropped}`, 'sumDropped');
     top.appendChild(tiles); p.appendChild(top);
-    // why it was missed and what to do about it
+    // UPU 2: one headline of how it ended, then why and what to do about it on a second, smaller line
     const why = el('div', 'hr-why'); why.appendChild(icon('bulb'));
     const txt = el('div');
-    const cause = el('div', 'hr-cause', this.tr(s.cause.key, s.cause.params)); cause.id = 'sumCause'; txt.appendChild(cause);
-    const tip = el('div', 'hr-tip', this.tr(s.cause.key.replace('cause.', 'tip.') as LocaleKey)); tip.id = 'sumTip'; txt.appendChild(tip);
+    if (s.end) { const end = el('div', 'hr-cause', this.tr(s.end.key, s.end.params)); end.id = 'sumEnd'; txt.appendChild(end); }
+    const sub = el('div', 'hr-tip');
+    const cause = el('b', undefined, this.tr(s.cause.key, s.cause.params)); cause.id = 'sumCause'; sub.appendChild(cause);
+    sub.appendChild(document.createTextNode(' · '));
+    const tip = el('span', undefined, this.tr(s.cause.key.replace('cause.', 'tip.') as LocaleKey)); tip.id = 'sumTip'; sub.appendChild(tip);
+    txt.appendChild(sub);
     why.appendChild(txt); p.appendChild(why);
     const goalBox = el('div', 'hr-goalbox'); goalBox.appendChild(icon('star'));
     const gt = el('div', 'hr-goaltext');
@@ -172,6 +180,9 @@ export class Panels {
       line.id = 'sumTomorrow'; gt.appendChild(line);
     }
     goalBox.appendChild(gt); p.appendChild(goalBox);
+    // UPU 2: below both boxes, so that on touch with the ranking question they still share one row
+    const quest = this.questRow(s);
+    if (quest) p.appendChild(quest);
     if (s.affordable.length > 0) {
       const chips = el('div', 'hr-chips'); chips.id = 'sumBuy';
       chips.appendChild(el('span', undefined, this.tr('summary.canBuy')));
@@ -194,6 +205,28 @@ export class Panels {
     this.summaryEl = p;
   }
   hideSummary(): void { this.summaryEl?.remove(); this.summaryEl = null; this.stopTimer(); }
+
+  /** UPU 2: the big goal bar — the reward paid this run and the goal in progress; Skip puts it away */
+  private questRow(s: Summary): HTMLElement | null {
+    const q = s.quest ?? null, paid = s.questPaid ?? 0;
+    if ((!q && !paid) || this.act.questHidden?.()) return null;
+    const box = el('div', 'hr-quest'); box.id = 'sumQuest';
+    const main = el('div', 'hr-qmain');
+    if (paid) { const d = el('div', 'hr-qpaid', this.tr('quest.paid', { n: paid })); d.id = 'sumQuestPaid'; main.appendChild(d); }
+    if (q) {
+      const head = el('div', 'hr-qhead');
+      head.appendChild(el('b', undefined, this.tr('quest.title', { m: q.distanceM })));
+      const reward = el('span', 'hr-qreward', this.tr('quest.reward', { n: q.coins })); reward.id = 'sumQuestReward'; head.appendChild(reward);
+      main.appendChild(head);
+      const bar = el('div', 'hr-qbar'), fill = el('div', 'hr-qfill');
+      fill.style.width = `${Math.round(100 * Math.max(0.02, q.frac))}%`;
+      const label = el('span', 'hr-qnum', this.tr('quest.progress', { p: q.progressM, t: q.distanceM })); label.id = 'sumQuestNum';
+      bar.appendChild(fill); bar.appendChild(label); main.appendChild(bar);
+    }
+    box.appendChild(main);
+    box.appendChild(button('hr-btn alt hr-qskip', this.tr('quest.skip'), 'questSkip', () => { this.act.skipQuest?.(); box.remove(); }));
+    return box;
+  }
 
   private stopTimer(): void { if (this.timer !== null) { window.clearInterval(this.timer); this.timer = null; } }
 

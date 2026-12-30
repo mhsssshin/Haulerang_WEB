@@ -35,7 +35,8 @@ import { drawThrower, gloveOffset, type Pose } from './ThrowerRenderer';
 import { drawBoomerang, bladeRadius } from './BoomerangRenderer';
 import { gearLook, EVOLUTION_AT } from '../game/data/gear';
 import { TIERS } from '../game/data/altitude';
-import { drawHud, drawGhost, hudRects, TIER_TOAST_SEC } from './Hud';
+import { drawHud, drawGhost, drawJourney, hudRects, TIER_TOAST_SEC, JOURNEY_BOX } from './Hud';
+import { journeyAt } from '../game/meta/Journey';
 import { readyGoals } from '../game/meta/Goals';
 import { chainCoins } from '../game/meta/Events';
 import { EVENT } from '../game/data/events';
@@ -500,7 +501,7 @@ export class Renderer {
     if (this.toast) { this.toast.age += dtSec; if (this.toast.age > 3) this.toast = null; }
     this.cheerT = Math.max(0, this.cheerT - dtSec); this.boostMoodT = Math.max(0, this.boostMoodT - dtSec); // E4: tick even under a modal
     if (this.coverShot?.noHud) return;
-    if (this.modalOpen) { hudRects.length = 0; this.hintText = null; return; }
+    if (this.modalOpen) { hudRects.length = 0; this.hintText = null; if (g.state === 'RUN_SUMMARY') this.journey(c, g); return; }
     const hk = g.hint ? HINT_KEYS[g.hint] : undefined;
     // Comet and Froggy: the boomerangs with a tap of their own — say so while it is loaded
     const rocket = flying && st && st.phase === 'OUT' && st.stats.rocketV0 > 0 && !st.rocketed;
@@ -522,6 +523,8 @@ export class Renderer {
       session: g.state === 'READY' && g.save.throwsTotal > 0 && !coach ? this.sessionChip : null,
       event: g.state === 'READY' && !coach ? this.eventBanner(g) : null,
     });
+    this.journey(c, g);
+    hudRects.push({ id: 'journey', ...JOURNEY_BOX });
     if (coach) { const b = drawCoach(c, coach, this.time); hudRects.push({ id: 'coach', ...b }); }
     this.pipCam(c, g, st ? this.cam.sx(bx) : LOGICAL_W, dtSec);
     this.pocket(c, g, dtSec);
@@ -533,6 +536,16 @@ export class Renderer {
     if (st && this.queueShown) drawItemQueue(c, { queue: st.queue, t: this.time, key: t(this.locale, this.mobile ? 'item.key.mobile' : 'item.key.desktop'), pop: this.queuePop, swapKey: st.canSwap ? t(this.locale, this.mobile ? 'item.swap.mobile' : 'item.swap.desktop') : null, swapPop: this.swapPop, buffs }); // E7 (+ E14 gauges)
     this.pullTip(c, g, dtSec);
     if (g.coach && flying && st && st.haul.length > 0) drawKeepBubble(c, t(this.locale, 'coach.keep'), this.time);
+  }
+
+  /** UPU 2: the journey bar — filled to the longest throw (the one in the air counts), a dot where the blade is now */
+  journeyLabel = '';
+  private journey(c: CanvasRenderingContext2D, g: Game): void {
+    const st = g.st, nowM = st && (g.state === 'FLIGHT' || g.state === 'MISSED') ? Math.max(0, st.x / 10) : null;
+    const best = journeyAt(Math.max(g.save.bestM, g.save.quest.bestM, st ? st.maxX / 10 : 0));
+    const at = nowM === null ? null : journeyAt(nowM);
+    this.journeyLabel = t(this.locale, 'journey.label', { s: best.stage + 1, p: best.pct.toFixed(1) });
+    drawJourney(c, { fill: best.pct / 100, now: at ? at.pct / 100 : null, label: this.journeyLabel });
   }
 
   /** E9: the PB flag's label and the next distance marker planted in the field (a relic already stands there itself) */

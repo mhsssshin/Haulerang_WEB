@@ -167,6 +167,26 @@ export function drawHud(c: CanvasRenderingContext2D, d: HudData): void {
   }
 }
 
+/** UPU 2: the nine-stage journey along the very top edge (y 4–28, above every other top-centre element). `fill` and
+ *  `now` are 0–1 of the bar: the best ever, and where the blade in the air is */
+export const JOURNEY_BOX = { x: W / 2 - 230, y: 4, w: 460, h: 24 } as const;
+export function drawJourney(c: CanvasRenderingContext2D, d: { fill: number; now: number | null; label: string }): void {
+  const { x, y, w, h } = JOURNEY_BOX, bx = x + 12, bw = w - 148, by = y + 8, gap = 3, seg = (bw - gap * 8) / 9;
+  pill(c, x, y, w, h, 'rgba(47,35,56,0.78)');
+  for (let i = 0; i < 9; i++) {
+    const sx = bx + i * (seg + gap), k = Math.max(0, Math.min(1, d.fill * 9 - i));
+    c.fillStyle = 'rgba(255,255,255,0.28)'; c.fillRect(sx, by, seg, 8);
+    if (k > 0) { c.fillStyle = '#ffd23f'; c.fillRect(sx, by, Math.max(2, seg * k), 8); }
+  }
+  if (d.now !== null) {
+    const i = Math.min(8, Math.floor(d.now * 9)), nx = bx + i * (seg + gap) + seg * Math.max(0, Math.min(1, d.now * 9 - i));
+    c.fillStyle = '#7ee0ff'; c.strokeStyle = OUT; c.lineWidth = 2;
+    c.beginPath(); c.arc(nx, by + 4, 6, 0, Math.PI * 2); c.fill(); c.stroke();
+  }
+  c.font = `800 19px ${FONT}`; c.textAlign = 'right'; c.textBaseline = 'middle';
+  c.fillStyle = '#fff'; c.fillText(d.label, x + w - 12, y + h / 2 + 1);
+}
+
 /** B2: shield + label at the top centre — the one free row on READY (the DOM button bar fills the bottom; the coach and
  *  the hint pill start lower; the tier toast is in flight only) */
 function drawSaveChip(c: CanvasRenderingContext2D, text: string): void {
@@ -235,7 +255,7 @@ function drawTierToast(c: CanvasRenderingContext2D, d: { text: string; tag: stri
   const tw = c.measureText(d.text).width;
   c.font = `900 ${HUD_BODY_PX - 4}px ${FONT}`;
   const gw = d.tag ? c.measureText(d.tag).width + 28 : 0;
-  const w = tw + 56 + (gw ? gw + 12 : 0), h = 54, x = W / 2 - w / 2, y = 30 - (1 - drop) * 40;
+  const w = tw + 56 + (gw ? gw + 12 : 0), h = 54, x = W / 2 - w / 2, y = 36 - (1 - drop) * 6;
   pill(c, x, y, w, h, 'rgba(26,20,52,0.86)');
   c.strokeStyle = d.color; c.lineWidth = 3; c.beginPath(); c.roundRect(x + 2, y + 2, w - 4, h - 4, (h - 4) / 2); c.stroke();
   box('tier', x, y, w, h);

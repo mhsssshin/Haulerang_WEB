@@ -9,6 +9,7 @@ import { parseDayKey } from './dayKey';
 import { CODEX_IDS, type CodexId } from '../game/data/codex';
 import { ITEMS, ITEM_IDS, migrateItemId, type ItemId } from '../game/data/items';
 import { TIERS } from '../game/data/altitude';
+import { QUESTS } from '../game/data/quests';
 
 export const SAVE_VERSION = 1;
 export const SAVE_MAX_BYTES = 16384;
@@ -48,6 +49,8 @@ export interface SaveV1 {
   };
   settings: { muted: boolean; locale: 'auto' | LocaleId; catchCam: boolean; assist: boolean };
   stats: { catches: number; perfects: number; misses: number; bestStreak: number; bestRunBank: number; stretchTicks: number };
+  /** UPU 2: the summary's distance goals — how many are paid, and the longest throw (caught or not) */
+  quest: { done: number; bestM: number };
 }
 
 export function defaultSave(): SaveV1 {
@@ -63,6 +66,7 @@ export function defaultSave(): SaveV1 {
     daily: { lastBasketDay: null, loginStreak: 0, lastSeenDay: null, dailyRunDay: null, windGoal: { day: null, progress: 0, done: false } },
     settings: { muted: false, locale: 'auto', catchCam: true, assist: false },
     stats: { catches: 0, perfects: 0, misses: 0, bestStreak: 0, bestRunBank: 0, stretchTicks: 0 },
+    quest: { done: 0, bestM: 0 },
   };
 }
 
@@ -138,6 +142,7 @@ export function sanitize(input: unknown): SaveV1 {
   const se = obj(o['settings']);
   const loc = se['locale'];
   const st = obj(o['stats']);
+  const qu = obj(o['quest']);
   return {
     v: 1,
     coins: num(o['coins'], 0, 0, BIG),
@@ -172,6 +177,7 @@ export function sanitize(input: unknown): SaveV1 {
       catches: num(st['catches'], 0, 0, BIG), perfects: num(st['perfects'], 0, 0, BIG), misses: num(st['misses'], 0, 0, BIG),
       bestStreak: num(st['bestStreak'], 0, 0, BIG), bestRunBank: num(st['bestRunBank'], 0, 0, BIG), stretchTicks: num(st['stretchTicks'], 0, 0, BIG),
     },
+    quest: { done: num(qu['done'], 0, 0, QUESTS.length), bestM: num(qu['bestM'], 0, 0, 1e7) },
   };
 }
 

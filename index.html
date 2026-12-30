@@ -150,6 +150,28 @@
     .hr-btnrow { margin-top: 1.4em; } .hr-btnrow .hr-btn { font-size: 2.6em; width: 9.4em; }
     /* run summary */
     .hr-sum { width: 78em; }
+    .hr-sum .hr-tip b { font-weight: 700; }
+    /* UPU 2: the big goal bar */
+    .hr-quest { display: flex; align-items: center; gap: 1em; margin-top: 0.4em; padding: 0.2em 1em; border-radius: 1.4em; background: linear-gradient(#5a3b8c, #3f2766); border: 0.2em solid #ffd23f; color: #fff; text-align: left; }
+    .hr-qmain { flex: 1; min-width: 0; }
+    .hr-qpaid { font-size: 1.9em; font-weight: 700; color: #9cf08a; line-height: 1.15; }
+    .hr-qhead { display: flex; justify-content: space-between; align-items: baseline; gap: 1em; line-height: 1.15; }
+    .hr-qhead b { font-size: 2.1em; font-weight: 700; } .hr-qreward { font-size: 2.1em; font-weight: 700; color: #ffd23f; white-space: nowrap; }
+    .hr-qbar { position: relative; height: 2em; margin-top: 0.15em; border-radius: 1em; background: rgba(255,255,255,0.2); overflow: hidden; }
+    .hr-qfill { height: 100%; background: linear-gradient(#ffe066, #f0a81c); }
+    .hr-qnum { position: absolute; left: 0; right: 0; top: 0; text-align: center; font-size: 1.75em; line-height: 1.14; font-weight: 700; text-shadow: 0 0 0.3em #2f2338, 0 0 0.3em #2f2338; }
+    .hr-sum .hr-qskip { flex: none; font-size: 1.8em; width: auto; padding: 0.3em 0.9em; }
+    .hr-mobile .hr-sum .hr-qskip { margin: -7px 0; } /* the 48 px touch target may not set the row's height */
+    /* touch + goal bar + ranking question, the fullest summary: a wider cause box, and the paid line is left to its toast */
+    .hr-mobile .hr-sum:has(#sumQuest):has(#lbStrip.ask) .hr-why { width: calc(66% - 0.5em); min-height: 0; }
+    .hr-mobile .hr-sum:has(#sumQuest):has(#lbStrip.ask) .hr-goalbox { width: calc(34% - 0.5em); min-height: 0; }
+    .hr-mobile .hr-sum:has(#sumQuest):has(#lbStrip.ask) .hr-qpaid { display: none; }
+    @media (max-height: 420px) {
+      .hr-mobile .hr-sum:has(#sumQuest):has(#lbStrip.ask) .hr-chips { display: none; }
+      .hr-mobile .hr-sum.hr-panel:has(#sumQuest):has(#lbStrip.ask) { padding-bottom: 0.6em; }
+      .hr-mobile .hr-sum:has(#sumQuest):has(#lbStrip.ask) .hr-btnrow { margin-top: 0.3em; }
+      .hr-mobile .hr-sum:has(#sumQuest):has(#lbStrip.ask) .hr-why, .hr-mobile .hr-sum:has(#sumQuest):has(#lbStrip.ask) .hr-goalbox, .hr-mobile .hr-sum:has(#sumQuest):has(#lbStrip.ask) .hr-quest, .hr-mobile .hr-sum:has(#sumQuest):has(#lbStrip.ask) .hr-lbstrip { margin-top: 0.2em; }
+    }
     .hr-sumtop { display: grid; grid-template-columns: 1fr 1.55fr; gap: 1.2em; }
     .hr-bank { border-radius: 1.4em; padding: 0.7em 0.6em; background: linear-gradient(#fff2b8, #ffd86b); border: 0.2em solid #d18f00; display: flex; flex-direction: column; justify-content: center; }
     .hr-bank.none { background: linear-gradient(#f3ecdf, #e2d8c6); border-color: #b7a68c; } .hr-bank.none .hr-big { color: #8d7c66; } .hr-bank .hr-cap { color: #6b4a12; }
@@ -167,7 +189,15 @@
     /* the row's height comes out of the summary's own spacing, so the panel still fits 844×390 */
     .hr-sum.hr-panel { padding-bottom: 1.4em; } .hr-sum .hr-why, .hr-sum .hr-goalbox { margin-top: 0.6em; padding-top: 0.5em; padding-bottom: 0.5em; }
     .hr-sum .hr-btnrow { margin-top: 0.9em; }
+    /* UPU 2: portrait letterboxes the stage to ~219 px; the summary starts under the journey bar and grows down into the free band */
+    @media (max-aspect-ratio: 1/1) { .hr-sum.hr-panel { top: 6%; max-height: none; transform: translate(-50%, 0); } }
     .hr-tile { border-radius: 1.4em; padding: 0.9em 0.4em; background: #fffdf6; border: 0.2em solid #dcbf92; display: flex; flex-direction: column; justify-content: center; gap: 0.2em; }
+    /* UPU 2: with the goal bar on the summary, its height comes out of the rest: one big bar, tighter boxes */
+    .hr-sum:has(#sumQuest) .hr-tile { padding: 0.2em 0.4em; gap: 0; } .hr-sum:has(#sumQuest) .hr-bank { padding: 0.15em 0.6em; }
+    .hr-sum:has(#sumQuest) .hr-bankline .hr-big { font-size: 3.6em; } .hr-sum:has(#sumQuest) .hr-bankline .hr-coin { width: 2.8em; height: 2.8em; }
+    .hr-sum:has(#sumQuest) .hr-why, .hr-sum:has(#sumQuest) .hr-goalbox { margin-top: 0.4em; padding-top: 0.2em; padding-bottom: 0.2em; }
+    .hr-sum:has(#sumQuest) .hr-goalbox .hr-obar { display: none; }
+    .hr-sum:has(#sumQuest) .hr-chips { margin-top: 0.35em; } .hr-sum:has(#sumQuest) .hr-btnrow { margin-top: 0.55em; }
     .hr-tile b { font-size: 2.9em; font-weight: 700; color: #3b2a48; line-height: 1.1; }
     .hr-why, .hr-goalbox { display: flex; align-items: center; gap: 1.2em; text-align: left; margin-top: 1em; padding: 0.7em 1.2em; border-radius: 1.4em; }
     .hr-why { background: #ffe9e0; border: 0.2em solid #f0a58c; } .hr-goalbox { background: #e9f7ff; border: 0.2em solid #9fd2ee; }
