@@ -10,7 +10,9 @@ import { gearLook } from '../game/data/gear';
 import { drawBoomerang } from '../render/BoomerangRenderer';
 import { upgradePreview, trailLocked, TAILWIND_V0_MUL } from '../game/meta/Shop';
 import type { SaveV1 } from '../core/saveSchema';
-import type { StatKey } from '../game/data/types';
+import { UPGRADE_CATEGORY } from '../game/data/categories';
+import { previewValue } from '../game/meta/PreviewFmt';
+import { paintCategory, categoryTag } from './CardColor';
 import { adButton } from './AdUi';
 import { icon } from './icons';
 import { markCue } from './BuyCueFx';
@@ -31,13 +33,6 @@ export interface WorkshopActions {
   buyPerk(id: PerkId): void;
 }
 
-function fmt(stat: StatKey, v: number): string {
-  switch (stat) {
-    case 'spinDecay': return v < 0.01 ? v.toFixed(4) : v.toFixed(3);
-    case 'hover': case 'massMul': return v.toFixed(2);
-    default: return `${Math.round(v)}`;
-  }
-}
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e;
 }
@@ -89,6 +84,7 @@ export class Workshop {
     for (const id of UPGRADE_IDS) {
       const lv = s.upgrades[id], max = UPGRADES[id].maxLevel, cost = upgradePrice(s.upgrades, id, costMul(s)), pv = upgradePreview(id, lv), need = lockedBy(s.upgrades, id);
       const card = el('div', `hr-card${this.focus === id ? ' focus' : ''}${need ? ' locked' : ''}`); card.id = `card_${id}`;
+      const cat = UPGRADE_CATEGORY[id]; paintCategory(card, cat); // item 3: orange / blue / green
       const top = el('div', 'hr-card-top');
       // UPU 1: the icon tile takes the colour of the part's stage once it is on the boomerang
       top.appendChild(icon(need ? 'lock' : id, `hr-ico hr-ictile hr-gear${gear.parts[id]}`));
@@ -96,14 +92,17 @@ export class Workshop {
       name.appendChild(el('b', undefined, this.tr(`upgrade.${id}` as LocaleKey)));
       name.appendChild(el('span', 'hr-desc', this.tr(`upgrade.${id}.desc` as LocaleKey)));
       top.appendChild(name);
-      top.appendChild(el('span', 'hr-lv', this.tr('ws.level', { n: lv, max })));
+      const side = el('div', 'hr-side');
+      side.appendChild(el('span', 'hr-lv', this.tr('ws.level', { n: lv, max })));
+      side.appendChild(categoryTag(this.locale, cat));
+      top.appendChild(side);
       card.appendChild(top);
       const pips = el('div', 'hr-pips');
       for (let i = 0; i < max; i++) pips.appendChild(el('i', i < lv ? 'on' : undefined));
       card.appendChild(pips);
-      const prev = el('div', 'hr-prev', pv.next === null
-        ? this.tr(`stat.${pv.stat}.max` as LocaleKey, { a: fmt(pv.stat, pv.now) })
-        : this.tr(`stat.${pv.stat}` as LocaleKey, { a: fmt(pv.stat, pv.now), b: fmt(pv.stat, pv.next) }));
+      const prev = el('div', 'hr-prev hr-now', pv.next === null
+        ? this.tr(`stat.${pv.stat}.max` as LocaleKey, { a: previewValue(pv.stat, pv.now) })
+        : this.tr(`stat.${pv.stat}` as LocaleKey, { a: previewValue(pv.stat, pv.now), b: previewValue(pv.stat, pv.next) }));
       prev.id = `prev_${id}`; card.appendChild(prev);
       if (need) { // the lock takes the preview's line, so a card keeps its height
         prev.textContent = this.tr('ws.lockedPrev', { name: this.tr(`upgrade.${need}` as LocaleKey) });

@@ -263,6 +263,10 @@ export interface ThrowResult {
 - `XP`, `GEMS`, `PERKS: Record<'income' | 'xp' | 'cost', { id, nameKey, step, prices }>`; numbers in BALANCE §5b.
 - `save.growth: { level, xp, gems, perks }` (save `v: 2`). `sanitize` clamps level 1..999, xp 0..xpToNext(level), gems ≥ 0 and each perk to `prices.length`; a save without it gets the defaults.
 
+## Card categories (UPU 3, `src/game/data/categories.ts`)
+- `CATEGORIES: Record<'throw' | 'catch' | 'haul', { nameKey, mark, main, soft, dark }>`, `UPGRADE_CATEGORY`, `PERK_CATEGORY`.
+- Card preview numbers: `meta/PreviewFmt.ts` `previewValue(stat, v)` (10 px = 1 m; spin time, lift and item weight as `x` against level 0).
+
 ## Break walls (E8, `src/game/data/walls.ts`)
 ```ts
 interface WallDef { id: 'fence' | 'clouds' | 'glass'; atM: number; minRemM: number }

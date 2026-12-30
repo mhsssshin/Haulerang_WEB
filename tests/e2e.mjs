@@ -1294,7 +1294,7 @@ export const cases = {
     const re = await p.evaluate(() => ({ lv: document.querySelector('#card_arm .hr-lv').textContent, coins: window.__hr.game.coins, eq: window.__hr.save.data.models.equipped, tw: window.__hr.save.data.tailwindThrowsLeft }));
     errs.push(...p.errs); await p.ctx.close();
     let coins = 1000; const buyOk = buys.every((b, i) => { coins -= b.expect; return b.c === b.expect && b.coins === coins && b.storedArm === i + 1 && b.storedCoins === coins && b.text === String(coins); });
-    const ok = sizes.every((x) => x.endsWith(':ok')) && locksOk && JSON.stringify(shown) === JSON.stringify(expected) && buyOk && /Speed 560 → 650 px\/s/.test(buys[2].prev)
+    const ok = sizes.every((x) => x.endsWith(':ok')) && locksOk && JSON.stringify(shown) === JSON.stringify(expected) && buyOk && /Speed 56 → 65 m\/s/.test(buys[2].prev)
       && st.stored.tailwindThrowsLeft === 3 && /3 throws left/.test(st.tw) && st.lockedDisabled
       && re.lv === 'Lv 3/16' && re.tw === 3 && re.coins === st.stored.coins && errs.length === 0;
     return [ok, `fit ${sizes.join(' ')} costs=${JSON.stringify(shown)} buys=${JSON.stringify(buys.map((b) => [b.c, b.coins, b.storedArm, b.prev]))} tailwind="${st.tw}" reload=${JSON.stringify(re)} errors=${errs.join('|')}`];
@@ -2142,6 +2142,47 @@ const e57 = (vw, vh, mobile, locale) => async () => {
 };
 cases['E57_1280x720'] = e57(1280, 720, false, 'en-US');
 cases['E57_390x844m'] = e57(390, 844, true, 'ko-KR');
+
+// UPU benchmark 3 item 3: three card colours, "now → next" on every card (MAX at the top), no scroll, tappable buttons
+const e58 = (vw, vh, mobile, locale) => async () => {
+  const bad = [], tag = `${vw}x${vh}`, portrait = vh > vw;
+  const p = await open({ viewport: { width: vw, height: vh }, locale, query: DEFAULT_QUERY + (mobile ? '&device=mobile' : ''),
+    init: `localStorage.setItem('haulerang_save_v1', ${JSON.stringify(JSON.stringify({ v: 1, coins: 500, throwsTotal: 20, runsTotal: 3, upgrades: { arm: 2, twist: 1, grip: 1, aerofoil: 1, snag: 10 }, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] }))})` });
+  await hookReady(p); await step(p, 2);
+  await p.click('#workshopBtn'); await step(p, 2);
+  const look = () => p.evaluate(() => {
+    const w = document.getElementById('workshop'), r = w.getBoundingClientRect(), cards = [...w.querySelectorAll('.hr-card')];
+    return {
+      cats: cards.map((c) => c.dataset.cat), colours: new Set(cards.map((c) => getComputedStyle(c).borderTopColor)).size,
+      lines: cards.map((c) => c.querySelector('.hr-now').textContent),
+      over: [...w.querySelectorAll('.hr-card, .hr-group, .hr-ws-head')].filter((c) => c.scrollHeight > c.clientHeight + 1 || c.scrollWidth > c.clientWidth + 1).map((c) => c.id || c.className),
+      scroll: w.scrollHeight - w.clientHeight, inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5,
+      font: Math.min(...[...w.querySelectorAll('b, span, button, .hr-now')].filter((x) => x.textContent.trim() && x.offsetParent).map((x) => parseFloat(getComputedStyle(x).fontSize))),
+      tap: Math.min(...[...w.querySelectorAll('.hr-buy, .hr-tab')].map((b) => b.getBoundingClientRect().height)),
+    };
+  });
+  const fits = (f, name) => {
+    // a phone on its side keeps the Workshop's older small print (the Tailwind pair is 1.75em = 10.1 px at 390 high)
+    if (f.over.length || f.scroll > 1 || !f.inside || f.font < (vh < 420 && !portrait ? 10 : 11.5)) bad.push(`${name} fit ${JSON.stringify({ over: f.over, scroll: f.scroll, inside: f.inside, font: f.font })}`);
+    if (portrait && f.tap < 44) bad.push(`${name} tap target ${f.tap}`);
+  };
+  const up = await look(); fits(up, 'upgrades');
+  if (up.cats.join() !== 'throw,throw,catch,catch,haul,haul' || up.colours !== 3) bad.push(`colours ${up.cats} ${up.colours}`);
+  if (!up.lines[0].includes('→') || !(locale.startsWith('ko') ? /최대/ : /MAX/).test(up.lines[4])) bad.push(`preview ${JSON.stringify(up.lines)}`);
+  await p.waitForTimeout(250); // past the panel's fade-in
+  await p.screenshot({ path: `${SHOTS}/e58_upgrades_${tag}.png` });
+  await p.click('#tab_perks'); await step(p, 1);
+  const perks = await look(); fits(perks, 'perks');
+  if (perks.colours !== 3 || !perks.lines.every((l) => /x\d\.\d\d → x\d\.\d\d/.test(l))) bad.push(`perks ${perks.colours} ${JSON.stringify(perks.lines)}`);
+  await p.screenshot({ path: `${SHOTS}/e58_perks_${tag}.png` });
+  if (p.errs.length) bad.push(`errors=${p.errs.join('|')}`);
+  await p.ctx.close();
+  return [bad.length === 0, bad.length ? bad.join('; ') : `three colours, now → next, no scroll (${tag})`];
+};
+cases['E58_1280x720'] = e58(1280, 720, false, 'en-US');
+cases['E58_800x450'] = e58(800, 450, false, 'en-US');
+cases['E58_844x390m'] = e58(844, 390, true, 'ko-KR');
+cases['E58_390x844m'] = e58(390, 844, true, 'ko-KR');
 export { open, hookReady };
 
 const t0 = Date.now();

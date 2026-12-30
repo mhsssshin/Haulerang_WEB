@@ -282,6 +282,50 @@
     .hr-quip { position: absolute; left: 50%; bottom: 14%; z-index: 22; transform: translateX(-50%); white-space: nowrap; pointer-events: none; font-size: 1.35em; font-weight: 700;
       padding: 0.35em 1em; border-radius: 1.2em; background: #fff; color: #2f2338; border: 0.15em solid #2f2338; box-shadow: 0 0.2em 0 rgba(47,35,56,0.4); animation: hrin 0.2s ease-out; }
     .hr-say::before { content: attr(data-say); position: absolute; right: 0; bottom: calc(100% + 0.55em); white-space: nowrap; padding: 0.3em 0.7em; border-radius: 0.8em; background: #ffd23f; color: #4a2c16; border: 0.14em solid #ff4b3a; font-size: 0.8em; font-weight: 700; pointer-events: none; animation: hrrise 0.6s ease-in-out infinite alternate; }
+    /* UPU 3 item 2: the Workshop's two tabs, the gem balance and the Gem Perks tab */
+    .hr-tabs { display: flex; gap: 0.8em; flex: 1; min-width: 0; }
+    .hr-tab { font: inherit; font-size: 2.3em; font-weight: 700; height: 1.9em; padding: 0 0.8em; white-space: nowrap; border-radius: 0.95em; border: 0.12em solid #4a2c16; background: rgba(255,248,232,0.55); color: #4a2c16; cursor: pointer; }
+    .hr-tab.on { background: #fff8e8; box-shadow: 0 0 0 0.14em #ffd23f; }
+    .hr-mobile .hr-tab { min-height: 44px; }
+    .hr-gem { display: inline-block; width: 0.8em; height: 0.8em; background: #5cd6ff; clip-path: polygon(22% 8%, 78% 8%, 100% 40%, 50% 100%, 0 40%); vertical-align: -0.08em; flex: none; }
+    .hr-perktab { display: flex; flex-direction: column; gap: 0.8em; flex: 1; min-height: 0; }
+    .hr-lvrow { display: flex; align-items: center; gap: 1em; } .hr-lvrow b { font-size: 3em; font-weight: 700; white-space: nowrap; }
+    .hr-xpbar { position: relative; flex: 1; height: 2.6em; border-radius: 1.3em; background: #e4dfd2; border: 0.18em solid #4a2c16; overflow: hidden; }
+    .hr-xpfill { height: 100%; background: linear-gradient(180deg, #b6f08f, #5cbf3f); }
+    .hr-xpnum { position: absolute; left: 0; right: 0; top: 0.1em; text-align: center; font-size: 1.8em; font-weight: 700; color: #2f2338; line-height: 1.3; }
+    .hr-perkgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1em 1.4em; flex: 1; min-height: 0; }
+    /* UPU 3 item 3: the card's category (data/categories) on its border, icon tile, "next" number and tag */
+    .hr-card[data-cat], .hr-card.can[data-cat] { border-color: var(--cat); border-width: 0.3em; }
+    .hr-card[data-cat] .hr-ictile { background: var(--cat-soft); box-shadow: 0 0 0 0.22em var(--cat); }
+    .hr-card[data-cat] .hr-now { color: var(--cat-dark); font-weight: 700; font-size: 1.9em; }
+    .hr-card[data-cat] .hr-now.hr-lockline { color: #7a3410; font-size: 1.8em; }
+    .hr-side { display: flex; flex-direction: column; align-items: flex-end; gap: 0.2em; align-self: flex-start; }
+    .hr-cat { font-size: 1.8em; font-weight: 700; line-height: 1.1; white-space: nowrap; padding: 0 0.45em; border-radius: 0.6em; background: var(--cat-soft); color: var(--cat-dark); }
+    /* a phone held upright: the stage is a 219 px strip, so the Workshop takes the whole screen, in px type */
+    @media (max-aspect-ratio: 1/1) and (max-width: 600px) {
+      #workshop.hr-ws { position: fixed; inset: 6px; font-size: 8px; padding: 0 1em 1em; gap: 0.8em; overflow: auto; }
+      #workshop .hr-ws-head { flex-wrap: wrap; gap: 0.8em; margin: 0 -1em; padding: 0.8em 1em; justify-content: space-between; }
+      #workshop .hr-tabs { flex: 1 1 100%; } #workshop .hr-tab { flex: 1; font-size: 2em; min-height: 44px; }
+      #workshop .hr-gearview { display: none; }
+      #workshop .hr-ws-coins { font-size: 2.1em; }
+      #workshop .hr-ws-pad, #workshop .hr-ws-back { font-size: 1.8em; width: auto; height: 44px; min-height: 44px; padding: 0 0.8em; }
+      #workshop .hr-ws-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.2em 0.8em; flex: none; }
+      #workshop .hr-perkgrid { grid-template-columns: minmax(0, 1fr); flex: none; }
+      #workshop .hr-card { padding: 0.8em; gap: 0.5em; min-width: 0; }
+      #workshop .hr-card-top { flex-wrap: wrap; gap: 0.3em 0.8em; }
+      #workshop .hr-cname { flex: 1 1 60%; } #workshop .hr-cname b { font-size: 1.8em; white-space: normal; } #workshop .hr-desc { font-size: 1.5em; white-space: normal; line-height: 1.2; }
+      #workshop .hr-side { flex: 1 1 100%; flex-direction: row; justify-content: space-between; align-items: center; }
+      #workshop .hr-lv, #workshop .hr-cat { font-size: 1.5em; align-self: center; }
+      #workshop .hr-pips { gap: 1px; } #workshop .hr-pips i { border-width: 1px; }
+      #workshop .hr-card .hr-now { font-size: 1.75em; }
+      #workshop.hr-ws { z-index: 5; }
+      #workshop .hr-buy { font-size: 2em; height: 44px; }
+      #workshop .hr-card .hr-buy { flex: none; }
+      #workshop .hr-ws-foot { grid-template-columns: minmax(0, 1fr); gap: 0.8em; }
+      #workshop .hr-glabel, #workshop .hr-sel { font-size: 1.5em; } #workshop .hr-sel { min-height: 44px; }
+      #workshop .hr-twpair .hr-buy { font-size: 1.7em; }
+      .hr-quip { position: fixed; bottom: 3%; font-size: 14px; width: max-content; max-width: 92vw; white-space: normal; text-align: center; }
+    }
     /* ── boot screen: drawn by this file alone, before any script. Transforms only (compositor), so it never stands still
        while the game parses; the bar slows down towards the end but never stops (src/ui/BootScreen.ts completes it). ── */
     #boot { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; color: #fff;

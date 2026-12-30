@@ -3,6 +3,8 @@
 import { domButton as button, domEl as el } from './dom';
 import { icon } from './icons';
 import { markCue } from './BuyCueFx';
+import { paintCategory } from './CardColor';
+import { PERK_CATEGORY } from '../game/data/categories';
 import { t, type LocaleKey } from '../game/data/locales';
 import { PERKS, PERK_IDS, type PerkId } from '../game/data/progression';
 import { perkPrice, perkValue, xpToNext } from '../game/meta/Progression';
@@ -27,6 +29,7 @@ export function perkTab(locale: LocaleId, save: SaveV1, buy: (id: PerkId) => voi
   for (const id of PERK_IDS) {
     const def = PERKS[id], at = g.perks[id], max = def.prices.length, price = perkPrice(save, id);
     const card = el('div', `hr-card hr-perk hr-perk-${id}${price !== null && g.gems >= price ? ' can' : ''}`); card.id = `perk_${id}`;
+    paintCategory(card, PERK_CATEGORY[id]);
     const top = el('div', 'hr-card-top');
     top.appendChild(icon('gem', 'hr-ico hr-ictile'));
     const name = el('div', 'hr-cname');
