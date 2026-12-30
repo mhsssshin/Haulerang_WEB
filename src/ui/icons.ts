@@ -14,6 +14,7 @@ const ICONS = {
   lock: `<path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" ${L}/><rect x="5" y="11" width="14" height="9.500" rx="2" fill="#cfc8d8" ${L}/>`,
   hold: `<path d="M9 13V5.500c0-1.800 2.800-1.800 2.800 0V11l5 1c1.700.4 2.400 1.400 2.100 3l-1 6H10l-4.500-6c-1-1.500.8-2.800 2-1.700z" fill="#fff" ${L}/><path d="M5.500 6a5 5 0 0 1 9.800 0" fill="none" stroke="#f08a1c" stroke-width="2" stroke-linecap="round"/>`,
   finger: `<path d="M9.5 3.200c0-1.800 3-1.800 3 0V11l5.200 1c1.800.4 2.600 1.500 2.300 3.200l-1 6.300h-8.500l-4.800-6.300c-1.100-1.500.9-3 2.200-1.800l1.600 1.500z" fill="#fff" ${L}/>`,
+  gem: `<path d="M6 4h12l4.5 6L12 21.500 1.500 10z" fill="#5cd6ff" ${L}/><path d="M1.500 10h21M8 10l4 11.500L16 10l-2-6M8 10l2-6" fill="none" ${L}/>`,
   release: `<path d="M4 18c0-8 5-13 14-13 2.500 0 2.500 3.500 0 3.800-6 .5-9.500 3.700-10.200 9.400C7.400 20.700 4 20.500 4 18z" fill="#f2913a" ${L}/><path d="M14 14h6M12.500 18h5" fill="none" stroke="#f08a1c" stroke-width="2" stroke-linecap="round"/>`,
 } as const;
 export type IconId = keyof typeof ICONS;

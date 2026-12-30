@@ -51,6 +51,7 @@ if (!isMainThread) {
       misses, distCurve: cs[0].distCurve,
       spendAtRelic: [0, 1, 2, 3, 4].map((i) => med(cs.map((c) => c.spendAtRelic[i] ?? null))),
       levelsAtRelic5: cs[0].levelsAtRelic5,
+      growthAt: cs[0].growthAt,
       featherMin: med(cs.map((c) => c.featherMin)), featherAffordMin: med(cs.map((c) => c.featherAffordMin)), milestones: med(cs.map((c) => c.milestones)),
     };
   }
@@ -84,7 +85,7 @@ if (!isMainThread) {
   report.hash = hash; report.ms = Date.now() - t0;
   writeFileSync('tests/balance-report.json', JSON.stringify(report, null, 1));
   const f = (x) => (x === null ? '—' : typeof x === 'number' ? (Number.isInteger(x) ? `${x}` : x.toFixed(2)) : `${x}`);
-  for (const p of profiles) { const s = summary[p]; console.log(`${p.padEnd(10)} relics ${s.relicMin.map(f).join('/')} (reached ${s.relicReached.map((x) => Math.round(x * 100)).join('/')}%) allMax ${f(s.allMaxMin)} catch ${f(s.catchRate)} [${s.catchByPhase.map(f).join(' ')}] run ${f(s.runLengthMedian)} dur ${f(s.durStartP50)}→${f(s.durEndP50)} maxT ${s.maxTicks} gap95 ${f(s.goalGapP95)} throws ${f(s.throwsMedian)} misses ${JSON.stringify(s.misses)} spend@relic ${s.spendAtRelic.map(f).join('/')} lv@5 ${JSON.stringify(s.levelsAtRelic5)} featherlight@min ${f(s.featherMin)} (affordable ${f(s.featherAffordMin)}) markers ${f(s.milestones)}`); }
+  for (const p of profiles) { const s = summary[p]; console.log(`${p.padEnd(10)} relics ${s.relicMin.map(f).join('/')} (reached ${s.relicReached.map((x) => Math.round(x * 100)).join('/')}%) allMax ${f(s.allMaxMin)} catch ${f(s.catchRate)} [${s.catchByPhase.map(f).join(' ')}] run ${f(s.runLengthMedian)} dur ${f(s.durStartP50)}→${f(s.durEndP50)} maxT ${s.maxTicks} gap95 ${f(s.goalGapP95)} throws ${f(s.throwsMedian)} misses ${JSON.stringify(s.misses)} spend@relic ${s.spendAtRelic.map(f).join('/')} lv@5 ${JSON.stringify(s.levelsAtRelic5)} featherlight@min ${f(s.featherMin)} (affordable ${f(s.featherAffordMin)}) markers ${f(s.milestones)} growth(seed 1: relic1, relic5, end) ${JSON.stringify(s.growthAt)}`); }
   console.log(`ads gain ${f(adsGain)}`);
   let failed = 0;
   for (const [name, pass] of checks) { if (!pass) failed++; console.log(`${pass ? 'PASS' : 'FAIL'} ${name}`); }

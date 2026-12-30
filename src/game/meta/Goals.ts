@@ -2,6 +2,7 @@
 // the next relic (metres to go past the best) and the next Arm Power level (coins to go). Pure over the save.
 import { nextGoal, nextMilestone, type MilestoneGoal, type Summary } from './Run';
 import { upgradePrice, lockedBy } from './Economy';
+import { costMul, type Growth } from './Progression';
 import { UPGRADE_IDS, type RelicId, type UpgradeId } from '../data/ids';
 import type { SaveV1 } from '../../core/saveSchema';
 
@@ -23,23 +24,25 @@ export type SummaryHook =
   | { kind: 'carry'; items: NonNullable<Summary['saved']> }
   | { kind: 'upgrade'; id: UpgradeId; toLevel: number; left: number };
 
-export function summaryHook(s: Pick<Summary, 'saved'>, save: Pick<SaveV1, 'coins' | 'upgrades'>): SummaryHook | null {
+export function summaryHook(s: Pick<Summary, 'saved'>, save: Pick<SaveV1, 'coins' | 'upgrades'> & { growth?: Growth }): SummaryHook | null {
+  const mul = save.growth ? costMul({ growth: save.growth }) : 1;
   if (s.saved?.length) return { kind: 'carry', items: s.saved };
   let pick: { id: UpgradeId; cost: number } | null = null;
-  for (const id of UPGRADE_IDS) { const c = lockedBy(save.upgrades, id) ? null : upgradePrice(save.upgrades, id); if (c !== null && (pick === null || c < pick.cost)) pick = { id, cost: c }; }
+  for (const id of UPGRADE_IDS) { const c = lockedBy(save.upgrades, id) ? null : upgradePrice(save.upgrades, id, mul); if (c !== null && (pick === null || c < pick.cost)) pick = { id, cost: c }; }
   // the distance track first once it is affordable; otherwise the cheapest one (the closest goal)
-  const arm = upgradePrice(save.upgrades, 'arm');
+  const arm = upgradePrice(save.upgrades, 'arm', mul);
   if (arm !== null && arm <= save.coins) pick = { id: 'arm', cost: arm };
   return pick ? { kind: 'upgrade', id: pick.id, toLevel: save.upgrades[pick.id] + 1, left: Math.max(0, pick.cost - save.coins) } : null;
 }
 
-export function readyGoals(save: Pick<SaveV1, 'relics' | 'bestM' | 'coins' | 'upgrades'>): ReadyGoals {
+export function readyGoals(save: Pick<SaveV1, 'relics' | 'bestM' | 'coins' | 'upgrades'> & { growth?: Growth }): ReadyGoals {
+  const mul = save.growth ? costMul({ growth: save.growth }) : 1;
   const g = nextGoal(save.relics.length, save.bestM);
   const relic = g ? { id: g.relic, nameKey: g.nameKey, atM: g.atM, leftM: g.toGoM, frac: clamp01(save.bestM / g.atM) } : null;
   let pick: { id: UpgradeId; cost: number } | null = null;
-  const armCost = upgradePrice(save.upgrades, 'arm');
+  const armCost = upgradePrice(save.upgrades, 'arm', mul);
   if (armCost !== null) pick = { id: 'arm', cost: armCost };
-  else for (const id of UPGRADE_IDS) { const c = lockedBy(save.upgrades, id) ? null : upgradePrice(save.upgrades, id);if (c !== null && (pick === null || c < pick.cost)) pick = { id, cost: c }; }
+  else for (const id of UPGRADE_IDS) { const c = lockedBy(save.upgrades, id) ? null : upgradePrice(save.upgrades, id, mul);if (c !== null && (pick === null || c < pick.cost)) pick = { id, cost: c }; }
   const upgrade = pick ? { id: pick.id, toLevel: save.upgrades[pick.id] + 1, cost: pick.cost, left: Math.max(0, pick.cost - save.coins), frac: clamp01(save.coins / pick.cost) } : null;
   const ms = nextMilestone(save.relics.length, save.bestM);
   const milestone = ms ? { ...ms, frac: clamp01((save.bestM - ms.fromM) / Math.max(1, ms.atM - ms.fromM)) } : null;

@@ -37,6 +37,7 @@ import { gearLook, EVOLUTION_AT } from '../game/data/gear';
 import { TIERS } from '../game/data/altitude';
 import { drawHud, drawGhost, drawJourney, hudRects, TIER_TOAST_SEC, JOURNEY_BOX } from './Hud';
 import { journeyAt } from '../game/meta/Journey';
+import { incomeMul, xpToNext } from '../game/meta/Progression';
 import { readyGoals } from '../game/meta/Goals';
 import { chainCoins } from '../game/meta/Events';
 import { EVENT } from '../game/data/events';
@@ -511,7 +512,8 @@ export class Renderer {
     drawHud(c, {
       distanceM: st ? Math.max(0, (flying ? st.x : st.maxX) / 10) : (g.lastResult?.distanceM ?? 0),
       bestM: g.save.bestM, bestLabel: t(this.locale, 'hud.best'), coins: this.wallet(g.save.coins, dtSec),
-      haulCoins: st && (g.state === 'FLIGHT' || g.state === 'WINDUP') ? haulValue(perBiomeMetres(st.maxX), st.haul.reduce((a, h) => a + h.coins, 0), g.save.relics.length, g.bankStreak, g.windOfDay, relicBonus(g.save.relics, 'coins')) : 0,
+      growth: { label: t(this.locale, 'growth.level', { n: g.save.growth.level }), frac: g.save.growth.xp / xpToNext(g.save.growth.level), gems: g.save.growth.gems },
+      haulCoins: st && (g.state === 'FLIGHT' || g.state === 'WINDUP') ? haulValue(perBiomeMetres(st.maxX), st.haul.reduce((a, h) => a + h.coins, 0), g.save.relics.length, g.bankStreak, g.windOfDay, relicBonus(g.save.relics, 'coins') * incomeMul(g.save)) : 0,
       spin: st && g.state !== 'WINDUP' ? st.s : null, streak: g.streak,
       hint: coach ? null : this.hintText ?? (this.toast ? this.toast.text : null), callout: this.callout,
       banner: this.banner, tierToast: this.tierToast,

@@ -2,6 +2,7 @@
 // and progress path as Game.finish, a shop visit at every run end. Wall clock = sim seconds + 6 s per throw,
 // + 5 s per Run Summary, + 15 s per Workshop visit that buys, + 30 s per rewarded ad watched.
 import { discover } from '../../src/game/meta/Codex';
+import { addThrowXp, affordablePerk, buyPerk, incomeMul, costMul } from '../../src/game/meta/Progression';
 import { applyQuestThrow } from '../../src/game/meta/Quest';
 import { createThrow, stepThrow, isOver, throwResult } from '../../src/game/sim/Flight';
 import { ticksToHand } from '../../src/game/sim/Catch';
@@ -52,6 +53,8 @@ export interface Career {
   featherMin: number | null; milestones: number;
   /** B1: first minute the wallet could pay for Featherlight (a player sees the shop's red dot then) */
   featherAffordMin: number | null;
+  /** level and perk steps at relic 1, at relic 5 and at the end of the career */
+  growthAt: Array<{ level: number; income: number; xp: number; cost: number }>;
 }
 
 /** look-ahead (skilled): a clone stretches `more` ticks, then flies untouched to the hand x; safe = arrives inside reach − margin */
@@ -84,8 +87,9 @@ export function runCareer(p: Policy, seed: number, limitMin = 400): Career {
   const c: Career = {
     profile: p.name, seed, relicMin: [], relicThrows: [], allMaxMin: null, endMin: 0, throws: 0,
     catchByPhase: [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]], runLengths: [], durStart: [], durEnd: [], maxTicks: 0,
-    goalGaps: [], first: { m: 0, caught: false, bank: 0 }, ads: { offers: 0, watched: 0, fetchCoins: 0 }, misses: {}, distCurve: [], spendAtRelic: [], levelsAtRelic5: null, featherMin: null, milestones: 0, featherAffordMin: null,
+    goalGaps: [], first: { m: 0, caught: false, bank: 0 }, ads: { offers: 0, watched: 0, fetchCoins: 0 }, misses: {}, distCurve: [], spendAtRelic: [], levelsAtRelic5: null, featherMin: null, milestones: 0, featherAffordMin: null, growthAt: [],
   };
+  const growth = (): Career['growthAt'][number] => ({ level: s.growth.level, ...s.growth.perks });
   const allMax = (): boolean => UPGRADE_IDS.every((id) => s.upgrades[id] >= UPGRADE_MAX[id]);
   // play until everything is maxed AND the last relic is home (or the limit): both medians stay unbiased
   while (t / 60 < limitMin && !(allMax() && s.relics.length >= 5) && c.throws < 6000) {
@@ -138,7 +142,7 @@ export function runCareer(p: Policy, seed: number, limitMin = 400): Career {
     if (c.throws % 25 === 0) c.distCurve.push(Math.round(r.distanceM));
     const phase = Math.min(5, s.relics.length);
     const pb = r.distanceM > s.bestM;
-    const b = bank({ r, bestM: s.bestM, relicsRetrieved: s.relics.length, streak: run.streak + eventStreakAdd(st.event), windOfDay: 'calm', firstCatchEver: s.stats.catches === 0, bonusMul: relicBonus(s.relics, 'coins') });
+    const b = bank({ r, bestM: s.bestM, relicsRetrieved: s.relics.length, streak: run.streak + eventStreakAdd(st.event), windOfDay: 'calm', firstCatchEver: s.stats.catches === 0, bonusMul: relicBonus(s.relics, 'coins') * incomeMul(s) });
     if (c.throws === 0) c.first = { m: r.distanceM, caught: r.caught, bank: b.bank };
     c.throws++; runThrows++;
     (c.catchByPhase[phase] as [number, number])[1]++;
@@ -160,16 +164,18 @@ export function runCareer(p: Policy, seed: number, limitMin = 400): Career {
     const prog = applyThrowProgress(s, r);
     discover(s, r); // E11: first-find bonuses, as Game.finish
     if (applyQuestThrow(s, r.distanceM)) goalThisRun = true; // UPU 2: a distance goal is a goal
+    addThrowXp(s, r); // as Game.finish
     if (c.featherAffordMin === null && s.coins >= MODELS.featherlight.price) c.featherAffordMin = t / 60;
     if (prog.milestones.length) { c.milestones += prog.milestones.length; goalThisRun = true; } // B1: a marker is a goal
     if (s.relics.length > relicsBefore) {
       c.relicMin.push(t / 60); c.relicThrows.push(c.throws); goalThisRun = true;
       c.spendAtRelic.push(+(spentOn(s.upgrades) / ALL_SPEND).toFixed(3));
+      if (s.relics.length === 1 || s.relics.length === 5) c.growthAt.push(growth());
       if (s.relics.length >= 5) c.levelsAtRelic5 = { ...s.upgrades };
     }
     if (pb) goalThisRun = true;
     // a caught throw keeps the run going, unless the bot cashes out to the Workshop (READY → Workshop ends the run)
-    if (rescued || (r.caught && !(runThrows >= p.cashOutAt && affordable(s.upgrades, s.coins).length > 0))) continue;
+    if (rescued || (r.caught && !(runThrows >= p.cashOutAt && affordable(s.upgrades, s.coins, costMul(s)).length > 0))) continue;
     c.runLengths.push(runThrows); runThrows = 0;
     if (!r.caught) {
       // run over by a miss: summary (+ the one rewarded offer)
@@ -186,7 +192,11 @@ export function runCareer(p: Policy, seed: number, limitMin = 400): Career {
     }
     s.runsTotal++; run = newRun(); events.current = null;
     let bought = 0;
-    for (let id = p.shop(s.upgrades, s.coins, mem); id; id = p.shop(s.upgrades, s.coins, mem)) { if (!buyUpgrade(s, id).ok) break; bought++; }
+    // gems first: the cheapest perk step while they last (a free choice — gems buy nothing else)
+    for (let id = affordablePerk(s); id; id = affordablePerk(s)) { if (!buyPerk(s, id)) break; bought++; }
+    // the policies compare table prices, so their wallet is scaled by the cost perk
+    const wallet = (): number => s.coins / costMul(s);
+    for (let id = p.shop(s.upgrades, wallet(), mem); id; id = p.shop(s.upgrades, wallet(), mem)) { if (!buyUpgrade(s, id).ok) break; bought++; }
     // boomerangs: bought in price order once one costs no more than the next upgrade; the bots fly Featherlight (the one
     // whose effect needs no new skill), the rest are a coin sink to them
     for (const id of MODEL_IDS) {
@@ -213,6 +223,7 @@ export function runCareer(p: Policy, seed: number, limitMin = 400): Career {
   }
   if (allMax() && c.allMaxMin === null) c.allMaxMin = t / 60;
   c.endMin = t / 60; c.maxTicks = maxTicks;
+  c.growthAt.push(growth());
   void TUNING;
   return c;
 }

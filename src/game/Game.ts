@@ -13,6 +13,7 @@ import type { Loadout, ThrowResult } from './data/types';
 import type { HintId, WindOfDayIdT } from './data/ids';
 import { applyThrowProgress, type ProgressEvents } from './meta/Progress';
 import { bank, affordable, starterGrant, type Bank } from './meta/Economy';
+import { addThrowXp, incomeMul, costMul, type XpGain } from './meta/Progression';
 import { newRun, runCatch, runMiss, runSave,missCause,nextGoal, nextMilestone, endLine, type RunState, type Summary } from './meta/Run';
 import { applyQuestThrow, questView } from './meta/Quest';
 import { tomorrowPreview, dayNumber } from './meta/Daily';
@@ -50,6 +51,8 @@ export interface GameHooks {
   onCarry?(items: ItemId[], game: Game): void;
   /** E28: the chain event was completed and paid */
   onEventBonus?(coins: number, game: Game): void;
+  /** this throw's XP filled at least one level (its gems are banked) */
+  onLevelUp?(gain: XpGain, game: Game): void;
   /** UPU 2: this throw reached a distance goal (its coins are in the wallet) */
   onQuest?(coins: number, game: Game): void;
 }
@@ -282,7 +285,7 @@ export class Game {
     s.stats.stretchTicks += r.stretchTicks;
     s.carryItems = carryOver(st, s.items.equipped); // E25: caught or not
     // bank before progress: the PB bonus and misty zones use the state the throw was flown in (BALANCE §5)
-    const b = bank({ r, bestM: s.bestM, relicsRetrieved: s.relics.length, streak: this.run.streak + eventStreakAdd(st.event), windOfDay: this.windOfDay, firstCatchEver: s.stats.catches === 0, bonusMul: relicBonus(s.relics, 'coins') });
+    const b = bank({ r, bestM: s.bestM, relicsRetrieved: s.relics.length, streak: this.run.streak + eventStreakAdd(st.event), windOfDay: this.windOfDay, firstCatchEver: s.stats.catches === 0, bonusMul: relicBonus(s.relics, 'coins') * incomeMul(s) });
     this.lastBank = b;
     this.rescued = !r.caught && this.saveReady && !this.midasThrow;
     if (r.caught) {
@@ -316,6 +319,7 @@ export class Game {
     const prog = applyThrowProgress(s, r);
     const codex = discover(s, r); // E11: first finds pay their bonus
     const questPaid = applyQuestThrow(s, r.distanceM); // UPU 2: caught or not
+    const gain = addThrowXp(s, r); // XP for every throw, caught or not
     this.runQuestPaid += questPaid;
     if (!r.caught && !this.rescued) {
       const starter = starterGrant(s); // the first upgrade is always within reach after a first miss
@@ -323,7 +327,7 @@ export class Game {
       this.summary = {
         starter,
         runBank: this.run.bank, dropped: b.dropped, bestStreak: this.run.bestStreak, distanceM: r.distanceM, runBestM: this.run.bestM,
-        cause: missCause(r), nextGoal: nextGoal(s.relics.length, s.bestM), nextMilestone: nextMilestone(s.relics.length, s.bestM), affordable: affordable(s.upgrades, s.coins), tomorrow: tomorrowPreview(s),
+        cause: missCause(r), nextGoal: nextGoal(s.relics.length, s.bestM), nextMilestone: nextMilestone(s.relics.length, s.bestM), affordable: affordable(s.upgrades, s.coins, costMul(s)), tomorrow: tomorrowPreview(s),
         daily: this.dailyRun !== null ? { day: dayNumber(this.dailyRun) } : null,
         tier: { run: this.runTier, best: s.bestTier, isNew: this.runNewTier },
         saved: [...s.carryItems],
@@ -337,6 +341,7 @@ export class Game {
     this.ghost = null;
     this.hooks.onSaveDirty();
     this.hooks.onProgress?.(prog, this);
+    if (gain.levels) this.hooks.onLevelUp?.(gain, this); // first: the toasts below carry its note on
     if (codex.found.length) this.hooks.onCodex?.(codex, this); // first: a later toast this throw carries it on
     if (questPaid) this.hooks.onQuest?.(questPaid, this); // before the toasts below, which carry its note on
     if (paid.length) this.hooks.onOrders?.(paid, this);

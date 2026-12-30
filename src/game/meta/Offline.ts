@@ -3,6 +3,7 @@
 // the clock in.
 import { OFFLINE } from '../data/economy';
 import { basketCoins } from './Economy';
+import { incomeMul } from './Progression';
 import type { SaveV1 } from '../../core/saveSchema';
 
 /** a full basket is a day-one Daily Basket (no streak bonus) */
@@ -22,8 +23,9 @@ export function offlineVisit(s: SaveV1, nowMs: number): number {
   const last = s.lastVisitMs;
   s.lastVisitMs = nowMs;
   if (last === null || s.throwsTotal === 0) return s.offlinePending;         // never on the first visit
-  const grown = offlineCoins(s.upgrades, nowMs - last);
-  if (grown > 0) s.offlinePending = Math.max(s.offlinePending, Math.min(fullBasket(s), s.offlinePending + grown));
+  const mul = incomeMul(s); // the coin perk raises what grows and the basket it can fill
+  const grown = Math.round(offlineCoins(s.upgrades, nowMs - last) * mul);
+  if (grown > 0) s.offlinePending = Math.max(s.offlinePending, Math.min(Math.round(fullBasket(s) * mul), s.offlinePending + grown));
   return s.offlinePending;
 }
 

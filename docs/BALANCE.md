@@ -138,11 +138,11 @@ gust zone = vertical band ±60, relic 24.
 | 2 | 100 | 300 | 290 | 4.2 | 1.0 | gusts |
 | 3 | 300 | 700 | 680 | 4.2 | 1.0 | sea wind ax ±40 px/s² in seeded 50 m bands |
 | 4 | 700 | 1400 | 1380 | 7.5 | 0.85 | updraft columns |
-| 5 | 1400 | 2500 | 2450 | 8.5 | 0.6 | gusts |
-| ∞ | 2500 | — | — | 8.5 | 0.6 | gusts |
+| 5 | 1400 | 2500 | 2450 | 6.6 | 0.6 | gusts |
+| ∞ | 2500 | — | — | 6.6 | 0.6 | gusts |
 
 T17 retune: coinMul and sagMul above replace the v2.0 values (1.0 / 1.8 / 3.0 / 5.0 / 8.0 / 8.0 and sagMul 0.7 for 5–6); coinMul never
-drops with distance, so a further biome always pays at least as much per metre.
+drops with distance, so a further biome always pays at least as much per metre. (Superseded for biomes 5–6 by §5b.)
 
 ### 4.5 Distance markers (IMPROVEMENTS B1, 2026-12-26, `data/milestones.ts`)
 Relic 1 (95 m) → relic 2 (290 m) took ~17 min with no goal in between. Three one-time markers cut it into ~2–3-min steps:
@@ -190,7 +190,7 @@ Distance-only reference (no items, GOOD, streak 0, all relics retrieved):
 
 | Distance m | 30 | 60 | 100 | 200 | 300 | 500 | 700 | 1,000 | 1,400 | 2,000 | 2,500 | 3,000 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Coins | 8 | 16 | 26 | 182 | 338 | 674 | 1,010 | 1,910 | 3,110 | 5,150 | 6,850 | 8,550 |
+| Coins | 8 | 16 | 26 | 182 | 338 | 674 | 1,010 | 1,910 | 3,110 | 4,694 | 6,014 | 7,334 |
 
 Fetch by rewarded ad pays `round(recoverFraction × droppedHaul)`, `recoverFraction` 2.0 (T17; the knob existed at 1.0 but
 the game paid the bare haul): "Pip brings it back with interest". Fetch for coins still pays the haul itself.
@@ -203,6 +203,32 @@ Offline orchard harvest (C5, `data/economy.ts` `OFFLINE`): away < 30 min → 0; 
 `max(1, round(B × min(away, 12 h) / 12 h))` with `B = round(0.6 × cheapestNext)` (a Daily Basket without the streak
 bonus). Unclaimed coins stop at `B`. A clock that moved back, a first visit and a maxed account earn 0. Free, no ad.
 The bots have no time away, so it is outside §7.
+
+## 5b. Growth: XP → level → gems → permanent multipliers (player feedback 2026-12-30, UPU benchmark 3, `data/progression.ts`)
+```
+XP per throw   = round((5 + 0.1 × distanceM + 0.5 × items aboard + 10 if caught + 5 if PERFECT) × xpMul)
+XP to L + 1    = 40 + 250 × (L − 1)          // max level 999
+gems per level = 1, + 2 on every 5th level
+```
+| Perk | per step | steps | gem price of step n (from 1) | total | at max |
+|---|---|---|---|---|---|
+| Coins (`income`) | +10 % | 10 | 14 + 4 × (n − 1) | 320 | ×2.00 |
+| XP (`xp`) | +10 % | 10 | 14 + 4 × (n − 1) | 320 | ×2.00 |
+| Cost (`cost`) | −5 % | 8 | 14 + 4 × (n − 1) | 224 | ×0.60 |
+
+The coin multiplier applies to throw pay (bank and dropped haul) and the offline orchard; fixed rewards (quests, markers,
+session milestones, basket) are not multiplied. The cost multiplier applies to upgrades, Tailwind, models and items
+(not the swap slot). Old saves start at level 1 with no retroactive XP.
+
+**Compensation:** the perks add income, so Cloud Isles and Jet Stream `coinMul` went 8.5 → **6.6**. They now pay less per
+metre than the Canyon (7.5), which replaces the T17 rule that coinMul never drops with distance. No target window moved.
+
+**Measured** (`npm run balance`, 50 seeds): 19/19, hash `a6923a1ae84afd02`; relic minutes `reasonable`
+6.1 / 18.5 / 36.5 / 70.9 / 90.2, `noAds` 6.1 / 19.2 / 36.8 / 72.0 / 90.3, `ads` 6.0 / 17.5 / 34.4 / 65.9 / 80.2,
+`casual` 9.8 / 65.0 / 116.5 / 198.9 / 281.7, `skilled` 4.2 / 14.8 / 27.5 / 48.2 / 69.2; all maxed 302.7; catch rate
+0.65 / 0.80 / 0.99 (casual / reasonable / skilled). The bots buy the cheapest affordable perk first; the first one
+comes around throw 11. **Thin margins:** relic 1 6.1 (floor 6), relic 2 18.5 (floor 18), relic 5 90.2 (floor 90),
+casual catch 0.65 (top 0.65).
 
 ## 6. Upgrade costs
 `cost(lv) = round(base × (lv + 1)^exp × geo^min(lv, lateFrom) × lateGeo^max(0, lv − lateFrom))`, lv = current level (cost of lv → lv+1).

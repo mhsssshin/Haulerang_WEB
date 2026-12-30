@@ -39,4 +39,5 @@ import './session.test';
 import './events.test';
 import './quest.test';
 import './buycue.test';
+import './progression.test';
 export { cases } from './lib/t';

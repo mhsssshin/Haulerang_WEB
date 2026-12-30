@@ -3,11 +3,12 @@
 // (the Workshop is a menu, never a rewarded ad here); every change is saved at once by the caller.
 import { domButton as button, domEl as el } from './dom';
 import { t, type LocaleKey } from '../game/data/locales';
-import { ITEM_IDS, ITEM_PRICE, SWAP_PRICE, type ItemId } from '../game/data/items';
+import { ITEM_IDS, ITEM_PRICE, type ItemId } from '../game/data/items';
 import { drawItemIcon, ITEM_TINT } from '../render/ItemIcons';
 import type { LocaleId } from '../game/data/ids';
 import type { SaveV1 } from '../core/saveSchema';
 import { markCue } from './BuyCueFx';
+import { itemPrice, swapPrice } from '../game/meta/Shop';
 
 export interface LaunchPadActions { buy(id: ItemId): void; equip(id: ItemId | null): void; buySwap(): void; back(): void; fresh?(): ReadonlySet<string> }
 const PIC = 120;
@@ -35,7 +36,7 @@ export class LaunchPad {
     e.appendChild(el('p', 'hr-padsub', this.tr('pad.sub')));
     const grid = el('div', 'hr-boomgrid hr-padgrid');
     for (const id of ORDER) {
-      const owned = s.items.owned.includes(id), on = s.items.equipped === id, price = ITEM_PRICE[id], can = !owned && s.coins >= price;
+      const owned = s.items.owned.includes(id), on = s.items.equipped === id, price = itemPrice(s, id), can = !owned && s.coins >= price;
       const card = el('div', `hr-card hr-bcard${on ? ' on' : can ? ' can' : ''}`); card.id = `pad_${id}`;
       card.appendChild(this.picture(id));
       card.appendChild(el('b', 'hr-bname', this.tr(`pad.${id}`)));
@@ -46,13 +47,13 @@ export class LaunchPad {
       grid.appendChild(card);
     }
     // Swap: the sixth card (the two-way arrow instead of an item)
-    const sw = s.items.swap, canSw = !sw && s.coins >= SWAP_PRICE;
+    const sw = s.items.swap, canSw = !sw && s.coins >= swapPrice(s);
     const card = el('div', `hr-card hr-bcard${sw ? ' on' : canSw ? ' can' : ''}`); card.id = 'pad_swap';
     card.appendChild(this.swapPicture());
     card.appendChild(el('b', 'hr-bname', this.tr('pad.swap')));
     card.appendChild(el('span', 'hr-bfx', this.tr('pad.swap.desc')));
     if (sw) card.appendChild(button('hr-buy active', this.tr('pad.owned'), 'buySwap', () => undefined, true));
-    else card.appendChild(this.priceButton('buySwap', SWAP_PRICE, () => this.act.buySwap(), !canSw));
+    else card.appendChild(this.priceButton('buySwap', swapPrice(s), () => this.act.buySwap(), !canSw));
     if (this.act.fresh?.().has('swap')) markCue(card, this.tr('cue.tap'));
     grid.appendChild(card);
     e.appendChild(grid);

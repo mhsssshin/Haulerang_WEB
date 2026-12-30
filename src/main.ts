@@ -22,6 +22,7 @@ import { MuteButton } from './ui/MuteButton';
 import { Panels } from './ui/Panels';
 import { Workshop } from './ui/Workshop';
 import { BuyCues } from './game/meta/BuyCue';
+import { affordablePerk, buyPerk, costMul } from './game/meta/Progression';
 import { celebrate } from './ui/BuyCueFx';
 import { quipFor, type QuipFamily } from './game/data/quips';
 import { Pause } from './ui/Pause';
@@ -170,7 +171,9 @@ async function boot(): Promise<void> {
   let codexNote: { text: string; throwN: number } | null = null;
   /** UPU 2: the goal note of this throw, carried on the same way so a later toast cannot hide it (and it cannot hide one) */
   let questNote: { text: string; throwN: number } | null = null;
-  const withCodex = (text: string): string => [text, ...[questNote, codexNote].flatMap((n) => (n && n.throwN === game.save.throwsTotal ? [n.text] : []))].join(' · ');
+  /** the level-up of this throw, carried on like the goal note */
+  let levelNote: { text: string; throwN: number } | null = null;
+  const withCodex = (text: string): string => [text, ...[levelNote, questNote, codexNote].flatMap((n) => (n && n.throwN === game.save.throwsTotal ? [n.text] : []))].join(' · ');
   const game = new Game(data, runSeed, {
     onSaveDirty: () => { data.lastVisitMs = Date.now(); save.save(); }, // offlineProgress: still here
     onProgress: (p) => {
@@ -180,6 +183,10 @@ async function boot(): Promise<void> {
       renderer.onProgress(p);
     },
     onStateChange: (s) => onState(s),
+    onLevelUp: (gain) => { // gems are in the save already
+      const text = t(renderer.locale, 'growth.levelUp', { n: game.save.growth.level, g: gain.gems });
+      adUi?.toast(withCodex(text)); levelNote = { text, throwN: game.save.throwsTotal }; save.flush();
+    },
     onCarry: (items) => { // E25: fired after the throw's other toasts, so it keeps the codex text
       const saved = t(renderer.locale, 'item.saved', { items: items.map((i) => t(renderer.locale, `pad.${i}` as LocaleKey)).join(', ') });
       adUi?.toast(withCodex(saved)); save.flush();
@@ -274,6 +281,7 @@ async function boot(): Promise<void> {
   const cheer = (family: QuipFamily, cardId: string): void => { if (uiRoot) celebrate(uiRoot, cardId, t(renderer.locale, quipFor(family, bought++))); };
   const panels = uiRoot ? new Panels(uiRoot, renderer.locale, {
     fresh: () => cues.fresh(),
+    costMul: () => costMul(data),
     questHidden: () => questSkipped,
     skipQuest: () => { questSkipped = true; },
     openRanking: () => rankOpen(),
@@ -406,14 +414,14 @@ async function boot(): Promise<void> {
   /** a card bought: saved and redrawn, then the pop and Pip's line on the new card */
   const afterBuy = (ok: boolean, done: (ok: boolean) => void, family: QuipFamily, cardId: string): void => { done(ok); if (ok) cheer(family, cardId); };
   let ctxSet = false;
-  function canBuy(): boolean { return affordable(game.save.upgrades, game.save.coins).length > 0; }
+  function canBuy(): boolean { return affordable(game.save.upgrades, game.save.coins, costMul(game.save)).length > 0; }
   /** A1: until the first upgrade is bought, an affordable Workshop pulses with a one-line "upgrade → farther" tag */
   function firstUpgradeNudge(): boolean { return canBuy() && Object.values(game.save.upgrades).every((lv) => lv === 0); }
   /** the READY bar (+ red dots, the A1 nudge) and the C3 Daily Run button */
   function readyButtons(on: boolean): void {
     const news = [...cues.fresh()];
     const evolve = news.some((c) => !c.startsWith('model:')) ? 'workshop' : news.length ? 'boom' : null;
-    panels?.showReadyButton(on, canBuy(), canBuyModel(game.save), firstUpgradeNudge(), game.dailyRunOffered, game.save.throwsTotal >= CODEX_MIN_THROWS, evolve);
+    panels?.showReadyButton(on, canBuy() || affordablePerk(game.save) !== null,canBuyModel(game.save), firstUpgradeNudge(), game.dailyRunOffered, game.save.throwsTotal >= CODEX_MIN_THROWS, evolve);
     panels?.showOffline(on ? game.save.offlinePending : 0);
     syncRankCard();
   }
@@ -443,7 +451,8 @@ async function boot(): Promise<void> {
         buyTailwind: () => shopDone(buyTailwind(game.save).ok),
         tailwindAd: () => { if (game.save.tailwindThrowsLeft > 0 || adFlow.unavailable) return; adFlow.request('rewarded', (ok) => { if (ok) { game.save.tailwindThrowsLeft = TAILWIND_MAX_THROWS; adUi?.toast(t(renderer.locale, 'ws.tailwindOn', { n: TAILWIND_MAX_THROWS })); } shopDone(ok); }); },
         adsOff: () => adFlow.unavailable,
-        back: () => { cues.markSeen('up:'); padPanel?.remove(); padPanel = null; game.closeWorkshop(); },
+        buyPerk: (id) => afterBuy(buyPerk(game.save, id), shopDone, 'perk', `perk_${id}`),
+        back: () => { cues.markSeen('up:', 'perk:');padPanel?.remove(); padPanel = null; game.closeWorkshop(); },
         openPad: () => {
           if (!uiRoot || padPanel) return;
           const done = (ok: boolean): void => { if (ok) save.flush(); padPanel?.render(); workshop?.render(); };

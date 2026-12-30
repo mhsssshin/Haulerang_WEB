@@ -9,6 +9,7 @@ import { RELIC_ORDER } from '../game/data/biomes';
 import { MODEL_IDS, type LocaleId, type ModelId } from '../game/data/ids';
 import { sprite, aspect } from '../render/Art';
 import type { SaveV1 } from '../core/saveSchema';
+import { modelPrice } from '../game/meta/Shop';
 
 export interface BoomerangShopActions { buy(id: ModelId): void; equip(id: ModelId): void; back(): void; fresh?(): ReadonlySet<string> }
 const PIC_W = 240, PIC_H = 150;
@@ -33,7 +34,7 @@ export class BoomerangShop {
     e.appendChild(head);
     const grid = el('div', 'hr-boomgrid');
     for (const id of MODEL_IDS) {
-      const m = MODELS[id], owned = s.models.owned.includes(id), on = s.models.equipped === id, can = !owned && s.coins >= m.price;
+      const m = MODELS[id], owned = s.models.owned.includes(id), on = s.models.equipped === id, price = modelPrice(s, id), can = !owned && s.coins >= price;
       const card = el('div', `hr-card hr-bcard${on ? ' on' : can ? ' can' : ''}`); card.id = `boom_${id}`;
       card.appendChild(this.picture(id));
       card.appendChild(el('b', 'hr-bname', this.tr(m.nameKey)));
@@ -41,7 +42,7 @@ export class BoomerangShop {
       if (owned) card.appendChild(button(`hr-buy${on ? ' active' : ' alt'}`, this.tr(on ? 'boom.equipped' : 'boom.equip'), `model_${id}`, () => this.act.equip(id), on));
       else {
         const b = button('hr-buy', '', `model_${id}`, () => this.act.buy(id), !can);
-        b.appendChild(el('span', 'hr-coin')); b.appendChild(document.createTextNode(` ${m.price}`)); b.dataset['cost'] = `${m.price}`;
+        b.appendChild(el('span', 'hr-coin')); b.appendChild(document.createTextNode(` ${price}`)); b.dataset['cost'] = `${price}`;
         card.appendChild(b);
       }
       if (this.act.fresh?.().has(`model:${id}`)) markCue(card, this.tr('cue.tap'));

@@ -75,10 +75,13 @@ export function lockedBy(levels: Readonly<Record<UpgradeId, number>>, id: Upgrad
   return req && levels[id] === 0 && levels[req] === 0 ? req : null;
 }
 
-/** what the next level costs this player: the table cost, except the one-time starter price (BALANCE §6b) */
-export function upgradePrice(levels: Readonly<Record<UpgradeId, number>>, id: UpgradeId): number | null {
-  if (id === ECONOMY.starter.id && UPGRADE_IDS.every((u) => levels[u] === 0)) return ECONOMY.starter.price;
-  return upgradeCost(id, levels[id]);
+/** a shop price after the cost perk (`costMul` ≤ 1, meta/Progression) */
+export function discounted(base: number, costMul = 1): number { return Math.max(1, Math.round(base * costMul)); }
+
+/** what the next level costs this player: the table cost, except the one-time starter price (BALANCE §6b), × the cost perk */
+export function upgradePrice(levels: Readonly<Record<UpgradeId, number>>, id: UpgradeId, costMul = 1): number | null {
+  const base = id === ECONOMY.starter.id && UPGRADE_IDS.every((u) => levels[u] === 0) ? ECONOMY.starter.price : upgradeCost(id, levels[id]);
+  return base === null ? null : discounted(base, costMul);
 }
 
 /** coins a miss adds so the first upgrade is always within reach; 0 once any upgrade is bought */
@@ -95,17 +98,17 @@ export function cheapestNext(levels: Readonly<Record<UpgradeId, number>>): numbe
 }
 
 /** upgrades affordable now, cheapest first */
-export function affordable(levels: Readonly<Record<UpgradeId, number>>, coins: number): UpgradeId[] {
+export function affordable(levels: Readonly<Record<UpgradeId, number>>, coins: number, costMul = 1): UpgradeId[] {
   return UPGRADE_IDS
     .filter((id) => lockedBy(levels, id) === null)
-    .map((id) => [id, upgradePrice(levels, id)] as const)
+    .map((id) => [id, upgradePrice(levels, id, costMul)] as const)
     .filter((x): x is readonly [UpgradeId, number] => x[1] !== null && x[1] <= coins)
     .sort((a, b) => a[1] - b[1]).map((x) => x[0]);
 }
 
 /** BALANCE §5 dynamic prices (all upgrades maxed → the floor) */
-export function tailwindPrice(levels: Readonly<Record<UpgradeId, number>>): number {
-  return Math.max(ECONOMY.tailwind.priceMin, Math.round(ECONOMY.tailwind.priceFraction * (cheapestNext(levels) ?? 0)));
+export function tailwindPrice(levels: Readonly<Record<UpgradeId, number>>, costMul = 1): number {
+  return discounted(Math.max(ECONOMY.tailwind.priceMin, Math.round(ECONOMY.tailwind.priceFraction * (cheapestNext(levels) ?? 0))), costMul);
 }
 /** Fetch by rewarded ad pays the dropped haul × recoverFraction (BALANCE §5: 1.5 — Pip brings back a little extra) */
 export function fetchAdReward(dropped: number): number { return Math.round(ECONOMY.fetch.recoverFraction * dropped); }

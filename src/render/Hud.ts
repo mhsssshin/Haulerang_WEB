@@ -28,6 +28,8 @@ export interface HudData {
   event?: { title: string; sub: string } | null;
   /** B3: the next session milestone, or what was just paid (done = gold with a check) */
   session?: { text: string; done: boolean } | null;
+  /** level, XP fill (0–1) and gems: a small pill between the haul and the goal card */
+  growth?: { label: string; frac: number; gems: number } | null;
   /** A2: READY goal card under the wallet — two lines with a progress bar each (frac 0–1, done = gold) */
   goals?: readonly { text: string; frac: number; done: boolean }[] | null;
 }
@@ -117,6 +119,7 @@ export function drawHud(c: CanvasRenderingContext2D, d: HudData): void {
   const hw = c.measureText(`${d.haulCoins}`).width;
   lockIcon(c, W - 40 - hw - 26, ry + 50, 1);
   box('haul', W - 40 - hw - 40, ry + 52 - (HUD_BODY_PX + 8) / 2, hw + 40, HUD_BODY_PX + 8);
+  if (d.growth) drawGrowth(c, d.growth);
   if (d.goals && d.goals.length > 0) drawGoals(c, d.goals);
   // hint
   if (d.hint) {
@@ -223,6 +226,22 @@ function drawSessionChip(c: CanvasRenderingContext2D, d: { text: string; done: b
     c.beginPath(); c.moveTo(x + 20, y + 24); c.lineTo(x + 29, y + 33); c.lineTo(x + 45, y + 14); c.stroke(); c.lineCap = 'butt';
   }
   c.fillStyle = d.done ? '#ffe066' : '#ffffff'; c.fillText(d.text, x + (d.done ? 54 : 20), y + 24);
+}
+
+/** "Lv 3 ▮▮▯ ◆ 5", right-aligned in the gap under the haul (y 140–180; the goal card starts at 184) */
+function drawGrowth(c: CanvasRenderingContext2D, d: { label: string; frac: number; gems: number }): void {
+  c.font = `800 ${HUD_BODY_PX}px ${FONT}`; c.textAlign = 'left'; c.textBaseline = 'middle';
+  const lw = c.measureText(d.label).width, gw = c.measureText(`${d.gems}`).width, barW = 96;
+  const w = 18 + lw + 12 + barW + 16 + 26 + 8 + gw + 18, h = 40, x = W - 24 - w, y = 140, cy = y + h / 2 + 1;
+  pill(c, x, y, w, h, 'rgba(47,35,56,0.66)'); box('growth', x, y, w, h);
+  c.fillStyle = '#ffffff'; c.fillText(d.label, x + 18, cy);
+  const bx = x + 18 + lw + 12;
+  c.fillStyle = 'rgba(255,255,255,0.25)'; c.beginPath(); c.roundRect(bx, cy - 6, barW, 12, 6); c.fill();
+  c.fillStyle = '#9cf08a'; c.beginPath(); c.roundRect(bx, cy - 6, Math.max(12, barW * Math.max(0, Math.min(1, d.frac))), 12, 6); c.fill();
+  const gx = bx + barW + 16 + 13;
+  c.beginPath(); c.moveTo(gx - 8, cy - 11); c.lineTo(gx + 8, cy - 11); c.lineTo(gx + 13, cy - 3); c.lineTo(gx, cy + 12); c.lineTo(gx - 13, cy - 3); c.closePath();
+  c.fillStyle = '#5cd6ff'; c.strokeStyle = OUT; c.lineWidth = 3; c.lineJoin = 'round'; c.fill(); c.stroke();
+  c.fillStyle = '#ffffff'; c.fillText(`${d.gems}`, gx + 21, cy);
 }
 
 const GOALS_TOP = 184;

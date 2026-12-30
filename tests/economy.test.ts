@@ -17,7 +17,7 @@ function res(m: number, over: Partial<ThrowResult> = {}): ThrowResult {
 const inp = (r: ThrowResult, o: Partial<BankInput> = {}): BankInput => ({ r, bestM: 1e9, relicsRetrieved: ALL, streak: 0, windOfDay: 'calm', firstCatchEver: false, ...o });
 
 test('economy: BALANCE §5 distance-only reference table (GOOD, streak 0, all relics, no PB)', () => {
-  const table: Array<[number, number]> = [[30, 8], [60, 16], [100, 26], [200, 182], [300, 338], [500, 674], [700, 1010], [1000, 1910], [1400, 3110], [2000, 5150], [2500, 6850], [3000, 8550]] // E15: Meadows coinMul 3.9;
+  const table: Array<[number, number]> = [[30, 8], [60, 16], [100, 26], [200, 182], [300, 338], [500, 674], [700, 1010], [1000, 1910], [1400, 3110], [2000, 4694], [2500, 6014], [3000, 7334]]; // E15: Meadows coinMul 3.9; UPU 3: Cloud Isles / Jet Stream 6.6
   for (const [m, coins] of table) eq(bank(inp(res(m))).bank, coins, `${m} m`);
 });
 

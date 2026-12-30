@@ -14,6 +14,9 @@ import type { StatKey } from '../game/data/types';
 import { adButton } from './AdUi';
 import { icon } from './icons';
 import { markCue } from './BuyCueFx';
+import { perkTab } from './PerkTab';
+import { costMul } from '../game/meta/Progression';
+import type { PerkId } from '../game/data/progression';
 
 export interface WorkshopActions {
   buy(id: UpgradeId): void; equipTrail(id: TrailId): void; buyTailwind(): void; back(): void;
@@ -24,6 +27,8 @@ export interface WorkshopActions {
   adsOff(): boolean;
   /** cards that just became affordable (meta/BuyCue) */
   fresh?(): ReadonlySet<string>;
+  /** a gem perk step (the Gem Perks tab) */
+  buyPerk(id: PerkId): void;
 }
 
 function fmt(stat: StatKey, v: number): string {
@@ -45,6 +50,7 @@ function btn(cls: string, label: string, id: string, fn: () => void, disabled = 
 
 export class Workshop {
   readonly el: HTMLElement;
+  private tab: 'upgrades' | 'perks' = 'upgrades';
   constructor(root: HTMLElement, private readonly locale: LocaleId, private readonly save: SaveV1, private readonly act: WorkshopActions, private focus: UpgradeId | null = null) {
     this.el = el('div', 'hr-ws'); this.el.id = 'workshop';
     root.appendChild(this.el);
@@ -57,21 +63,31 @@ export class Workshop {
     const s = this.save, e = this.el;
     e.textContent = '';
     const head = el('div', 'hr-ws-head');
-    head.appendChild(el('h2', undefined, this.tr('workshop.title')));
+    // two tabs take the title's place (both are the Workshop)
+    const tabs = el('div', 'hr-tabs'); tabs.setAttribute('role', 'tablist');
+    const fresh = this.act.fresh?.(), news = [...(fresh ?? [])];
+    for (const [tab, key, family] of [['upgrades', 'ws.tabUpgrades', 'up:'], ['perks', 'ws.tabPerks', 'perk:']] as const) {
+      const b = btn(`hr-tab${this.tab === tab ? ' on' : ''}${this.tab !== tab && news.some((c) => c.startsWith(family)) ? ' hr-dot' : ''}`, this.tr(key), `tab_${tab}`, () => { this.tab = tab; this.render(); });
+      b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', `${this.tab === tab}`);
+      tabs.appendChild(b);
+    }
+    head.appendChild(tabs);
     head.appendChild(this.gearPreview());
     const coins = el('div', 'hr-ws-coins'); coins.appendChild(el('span', 'hr-coin')); const cv = el('b', undefined, `${s.coins}`); cv.id = 'wsCoins'; coins.appendChild(cv);
     head.appendChild(coins);
+    const gems = el('div', 'hr-ws-coins hr-ws-gems'); gems.appendChild(el('span', 'hr-gem')); const gv = el('b', undefined, `${s.growth.gems}`); gv.id = 'wsGems'; gems.appendChild(gv);
+    head.appendChild(gems);
     const pad = btn('hr-btn alt hr-ws-pad', this.tr('btn.pad'), 'btnPad', () => this.act.openPad());
     if ([...(this.act.fresh?.() ?? [])].some((c) => c === 'swap' || c.startsWith('item:'))) pad.classList.add('hr-dot'); // item 1: something new on the Launch Pad
     head.appendChild(pad);
     head.appendChild(btn('hr-btn hr-ws-back', this.tr('btn.back'), 'btnBack', () => this.act.back()));
     e.appendChild(head);
 
+    if (this.tab === 'perks') { e.appendChild(perkTab(this.locale, s, (id) => this.act.buyPerk(id), fresh)); return; }
     const grid = el('div', 'hr-ws-grid');
     const gear = gearLook(s.upgrades);
-    const fresh = this.act.fresh?.();
     for (const id of UPGRADE_IDS) {
-      const lv = s.upgrades[id], max = UPGRADES[id].maxLevel, cost = upgradePrice(s.upgrades, id), pv = upgradePreview(id, lv), need = lockedBy(s.upgrades, id);
+      const lv = s.upgrades[id], max = UPGRADES[id].maxLevel, cost = upgradePrice(s.upgrades, id, costMul(s)), pv = upgradePreview(id, lv), need = lockedBy(s.upgrades, id);
       const card = el('div', `hr-card${this.focus === id ? ' focus' : ''}${need ? ' locked' : ''}`); card.id = `card_${id}`;
       const top = el('div', 'hr-card-top');
       // UPU 1: the icon tile takes the colour of the part's stage once it is on the boomerang
@@ -117,7 +133,7 @@ export class Workshop {
     }
     foot.appendChild(trails);
     const tw = el('div', 'hr-group hr-tw');
-    const price = tailwindPrice(s.upgrades);
+    const price = tailwindPrice(s.upgrades, costMul(s));
     if (s.tailwindThrowsLeft > 0) {
       const b = btn('hr-buy', this.tr('ws.tailwindActive', { n: s.tailwindThrowsLeft }), 'buyTailwind', () => undefined, true); b.classList.add('active');
       tw.appendChild(b);

@@ -200,10 +200,10 @@ errors are always silent; rewarded `adCooldown` is silent too. `setGameContext` 
 - Contextual hints (one on screen at a time, each once, saved in `hintsSeen`): holdToStretch (OUT past 40 m), relic
   (relic within 900 px ahead), misty (in a misty biome), heavyHaul (MISSED after a sag > reach miss).
 
-## 4. Save schema (key `haulerang_save_v1`, JSON, `v: 1`)
+## 4. Save schema (key `haulerang_save_v1`, JSON, `v: 2`)
 ```ts
 interface SaveV1 {
-  v: 1;
+  v: 2;
   coins: number;                              // integer ≥ 0
   bestM: number;                              // ≥ 0
   relics: RelicId[];                          // retrieved (drives biomes, models, completion %, happytime firsts)
@@ -222,6 +222,7 @@ interface SaveV1 {
   settings: { muted: boolean; locale: 'auto' | LocaleId; catchCam: boolean; assist: boolean };
   stats: { catches: number; perfects: number; misses: number; bestStreak: number; bestRunBank: number; stretchTicks: number };
   quest: { done: number; bestM: number };   // UPU 2 summary goals (DATA_SCHEMAS)
+  growth: { level: number; xp: number; gems: number; perks: Record<PerkId, number> };  // BALANCE §5b; a v1 save gets level 1
 }
 ```
 - `load()`: read → `JSON.parse` in try → `migrate(raw)` → `sanitize()` (types, clamps, unknown ids dropped, equipped ∈ owned) → defaults. Corrupt → defaults, never throw to the player.

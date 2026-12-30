@@ -61,7 +61,7 @@ export interface Biome {
   id: BiomeId;
   nameKey: string;                    // 'biome.orchard'
   startM: number; endM: number | null;
-  coinMul: number;                    // 1, 1.8, 3, 5, 8, 8
+  coinMul: number;                    // 0.65, 3.9, 4.2, 7.5, 6.6, 6.6
   sagMul: number;                     // 1 … 0.7 (Cloud Isles, Jet Stream)
   relic: RelicDef | null;             // null for biome 6
   wind: { kind: 'none' | 'gusts' | 'seaBands' | 'updraftColumns'; strength: number };
@@ -258,6 +258,10 @@ export interface ThrowResult {
 - `src/game/data/quests.ts` `QUESTS: { distanceM, coins }[]`, ascending. `meta/Quest.ts` `applyQuestThrow` records the longest throw and pays every goal it reaches, once.
 - `save.quest: { done: number; bestM: number }` — goals paid (0..QUESTS.length) and the longest throw, caught or not. A save without it gets `{ done: 0, bestM: 0 }`.
 - `src/game/data/journey.ts` `JOURNEY_MARKS_M`: ten ascending distances bounding nine stages (0, relic 1, marker 1, relic 2, wall 3, relic 3, 1000, relic 4, 1900, relic 5 = 2450 m). `meta/Journey.ts` `journeyAt(m)`: each stage is 1/9 of the bar, % rounded down to 0.1.
+
+## Growth and perks (UPU 3, `src/game/data/progression.ts`, `src/game/meta/Progression.ts`)
+- `XP`, `GEMS`, `PERKS: Record<'income' | 'xp' | 'cost', { id, nameKey, step, prices }>`; numbers in BALANCE §5b.
+- `save.growth: { level, xp, gems, perks }` (save `v: 2`). `sanitize` clamps level 1..999, xp 0..xpToNext(level), gems ≥ 0 and each perk to `prices.length`; a save without it gets the defaults.
 
 ## Break walls (E8, `src/game/data/walls.ts`)
 ```ts

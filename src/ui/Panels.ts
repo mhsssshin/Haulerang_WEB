@@ -36,6 +36,8 @@ export interface PanelActions {
   /** UPU 2: the goal bar was skipped (hidden for the rest of this visit; the goal still counts and pays) */
   questHidden?(): boolean;
   skipQuest?(): void;
+  /** the cost perk: what the summary's chips charge */
+  costMul?(): number;
   /** cards that just became affordable (meta/BuyCue) */
   fresh?(): ReadonlySet<string>;
 }
@@ -202,7 +204,7 @@ export class Panels {
       for (const id of [...news, ...s.affordable.filter((x) => !news.includes(x))].slice(0, 3)) {
         const b = button('hr-chip', '', `buy_${id}`, () => this.act.openWorkshop(id));
         b.appendChild(icon(id)); b.appendChild(document.createTextNode(` ${this.tr(`upgrade.${id}` as LocaleKey)} `));
-        b.appendChild(el('span', 'hr-coin')); b.appendChild(document.createTextNode(` ${upgradePrice(levels, id) ?? ''}`));
+        b.appendChild(el('span', 'hr-coin')); b.appendChild(document.createTextNode(` ${upgradePrice(levels, id, this.act.costMul?.() ?? 1) ?? ''}`));
         if (news.includes(id)) b.classList.add('hr-dot');
         chips.appendChild(b);
       }

@@ -22,7 +22,7 @@ const CASES: Array<[string, string | null, (s: ReturnType<typeof parseSave>) => 
   ['equipped model not owned', '{"v":1,"models":{"owned":["woodie"],"equipped":"featherlight"}}', (s) => s.models.equipped === 'woodie'],
   ['owned list without the default model', '{"v":1,"models":{"owned":["triWing"],"equipped":"triWing"}}', (s) => s.models.owned.includes('woodie') && s.models.equipped === 'triWing'],
   ['missing fields filled', '{"v":1,"coins":40}', (s) => s.coins === 40 && s.settings.catchCam === true && s.upgrades.twist === 0 && Array.isArray(s.orders.active)],
-  ['old version (v0 / no v)', '{"coins":77,"relics":["kite"]}', (s) => s.v === 1 && s.coins === 77 && s.relics[0] === 'kite'],
+  ['old version (v0 / no v)', '{"coins":77,"relics":["kite"]}', (s) => s.v === 2 && s.coins === 77 && s.relics[0] === 'kite'],
   ['bad day keys and locale', '{"v":1,"daily":{"lastBasketDay":"2026-13-40","loginStreak":3},"settings":{"locale":"fr","muted":"yes"}}', (s) => s.daily.lastBasketDay === null && s.daily.loginStreak === 3 && s.settings.locale === 'auto' && s.settings.muted === false],
   ['tailwind clamped 0..3', '{"v":1,"tailwindThrowsLeft":9}', (s) => s.tailwindThrowsLeft === 3],
   ['in-flight haul / streak never kept', '{"v":1,"coins":5,"haul":[{"kind":"melon"}],"streak":4}', (s) => !('haul' in s) && !('streak' in s) && s.coins === 5],
@@ -46,7 +46,8 @@ test('save: default ≤ 16 KB, roundtrip equal, sanitize is idempotent', () => {
     stats: { catches: 30, perfects: 4, misses: 10, bestStreak: 6, bestRunBank: 900, stretchTicks: 800 } });
   eq(parseSave(JSON.stringify(full)), full);
   eq(sanitize(sanitize(full)), full);
-  eq(migrate({ v: 1, coins: 1 }), { v: 1, coins: 1 });
+  eq(migrate({ v: 2, coins: 1 }), { v: 2, coins: 1 });
+  eq(migrate({ v: 1, coins: 1 }), { v: 2, coins: 1 }, 'v1 → v2: the same fields, `growth` comes from sanitize');
 });
 
 test('save: backend picks SDK.data on crazygames/local, localStorage on stub, memory when both throw', () => {

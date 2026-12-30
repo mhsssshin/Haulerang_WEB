@@ -10,13 +10,18 @@ import { CODEX_IDS, type CodexId } from '../game/data/codex';
 import { ITEMS, ITEM_IDS, migrateItemId, type ItemId } from '../game/data/items';
 import { TIERS } from '../game/data/altitude';
 import { QUESTS } from '../game/data/quests';
+import { PERKS, PERK_IDS, XP } from '../game/data/progression';
+import { newGrowth, xpToNext, type Growth } from '../game/meta/Progression';
 
-export const SAVE_VERSION = 1;
+/** 2: `growth` (XP, level, gems, perks) — a v1 save gets the defaults. The type keeps its name, SaveV1. */
+export const SAVE_VERSION = 2;
 export const SAVE_MAX_BYTES = 16384;
 
 export interface OrderState { id: string; progress: number; done: boolean; claimed: boolean }
 export interface SaveV1 {
-  v: 1;
+  v: 2;
+  /** XP → level → gems → permanent multipliers (meta/Progression) */
+  growth: Growth;
   coins: number;
   bestM: number;
   relics: RelicId[];
@@ -55,7 +60,7 @@ export interface SaveV1 {
 
 export function defaultSave(): SaveV1 {
   return {
-    v: 1, coins: 0, bestM: 0, relics: [],
+    v: 2, growth: newGrowth(), coins: 0, bestM: 0, relics: [],
     upgrades: { arm: 0, twist: 0, aerofoil: 0, grip: 0, snag: 0, counterweight: 0 },
     models: { owned: [DEFAULT_MODEL], equipped: DEFAULT_MODEL },
     trails: { owned: [DEFAULT_TRAIL], equipped: DEFAULT_TRAIL },
@@ -95,7 +100,7 @@ export function migrate(raw: unknown): unknown {
   if (!isObj(raw)) return raw;
   const v = raw['v'];
   if (v === SAVE_VERSION) return raw;
-  // v0 / missing version: same field names, nothing to rename yet — sanitize keeps what is valid
+  // v0 / v1 / missing version: same field names, nothing to rename — sanitize keeps what is valid and fills `growth`
   return { ...raw, v: SAVE_VERSION };
 }
 
@@ -143,8 +148,16 @@ export function sanitize(input: unknown): SaveV1 {
   const loc = se['locale'];
   const st = obj(o['stats']);
   const qu = obj(o['quest']);
+  const gr = obj(o['growth']);
+  const pk = obj(gr['perks']);
+  const growth = newGrowth();
+  growth.level = num(gr['level'], 1, 1, XP.maxLevel);
+  growth.xp = num(gr['xp'], 0, 0, xpToNext(growth.level));
+  growth.gems = num(gr['gems'], 0, 0, BIG);
+  for (const id of PERK_IDS) growth.perks[id] = num(pk[id], 0, 0, PERKS[id].prices.length);
   return {
-    v: 1,
+    v: 2,
+    growth,
     coins: num(o['coins'], 0, 0, BIG),
     bestM: num(o['bestM'], 0, 0, 1e7, false),
     relics,
