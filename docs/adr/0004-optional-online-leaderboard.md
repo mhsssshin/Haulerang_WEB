@@ -53,6 +53,15 @@ request except the SDK script.
   48 px buttons still fit a landscape phone.
 - Other players' nicknames may use characters outside the bundled font subsets; those fall back to system fonts.
 
+## Amendment 2026-12-30 — current ranking on READY (player feedback)
+- READY shows a small card (`src/ui/RankingCard.ts`, in the same lazy chunk): the all-time Top 5, the local best and,
+  when the remembered nickname is in the Top 20, its place. Nicknames are not accounts, so the match is by name only.
+- The card makes the same Top 20 GET as the panel, under the same host rules, now without a button press: once when
+  READY is shown and the 30 s cache has run out. One request at a time; after a failure nothing is asked again for 30 s;
+  no timer refreshes it. Offline or failed, it shows the local best with no error text.
+- Only the card's title is a button (it opens the panel). The rest is `pointer-events: none`, so a press on it throws.
+- Tests: `tests/rankcard.test.ts`, e2e E36.
+
 ## Amendment 2026-12-26 — Daily Run board (IMPROVEMENTS C3)
 - A second board for the **Daily Run**: one run a day (READY "Daily Run" button after the coach, `save.daily.dailyRunDay`)
   whose throw seeds are `hash32('dailyRun', day, throwInRun)`, the same for every player that day.

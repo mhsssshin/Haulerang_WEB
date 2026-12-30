@@ -44,6 +44,7 @@ import { buyUpgrade, equipModel, buyModel, canBuyModel, equipTrail, buyTailwind,
 import { BoomerangShop } from './ui/BoomerangShop';
 import { LaunchPad } from './ui/LaunchPad';
 import type { RankingUi } from './ui/Leaderboard';
+import type { RankingCard } from './ui/RankingCard';
 import type { Leaderboard } from './leaderboard';
 import { domEl, domButton } from './ui/dom';
 import type { UpgradeId } from './game/data/ids';
@@ -256,7 +257,7 @@ async function boot(): Promise<void> {
   const live = (s: AppState): boolean => !paused && !inMenu(s) && overlay === null;
   let ordersOpen: () => void = () => undefined, boomOpen: () => void = () => undefined, rankOpen: () => void = () => undefined, codexOpen: () => void = () => undefined;
   // optional online ranking (ADR 0004), a lazy chunk loaded after boot (below); requests only on CrazyGames proper
-  let ranking: RankingUi | null = null, leaderboard: Leaderboard | null = null;
+  let ranking: RankingUi | null = null, leaderboard: Leaderboard | null = null, rankCard: RankingCard | null = null;
   const panels = uiRoot ? new Panels(uiRoot, renderer.locale, {
     openRanking: () => rankOpen(),
     openCodex: () => codexOpen(),
@@ -393,7 +394,10 @@ async function boot(): Promise<void> {
   function readyButtons(on: boolean): void {
     panels?.showReadyButton(on, canBuy(), canBuyModel(game.save), firstUpgradeNudge(), game.dailyRunOffered, game.save.throwsTotal >= CODEX_MIN_THROWS);
     panels?.showOffline(on ? game.save.offlinePending : 0);
+    syncRankCard();
   }
+  /** the current ranking on every READY, the first visit included (the button bar waits for the first throw) */
+  function syncRankCard(): void { rankCard?.show(game.state === 'READY' && overlay === null); }
   function onState(s: AppState): void {
     sdk.setPlaying(live(s));
     readyButtons(s === 'READY' && game.save.throwsTotal > 0 && overlay === null);
@@ -461,6 +465,7 @@ async function boot(): Promise<void> {
     if (pause) { pause.locale = loc; pause.label(); }
     if (settings) settings.locale = loc;
     muteBtn?.setLabels({ mute: t(loc, 'ui.mute'), unmute: t(loc, 'ui.unmute') });
+    syncRankCard();
     if (game.state === 'RUN_SUMMARY' && game.summary) panels?.showSummary(game.summary, game.save.upgrades);
   }
   // E27: one press on the summary (Space, a click or a tap off the controls) starts the next run's throw
@@ -575,10 +580,11 @@ async function boot(): Promise<void> {
       const r = m.default({
         root: uiRoot, tr: (k, p) => t(renderer.locale, k, p), el: domEl, button: domButton,
         myBest: () => game.save.stats.bestRunBank, isCurrent: (s) => game.summary === s && game.state === 'RUN_SUMMARY', today: () => dayNumber(day),
-        sdk, force: test && host.query.get('lb') === 'on',
+        sdk, force: test && host.query.get('lb') === 'on', openRanking: () => rankOpen(),
       });
-      ranking = r.ui; leaderboard = r.lb;
+      ranking = r.ui; leaderboard = r.lb; rankCard = r.card;
       panels.rankBtn.style.display = '';
+      syncRankCard();
     }, () => undefined);
   }
   import('./render/artLiteDeep').then((m) => decodeArt(m.default)).then((set) => { if (!fullIn) { deepArt = set; swapArt(); } }, () => undefined);

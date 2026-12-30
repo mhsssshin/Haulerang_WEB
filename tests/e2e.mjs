@@ -1443,6 +1443,94 @@ export const cases = {
     const ok = out.every((x) => / ok$|^fit /.test(x)) && errs.length === 0;
     return [ok, `${out.join(' | ')} errors=${errs.join('|')}`];
   },
+  async E36() { // ADR 0004 amendment: the "current ranking" card on READY — visible, clear of everything, throw-through
+    const LB = 'https://waevdbksckdgdnazmtkl.supabase.co/rest/v1/leaderboards';
+    const board = Array.from({ length: 20 }, (_, i) => ({ nickname: i === 1 ? 'Pip' : `Boomerang Player ${i + 1}`, score: 98000 - i * 1000, wave: 0, created_at: 't' }));
+    const nick = `localStorage.setItem('haulerang.lb.nick', 'Pip');`;
+    const firstUpgrade = `if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); (${seasonedSave})(); }`;
+    const out = [], errs = [];
+    /** what the card overlaps among the HUD boxes, the DOM buttons and the first-upgrade tag above the Workshop */
+    const clash = (p) => p.evaluate(() => {
+      const card = document.getElementById('rankCard').getBoundingClientRect();
+      // the pull tip's box adds its pointer's height (26 logical px) over the whole width; only the body counts here
+      const tail = 26 * (document.getElementById('stage').getBoundingClientRect().height / 720);
+      const others = window.__hr.render.hudBoxes.map((b) => ({ id: b.id, left: b.x, top: b.y, right: b.x + b.w, bottom: b.y + b.h - (b.id === 'pullTip' ? tail : 0) }));
+      for (const e of document.querySelectorAll('#ui button:not(#rankCardOpen)')) {
+        const r = e.getBoundingClientRect();
+        if (r.width > 0) others.push({ id: e.id, left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+      }
+      const n = document.querySelector('.hr-nudge');
+      if (n && n.getBoundingClientRect().width > 0) {
+        const r = n.getBoundingClientRect(), s = getComputedStyle(n, '::before'), f = parseFloat(s.fontSize);
+        const h = parseFloat(s.height) + 0.6 * f + 0.28 * f, w = parseFloat(s.width) + 1.4 * f + 0.28 * f, bottom = r.top - 0.55 * f;
+        others.push({ id: 'nudgeTag', left: r.right - w, top: bottom - h, right: r.right, bottom });
+      }
+      const hit = others.filter((b) => card.left < b.right - 0.5 && b.left < card.right - 0.5 && card.top < b.bottom - 0.5 && b.top < card.bottom - 0.5).map((b) => b.id);
+      const inside = card.left >= -0.5 && card.top >= -0.5 && card.right <= innerWidth + 0.5 && card.bottom <= innerHeight + 0.5;
+      return { hit, inside, box: [card.left, card.top, card.width, card.height].map(Math.round) };
+    });
+    const shown = (p) => p.evaluate(() => { const c = document.getElementById('rankCard'); return !!c && c.getBoundingClientRect().width > 0 && getComputedStyle(c).visibility !== 'hidden'; });
+    const cases36 = [
+      [1280, 720, '', 'en-US', adSave({ stats: { catches: 20, bestRunBank: 55 } }) + nick],
+      [390, 844, '&device=mobile', 'ko-KR', adSave({ stats: { catches: 20, bestRunBank: 55 } }) + nick],
+      [844, 390, '&device=mobile', 'ko-KR', adSave() + nick],
+      [800, 450, '&device=mobile', 'en-US', firstUpgrade + nick],
+      [844, 390, '&device=mobile', 'ko-KR', firstUpgrade + nick],
+      [1280, 720, '', 'en-US', undefined],
+    ];
+    for (const [vw, vh, extra, locale, init] of cases36) {
+      const tag = `${vw}x${vh}${extra ? 'm' : ''}${init ? '' : ' first visit'}`;
+      const p = await open({ viewport: { width: vw, height: vh }, locale, init, query: DEFAULT_QUERY + '&lb=on' + extra });
+      const reqs = [];
+      await p.ctx.route(`${LB}**`, (r) => { reqs.push(r.request().method()); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(board) }); });
+      await hookReady(p); await step(p, 2);
+      await p.waitForFunction(() => document.querySelectorAll('#rankCard .hr-rcardrow').length === 5, null, { timeout: 5000 });
+      await sleep(p, 200); await step(p, 30); // the pull tip has finished popping in
+      const bad = [];
+      const c = await clash(p);
+      if (c.hit.length || !c.inside) bad.push(`layout ${JSON.stringify(c)}`);
+      await p.screenshot({ path: `${SHOTS}/e36_rank_card_${vw}x${vh}${init ? '' : '_first'}.png` });
+      if (vw === 390) {
+        // portrait: the card sits under the letterboxed stage; a press on the stage still throws
+        const s = await p.evaluate(() => { const r = document.getElementById('stage').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, bottom: r.bottom }; });
+        if (c.box[1] < s.bottom) bad.push('card covers the stage');
+        await p.mouse.move(s.x, s.y);
+      } else {
+        // landscape: the press lands on a ranking row and must reach the canvas underneath
+        const r = await p.evaluate(() => { const b = document.querySelectorAll('#rankCard .hr-rcardrow')[2].getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+        await p.mouse.move(r.x, r.y);
+      }
+      // the title opens the full panel (gameplayStop) and Back brings the card again, from the cache
+      await p.click('#rankCardOpen'); await step(p, 1);
+      const opened = { panel: await p.evaluate(() => !!document.getElementById('rankPanel')), card: await shown(p), call: (await calls(p)).filter((x) => x.startsWith('gameplay')).pop() };
+      await p.click('#rankBack'); await step(p, 1);
+      const back = { card: await shown(p), call: (await calls(p)).filter((x) => x.startsWith('gameplay')).pop() };
+      if (!opened.panel || opened.card || !/stop/i.test(opened.call) || !back.card || !/start/i.test(back.call)) bad.push(`panel ${JSON.stringify({ opened, back })}`);
+      if (reqs.join() !== 'GET') bad.push(`requests ${reqs.join()}`);
+      const at = await p.evaluate((portrait) => { const r = portrait ? document.getElementById('stage').getBoundingClientRect() : document.querySelectorAll('#rankCard .hr-rcardrow')[2].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, vw === 390);
+      await p.mouse.move(at.x, at.y); await p.mouse.down(); await step(p, 10);
+      const winding = { state: (await G(p)).state, card: await shown(p) };
+      await p.mouse.up(); await step(p, 2);
+      for (let i = 0; i < 40 && (await G(p)).state === 'WINDUP'; i++) await step(p, 1);
+      const flown = (await G(p)).state;
+      if (winding.state !== 'WINDUP' || winding.card || flown !== 'FLIGHT') bad.push(`throw ${JSON.stringify({ winding, flown })}`);
+      errs.push(...p.errs); await p.ctx.close();
+      out.push(bad.length ? `${tag}: ${bad.join(' ')}` : `${tag} ok ${c.box.join(',')}`);
+    }
+    // offline (no lb=on): no request, no error text, only the local best
+    {
+      const p = await open({ init: adSave({ stats: { catches: 20, bestRunBank: 55 } }) });
+      const reqs = []; p.on('request', (r) => { if (r.url().includes('supabase')) reqs.push(r.url()); });
+      await hookReady(p); await step(p, 2);
+      await p.waitForSelector('#rankCard', { state: 'visible' });
+      const txt = await p.evaluate(() => document.querySelector('#rankCard .hr-rcardbody').textContent);
+      const c = await clash(p);
+      const ok = reqs.length === 0 && txt === 'My best run: 55' && c.hit.length === 0 && c.inside;
+      out.push(ok ? 'offline ok' : `offline ${JSON.stringify({ reqs, txt, c })}`);
+      errs.push(...p.errs); await p.ctx.close();
+    }
+    return [out.every((x) => / ok/.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
+  },
   async E02c() { // (T13) play → buy → settings → reload restores coins, levels, relics, models, settings, language
     const seed = () => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 200, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, relics: ['kite', 'weathervane'], models: { owned: ['woodie', 'triWing'], equipped: 'woodie' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'], stats: { catches: 20 } })); } };
     const p = await open({ init: seed });

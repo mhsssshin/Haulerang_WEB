@@ -51,3 +51,24 @@
 .hr-ranktab { width: auto; height: 1.9em; font-size: 1.9em; padding: 0 0.8em; opacity: 0.75; }
 .hr-ranktab.on { opacity: 1; background: #ffd23f; }
 .hr-rank.posting .hr-ranktabs { display: none; }
+/* "current ranking" card on READY (ui/RankingCard.ts): the open meadow above the button bar, left of the goal column. Only the title
+   takes presses; everything else lets them through to the canvas, so it never gets in the way of a throw. */
+#ui > .hr-rankcard { position: absolute; right: 30%; bottom: 17%; width: 17em; box-sizing: border-box; padding: 0.25em 0.6em 0.35em; border-radius: 0.8em; background: rgba(47,35,56,0.72); font-size: max(11.5px, 0.95em); line-height: 1.25; font-weight: 600; pointer-events: none; }
+.hr-rcardhead { display: block; width: 100%; font: inherit; font-weight: 700; color: #ffe066; background: rgba(255,255,255,0.14); border: 0; border-radius: 0.5em; padding: 0.15em 0; cursor: pointer; pointer-events: auto; white-space: nowrap; }
+.hr-rcardhead:hover { background: rgba(255,255,255,0.26); }
+.hr-rcardlist { list-style: none; margin: 0; padding: 0; }
+.hr-rcardrow { display: flex; align-items: center; gap: 0.45em; padding: 0 0.25em; border-radius: 0.4em; }
+.hr-rcardrow.me { background: #ee6c22; }
+.hr-rcardno { width: 1.1em; flex: none; text-align: center; color: #cfc4dd; } .hr-rcardrow.me .hr-rcardno { color: #fff; }
+.hr-rcardname { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hr-rcardscore { flex: none; display: flex; align-items: center; gap: 0.3em; color: #ffd23f; } .hr-rcardrow.me .hr-rcardscore { color: #fff; }
+.hr-rcardmsg { text-align: center; color: #e8f6ff; }
+.hr-rcardmine { display: flex; justify-content: center; gap: 0.6em; white-space: nowrap; color: #fff3c4; } .hr-rcardmine b { color: #ffe066; }
+#ui:has(.hr-panel, .hr-ws) .hr-rankcard { visibility: hidden; }
+/* the first-upgrade tag stands above the Workshop button: the card moves up and a little left, clear of it */
+#ui:has(.hr-nudge) > .hr-rankcard { right: 34.5%; bottom: 23.5%; }
+/* portrait letterboxes the stage to a narrow band: the card takes the empty space under it, at a readable size */
+@media (max-aspect-ratio: 4/5) {
+  #ui > .hr-rankcard, #ui:has(.hr-nudge) > .hr-rankcard { right: auto; bottom: auto; left: 50%; top: calc(100% + 12px); transform: translateX(-50%); width: min(300px, 92vw); font-size: 14px; line-height: 1.5; }
+  .hr-rcardhead { min-height: 40px; }
+}

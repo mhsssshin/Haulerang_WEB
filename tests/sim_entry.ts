@@ -30,6 +30,7 @@ import './adflow.test';
 import './retention.test';
 import './goals.test';
 import './leaderboard.test';
+import './rankcard.test';
 import './dailyrun.test';
 import './altitude.test';
 import './e25.test';
