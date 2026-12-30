@@ -2197,6 +2197,9 @@ const e59 = (vw, vh, mobile, locale) => async () => {
     const h = document.querySelector('#summary h2'), panel = document.getElementById('summary'), r = panel.getBoundingClientRect();
     return { first: document.getElementById('sumFirst')?.textContent ?? null, way: document.getElementById('sumWay')?.textContent ?? null,
       over: h.scrollWidth > h.clientWidth + 1, scroll: panel.scrollHeight - panel.clientHeight, inside: r.top >= 0 && r.bottom <= innerHeight + 0.5,
+      // the corner chips may not sit on the title or the session note
+      hits: (() => { const g = document.createRange(); g.selectNodeContents(h.firstChild); const text = [...g.getClientRects(), ...(document.getElementById('sumSession')?.getClientRects() ?? [])];
+        return ['sumFirst', 'sumWay'].filter((id) => { const t = document.getElementById(id)?.getBoundingClientRect(); return t && text.some((a) => a.left < t.right - 1 && t.left < a.right - 1 && a.top < t.bottom - 2 && t.top < a.bottom - 2); }); })(),
       covered: [...document.querySelectorAll('.hr-toast')].some((x) => { const a = x.getBoundingClientRect(), b = h.getBoundingClientRect(); return a.height > 0 && a.top < b.bottom && a.bottom > b.top; }) };
   });
   // throw and never tap to catch; the first throws are assisted, so go on until a miss ends the run
@@ -2209,7 +2212,7 @@ const e59 = (vw, vh, mobile, locale) => async () => {
   else {
     await p.waitForTimeout(250);
     const a = await title();
-    if (!a.first || !/\d+\.\d%/.test(a.way ?? '') || a.over || a.scroll > 1 || !a.inside || a.covered) bad.push(`first summary ${JSON.stringify(a)}`);
+    if (!a.first || !/\d+\.\d%/.test(a.way ?? '') || a.over || a.scroll > 1 || !a.inside || a.covered || a.hits.length) bad.push(`first summary ${JSON.stringify(a)}`);
     await p.screenshot({ path: `${SHOTS}/e59_summary_${tag}.png` });
   }
   if (p.errs.length) bad.push(`errors=${p.errs.join('|')}`);
