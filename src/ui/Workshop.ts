@@ -5,7 +5,9 @@ import { t, type LocaleKey } from '../game/data/locales';
 import { UPGRADES } from '../game/data/upgrades';
 import { TRAILS } from '../game/data/trails';
 import { UPGRADE_IDS, TRAIL_IDS, TAILWIND_MAX_THROWS, type LocaleId, type UpgradeId, type TrailId } from '../game/data/ids';
-import { upgradeCost, tailwindPrice } from '../game/meta/Economy';
+import { upgradePrice, lockedBy, tailwindPrice } from '../game/meta/Economy';
+import { gearLook } from '../game/data/gear';
+import { drawBoomerang } from '../render/BoomerangRenderer';
 import { upgradePreview, trailLocked, TAILWIND_V0_MUL } from '../game/meta/Shop';
 import type { SaveV1 } from '../core/saveSchema';
 import type { StatKey } from '../game/data/types';
@@ -53,6 +55,7 @@ export class Workshop {
     e.textContent = '';
     const head = el('div', 'hr-ws-head');
     head.appendChild(el('h2', undefined, this.tr('workshop.title')));
+    head.appendChild(this.gearPreview());
     const coins = el('div', 'hr-ws-coins'); coins.appendChild(el('span', 'hr-coin')); const cv = el('b', undefined, `${s.coins}`); cv.id = 'wsCoins'; coins.appendChild(cv);
     head.appendChild(coins);
     head.appendChild(btn('hr-btn alt hr-ws-pad', this.tr('btn.pad'), 'btnPad', () => this.act.openPad()));
@@ -60,11 +63,13 @@ export class Workshop {
     e.appendChild(head);
 
     const grid = el('div', 'hr-ws-grid');
+    const gear = gearLook(s.upgrades);
     for (const id of UPGRADE_IDS) {
-      const lv = s.upgrades[id], max = UPGRADES[id].maxLevel, cost = upgradeCost(id, lv), pv = upgradePreview(id, lv);
-      const card = el('div', `hr-card${this.focus === id ? ' focus' : ''}`); card.id = `card_${id}`;
+      const lv = s.upgrades[id], max = UPGRADES[id].maxLevel, cost = upgradePrice(s.upgrades, id), pv = upgradePreview(id, lv), need = lockedBy(s.upgrades, id);
+      const card = el('div', `hr-card${this.focus === id ? ' focus' : ''}${need ? ' locked' : ''}`); card.id = `card_${id}`;
       const top = el('div', 'hr-card-top');
-      top.appendChild(icon(id, 'hr-ico hr-ictile'));
+      // UPU 1: the icon tile takes the colour of the part's stage once it is on the boomerang
+      top.appendChild(icon(need ? 'lock' : id, `hr-ico hr-ictile hr-gear${gear.parts[id]}`));
       const name = el('div', 'hr-cname');
       name.appendChild(el('b', undefined, this.tr(`upgrade.${id}` as LocaleKey)));
       name.appendChild(el('span', 'hr-desc', this.tr(`upgrade.${id}.desc` as LocaleKey)));
@@ -78,10 +83,14 @@ export class Workshop {
         ? this.tr(`stat.${pv.stat}.max` as LocaleKey, { a: fmt(pv.stat, pv.now) })
         : this.tr(`stat.${pv.stat}` as LocaleKey, { a: fmt(pv.stat, pv.now), b: fmt(pv.stat, pv.next) }));
       prev.id = `prev_${id}`; card.appendChild(prev);
-      if (cost !== null && s.coins >= cost) card.classList.add('can');
+      if (need) { // the lock takes the preview's line, so a card keeps its height
+        prev.textContent = this.tr('ws.lockedPrev', { name: this.tr(`upgrade.${need}` as LocaleKey) });
+        prev.classList.add('hr-lockline');
+      }
+      if (cost !== null && !need && s.coins >= cost) card.classList.add('can');
       if (cost === null) card.appendChild(btn('hr-buy', this.tr('ws.max'), `buy_${id}`, () => undefined, true));
       else {
-        const b = btn('hr-buy', '', `buy_${id}`, () => { this.focus = id; this.act.buy(id); }, s.coins < cost);
+        const b = btn('hr-buy', '', `buy_${id}`, () => { this.focus = id; this.act.buy(id); }, need !== null || s.coins < cost);
         b.appendChild(el('span', 'hr-coin')); b.appendChild(document.createTextNode(` ${cost}`));
         b.dataset['cost'] = `${cost}`;
         card.appendChild(b);
@@ -119,6 +128,14 @@ export class Workshop {
     }
     foot.appendChild(tw);
     e.appendChild(foot);
+  }
+  /** UPU 1: the boomerang as it flies now, with every bought part; redrawn after each purchase */
+  private gearPreview(): HTMLCanvasElement {
+    const cv = el('canvas', 'hr-gearview'); cv.id = 'wsGear';
+    cv.width = 240; cv.height = 130;
+    const c = cv.getContext('2d');
+    if (c) drawBoomerang(c, 120, 68, 0, { z: 0.8, s: 0, sagPx: 0, model: this.save.models.equipped, t: 0, gear: gearLook(this.save.upgrades) });
+    return cv;
   }
   remove(): void { this.el.remove(); }
 }

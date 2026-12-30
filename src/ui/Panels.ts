@@ -5,7 +5,7 @@ import { t, type LocaleKey } from '../game/data/locales';
 import type { LocaleId, UpgradeId } from '../game/data/ids';
 import type { Summary } from '../game/meta/Run';
 import type { SummaryHook } from '../game/meta/Goals';
-import { upgradeCost } from '../game/meta/Economy';
+import { upgradePrice } from '../game/meta/Economy';
 import { adButton } from './AdUi';
 import { icon } from './icons';
 
@@ -178,7 +178,7 @@ export class Panels {
       for (const id of s.affordable.slice(0, 3)) {
         const b = button('hr-chip', '', `buy_${id}`, () => this.act.openWorkshop(id));
         b.appendChild(icon(id)); b.appendChild(document.createTextNode(` ${this.tr(`upgrade.${id}` as LocaleKey)} `));
-        b.appendChild(el('span', 'hr-coin')); b.appendChild(document.createTextNode(` ${upgradeCost(id, levels[id]) ?? ''}`));
+        b.appendChild(el('span', 'hr-coin')); b.appendChild(document.createTextNode(` ${upgradePrice(levels, id) ?? ''}`));
         chips.appendChild(b);
       }
       p.appendChild(chips);

@@ -68,6 +68,8 @@ export interface Summary {
   /** C3: the run was the Daily Run of this UTC day number (its post goes to that day's board) */
   daily?: { day: number } | null;
   affordable: UpgradeId[];
+  /** coins the miss added so the first upgrade is affordable (BALANCE §6b); 0/absent otherwise */
+  starter?: number;
   /** IMPROVEMENTS E17: the run's highest altitude tier, the best ever, and whether this run set it */
   tier?: { run: number; best: number; isNew: boolean };
   /** E25: items saved for the next throw */

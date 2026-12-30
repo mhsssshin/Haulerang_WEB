@@ -69,6 +69,24 @@ export function upgradeCost(id: UpgradeId, lv: number): number | null {
   return Math.round(c.base * Math.pow(lv + 1, c.exp) * Math.pow(c.geo, Math.min(lv, c.lateFrom)) * Math.pow(c.lateGeo, Math.max(0, lv - c.lateFrom)));
 }
 
+/** the upgrade that has to be bought before `id` opens; null = open (anything already levelled stays open) */
+export function lockedBy(levels: Readonly<Record<UpgradeId, number>>, id: UpgradeId): UpgradeId | null {
+  const req = UPGRADES[id].requires;
+  return req && levels[id] === 0 && levels[req] === 0 ? req : null;
+}
+
+/** what the next level costs this player: the table cost, except the one-time starter price (BALANCE §6b) */
+export function upgradePrice(levels: Readonly<Record<UpgradeId, number>>, id: UpgradeId): number | null {
+  if (id === ECONOMY.starter.id && UPGRADE_IDS.every((u) => levels[u] === 0)) return ECONOMY.starter.price;
+  return upgradeCost(id, levels[id]);
+}
+
+/** coins a miss adds so the first upgrade is always within reach; 0 once any upgrade is bought */
+export function starterGrant(save: { coins: number; upgrades: Readonly<Record<UpgradeId, number>> }): number {
+  if (!UPGRADE_IDS.every((u) => save.upgrades[u] === 0)) return 0;
+  return Math.max(0, ECONOMY.starter.price - save.coins);
+}
+
 /** the cheapest next upgrade over all tracks (null when everything is maxed) */
 export function cheapestNext(levels: Readonly<Record<UpgradeId, number>>): number | null {
   let best: number | null = null;
@@ -79,7 +97,8 @@ export function cheapestNext(levels: Readonly<Record<UpgradeId, number>>): numbe
 /** upgrades affordable now, cheapest first */
 export function affordable(levels: Readonly<Record<UpgradeId, number>>, coins: number): UpgradeId[] {
   return UPGRADE_IDS
-    .map((id) => [id, upgradeCost(id, levels[id])] as const)
+    .filter((id) => lockedBy(levels, id) === null)
+    .map((id) => [id, upgradePrice(levels, id)] as const)
     .filter((x): x is readonly [UpgradeId, number] => x[1] !== null && x[1] <= coins)
     .sort((a, b) => a[1] - b[1]).map((x) => x[0]);
 }

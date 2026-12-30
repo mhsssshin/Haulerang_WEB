@@ -33,6 +33,7 @@ import { LOGICAL_W, LOGICAL_H } from '../config';
 import { WorldRenderer } from './WorldRenderer';
 import { drawThrower, gloveOffset, type Pose } from './ThrowerRenderer';
 import { drawBoomerang, bladeRadius } from './BoomerangRenderer';
+import { gearLook, EVOLUTION_AT } from '../game/data/gear';
 import { TIERS } from '../game/data/altitude';
 import { drawHud, drawGhost, hudRects, TIER_TOAST_SEC } from './Hud';
 import { readyGoals } from '../game/meta/Goals';
@@ -391,6 +392,7 @@ export class Renderer {
 
   draw(c: CanvasRenderingContext2D, g: Game, alpha: number, dtSec: number, timeScale: number, _paused: boolean): void {
     this.time += dtSec;
+    const gear = gearLook(g.save.upgrades); // UPU 1: bought parts show on the blade at once
     const st = g.st;
     const flying = g.state === 'FLIGHT' && !!st;
     const bx = st ? g.prevX + (st.x - g.prevX) * alpha : TUNING.hand.x;
@@ -440,12 +442,12 @@ export class Renderer {
       }
       this.bladeR = bladeRadius(this.cam.z * (1 + 0.45 * tf + boost), 1); // E16 (test hook)
       if (st.midasTicks > 0 && g.state === 'FLIGHT') this.shield(c, this.cam.sx(bx), this.cam.sy(ay), this.bladeR, st.midasTicks);
-      drawBoomerang(c, this.cam.sx(bx), this.cam.sy(ay), this.angle, { z: this.cam.z * (1 + 0.45 * tf + boost), mul: 1, s: st.s, sagPx: st.sagPx, model: g.save.models.equipped, t: this.time, aura: st.haul.length > 0 ? this.load : 0 }); // E12: clean blade, the haul is in the pocket
+      drawBoomerang(c, this.cam.sx(bx), this.cam.sy(ay), this.angle, { z: this.cam.z * (1 + 0.45 * tf + boost), mul: 1, s: st.s, sagPx: st.sagPx, model: g.save.models.equipped, gear, t: this.time, aura: st.haul.length > 0 ? this.load : 0 }); // E12: clean blade, the haul is in the pocket
       if (st.trisplitTicks > 0 && st.phase !== 'STALL' && g.state === 'FLIGHT') { // E24: the two clones, tinted, above and below
         for (const side of [1, -1] as const) {
           const wy = bladeAltY(bx, cloneY(st, side, st.flightTicks - 1 + alpha, by)), cx = this.cam.sx(bx), cy = this.cam.sy(wy);
           c.save(); c.globalAlpha = 0.45; c.fillStyle = ITEM_TINT.trisplit; c.beginPath(); c.arc(cx, cy, this.bladeR, 0, Math.PI * 2); c.fill(); c.restore();
-          drawBoomerang(c, cx, cy, -this.angle * side, { z: this.cam.z, mul: 0.85, s: st.s, sagPx: 0, model: g.save.models.equipped, t: this.time });
+          drawBoomerang(c, cx, cy, -this.angle * side, { z: this.cam.z, mul: 0.85, s: st.s, sagPx: 0, model: g.save.models.equipped, gear, t: this.time });
           if (dtSec > 0 && st.flightTicks % 4 === 0) this.fx.trail(bx, wy, 'star', ITEM_TINT.trisplit);
         }
       }
@@ -453,7 +455,7 @@ export class Renderer {
       if (st.autoReel && g.state === 'FLIGHT') this.reelLine(c, this.cam.sx(bx), this.cam.sy(ay), st.phase === 'RETURN');
       if (st.stats.twinPx > 0 && st.phase !== 'STALL' && g.state === 'FLIGHT') { // the twin weaves round the first blade
         c.globalAlpha = 0.85;
-        drawBoomerang(c, this.cam.sx(bx), this.cam.sy(bladeAltY(bx, twinY(st,st.flightTicks - 1 + alpha, by))), -this.angle, { z: this.cam.z, mul: 0.85, s: st.s, sagPx: 0, model: g.save.models.equipped, t: this.time });
+        drawBoomerang(c, this.cam.sx(bx), this.cam.sy(bladeAltY(bx, twinY(st,st.flightTicks - 1 + alpha, by))), -this.angle, { z: this.cam.z, mul: 0.85, s: st.s, sagPx: 0, model: g.save.models.equipped, gear, t: this.time });
         c.globalAlpha = 1;
       }
       this.spaceWatch(st, g, bx, ay, dtSec);
@@ -464,7 +466,7 @@ export class Renderer {
       // resting in the glove (READY, WINDUP pull-back, CAUGHT)
       const [ox, oy] = gloveOffset(pi);
       const caughtHaul: ObjectKind[] = []; // E12: the haul lives in the pocket, never on the blade
-      drawBoomerang(c, this.cam.sx(TUNING.hand.x + ox + 14 - 30 * pi.p), this.cam.sy(TUNING.hand.y + oy + 16 - 10 * pi.p), -0.5 - pi.p * 0.8, { z: this.cam.z, mul: GLOVE_BLADE_MUL, s: 0, sagPx: 0, model: g.save.models.equipped, t: this.time, haul: caughtHaul });
+      drawBoomerang(c, this.cam.sx(TUNING.hand.x + ox + 14 - 30 * pi.p), this.cam.sy(TUNING.hand.y + oy + 16 - 10 * pi.p), -0.5 - pi.p * 0.8, { z: this.cam.z, mul: GLOVE_BLADE_MUL, s: 0, sagPx: 0, model: g.save.models.equipped, gear, t: this.time, haul: caughtHaul });
     }
 
     // arrival ghost + reach band during RETURN only
@@ -651,6 +653,14 @@ export class Renderer {
         c.stroke();
       }
       c.globalAlpha = 1;
+    }
+    // UPU 1: an evolved blade (stage 3+) leaves a gold ribbon of its own, under any equipped trail
+    const total = Object.values(g.save.upgrades).reduce((a, b) => a + b, 0);
+    if (total >= (EVOLUTION_AT[2] ?? Infinity) && this.trailPts.length > 2) {
+      c.strokeStyle = '#ffd23f'; c.globalAlpha = 0.5; c.lineWidth = 9 * Math.max(0.6, this.cam.z); c.lineCap = 'round';
+      c.beginPath();
+      this.trailPts.forEach(([x, y], i) => { const sx = this.cam.sx(x), sy = this.cam.sy(y); if (i === 0) c.moveTo(sx, sy); else c.lineTo(sx, sy); });
+      c.stroke(); c.globalAlpha = 1;
     }
     if (kind === 'none') return;
     if (kind === 'petals' && dt > 0 && (this.trailTick++ % 3 === 0)) this.fx.trail(bx, by, 'petal', '#ffb7d0');

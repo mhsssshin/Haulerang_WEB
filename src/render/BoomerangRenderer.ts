@@ -6,6 +6,8 @@ import type { ObjectKind } from '../game/data/types';
 import { drawItem } from './Items';
 import { sprite } from './Art';
 import { FRAMES } from './atlas';
+import { drawGearUnder, drawGearOver } from './BoomerangGear';
+import type { GearLook } from '../game/data/gear';
 
 /** items drawn on the blade; beyond this a "+N" tag (PRD §14) */
 export const STACK_MAX = 12;
@@ -17,7 +19,7 @@ export const BLADE_BASE_PX = 56, BLADE_MIN_PX = 40;
 /** `mul` scales after the readable floor (mega ×2, the twin 0.85, the glove), so it shows even fully zoomed out */
 export function bladeRadius(z: number, mul = 1): number { return Math.max(BLADE_MIN_PX, BLADE_BASE_PX * z) * mul; }
 
-export function drawBoomerang(c: CanvasRenderingContext2D, x: number, y: number, angle: number, opts: { z: number; s: number; sagPx: number; model: ModelId; t: number; haul?: readonly ObjectKind[]; aura?: number; mul?: number }): void {
+export function drawBoomerang(c: CanvasRenderingContext2D, x: number, y: number, angle: number, opts: { z: number; s: number; sagPx: number; model: ModelId; t: number; haul?: readonly ObjectKind[]; aura?: number; mul?: number; gear?: GearLook }): void {
   const r = bladeRadius(opts.z, opts.mul);
   const wob = Math.min(14, opts.sagPx * 0.08) * Math.sin(opts.t * 9);
   c.save();
@@ -31,6 +33,7 @@ export function drawBoomerang(c: CanvasRenderingContext2D, x: number, y: number,
     c.fillStyle = g; c.beginPath(); c.arc(0, 0, R, 0, Math.PI * 2); c.fill();
   }
   const f = FRAMES[opts.model], bladeH = opts.model === 'triWing' ? r * 2.2 : r * 2.4 * f[3] / f[2];
+  if (opts.gear) { c.save(); c.rotate(angle); drawGearUnder(c, opts.gear, opts.model, r, r * 2.4, bladeH, opts.t); c.restore(); }
   // spin blur: trailing ghosts, more and stronger when spinning fast
   const ghosts = opts.s > 0.6 ? 3 : opts.s > 0.3 ? 2 : 1;
   for (let i = ghosts; i >= 1; i--) {
@@ -51,6 +54,7 @@ export function drawBoomerang(c: CanvasRenderingContext2D, x: number, y: number,
   }
   c.rotate(angle);
   sprite(c, opts.model, 0, 0, bladeH);
+  if (opts.gear) drawGearOver(c, opts.gear, opts.model, r, r * 2.4, bladeH, opts.t);
   c.restore();
   // the haul stack (PRD §14): skewered along both arms — 3 per arm on the blade, a second layer above — positions turn
   // with the blade, the items stay upright so they read at 821×462; the relic is drawn larger

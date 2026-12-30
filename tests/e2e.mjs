@@ -7,7 +7,7 @@ import { serve } from './serve.mjs';
 
 const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null;
 const REPORT = process.env.REPORT || 'tests/e2e-report.json';
-const SHOTS = 'docs/screens';
+const SHOTS = process.env.SHOTS || 'docs/screens'; // SHOTS=<dir> keeps a check run from repainting the committed evidence
 mkdirSync(SHOTS, { recursive: true });
 if (!existsSync('dist/index.html')) { console.error('dist/ missing: run `npm run build` first'); process.exit(1); }
 
@@ -295,7 +295,7 @@ export const cases = {
     }
     const save = await p.evaluate(() => { window.__hr.save.flush(); return window.__hr.save.data; });
     await p.ctx.close();
-    const ok = per.every((r) => r.state === 'CAUGHT' && r.reason === 'caught') && per[0].coins >= 40 && per[1].coins > per[0].coins
+    const ok = per.every((r) => r.state === 'CAUGHT' && r.reason === 'caught') && per[0].coins >= 10 && per[1].coins > per[0].coins
       && per.nudge?.on && per.nudge.dot && per.nudge.visible && per.nudge.tag.length > 0 && per[0].hints.join() === 'TAP TO CATCH!' && per[1].hints.length === 0 && per[2].hints.length === 0
       && save.throwsTotal === 3 && save.hintsSeen.includes('tapToCatch') && save.stats.catches === 3 && p.errs.length === 0;
     return [ok, `nudge=${JSON.stringify(per.nudge)} throws=${JSON.stringify(per)} saved throws=${save.throwsTotal} catches=${save.stats.catches} hints=${save.hintsSeen} errors=${p.errs.join('|')}`];
@@ -1275,13 +1275,16 @@ export const cases = {
     await hookReady(p); await step(p, 2);
     await p.click('#workshopBtn'); await step(p, 1);
     const shown = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('[id^=buy_]')].map((b) => [b.id.slice(4), Number(b.dataset.cost)])));
-    const expected = { arm: cost(36, 1.10, 1.7, 0), twist: cost(42, 1.12, 1.7, 0), aerofoil: cost(54, 1.15, 1.7, 0), grip: cost(48, 1.10, 1.7, 0), snag: cost(60, 1.15, 1.7, 0), counterweight: cost(66, 1.18, 1.7, 0) };
+    // UPU 1: nothing bought yet → Arm Lv1 at the starter price; the other cards show their table price behind a lock
+    const locks = await p.evaluate(() => Object.fromEntries(['twist', 'grip', 'aerofoil', 'snag', 'counterweight'].map((id) => [id, { locked: document.getElementById(`card_${id}`).classList.contains('locked'), off: document.getElementById(`buy_${id}`).disabled, line: document.getElementById(`prev_${id}`).textContent }])));
+    const locksOk = Object.values(locks).every((l) => l.locked && l.off) && /Arm Power/.test(locks.twist.line) && /Twist/.test(locks.grip.line);
+    const expected = { arm: 5, twist: cost(42, 1.12, 1.7, 0), aerofoil: cost(54, 1.15, 1.7, 0), grip: cost(48, 1.10, 1.7, 0), snag: cost(60, 1.15, 1.7, 0), counterweight: cost(66, 1.18, 1.7, 0) };
     const buys = [];
     for (let i = 0; i < 3; i++) {
       const c = await p.evaluate(() => Number(document.getElementById('buy_arm').dataset.cost));
       await p.click('#buy_arm');
       const after = await p.evaluate(() => ({ coins: window.__hr.game.coins, stored: JSON.parse(localStorage.getItem('haulerang_save_v1')), text: document.getElementById('wsCoins').textContent, prev: document.getElementById('prev_arm').textContent }));
-      buys.push({ c, expect: cost(36, 1.10, 1.7, i), coins: after.coins, storedArm: after.stored.upgrades.arm, storedCoins: after.stored.coins, text: after.text, prev: after.prev });
+      buys.push({ c, expect: i === 0 ? 5 : cost(36, 1.10, 1.7, i), coins: after.coins, storedArm: after.stored.upgrades.arm, storedCoins: after.stored.coins, text: after.text, prev: after.prev });
     }
     await p.click('#buyTailwind');
     const st = await p.evaluate(() => ({ stored: JSON.parse(localStorage.getItem('haulerang_save_v1')), tw: document.getElementById('buyTailwind').textContent, lockedDisabled: document.getElementById('trail_rainbow').disabled }));
@@ -1291,7 +1294,7 @@ export const cases = {
     const re = await p.evaluate(() => ({ lv: document.querySelector('#card_arm .hr-lv').textContent, coins: window.__hr.game.coins, eq: window.__hr.save.data.models.equipped, tw: window.__hr.save.data.tailwindThrowsLeft }));
     errs.push(...p.errs); await p.ctx.close();
     let coins = 1000; const buyOk = buys.every((b, i) => { coins -= b.expect; return b.c === b.expect && b.coins === coins && b.storedArm === i + 1 && b.storedCoins === coins && b.text === String(coins); });
-    const ok = sizes.every((x) => x.endsWith(':ok')) && JSON.stringify(shown) === JSON.stringify(expected) && buyOk && /Speed 560 → 650 px\/s/.test(buys[2].prev)
+    const ok = sizes.every((x) => x.endsWith(':ok')) && locksOk && JSON.stringify(shown) === JSON.stringify(expected) && buyOk && /Speed 560 → 650 px\/s/.test(buys[2].prev)
       && st.stored.tailwindThrowsLeft === 3 && /3 throws left/.test(st.tw) && st.lockedDisabled
       && re.lv === 'Lv 3/16' && re.tw === 3 && re.coins === st.stored.coins && errs.length === 0;
     return [ok, `fit ${sizes.join(' ')} costs=${JSON.stringify(shown)} buys=${JSON.stringify(buys.map((b) => [b.c, b.coins, b.storedArm, b.prev]))} tailwind="${st.tw}" reload=${JSON.stringify(re)} errors=${errs.join('|')}`];

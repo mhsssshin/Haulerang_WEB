@@ -3,6 +3,7 @@ import { test, eq, near } from './lib/t';
 import { readyGoals, summaryHook } from '../src/game/meta/Goals';
 import { retryArmed, RETRY_ARM_MS } from '../src/ui/QuickRetry';
 import { upgradeCost } from '../src/game/meta/Economy';
+import { ECONOMY } from '../src/game/data/economy';
 import { UPGRADES } from '../src/game/data/upgrades';
 import { UPGRADE_IDS, type UpgradeId } from '../src/game/data/ids';
 import { RELIC_ORDER } from '../src/game/data/biomes';
@@ -12,7 +13,8 @@ const lv = (o: Partial<Record<UpgradeId, number>> = {}): Record<UpgradeId, numbe
 test('summary hook E27: carried items first, then an affordable Arm, else the closest upgrade; nothing when maxed', () => {
   const save = { coins: 20, upgrades: lv() };
   eq(summaryHook({ saved: ['rocket'] }, save), { kind: 'carry', items: ['rocket'] });
-  eq(summaryHook({ saved: [] }, save), { kind: 'upgrade', id: 'arm', toLevel: 1, left: (upgradeCost('arm', 0) ?? 0) - 20 });
+  eq(summaryHook({ saved: [] }, save), { kind: 'upgrade', id: 'arm', toLevel: 1, left: 0 }, 'the starter price is within 20 coins');
+  eq(summaryHook({}, { coins: 2, upgrades: lv() }), { kind: 'upgrade', id: 'arm', toLevel: 1, left: ECONOMY.starter.price - 2 });
   eq(summaryHook({}, { coins: 1000, upgrades: lv() }), { kind: 'upgrade', id: 'arm', toLevel: 1, left: 0 });
   const far = { coins: 0, upgrades: lv({ arm: 6 }) };
   eq(summaryHook({}, far), { kind: 'upgrade', id: 'twist', toLevel: 1, left: upgradeCost('twist', 0) ?? 0 });
@@ -24,11 +26,11 @@ test('quick retry E27: armed only once the summary has been up for a moment', ()
 });
 
 test('goals: a new player sees relic 1 metres to go and Arm Power Lv1 coins to go', () => {
-  const g = readyGoals({ relics: [], bestM: 26.6, coins: 20, upgrades: lv() });
+  const g = readyGoals({ relics: [], bestM: 26.6, coins: 2, upgrades: lv() });
   const r1 = RELIC_ORDER[0];
   eq([g.relic?.id, g.relic?.atM, g.relic?.leftM], [r1?.id, 95, 69]);
   near(g.relic?.frac ?? -1, 26.6 / 95, 1e-9);
-  eq([g.upgrade?.id, g.upgrade?.toLevel, g.upgrade?.cost, g.upgrade?.left], ['arm', 1, upgradeCost('arm', 0), (upgradeCost('arm', 0) ?? 0) - 20]);
+  eq([g.upgrade?.id, g.upgrade?.toLevel, g.upgrade?.cost, g.upgrade?.left], ['arm', 1, ECONOMY.starter.price, ECONOMY.starter.price - 2]);
 });
 
 test('goals: an affordable level reads 0 to go with a full bar; past a relic the next one is the target', () => {

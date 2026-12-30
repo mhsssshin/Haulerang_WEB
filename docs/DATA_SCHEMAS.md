@@ -103,6 +103,7 @@ export interface ObjectDef {
 // ───────── upgrades & models ─────────
 export interface UpgradeDef {
   id: UpgradeId;
+  requires?: UpgradeId;               // UPU 1: locked (at level 0) until this one has a level (BALANCE §6b)
   nameKey: string;
   maxLevel: number;
   cost: { base: number; exp: number; geo: number; lateFrom: number; lateGeo: number };  // cost(lv) = round(base × (lv+1)^exp × geo^lv)
@@ -193,7 +194,8 @@ export interface EconomyDef {
   catchMul: Record<CatchQuality, number>;   // perfect 1.2, good 1.0
   clutch: { spinBelow: number; mul: number }; // 0.25, 1.25
   streak: { step: number; cap: number };      // 0.08, 2.0
-  firstCatchMin: number;              // 40 (A1: ≥ cheapest upgrade, arm Lv1 = 36)
+  firstCatchMin: number;              // 10 (A1 + UPU 1: ≥ the starter price)
+  starter: { id: UpgradeId; price: number };   // arm, 5: the first upgrade while nothing is bought (BALANCE §6b)
   tailwind: { v0Mul: number; throws: number; priceFraction: number; priceMin: number };  // 1.25, 3, 0.35, 120
   fetch: { recoverFraction: number; minDroppedAbs: number; minDroppedFraction: number;
            priceFraction: number; priceMin: number; cooldownSec: number };   // 2.0 (ad pays ×2), 60, 0.25, 0.6, 80, 300

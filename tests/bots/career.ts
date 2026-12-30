@@ -9,7 +9,7 @@ import type { ThrowState } from '../../src/game/sim/types';
 import { sagPx } from '../../src/game/sim/GlideLine';
 import { defaultSave } from '../../src/core/saveSchema';
 import { hash32, mulberry32 } from '../../src/core/rng';
-import { bank, cheapestNext, fetchPrice, fetchAdReward, affordable, upgradeCost } from '../../src/game/meta/Economy';
+import { bank, cheapestNext, fetchPrice, fetchAdReward, affordable, upgradeCost, starterGrant } from '../../src/game/meta/Economy';
 import { newRun, runCatch, runMiss, runSave,missCause } from '../../src/game/meta/Run';
 import { applyThrowProgress } from '../../src/game/meta/Progress';
 import { buyUpgrade, buyTailwind, buyModel, buyItem, buySwap } from '../../src/game/meta/Shop';
@@ -171,6 +171,7 @@ export function runCareer(p: Policy, seed: number, limitMin = 400): Career {
     c.runLengths.push(runThrows); runThrows = 0;
     if (!r.caught) {
       // run over by a miss: summary (+ the one rewarded offer)
+      s.coins += starterGrant(s); // as Game.finish
       t += 5;
       onRunEnd(ad);
       const offer = summaryOffer(ad, { dropped: b.dropped, runBank: run.bank, cheapestNext: cheapestNext(s.upgrades) });

@@ -46,7 +46,7 @@ if (!isMainThread) {
       catchRate: +(caught / thrown).toFixed(3), catchByPhase: byPhase, runLengthMedian: med(cs.flatMap((c) => c.runLengths)),
       durStartP50: med(cs.flatMap((c) => c.durStart)), durEndP50: med(cs.flatMap((c) => c.durEnd)), durEndP95: q(cs.flatMap((c) => c.durEnd), 0.95),
       maxTicks: Math.max(...cs.map((c) => c.maxTicks)), goalGapP95: q(cs.flatMap((c) => c.goalGaps), 0.95),
-      throwsMedian: med(cs.map((c) => c.throws)), first: cs[0].first, firstAll: cs.every((c) => c.first.caught && c.first.m >= 20 && c.first.bank >= 40),
+      throwsMedian: med(cs.map((c) => c.throws)), first: cs[0].first, firstAll: cs.every((c) => c.first.caught && c.first.m >= 20 && c.first.bank >= 10), // UPU 1: was 40 (Arm Lv1 36); the starter price is 5 (BALANCE §6b)
       ads: { offers: cs.reduce((a, c) => a + c.ads.offers, 0), watched: cs.reduce((a, c) => a + c.ads.watched, 0), fetchCoins: cs.reduce((a, c) => a + c.ads.fetchCoins, 0) },
       misses, distCurve: cs[0].distCurve,
       spendAtRelic: [0, 1, 2, 3, 4].map((i) => med(cs.map((c) => c.spendAtRelic[i] ?? null))),
@@ -59,7 +59,7 @@ if (!isMainThread) {
   const inR = (x, lo, hi) => x !== null && x >= lo && x <= hi;
   const adsGain = n.fullMin && a.fullMin ? 1 - a.fullMin / n.fullMin : null;
   const checks = [
-    ['throw 1: ≥ 20 m, caught, bank ≥ 40 = first upgrade affordable (reasonable, every seed)', r.firstAll],
+    ['throw 1: ≥ 20 m, caught, bank ≥ 10 ≥ the starter price (reasonable, every seed)', r.firstAll],
     ['safe throw: arm 0–16 with twist ≥ round(arm·10/12) caught GOOD', safe.every((x) => x.caught)],
     ['relic 1 6–10 min', inR(r.relicMin[0], 6, 10)],
     ['relic 2 18–28 min', inR(r.relicMin[1], 18, 28)],

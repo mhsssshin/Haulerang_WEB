@@ -7,7 +7,7 @@ import { ECONOMY } from '../data/economy';
 import { MODEL_IDS, TAILWIND_MAX_THROWS, type ModelId, type TrailId, type UpgradeId } from '../data/ids';
 import { ITEM_PRICE, SWAP_PRICE, type ItemId } from '../data/items';
 import { statAt } from '../sim/stats';
-import { upgradeCost, tailwindPrice } from './Economy';
+import { upgradePrice, lockedBy, tailwindPrice } from './Economy';
 import type { SaveV1 } from '../../core/saveSchema';
 import type { StatKey } from '../data/types';
 
@@ -15,8 +15,9 @@ export type BuyFail = 'max' | 'funds' | 'locked' | 'active';
 export interface BuyResult { ok: boolean; reason: BuyFail | null; cost: number }
 
 export function buyUpgrade(save: SaveV1, id: UpgradeId): BuyResult {
-  const cost = upgradeCost(id, save.upgrades[id]);
+  const cost = upgradePrice(save.upgrades, id);
   if (cost === null) return { ok: false, reason: 'max', cost: 0 };
+  if (lockedBy(save.upgrades, id) !== null) return { ok: false, reason: 'locked', cost };
   if (save.coins < cost) return { ok: false, reason: 'funds', cost };
   save.coins -= cost; save.upgrades[id]++;
   return { ok: true, reason: null, cost };

@@ -6,7 +6,10 @@ export const ECONOMY: EconomyDef = {
   catchMul: { perfect: 1.17, good: 1.0 },
   clutch: { spinBelow: 0.25, mul: 1.25 },
   streak: { step: 0.08, cap: 2.0 },
-  firstCatchMin: 40, // ≥ the cheapest upgrade (arm Lv1 = 36): throw → upgrade → farther inside the first minute (IMPROVEMENTS A1)
+  // UPU benchmark 1 (2026-12-30): the very first upgrade (Arm Lv1, table price 36) costs this while nothing is bought,
+  // and a run that ends in a miss tops the wallet up to it, so the first throw always pays for the first upgrade
+  starter: { id: 'arm', price: 5 },
+  firstCatchMin: 10, // ≥ the starter price, so throw → upgrade fits the first minute (A1). Was 40 for a 36-coin Arm Lv1: the floor drops with the price (BALANCE §6b)
   tailwind: { v0Mul: 1.25, throws: 3, priceFraction: 0.35, priceMin: 120 },
   fetch: { recoverFraction: 2.0, minDroppedAbs: 60, minDroppedFraction: 0.25, priceFraction: 0.6, priceMin: 80, cooldownSec: 300 },
   doubleRun: { minRunBank: 100, skipRuns: 2 },

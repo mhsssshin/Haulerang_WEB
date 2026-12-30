@@ -1,11 +1,11 @@
 // Shop policies: cheapest affordable, or value per coin with a safety rule (catch rate < 65 % → catch-side upgrades).
-import { upgradeCost } from '../../src/game/meta/Economy';
+import { upgradePrice, lockedBy } from '../../src/game/meta/Economy';
 import { UPGRADE_IDS, type UpgradeId } from '../../src/game/data/ids';
 import type { BotMemory } from './policy';
 
 export function cheapestOf(levels: Readonly<Record<UpgradeId, number>>, coins: number, only?: readonly UpgradeId[]): UpgradeId | null {
   let best: UpgradeId | null = null, bc = Infinity;
-  for (const id of only ?? UPGRADE_IDS) { const c = upgradeCost(id, levels[id]); if (c !== null && c <= coins && c < bc) { bc = c; best = id; } }
+  for (const id of only ?? UPGRADE_IDS) { const c = lockedBy(levels, id) ? null : upgradePrice(levels, id); if (c !== null && c <= coins && c < bc) { bc = c; best = id; } }
   return best;
 }
 /** how much a level is worth to a player who wants distance and catches (Δ expected bank, relative) */
@@ -16,7 +16,7 @@ export function valueShop(levels: Readonly<Record<UpgradeId, number>>, coins: nu
   if (mem.recent.length >= 6 && rate < 0.65) { const s = cheapestOf(levels, coins, SAFETY); if (s) return s; }
   let best: UpgradeId | null = null, bv = 0;
   for (const id of UPGRADE_IDS) {
-    const c = upgradeCost(id, levels[id]);
+    const c = lockedBy(levels, id) ? null : upgradePrice(levels, id);
     if (c === null || c > coins) continue;
     const v = VALUE[id] / c;
     if (v > bv) { bv = v; best = id; }

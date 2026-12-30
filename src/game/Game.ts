@@ -12,7 +12,7 @@ import type { ThrowState, TickInput, SimEvent } from './sim/types';
 import type { Loadout, ThrowResult } from './data/types';
 import type { HintId, WindOfDayIdT } from './data/ids';
 import { applyThrowProgress, type ProgressEvents } from './meta/Progress';
-import { bank, affordable, type Bank } from './meta/Economy';
+import { bank, affordable, starterGrant, type Bank } from './meta/Economy';
 import { newRun, runCatch, runMiss, runSave,missCause,nextGoal, nextMilestone, type RunState, type Summary } from './meta/Run';
 import { tomorrowPreview, dayNumber } from './meta/Daily';
 import { ensureWindGoalDay, applyWindGoalThrow, windGoalCoins } from './meta/WindGoal';
@@ -311,7 +311,10 @@ export class Game {
     const prog = applyThrowProgress(s, r);
     const codex = discover(s, r); // E11: first finds pay their bonus
     if (!r.caught && !this.rescued) {
+      const starter = starterGrant(s); // the first upgrade is always within reach after a first miss
+      s.coins += starter;
       this.summary = {
+        starter,
         runBank: this.run.bank, dropped: b.dropped, bestStreak: this.run.bestStreak, distanceM: r.distanceM, runBestM: this.run.bestM,
         cause: missCause(r), nextGoal: nextGoal(s.relics.length, s.bestM), nextMilestone: nextMilestone(s.relics.length, s.bestM), affordable: affordable(s.upgrades, s.coins), tomorrow: tomorrowPreview(s),
         daily: this.dailyRun !== null ? { day: dayNumber(this.dailyRun) } : null,

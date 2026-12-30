@@ -181,7 +181,7 @@ base          = distanceCoins + itemCoins + pbBonus
 bank          = round(base × catchMul × clutchMul × streakMul × windOfDay.coinMul × relic coin bonus)
 catchMul      = PERFECT 1.17 | GOOD 1.0     clutchMul = s < 0.25 ? 1.25 : 1      // T17: PERFECT was 1.5; E2: 1.2 → 1.17
 streakMul     = min(1 + 0.08 × streak, 2.0) // streak = consecutive catches before this one, this run (T17: was 0.2, cap 3.0)
-first catch ever = max(bank, 40)   (A1 2026-12-26: ≥ arm Lv1 cost 36, so throw → upgrade → farther fits the first minute)
+first catch ever = max(bank, 10)   (A1: throw → upgrade → farther fits the first minute; was 40 for a 36-coin Arm Lv1, §6b)
 miss          → bank 0, streak 0, run ends
 droppedHaul   = round((distanceCoins + itemCoins) × streakMul × windOfDay.coinMul)   // T11: no PB, no catch bonuses;
                 the grey HUD value during flight; Fetch price base
@@ -231,10 +231,25 @@ Knobs, in the order the bot should try them: `geo` (1.5 – 1.8, with `exp` ≈ 
 for the mid/late game; `streakMul` cap (2.5 – 3.5) if skilled players trivialise; `sagK` and base `H` for
 how punishing haul is; `goodTicks` table for catch difficulty.
 
+## 6b. Entry price, lock chain and gear look (player feedback 2026-12-30, UPU benchmark 1)
+- **Starter price.** While no upgrade is bought, Arm Lv1 costs **5** (table: 36), `ECONOMY.starter`. A run that ends in a
+  miss tops the wallet up to 5 (`starterGrant`), so a first throw that drops still pays for the first upgrade. The
+  top-up stops once any upgrade is owned. `firstCatchMin` went **40 → 10**: it was 40 only to cover the 36-coin Arm Lv1,
+  and the 31 coins the price lost come off the floor, so early coins stay where they were.
+- **Lock chain** (`UpgradeDef.requires`): arm → twist → grip → aerofoil → snag → counterweight, one level each. It is the
+  order of the Lv1 prices (36 / 42 / 48 / 54 / 60 / 66), so a cheapest-first player never meets a lock. A card already
+  levelled in an older save stays open. Prices from Lv2 on are unchanged; `cheapestNext` (dynamic prices) is unchanged.
+- **Gear look** (`data/gear.ts`, render only): a part per upgrade at Lv1, bigger at Lv4 and Lv8; the blade evolves at
+  total levels 1 / 6 / 14 / 28 / 48 (glow, ribbon trail, rainbow aura, sparks).
+- **Measured** (`npm run balance`, 50 seeds): 18/19, hash `6adeba403e573737`; reasonable relics 6.1 / 18.5 / 37.8 / 71.0 /
+  90.8 min, all maxed 295, casual catch 0.65 (the one FAIL, as before: `d5eb48da5babafb8` was also 18/19 with 6.1 / 18.5 /
+  37.1 / 69.2 / 90.1). With the floor left at 40 relic 2 came in at 17.7 min (floor 18). Over 150 seeds relic 1 reads
+  5.8–5.9 (6.0 before this change): the margin under it is thin.
+
 ## 7. Targets (`reasonable` profile, no ads, unless stated)
 | Metric | Target |
 |---|---|
-| Throw 1 | ≥ 20 m, caught (assist), bank ≥ 40 (first upgrade affordable) |
+| Throw 1 | ≥ 20 m, caught (assist), bank ≥ 10 (first upgrade, 5 coins, affordable; §6b) |
 | "Safe throw" | for every Arm level 0–16 with Twist ≥ round(arm × 10/12) and no haul, a p = 1 unstretched throw is caught with GOOD timing (arrival inside reach) |
 | Relic 1 (95 m) | 6–10 min (incl. 6 s READY/summary overhead per throw, 15 s per Workshop visit) |
 | Relic 2 (290 m) | 18–28 min |

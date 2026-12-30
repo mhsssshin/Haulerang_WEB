@@ -54,6 +54,8 @@ export type StatKey =
 export type StatSpec = { stat: StatKey; from: number; to: number } | { stat: StatKey; table: readonly number[] };
 export interface UpgradeDef {
   id: UpgradeId;
+  /** locked (while at level 0) until this upgrade has a level */
+  requires?: UpgradeId;
   nameKey: string;
   maxLevel: number;
   /** round(base × (lv + 1)^exp × geo^lv); from level `lateFrom` on each level grows by `lateGeo` instead of `geo` */
@@ -174,6 +176,8 @@ export interface MilestoneDef {
 }
 
 export interface EconomyDef {
+  /** the first upgrade's entry price while no upgrade is bought (BALANCE §6b) */
+  starter: { id: UpgradeId; price: number };
   coinPerM: number; pbPerM: number; mistyMul: number;
   catchMul: { perfect: number; good: number };
   clutch: { spinBelow: number; mul: number };

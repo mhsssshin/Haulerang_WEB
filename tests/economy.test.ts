@@ -1,5 +1,5 @@
 import { test, eq, assert, near } from './lib/t';
-import { bank, upgradeCost, cheapestNext, affordable, tailwindPrice, fetchPrice, basketCoins, streakMul, haulValue } from '../src/game/meta/Economy';
+import { bank, upgradeCost, upgradePrice, cheapestNext, affordable, tailwindPrice, fetchPrice, basketCoins, streakMul, haulValue } from '../src/game/meta/Economy';
 import { missCause } from '../src/game/meta/Run';
 import { perBiomeMetres } from '../src/game/sim/Flight';
 import { UPGRADES } from '../src/game/data/upgrades';
@@ -32,10 +32,10 @@ test('economy: PERFECT ×1.17 (E2 retune), clutch ×1.25, streak ×(1 + 0.08·n)
   eq(bank(inp(res(100), { windOfDay: 'gusty' })).bank, 30, 'gusty coinMul 1.15');
   eq(bank(inp(res(100, { haul: [{ kind: 'apple', coins: 3, effMass: 0.04, atM: 20, leg: 'out' }, { kind: 'gem', coins: 30, effMass: 0.1, atM: 60, leg: 'out' }] }))).bank, 59);
   eq(bank(inp(res(200), { relicsRetrieved: 0 })).bank, Math.round(26 + 156 * 0.25), 'Meadows misty before the kite');
-  // A1 (IMPROVEMENTS 2026-12-26): the first catch ever pays at least firstCatchMin (40), which buys the cheapest upgrade
+  // A1 + UPU 1: the first catch ever pays at least firstCatchMin (10), which buys the first upgrade (starter price 5)
   const zero = Object.fromEntries(UPGRADE_IDS.map((id) => [id, 0])) as Record<(typeof UPGRADE_IDS)[number], number>;
-  eq(bank(inp(res(10), { firstCatchEver: true })).bank, 40, 'first catch ever pays at least 40');
-  assert(40 >= (cheapestNext(zero) ?? Infinity), 'the first-catch floor affords the cheapest upgrade');
+  eq(bank(inp(res(10), { firstCatchEver: true })).bank, 10, 'first catch ever pays at least 10');
+  assert(10 >= (upgradePrice(zero, 'arm') ?? Infinity), 'the first-catch floor affords the first upgrade');
   eq(bank(inp(res(10), { firstCatchEver: false })).bank, 3);
   { const big = res(300, { quality: 'perfect' }); const plain = bank(inp(big)).bank; assert(plain > 40, `fixture above the floor (${plain})`); eq(bank(inp(big, { firstCatchEver: true })).bank, plain, 'the minimum never lowers a bank'); }
   const pb = bank(inp(res(150), { bestM: 100 }));
@@ -58,8 +58,10 @@ test('economy: upgrade costs follow BALANCE §6 (Lv0→1, last level, totals, al
   eq(all, 2205997);
   const lv0 = defaultSave().upgrades;
   eq(cheapestNext(lv0), 36);
-  eq(affordable(lv0, 52), ['arm', 'twist', 'grip']);
-  eq(affordable(lv0, 35), []);
+  eq(affordable(lv0, 52), ['arm'], 'nothing bought: only the entry upgrade is open');
+  eq(affordable({ ...lv0, arm: 1 }, 52), ['twist']);
+  eq(affordable({ ...lv0, arm: 1, twist: 1 }, 52), ['grip']);
+  eq(affordable(lv0, 4), []);
   eq([tailwindPrice(lv0), tailwindPrice({ ...lv0, arm: 8, twist: 8, aerofoil: 12, grip: 12, snag: 10, counterweight: 12 })], [120, Math.max(120, Math.round(0.35 * Math.min(upgradeCost('arm', 8) ?? 0, upgradeCost('twist', 8) ?? 0)))]);
   eq([fetchPrice(10), fetchPrice(1000)], [80, 600]);
   eq([basketCoins(lv0, 0), basketCoins(lv0, 3), basketCoins(lv0, 40)], [22, 28, 35]);
@@ -94,7 +96,7 @@ test('run: catches bank into the wallet with the streak; a miss banks 0, resets 
   const g = new Game(defaultSave(), 7, { onSaveDirty: () => undefined, onEvents: () => undefined, onStateChange: (s) => states.push(s), onCodex: (f) => { cx += f.coins; } });
   play(g, true); eq(g.state, 'CAUGHT');
   const first = g.lastBank?.bank ?? 0;
-  assert(first >= 40, `first catch pays ≥ 40 (${first})`); eq([g.save.coins, g.streak], [first + cx, 1]);
+  assert(first >= 10, `first catch pays ≥ 10 (${first})`); eq([g.save.coins, g.streak], [first + cx, 1]);
   for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE);
   play(g, true); eq(g.state, 'CAUGHT');
   const second = g.lastBank; eq(second?.streakMul, 1.08, 'streak 1 → ×1.08 on the second catch');
