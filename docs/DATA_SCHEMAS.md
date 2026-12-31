@@ -44,8 +44,9 @@ export interface Tuning {
   sagK: number; outSagMul: number;    // 180, 0.3
   kTrack: number;                     // 4.0
   maxVy: number; maxVx: number;       // 900, 2550
-  passMarginPx: number; passTicks: number; whiffLockTicks: number;  // 60, 3, 15
-  catchCamTicks: number; catchCamScale: number;                     // 24, 0.6 (render only)
+  returnRate: number;                                               // 2 (flight steps a tick in RETURN)
+  passMarginPx: number; passTicks: number; whiffLockTicks: number;  // 120, 3, 15
+  catchCamTicks: number; catchCamScale: number;                     // 12, 0.6 (render only)
   assist: { autoCatchThrows: number; autoCatchTicks: number; wideThrows: number; wideMul: number; settingMul: number }; // 3, 2, 15, 2, 1.5
   throwCapTicks: number;              // 5400
   chunkLengthPx: number;              // 1000
@@ -193,7 +194,8 @@ export interface EconomyDef {
   mistyMul: number;                   // 0.25
   catchMul: Record<CatchQuality, number>;   // perfect 1.2, good 1.0
   clutch: { spinBelow: number; mul: number }; // 0.25, 1.25
-  streak: { step: number; cap: number };      // 0.08, 2.0
+  haulMul: number;                            // 0.41, on distance + pocket coins
+  combo: number[];                            // [1, 2, 3] by catches in a row before this one
   firstCatchMin: number;              // 10 (A1 + UPU 1: ≥ the starter price)
   starter: { id: UpgradeId; price: number };   // arm, 5: the first upgrade while nothing is bought (BALANCE §6b)
   tailwind: { v0Mul: number; throws: number; priceFraction: number; priceMin: number };  // 1.25, 3, 0.35, 120
@@ -217,7 +219,7 @@ export interface TickInput {
 export interface Loadout {
   levels: Record<UpgradeId, number>;
   model: ModelId;
-  streak: number;                     // consecutive catches before this throw (this run)
+  combo: number;                      // catch combo steps before this throw (reset by a miss or a whiffed press)
   tailwind: boolean;
   windOfDay: WindOfDayId;
   relics: RelicId[];                  // retrieved so far (decides misty zones, relic spawns)

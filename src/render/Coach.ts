@@ -105,14 +105,46 @@ export function drawPowerGauge(c: Ctx, cx: number, y: number, p: number): void {
   c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.moveTo(x + w * gold - 8, y + 4); c.lineTo(x + w * gold - 8, y + h - 4); c.stroke();
 }
 
-/** closes on the glove as the boomerang arrives; gold while a press would catch (`open`, judged in ticks by the sim) */
-export function drawCatchRing(c: Ctx, x: number, y: number, ticks: number, open: boolean): void {
+/** what the sim would judge a press by (sim/Catch catchWindow), in played ticks to hand */
+export interface CatchZone { goodTicks: number; perfectTicks: number; perfectAllowed: boolean; passTicks: number; reach: boolean }
+export const CATCH_RING_PX = 36;
+/** ring radius at `ticks` to hand: the whole window is drawn at one px-per-tick, so "the ring is inside a band" and
+ *  "a press now is judged that way" are the same thing; beyond the window the ring closes in from further out */
+export function catchRadius(ticks: number, goodTicks: number): number {
+  const k = Math.min(6, 90 / Math.max(1, goodTicks));
+  return CATCH_RING_PX + Math.min(ticks, goodTicks) * k + Math.max(0, ticks - goodTicks) * 1.7;
+}
+/** judge of a press `ticks` from the hand, as the ring shows it */
+export function catchZoneAt(ticks: number, z: CatchZone): 'perfect' | 'good' | 'none' {
+  if (!z.reach || ticks > z.goodTicks || ticks < -z.passTicks) return 'none';
+  return z.perfectAllowed && Math.abs(ticks) <= z.perfectTicks ? 'perfect' : 'good';
+}
+
+function band(c: Ctx, x: number, y: number, r0: number, r1: number, fill: string, line: string, lw: number): void {
+  c.beginPath(); c.arc(x, y, r1, 0, Math.PI * 2); c.arc(x, y, r0, 0, Math.PI * 2, true);
+  c.fillStyle = fill; c.fill();
+  c.strokeStyle = line; c.lineWidth = lw;
+  for (const r of [r0, r1]) { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.stroke(); }
+}
+
+/** on the way home: the GOOD band on the glove, the gold PERFECT core inside it (pulsing) and the ring closing on them */
+export function drawCatchRing(c: Ctx, x: number, y: number, ticks: number, z: CatchZone, label: string, t: number): void {
   if (ticks > 75 || ticks < -6) return;
-  const col = open ? '#ffd23f' : '#ffffff', r = 30;
-  for (const [rr, lw] of [[r, 6], [r + Math.max(0, ticks) * 1.7, open ? 9 : 5]] as const) {
-    c.strokeStyle = 'rgba(47,35,56,0.55)'; c.lineWidth = lw + 4; c.beginPath(); c.arc(x, y, rr, 0, Math.PI * 2); c.stroke();
-    c.strokeStyle = col; c.lineWidth = lw; c.stroke();
+  const at = (n: number): number => catchRadius(n, z.goodTicks), now = catchZoneAt(ticks, z), pulse = 0.5 + 0.5 * Math.sin(t * 9);
+  const outer = at(z.goodTicks);
+  c.save(); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+  band(c, x, y, at(-z.passTicks), outer, now === 'none' ? 'rgba(255,255,255,0.14)' : 'rgba(140,240,120,0.3)', 'rgba(255,255,255,0.8)', 3);
+  if (z.perfectAllowed) {
+    const inner = at(-Math.min(z.perfectTicks, z.passTicks)), core = at(z.perfectTicks);
+    band(c, x, y, inner, core, `rgba(255,205,40,${(0.5 + 0.3 * pulse).toFixed(3)})`, '#ffe066', 2 + pulse * 2);
+    c.font = `800 22px ${FONT}`; c.lineWidth = 6; c.strokeStyle = 'rgba(47,35,56,0.85)';
+    c.strokeText(label, x, y - outer - 18); c.fillStyle = '#ffe066'; c.fillText(label, x, y - outer - 18);
   }
+  const col = now === 'none' ? '#ffffff' : now === 'perfect' ? '#ffd23f' : '#b9ff9c', lw = now === 'none' ? 5 : now === 'perfect' ? 10 : 8;
+  c.beginPath(); c.arc(x, y, at(ticks), 0, Math.PI * 2);
+  c.strokeStyle = 'rgba(47,35,56,0.65)'; c.lineWidth = lw + 4; c.stroke();
+  c.strokeStyle = col; c.lineWidth = lw; c.stroke();
+  c.restore();
 }
 
 /** speech bubble under the locked haul, top right */

@@ -154,13 +154,14 @@ function e14(vw, vh) {
     const caught = await p.evaluate(() => ({ s: window.__hr.game.state, grade: window.__hr.game.lastResult?.grade ?? window.__hr.game.lastResult?.reason ?? null }));
     bad.push(...await hudCheck(p, 'CAUGHT', vw, vh)); await shot(p, 'caught');
     await step(p, 60); // E3: a PERFECT catch adds a 0.4 s slow-mo (render 0.6×) before READY
-    await holdSpace(p, 36); await step(p, 20); await p.evaluate(() => window.__hr.game.forceEnd('stall')); await step(p, 6);
+    await throwAnd(p, 'catch'); // a second catch in a row pays x2: the run bank reaches the Double Run floor (100)
+    await holdSpace(p, 36); await step(p, 8); await p.evaluate(() => window.__hr.game.forceEnd('stall')); await step(p, 6); // early: a small drop, no Fetch
     bad.push(...await hudCheck(p, 'MISS', vw, vh)); await shot(p, 'miss');
     await step(p, 64);
     bad.push(...await modalCheck(p, 'SUMMARY double', '#summary', vw, vh)); await shot(p, 'summary_double');
     const dbl = await p.evaluate(() => /Double run/.test(document.getElementById('offerAd')?.textContent ?? ''));
     await p.click('#btnAgain'); await step(p, 2);
-    await throwAnd(p, 'far', 160);
+    await throwAnd(p, 'far', 220);
     bad.push(...await modalCheck(p, 'SUMMARY fetch', '#summary', vw, vh)); await shot(p, 'summary_fetch');
     const fetch = await p.evaluate(() => /Fetch/.test(document.getElementById('offerAd')?.textContent ?? ''));
     await p.click('#btnWorkshop'); await step(p, 1);
@@ -1681,7 +1682,7 @@ export const cases = {
     const p = await open({ init: adSave() });
     await hookReady(p); await step(p, 2);
     await p.evaluate(() => window.__hr.ads.age(400));                // past 180 s: a midgame would be allowed if not for Fetch
-    await throwAnd(p, 'far', 160);
+    await throwAnd(p, 'far', 220);
     const sm = await p.evaluate(() => window.__hr.game.summary);
     const a = await box(p, 'offerAd'), c = await box(p, 'offerCoins'), l = await box(p, 'offerSkip');
     await snap(p, `offer_fetch_1280x720.png`);
@@ -1690,7 +1691,7 @@ export const cases = {
     const paid = await p.evaluate(() => ({ coins: window.__hr.game.coins, toast: document.getElementById('toast')?.textContent }));
     const log1 = await calls(p);
     await p.click('#btnAgain'); await step(p, 2);
-    await throwAnd(p, 'far', 160);
+    await throwAnd(p, 'far', 220);
     const sm2 = await p.evaluate(() => window.__hr.game.summary);
     await sleep(p, 1100);
     const timer = await box(p, 'offerAd');
@@ -1734,7 +1735,7 @@ export const cases = {
   async E08() { // (T14) ?adfail=1: rewarded → "Ad unavailable — try again later", spinner hides, no reward, game continues
     const p = await open({ query: DEFAULT_QUERY + '&adfail=1', init: adSave() });
     await hookReady(p); await step(p, 2);
-    await throwAnd(p, 'far', 160);
+    await throwAnd(p, 'far', 220);
     const c0 = await p.evaluate(() => window.__hr.game.coins);
     await p.click('#offerAd'); await sleep(p, 400);
     const r = await p.evaluate(() => ({ coins: window.__hr.game.coins, spinner: !!document.getElementById('adSpinner'), toast: document.getElementById('toast')?.textContent, offer: !!document.getElementById('offerAd'), flow: window.__hr.ads.state }));
@@ -1750,8 +1751,8 @@ export const cases = {
       const p = await open({ query: DEFAULT_QUERY + `&${flag}=1`, init: adSave({ coins: 2000 }) });
       let dialogs = 0; p.on('dialog', (d) => { dialogs++; void d.dismiss(); });
       await hookReady(p); await step(p, 2);
-      await throwAnd(p, 'far', 160);
-      if (flag === 'adsdisabled') { await p.click('#offerAd'); await sleep(p, 400); await p.click('#btnAgain'); await step(p, 2); await throwAnd(p, 'far', 160); }
+      await throwAnd(p, 'far', 220);
+      if (flag === 'adsdisabled') { await p.click('#offerAd'); await sleep(p, 400); await p.click('#btnAgain'); await step(p, 2); await throwAnd(p, 'far', 220); }
       const ad = await box(p, 'offerAd'), note = await p.evaluate(() => document.getElementById('adNote')?.textContent);
       const c0 = await p.evaluate(() => window.__hr.game.coins); await p.click('#offerCoins'); const c1 = await p.evaluate(() => window.__hr.game.coins);
       await p.click('#btnWorkshop'); await step(p, 1);
@@ -2251,6 +2252,58 @@ cases['E59_1280x720'] = e59(1280, 720, false, 'en-US');
 cases['E59_800x450'] = e59(800, 450, false, 'en-US');
 cases['E59_844x390m'] = e59(844, 390, true, 'ko-KR');
 cases['E59_390x844m'] = e59(390, 844, true, 'ko-KR');
+
+// 2026-12-30 feedback: the GOOD / PERFECT zone on the glove agrees with the sim's window, and catches in a row show ×2, ×3
+const e60 = (vw, vh, mobile, locale) => async () => {
+  const bad = [], tag = `${vw}x${vh}`, ko = locale.startsWith('ko');
+  const p = await open({ viewport: { width: vw, height: vh }, locale, query: DEFAULT_QUERY + (mobile ? '&device=mobile' : '') });
+  await hookReady(p); await step(p, 1);
+  const look = () => p.evaluate(() => { const g = window.__hr.game; return { state: g.state, phase: g.phase, ttH: g.ticksToHand, zone: g.catchZone, combo: g.comboText, run: g.run }; });
+  const combos = [], homes = [];
+  let shot = 0;
+  // throws 1–3 catch themselves (assist): three in a row
+  for (let k = 0; k < 3; k++) {
+    for (let i = 0; i < 300 && (await look()).state !== 'READY'; i++) await step(p, 4);
+    await p.keyboard.press('Space'); await step(p, 2);
+    let v = await look(), home = 0;
+    for (let i = 0; i < 1500 && v.state !== 'CAUGHT' && v.state !== 'MISSED'; i++) {
+      const near = v.phase === 'RETURN' && v.ttH < 30;
+      await step(p, near ? 1 : 6); home += v.phase === 'RETURN' ? (near ? 1 : 6) : 0;
+      v = await look();
+      const z = v.zone;
+      if (z) {
+        const want = z.ticks > z.goodTicks || z.ticks < -z.passTicks || !z.reach ? 'none' : Math.abs(z.ticks) <= z.perfectTicks ? 'perfect' : 'good';
+        if (z.at !== want || z.goodTicks !== 12 || z.perfectTicks !== 2) bad.push(`zone ${JSON.stringify(z)}`); // grip 0, first 15 throws ×2
+        if (k === 0 && shot === 0 && z.at === 'good') { shot = 1; await snap(p, `e60_zone_${tag}.png`); }
+        if (k === 0 && shot === 1 && z.at === 'perfect') { shot = 2; await snap(p, `e60_perfect_${tag}.png`); }
+      }
+    }
+    if (v.state !== 'CAUGHT') { bad.push(`throw ${k + 1}: ${v.state}`); break; }
+    combos.push(v.combo); homes.push(home);
+    if (k === 2) { await step(p, 3); await snap(p, `e60_combo_${tag}.png`); }
+  }
+  const word = ko ? '캐치 연속' : 'CATCH COMBO';
+  if (shot === 0) bad.push('the zone never showed GOOD');
+  if (combos[0] !== null || combos[1] !== `${word} ×2!` || combos[2] !== `${word} ×3!`) bad.push(`badges ${JSON.stringify(combos)}`);
+  if (homes.some((h) => h <= 0 || h > 90)) bad.push(`way home too long (ticks): ${homes}`);
+  // never tap again: the free save takes the first miss, the next one ends the run
+  let state = (await G(p)).state;
+  for (let i = 0; i < 500 && state !== 'RUN_SUMMARY'; i++) {
+    if (state === 'READY') await p.keyboard.press('Space');
+    await step(p, 60); state = (await G(p)).state;
+  }
+  const sum = await p.evaluate(() => { const el = document.getElementById('summary'); return { combo: document.getElementById('sumCombo')?.textContent ?? null, scroll: el ? el.scrollHeight - el.clientHeight : -1 }; });
+  if (sum.combo !== (ko ? '캐치 연속 ×3' : 'catch ×3') || sum.scroll > 1) bad.push(`summary ${state} ${JSON.stringify(sum)}`);
+  await p.waitForTimeout(250);
+  await snap(p, `e60_summary_${tag}.png`);
+  if (p.errs.length) bad.push(`errors=${p.errs.join('|')}`);
+  await p.ctx.close();
+  return [bad.length === 0, bad.length ? bad.join('; ') : `zone = sim window, ×2 then ×3, summary ×3, way home ${homes.join('/')} ticks (${tag})`];
+};
+cases['E60_1280x720'] = e60(1280, 720, false, 'en-US');
+cases['E60_907x510'] = e60(907, 510, false, 'en-US');
+cases['E60_844x390m'] = e60(844, 390, true, 'ko-KR');
+cases['E60_390x844m'] = e60(390, 844, true, 'ko-KR');
 export { open, hookReady };
 
 /** run one case: an exception is a FAIL; a failed case's pages are captured before its contexts close */

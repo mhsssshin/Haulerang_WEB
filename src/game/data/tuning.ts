@@ -15,8 +15,11 @@ export const TUNING: Tuning = {
   sagK: 180, outSagMul: 0.3,
   kTrack: 4.0,
   maxVy: 900, maxVx: 2550,
-  passMarginPx: 60, passTicks: 3, whiffLockTicks: 15,
-  catchCamTicks: 24, catchCamScale: 0.6,
+  // 2026-12-30 feedback: the way home runs returnRate flight steps a tick (same path, half the time). ticksToHand,
+  // the catch windows and passTicks stay in played ticks; passMarginPx doubled with the speed, catchCamTicks halved.
+  returnRate: 2,
+  passMarginPx: 120, passTicks: 3, whiffLockTicks: 15,
+  catchCamTicks: 12, catchCamScale: 0.6,
   assist: { autoCatchThrows: 3, autoCatchTicks: 2, wideThrows: 15, wideMul: 2, settingMul: 1.5 },
   throwCapTicks: 5400,
   chunkLengthPx: 1000,

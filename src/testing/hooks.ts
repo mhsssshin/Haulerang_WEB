@@ -120,6 +120,9 @@ export function installHooks(b: BootInfo): void {
       get lastResult(): unknown { return b.game.lastResult; },
       get streak(): number { return b.game.streak; },
       get catchCam(): boolean { return b.game.catchCamActive(); },
+      /** the GOOD / PERFECT window drawn on the glove, and the catch combo badge */
+      get catchZone(): unknown { return b.renderer.catchZone ? { ...b.renderer.catchZone } : null; },
+      get comboText(): string | null { return b.renderer.comboText; },
       get scale(): number { return b.engine.renderTickScale; },
       get coins(): number { return b.game.save.coins; },
       /** C3: the Daily Run day while one is on; whether it is on offer; the READY goal card's lines */

@@ -1,3 +1,4 @@
+import { TUNING } from '../src/game/data/tuning';
 import { test, eq, assert, near } from './lib/t';
 import { loadout, IDLE, HOLD, PRESS, RELEASE, TAP } from './lib/loadout';
 import { createThrow, stepThrow, isOver, throwResult } from '../src/game/sim/Flight';
@@ -20,7 +21,7 @@ function untilReturn(st: ThrowState): void { while (st.phase === 'OUT') stepThro
 /** a RETURN state placed exactly `t` ticks from the hand at height `dy` from the hand */
 function atTicks(l: Loadout, t: number, dy = 0): ThrowState {
   const st = launched(l); untilReturn(st);
-  st.vx = -600; st.x = t * (600 / 60); st.y = 120 + dy;
+  st.vx = -600; st.x = t * (600 * TUNING.returnRate / 60); st.y = 120 + dy;
   return st;
 }
 

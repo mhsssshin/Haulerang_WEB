@@ -33,6 +33,12 @@ function fly(levels: Record<string, number>, boost = 0): { ret: Pt[]; turnX: num
   return { ret, turnX: st.turnX, trace: trace as ReturnTrace, reach: st.stats.reachPx, atWindow };
 }
 const nearX = (a: Pt[], x: number): Pt => a.reduce((b, p) => (Math.abs(p.x - x) < Math.abs(b.x - x) ? p : b));
+/** the curve's shape and the per-step fall limit do not depend on how fast the way home is played (combo.test.ts checks
+ *  that double speed keeps the path), so these are measured one step a tick */
+function perStep(fn: () => void): () => void {
+  return () => { const was = TUNING.returnRate; TUNING.returnRate = 1; try { fn(); } finally { TUNING.returnRate = was; } };
+}
+
 const SHARES = [1, 0.75, 0.5, 0.25, 0];
 /** drawn height and slope (drawn px per px of the way home, over ±3 % of it) at each share of the way still to fly */
 function profile(ret: Pt[], turnX: number): { u: number; d: number; slope: number }[] {
@@ -53,7 +59,7 @@ test('return curve (E21): no jump at the turn, and hand height less the sag at t
   }
 });
 
-test('return curve (E21): drawn heights follow (2^(3u) − 1) / 7, concave up, from a level or a high turn', () => {
+test('return curve (E21): drawn heights follow (2^(3u) − 1) / 7, concave up, from a level or a high turn', perStep(() => {
   near(returnShape(0.75), 0.537, 1e-3); near(returnShape(0.5), 0.261, 1e-3); near(returnShape(0.25), 0.097, 1e-3);
   for (const levels of LEVELS) {
     for (const boost of [0, 1500]) {
@@ -70,7 +76,7 @@ test('return curve (E21): drawn heights follow (2^(3u) − 1) / 7, concave up, f
       assert((chords[0] as number) > 3.5 * (chords[3] as number), `much steeper after the turn than at the hand: ${chords.map((c) => c.toFixed(2))}`);
     }
   }
-});
+}));
 
 test('return curve (E21): only falls, no sim dive under the hand, in reach at the window (sim glide line as E20)', () => {
   for (const levels of LEVELS) {
@@ -86,7 +92,7 @@ test('return curve (E21): only falls, no sim dive under the hand, in reach at th
   }
 });
 
-test('return curve (E21): turning high on a gust, the sim glides down with no plunge; tracing never touches the throw', () => {
+test('return curve (E21): turning high on a gust, the sim glides down with no plunge; tracing never touches the throw', perStep(() => {
   const st = createThrow(1, loadout({ levels: { arm: 8, twist: 7, grip: 6 } }), { world: false });
   stepThrow(st, PRESS); for (let i = 1; i < 36; i++) stepThrow(st, HOLD); stepThrow(st, RELEASE);
   while (st.phase === 'OUT') stepThrow(st, IDLE);
@@ -102,7 +108,7 @@ test('return curve (E21): turning high on a gust, the sim glides down with no pl
     prev = p;
   }
   assert(Math.abs(prev.y - HY) <= st.stats.reachPx, `still comes home in reach: ${prev.y.toFixed(0)}`);
-});
+}));
 
 test('return curve (E21): heights keep their order and the ground stays the ground, even on very long or high throws', () => {
   for (const turnX of [400, 2000, 6000, 20000, 40000]) {

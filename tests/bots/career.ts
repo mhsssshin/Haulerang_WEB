@@ -142,7 +142,8 @@ export function runCareer(p: Policy, seed: number, limitMin = 400): Career {
     if (c.throws % 25 === 0) c.distCurve.push(Math.round(r.distanceM));
     const phase = Math.min(5, s.relics.length);
     const pb = r.distanceM > s.bestM;
-    const b = bank({ r, bestM: s.bestM, relicsRetrieved: s.relics.length, streak: run.streak + eventStreakAdd(st.event), windOfDay: 'calm', firstCatchEver: s.stats.catches === 0, bonusMul: relicBonus(s.relics, 'coins') * incomeMul(s) });
+    if (st.whiffTicksToHand !== null) run.combo = 0; // a whiffed press breaks the catch combo (Game.stepThrow)
+    const b = bank({ r, bestM: s.bestM, relicsRetrieved: s.relics.length, combo: run.combo + eventStreakAdd(st.event), windOfDay: 'calm', firstCatchEver: s.stats.catches === 0, bonusMul: relicBonus(s.relics, 'coins') * incomeMul(s) });
     if (c.throws === 0) c.first = { m: r.distanceM, caught: r.caught, bank: b.bank };
     c.throws++; runThrows++;
     (c.catchByPhase[phase] as [number, number])[1]++;

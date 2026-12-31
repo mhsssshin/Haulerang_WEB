@@ -72,7 +72,7 @@ if (!isMainThread) {
     ['catch rate casual 40–65 %', inR(c.catchRate, 0.40, 0.65)],
     ['catch rate skilled ≥ 88 %', k.catchRate >= 0.88],
     ['median run length 3–8 throws', inR(r.runLengthMedian, 3, 8)],
-    ['throw duration p50 4–7 s at start', inR(r.durStartP50, 4, 7)],
+    ['throw duration p50 3.5–7 s at start', inR(r.durStartP50, 3.5, 7)], // was 4–7: the way home is twice as fast since 2026-12-31 (BALANCE 5c)
     ['throw duration p50 25–45 s at 100 %', inR(r.durEndP50, 25, 45)],
     ['cap never hit (max ticks < 5,400, all profiles)', profiles.every((p) => summary[p].maxTicks < 5400)],
     ['next-goal gap p95 ≤ 4 runs', r.goalGapP95 !== null && r.goalGapP95 <= 4],

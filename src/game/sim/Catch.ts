@@ -3,9 +3,10 @@
 import { TUNING } from '../data/tuning';
 import type { ThrowState, CatchQuality } from './types';
 
-/** ticks until the boomerang reaches the hand x (negative once it has passed): x / (|vx| per tick) */
+/** played ticks until the boomerang reaches the hand x (negative once it has passed): x / (|vx| per tick), a tick on
+ *  the way home being returnRate flight steps */
 export function ticksToHand(st: ThrowState): number {
-  return (st.x - TUNING.hand.x) / (Math.max(Math.abs(st.vx), 1) / 60);
+  return (st.x - TUNING.hand.x) / (Math.max(Math.abs(st.vx), 1) * TUNING.returnRate / 60);
 }
 export function inReach(st: ThrowState): boolean { return Math.abs(st.y - TUNING.hand.y) <= st.stats.reachPx; }
 

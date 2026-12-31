@@ -1,6 +1,7 @@
 import { test, eq, assert, near } from './lib/t';
-import { bank, upgradeCost, upgradePrice, cheapestNext, affordable, tailwindPrice, fetchPrice, basketCoins, streakMul, haulValue } from '../src/game/meta/Economy';
+import { bank, upgradeCost, upgradePrice, cheapestNext, affordable, tailwindPrice, fetchPrice, basketCoins, comboMul, haulValue } from '../src/game/meta/Economy';
 import { missCause } from '../src/game/meta/Run';
+import { ticksToHand } from '../src/game/sim/Catch';
 import { perBiomeMetres } from '../src/game/sim/Flight';
 import { UPGRADES } from '../src/game/data/upgrades';
 import { UPGRADE_IDS } from '../src/game/data/ids';
@@ -14,35 +15,34 @@ const ALL = 5;
 function res(m: number, over: Partial<ThrowResult> = {}): ThrowResult {
   return { seed: 1, endReason: 'caught', caught: true, clutch: false, distanceM: m, perBiomeM: perBiomeMetres(m * 10), haul: [], perfectThrow: false, stretchTicks: 0, spinAtEnd: 0.8, ticks: 300, quality: 'good', ...over };
 }
-const inp = (r: ThrowResult, o: Partial<BankInput> = {}): BankInput => ({ r, bestM: 1e9, relicsRetrieved: ALL, streak: 0, windOfDay: 'calm', firstCatchEver: false, ...o });
+const inp = (r: ThrowResult, o: Partial<BankInput> = {}): BankInput => ({ r, bestM: 1e9, relicsRetrieved: ALL, combo: 0, windOfDay: 'calm', firstCatchEver: false, ...o });
 
-test('economy: BALANCE §5 distance-only reference table (GOOD, streak 0, all relics, no PB)', () => {
-  const table: Array<[number, number]> = [[30, 8], [60, 16], [100, 26], [200, 182], [300, 338], [500, 674], [700, 1010], [1000, 1910], [1400, 3110], [2000, 4694], [2500, 6014], [3000, 7334]]; // E15: Meadows coinMul 3.9; UPU 3: Cloud Isles / Jet Stream 6.6
+test('economy: BALANCE §5 distance-only reference table (GOOD, combo 0, all relics, no PB)', () => {
+  const table: Array<[number, number]> = [[30, 3], [60, 5], [100, 9], [200, 71], [300, 134], [500, 268], [700, 403], [1000, 763], [1400, 1243], [2000, 1876], [2500, 2404], [3000, 2932]]; // BALANCE 5c: Orchard 0.56, Meadows 3.9, haulMul 0.4
   for (const [m, coins] of table) eq(bank(inp(res(m))).bank, coins, `${m} m`);
 });
 
-test('economy: PERFECT ×1.17 (E2 retune), clutch ×1.25, streak ×(1 + 0.08·n) capped at 2, wind coinMul, items, misty ×0.25, first catch ≥ the cheapest upgrade (A1), PB only when caught', () => {
-  // 100 m all in the Orchard: 100 × 0.4 × 0.65 = 26 (BALANCE §4.3/§5, T17 retune)
-  eq(bank(inp(res(100, { quality: 'perfect' }))).bank, Math.round(26 * 1.17));
-  eq(bank(inp(res(100, { clutch: true }))).bank, 33);
-  eq(bank(inp(res(100, { quality: 'perfect', clutch: true }), { streak: 2 })).bank, Math.round(26 * 1.17 * 1.25 * 1.16));
-  const sm = [0, 1, 5, 10, 12, 13, 20].map(streakMul), want = [1, 1.08, 1.4, 1.8, 1.96, 2, 2];
-  sm.forEach((x, i) => near(x, want[i] ?? NaN, 1e-12, `streak ${i}: cap 2.0 from 12.5`));
-  eq(bank(inp(res(100), { streak: 25 })).bank, 52);
-  eq(bank(inp(res(100), { windOfDay: 'gusty' })).bank, 30, 'gusty coinMul 1.15');
-  eq(bank(inp(res(100, { haul: [{ kind: 'apple', coins: 3, effMass: 0.04, atM: 20, leg: 'out' }, { kind: 'gem', coins: 30, effMass: 0.1, atM: 60, leg: 'out' }] }))).bank, 59);
-  eq(bank(inp(res(200), { relicsRetrieved: 0 })).bank, Math.round(26 + 156 * 0.25), 'Meadows misty before the kite');
+test('economy: PERFECT ×1.17 (E2 retune), clutch ×1.25, catch combo ×1 / ×2 / ×3, wind coinMul, items, misty ×0.25, first catch ≥ the cheapest upgrade (A1), PB only when caught', () => {
+  // 100 m all in the Orchard: 100 × 0.4 × 0.56 × haulMul 0.4 = 8.96 (BALANCE §4.3/§5, T17 retune)
+  eq(bank(inp(res(100, { quality: 'perfect' }))).bank, Math.round(8.96 * 1.17));
+  eq(bank(inp(res(100, { clutch: true }))).bank, 11);
+  eq(bank(inp(res(100, { quality: 'perfect', clutch: true }), { combo: 2 })).bank, Math.round(8.96 * 1.17 * 1.25 * 3));
+  eq([0, 1, 2, 3, 20].map(comboMul), [1, 2, 3, 3, 3]);
+  eq(bank(inp(res(100), { combo: 25 })).bank, 27);
+  eq(bank(inp(res(100), { windOfDay: 'gusty' })).bank, 10, 'gusty coinMul 1.15');
+  eq(bank(inp(res(100, { haul: [{ kind: 'apple', coins: 3, effMass: 0.04, atM: 20, leg: 'out' }, { kind: 'gem', coins: 30, effMass: 0.1, atM: 60, leg: 'out' }] }))).bank, 22);
+  eq(bank(inp(res(200), { relicsRetrieved: 0 })).bank, Math.round((22.4 + 156 * 0.25) * 0.4), 'Meadows misty before the kite');
   // A1 + UPU 1: the first catch ever pays at least firstCatchMin (10), which buys the first upgrade (starter price 5)
   const zero = Object.fromEntries(UPGRADE_IDS.map((id) => [id, 0])) as Record<(typeof UPGRADE_IDS)[number], number>;
   eq(bank(inp(res(10), { firstCatchEver: true })).bank, 10, 'first catch ever pays at least 10');
   assert(10 >= (upgradePrice(zero, 'arm') ?? Infinity), 'the first-catch floor affords the first upgrade');
-  eq(bank(inp(res(10), { firstCatchEver: false })).bank, 3);
+  eq(bank(inp(res(10), { firstCatchEver: false })).bank, 1);
   { const big = res(300, { quality: 'perfect' }); const plain = bank(inp(big)).bank; assert(plain > 40, `fixture above the floor (${plain})`); eq(bank(inp(big, { firstCatchEver: true })).bank, plain, 'the minimum never lowers a bank'); }
   const pb = bank(inp(res(150), { bestM: 100 }));
-  eq([pb.pb, pb.bank], [10, Math.round(26 + 50 * 0.4 * 3.9 + 10)]);
-  const miss = bank(inp(res(150, { caught: false, endReason: 'ground', quality: undefined }), { bestM: 100, streak: 3, firstCatchEver: true }));
-  eq([miss.bank, miss.pb, miss.dropped], [0, 0, Math.round((26 + 78) * 1.24)], 'a miss banks 0 (no minimum, no PB) and drops the haul');
-  eq(haulValue(perBiomeMetres(1500), 0, ALL, 3, 'calm'), miss.dropped, 'HUD locked value = what a miss would drop');
+  eq([pb.pb, pb.bank], [10, Math.round((22.4 + 50 * 0.4 * 3.9) * 0.4 + 10)]);
+  const miss = bank(inp(res(150, { caught: false, endReason: 'ground', quality: undefined }), { bestM: 100, combo: 1, firstCatchEver: true }));
+  eq([miss.bank, miss.pb, miss.dropped], [0, 0, Math.round((22.4 + 78) * 0.4 * 2)], 'a miss banks 0 (no minimum, no PB) and drops the haul');
+  eq(haulValue(perBiomeMetres(1500), 0, ALL, 1, 'calm'), miss.dropped, 'HUD locked value = what a miss would drop');
 });
 
 test('economy: upgrade costs follow BALANCE §6 (Lv0→1, last level, totals, all 2,205,997); prices and affordable list', () => {
@@ -86,7 +86,7 @@ function play(g: Game, catchIt: boolean): void {
   while (g.state === 'FLIGHT' && n++ < 4000) {
     const st = g.st;
     // tap one tick before the hand to catch; never tap to miss (assist only covers lifetime throws 0–2)
-    if (catchIt && st && st.phase === 'RETURN' && st.x / (Math.abs(st.vx) / 60) <= 1.5 && st.x > 0) g.step(PRESS); else g.step(IDLE);
+    if (catchIt && st && st.phase === 'RETURN' && ticksToHand(st) <= 1.5 && st.x > 0) g.step(PRESS); else g.step(IDLE);
   }
 }
 
@@ -99,7 +99,7 @@ test('run: catches bank into the wallet with the streak; a miss banks 0, resets 
   assert(first >= 10, `first catch pays ≥ 10 (${first})`); eq([g.save.coins, g.streak], [first + cx, 1]);
   for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE);
   play(g, true); eq(g.state, 'CAUGHT');
-  const second = g.lastBank; eq(second?.streakMul, 1.08, 'streak 1 → ×1.08 on the second catch');
+  const second = g.lastBank; eq(second?.comboMul, 2, 'second catch in a row pays ×2');
   eq(g.save.coins, first + (second?.bank ?? 0) + cx); eq(g.run.bank, g.save.coins - cx);
   for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE);
   for (let k = 0; k < 2; k++) { play(g, true); for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE); }
@@ -127,7 +127,7 @@ test('run: the Workshop from READY ends the run (streak 0) and keeps banked coin
   g.step(PRESS); eq(g.openWorkshop(), false, 'not from WINDUP');
   for (let i = 1; i < 36; i++) g.step(HOLD); g.step(RELEASE);
   eq(g.openWorkshop(), false, 'not from FLIGHT');
-  let n = 0; while (g.state === 'FLIGHT' && n++ < 4000) { const st = g.st; if (st && st.phase === 'RETURN' && st.x / (Math.abs(st.vx) / 60) <= 1.5 && st.x > 0) g.step(PRESS); else g.step(IDLE); }
+  let n = 0; while (g.state === 'FLIGHT' && n++ < 4000) { const st = g.st; if (st && st.phase === 'RETURN' && ticksToHand(st) <= 1.5 && st.x > 0) g.step(PRESS); else g.step(IDLE); }
   for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE);
   const coins2 = g.save.coins; assert(coins2 > coins, 'third catch banked');
   eq(g.openWorkshop(), true);

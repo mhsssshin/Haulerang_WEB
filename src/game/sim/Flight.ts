@@ -151,6 +151,10 @@ export function stepThrow(st: ThrowState, input: TickInput): SimEvent[] {
       st.vx = Math.min(TUNING.maxVx, st.vx + TUNING.hopV0 * Math.min(TUNING.maxVx, st.v0));
       ev.push({ type: 'hop' });
     }
+    // the way home takes returnRate steps a tick: same path and pickup, played faster. Input is read once a tick.
+    const steps = st.phase === 'RETURN' ? TUNING.returnRate : 1;
+    for (let step = 0; step < steps; step++) {
+    if (step > 0) { if (st.phase !== 'RETURN') break; stepItemBuffs(st); }
     const ax = st.x, ay = st.y;
     stepBiomeWind(st, ev);
     stepHorizontal(st, stretch);
@@ -185,6 +189,7 @@ export function stepThrow(st: ThrowState, input: TickInput): SimEvent[] {
           if (st.phase === 'OUT') { st.y = 1; st.gustVy = TUNING.bounceVy; }
           else { st.y = TUNING.hand.y; st.gustVy = 0; st.featherTicks = Math.max(st.featherTicks, st.midasTicks); }
           ev.push({ type: 'bounce' });
+          step = steps; // the saved blade sits at glove height this tick: no further step pulls it off
         } else if (pad) { // E10: a cushion or a cart under it — BOING, once per throw
           st.padsUsed++; st.y = 1; st.gustVy = BOUNCER.vy;
           ev.push({ type: 'pad', x: pad.x, kind: pad.kind });
@@ -195,6 +200,7 @@ export function stepThrow(st: ThrowState, input: TickInput): SimEvent[] {
         ev.push({ type: 'bounce' });
         }
       }
+    }
     }
     if (st.phase === 'RETURN') {
       st.lastTicksToHand = ticksToHand(st);

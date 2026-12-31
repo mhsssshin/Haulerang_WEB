@@ -55,8 +55,8 @@ test('growth: the cost perk lowers every shop price; the coin perk raises the ba
   assert(buyable(poor).has('model:featherlight'), 'the cue uses the discounted price');
 
   const r = { seed: 1, endReason: 'caught' as const, caught: true, clutch: false, distanceM: 100, perBiomeM: perBiomeMetres(1000), haul: [], perfectThrow: false, stretchTicks: 0, spinAtEnd: 0.8, ticks: 300, quality: 'good' as const };
-  const base = { r, bestM: 1e9, relicsRetrieved: 5, streak: 0, windOfDay: 'calm' as const, firstCatchEver: false };
-  eq([bank(base).bank, bank({ ...base, bonusMul: 1.5 }).bank], [26, 39]);
+  const base = { r, bestM: 1e9, relicsRetrieved: 5, combo: 0, windOfDay: 'calm' as const, firstCatchEver: false };
+  eq([bank(base).bank, bank({ ...base, bonusMul: 1.5 }).bank], [9, 13]);
 
   const grow = (income: number): number => { const o = defaultSave(); o.throwsTotal = 5; o.lastVisitMs = 1; o.upgrades.arm = 4; o.growth.perks.income = income; return offlineVisit(o, 1 + 24 * 3600_000); };
   assert(grow(10) >= grow(0) * 2 - 1 && grow(0) > 0, `${grow(0)} → ${grow(10)}`);

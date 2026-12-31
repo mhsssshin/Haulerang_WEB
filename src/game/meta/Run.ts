@@ -11,24 +11,28 @@ import type { LocaleKey } from '../data/locales';
 export interface RunState {
   streak: number;
   bestStreak: number;
+  /** catch combo: catches in a row, reset by a miss (the B2 save too) and by a whiffed press */
+  combo: number;
+  bestCombo: number;
   bank: number;
   throws: number;
   catches: number;
   bestM: number;
 }
-export function newRun(): RunState { return { streak: 0, bestStreak: 0, bank: 0, throws: 0, catches: 0, bestM: 0 }; }
+export function newRun(): RunState { return { streak: 0, bestStreak: 0, combo: 0, bestCombo: 0, bank: 0, throws: 0, catches: 0, bestM: 0 }; }
 
 export function runCatch(run: RunState, banked: number, distanceM: number): void {
-  run.throws++; run.catches++; run.bank += banked; run.streak++;
+  run.throws++; run.catches++; run.bank += banked; run.streak++; run.combo++;
+  run.bestCombo = Math.max(run.bestCombo, run.combo);
   run.bestStreak = Math.max(run.bestStreak, run.streak); run.bestM = Math.max(run.bestM, distanceM);
 }
 export function runMiss(run: RunState, distanceM: number): void {
-  run.throws++; run.streak = 0; run.bestM = Math.max(run.bestM, distanceM);
+  run.throws++; run.streak = 0; run.combo = 0; run.bestM = Math.max(run.bestM, distanceM);
 }
 
 /** B2: a saved miss — the throw counts, the streak stands. No coins: paying any pulled relic 1 under its 6-minute floor */
 export function runSave(run: RunState, distanceM: number): void {
-  run.throws++; run.bestM = Math.max(run.bestM, distanceM);
+  run.throws++; run.combo = 0; run.bestM = Math.max(run.bestM, distanceM);
 }
 
 export interface Cause { key: LocaleKey; params: Record<string, string | number> }
@@ -71,6 +75,8 @@ export interface Summary {
   runBank: number;
   dropped: number;
   bestStreak: number;
+  /** the best catch combo multiplier this run reached (1-3) */
+  bestCombo?: number;
   distanceM: number;
   runBestM: number;
   cause: Cause;

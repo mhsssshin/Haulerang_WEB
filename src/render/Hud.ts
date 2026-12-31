@@ -11,8 +11,10 @@ const OUT = '#2f2338';
 
 export interface HudData {
   distanceM: number; bestM: number; bestLabel: string; coins: number; haulCoins: number;
-  spin: number | null; streak: number;
-  hint: string | null; callout: { text: string; color: string; age: number } | null;
+  spin: number | null;
+  /** catch combo: what the next catch pays (1 = no badge) */
+  combo: number;
+  hint: string | null; callout: { text: string; color: string; age: number; sub?: string } | null;
   paused: string | null;
   /** ribbon banner across the top third (relic retrieved) */
   banner?: { text: string; sub: string; age: number } | null;
@@ -101,11 +103,11 @@ export function drawHud(c: CanvasRenderingContext2D, d: HudData): void {
   c.font = `700 ${HUD_BODY_PX}px ${FONT}`;
   // from the first READY frame, even at 0 m: the number to beat is always on screen
   { const bt = `${d.bestLabel} ${d.bestM.toFixed(0)} m${d.bestTail ? ` · ${d.bestTail}` : ''}`; outlined(c, bt, 108, ry + 46, '#fff3c4', 6); box('best', 108, ry + 46 - HUD_BODY_PX / 2, c.measureText(bt).width, HUD_BODY_PX); }
-  if (d.streak > 0) {
-    const label = `×${(Math.min(1 + 0.2 * d.streak, 3)).toFixed(1)}`;
+  if (d.combo > 1) {
+    const label = `×${d.combo}`;
     c.font = `800 ${HUD_BODY_PX}px ${FONT}`;
     const w = c.measureText(label).width + 28;
-    pill(c, rx - w / 2, ry + 36, w, 40, '#ff8a3d'); c.textAlign = 'center'; box('streak', rx - w / 2, ry + 36, w, 40);
+    pill(c, rx - w / 2, ry + 36, w, 40, '#ff8a3d'); c.textAlign = 'center'; box('combo', rx - w / 2, ry + 36, w, 40);
     c.fillStyle = '#fff'; c.fillText(label, rx, ry + 57);
   }
   // wallet (gold + check) and haul (grey + lock), top-right
@@ -145,6 +147,11 @@ export function drawHud(c: CanvasRenderingContext2D, d: HudData): void {
     c.globalAlpha = Math.max(0, Math.min(1, 2.2 - a));
     c.font = `900 64px ${FONT}`; c.textAlign = 'center';
     outlined(c, d.callout.text, 0, 0, d.callout.color, 10);
+    if (d.callout.sub) { // the catch combo badge under the call
+      c.font = `900 40px ${FONT}`;
+      const w = c.measureText(d.callout.sub).width + 48;
+      pill(c, -w / 2, 42, w, 58, '#e8572a'); c.fillStyle = '#ffffff'; c.fillText(d.callout.sub, 0, 73);
+    }
     c.restore();
   }
   if (d.banner) {

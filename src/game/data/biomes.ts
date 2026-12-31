@@ -11,7 +11,7 @@ const t = (perChunk: SpawnTable['perChunk'], acorn = false): SpawnTable => ({
 });
 
 export const BIOMES: readonly BiomeCore[] = [
-  { id: 1, nameKey: 'biome.orchard', startM: 0, endM: 100, coinMul: 0.65, sagMul: 1.0,
+  { id: 1, nameKey: 'biome.orchard', startM: 0, endM: 100, coinMul: 0.56, sagMul: 1.0,
     relic: { id: 'kite', atM: 95, completionPct: 20, nameKey: 'relic.kite', bonus: { stat: 'sag', mul: 0.9 } },
     wind: { kind: 'none', strength: 0 },
     palette: { skyTop: '#1f86ea', skyBottom: '#c9ecff', far: '#9fd08e', mid: '#86c278', near: '#4f9c46', ground: '#7cc25a', accent: '#e2493c' },

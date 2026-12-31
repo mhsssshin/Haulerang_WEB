@@ -164,6 +164,10 @@ export class Panels {
     const tile = (k: LocaleKey, v: string, id: string): void => { const c = el('div', 'hr-tile'); const b = el('b', undefined, v); b.id = id; c.appendChild(b); c.appendChild(el('span', 'hr-cap', this.tr(k))); tiles.appendChild(c); };
     tile('summary.distance', this.tr('hud.metres', { n: Math.round(s.distanceM) }), 'sumDist');
     tile('summary.bestStreak', `${s.bestStreak}`, 'sumStreak');
+    if ((s.bestCombo ?? 1) > 1) { // the run's best catch combo, on the streak tile's caption (no extra tile: 844×390 fits)
+      const cap = tiles.lastElementChild?.querySelector('.hr-cap');
+      if (cap) { cap.textContent = this.tr('summary.combo', { n: s.bestCombo ?? 1 }); cap.id = 'sumCombo'; }
+    }
     tile('summary.dropped', `${s.dropped}`, 'sumDropped');
     top.appendChild(tiles); p.appendChild(top);
     // UPU 2: one headline of how it ended, then why and what to do about it on a second, smaller line

@@ -15,8 +15,8 @@ import { WALLS } from '../game/data/walls';
 import { TUNING } from '../game/data/tuning';
 import { ticksToHand } from '../game/sim/Catch';
 import { t, type LocaleKey } from '../game/data/locales';
-import { drawCatchRing, drawCoach, drawKeepBubble, drawPowerGauge, drawPressHand, drawTip, type CoachView } from './Coach';
-import { catchWindow } from '../game/sim/Catch';
+import { catchZoneAt, drawCatchRing, drawCoach, drawKeepBubble, drawPowerGauge, drawPressHand, drawTip, type CatchZone, type CoachView } from './Coach';
+import { catchWindow, inReach } from '../game/sim/Catch';
 import type { LocaleId, HintId } from '../game/data/ids';
 import type { Game } from '../game/Game';
 import type { SimEvent, ThrowState } from '../game/sim/types';
@@ -27,7 +27,7 @@ import { MODELS } from '../game/data/models';
 import { Camera, cameraTarget, type CamTarget } from './Camera';
 import { Fx } from './Fx';
 import { TRAILS } from '../game/data/trails';
-import { haulValue } from '../game/meta/Economy';
+import { haulValue, comboMul } from '../game/meta/Economy';
 import { perBiomeMetres } from '../game/sim/Flight';
 import { LOGICAL_W, LOGICAL_H } from '../config';
 import { WorldRenderer } from './WorldRenderer';
@@ -102,7 +102,9 @@ export class Renderer {
   mobile = false;
   private angle = 0;
   private time = 0;
-  private callout: { text: string; color: string; age: number } | null = null;
+  private callout: { text: string; color: string; age: number; sub?: string } | null = null;
+  /** the catch window on screen now (test hook) */
+  catchZone: (CatchZone & { ticks: number; at: 'perfect' | 'good' | 'none' }) | null = null;
   private poseFlash: { pose: Pose; age: number } | null = null;
   /** last hint text drawn (test hook) */
   hintText: string | null = null;
@@ -290,6 +292,8 @@ export class Renderer {
       }
       else if (e.type === 'caught') {
         this.say(e.clutch ? 'catch.clutch' : e.quality === 'perfect' ? 'catch.perfect' : 'catch.good', e.quality === 'perfect' ? '#ffd23f' : '#ffffff');
+        const mul = g?.lastBank?.comboMul ?? 1; // the catch combo this one paid, named apart from the snack chain
+        if (mul > 1 && this.callout) this.callout.sub = t(this.locale, 'catch.combo', { n: mul });
         this.cam.shake = e.quality === 'perfect' ? 8 : 4;
       } else if (e.type === 'whiff') { this.say('catch.whiff', '#ffb3a7'); this.poseFlash = { pose: 'whiff', age: 0 }; }
       else if (e.type === 'relicSnag') { this.say('hud.relicCarried', '#ffd23f'); this.cheerT = CHEER_SEC; }
@@ -373,6 +377,8 @@ export class Renderer {
   takeCues(): string[] { const q = this.cues; this.cues = []; return q; }
   /** a fresh throw's juice state: no combo, cheer, boost or squashed pad (a new throw, or a staged test scene) */
   resetJuice(): void { this.pocketPop.clear(); this.combo = 0; this.comboAt = -99; this.cheerT = 0; this.boostMoodT = 0; this.padHit = null; this.inSpace = false; this.reentryT = 0; this.tierToast = null; this.tierShown = 0; this.pipLabel = null; }
+  /** the catch combo badge under the callout (test hook) */
+  get comboText(): string | null { return this.callout?.sub ?? null; }
   /** the callout on screen now (test hook) */
   get calloutText(): string | null { return this.callout?.text ?? null; }
   /** E17: the tier toast on screen now (test hook) */
@@ -490,7 +496,14 @@ export class Renderer {
         this.slotBox = drawSlotReels(c, s.x, s.y, { reels: s.reels, ticks: 99, t: this.time, alpha: 1 - s.age / SLOT_LINGER_SEC });
       } else this.slotBox = null;
       if (g.state === 'READY' && g.pullTip) drawPressHand(c, hx + 190, hy + 70, this.time);
-      if (g.coach === 'catch' && st) { const tt = ticksToHand(st); drawCatchRing(c, hx, hy, tt, tt <= catchWindow(st).goodTicks); }
+      // 2026-12-30 feedback: the GOOD / PERFECT window on the glove for every way home (not just the coach's throws)
+      this.catchZone = null;
+      if (flying && st && st.phase === 'RETURN' && !st.autoReel) {
+        const w = catchWindow(st), tt = ticksToHand(st);
+        const zone: CatchZone = { goodTicks: w.goodTicks, perfectTicks: w.perfectTicks, perfectAllowed: w.perfectAllowed, passTicks: TUNING.passTicks, reach: inReach(st) };
+        drawCatchRing(c, hx, hy, tt, zone, t(this.locale, 'catch.zone'), this.time);
+        if (tt <= 75 && tt >= -6) this.catchZone = { ...zone, ticks: tt, at: catchZoneAt(tt, zone) };
+      }
     }
 
     this.fx.update(dtSec);
@@ -514,8 +527,8 @@ export class Renderer {
       bestM: g.save.bestM, bestLabel: t(this.locale, 'hud.best'), coins: this.wallet(g.save.coins, dtSec),
       // in flight the pocket takes this corner; level and XP only move when a throw ends
       growth: g.state === 'FLIGHT' ? undefined : { label: t(this.locale, 'growth.level', { n: g.save.growth.level }), frac: g.save.growth.xp / xpToNext(g.save.growth.level), gems: g.save.growth.gems },
-      haulCoins: st && (g.state === 'FLIGHT' || g.state === 'WINDUP') ? haulValue(perBiomeMetres(st.maxX), st.haul.reduce((a, h) => a + h.coins, 0), g.save.relics.length, g.bankStreak, g.windOfDay, relicBonus(g.save.relics, 'coins') * incomeMul(g.save)) : 0,
-      spin: st && g.state !== 'WINDUP' ? st.s : null, streak: g.streak,
+      haulCoins: st && (g.state === 'FLIGHT' || g.state === 'WINDUP') ? haulValue(perBiomeMetres(st.maxX), st.haul.reduce((a, h) => a + h.coins, 0), g.save.relics.length, g.bankCombo, g.windOfDay, relicBonus(g.save.relics, 'coins') * incomeMul(g.save)) : 0,
+      spin: st && g.state !== 'WINDUP' ? st.s : null, combo: comboMul(g.bankCombo),
       hint: coach ? null : this.hintText ?? (this.toast ? this.toast.text : null), callout: this.callout,
       banner: this.banner, tierToast: this.tierToast,
       bestTail: g.save.bestTier > 0 ? t(this.locale, TIERS[g.save.bestTier]?.nameKey as LocaleKey) : null,

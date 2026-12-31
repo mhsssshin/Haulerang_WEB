@@ -26,6 +26,8 @@ export interface Tuning {
   sagK: number; outSagMul: number;
   kTrack: number;
   maxVy: number; maxVx: number;
+  /** flight steps per tick in RETURN */
+  returnRate: number;
   passMarginPx: number; passTicks: number; whiffLockTicks: number;
   catchCamTicks: number; catchCamScale: number;
   assist: { autoCatchThrows: number; autoCatchTicks: number; wideThrows: number; wideMul: number; settingMul: number };
@@ -181,7 +183,10 @@ export interface EconomyDef {
   coinPerM: number; pbPerM: number; mistyMul: number;
   catchMul: { perfect: number; good: number };
   clutch: { spinBelow: number; mul: number };
-  streak: { step: number; cap: number };
+  /** scale on distance + pocket coins */
+  haulMul: number;
+  /** catch combo multipliers by catches in a row before this one */
+  combo: readonly number[];
   firstCatchMin: number;
   tailwind: { v0Mul: number; throws: number; priceFraction: number; priceMin: number };
   fetch: { recoverFraction: number; minDroppedAbs: number; minDroppedFraction: number; priceFraction: number; priceMin: number; cooldownSec: number };

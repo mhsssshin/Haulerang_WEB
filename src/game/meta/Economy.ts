@@ -15,8 +15,8 @@ export function distanceCoins(perBiomeM: ThrowResult['perBiomeM'], relicsRetriev
   return sum;
 }
 
-/** min(1 + 0.2 × streak, 3.0); streak = catches before this one in the run */
-export function streakMul(streak: number): number { return Math.min(1 + ECONOMY.streak.step * Math.max(0, streak), ECONOMY.streak.cap); }
+/** x1, x2, x3; combo = catches in a row before this one (a miss or a whiffed press resets it) */
+export function comboMul(combo: number): number { return ECONOMY.combo[Math.max(0, Math.min(ECONOMY.combo.length - 1, Math.floor(combo)))] ?? 1; }
 
 export interface BankInput {
   r: ThrowResult;
@@ -24,7 +24,7 @@ export interface BankInput {
   bestM: number;
   /** relics retrieved before this throw (the zone was misty while flying it) */
   relicsRetrieved: number;
-  streak: number;
+  combo: number;
   windOfDay: WindOfDayIdT;
   /** no catch ever before this one */
   firstCatchEver: boolean;
@@ -33,16 +33,16 @@ export interface BankInput {
 }
 export interface Bank {
   distance: number; items: number; pb: number; base: number;
-  catchMul: number; clutchMul: number; streakMul: number; windMul: number;
+  catchMul: number; clutchMul: number; comboMul: number; windMul: number;
   /** coins banked (0 on a miss) */
   bank: number;
-  /** what a miss drops: round((distance + items) × streakMul × windMul) — no PB, no catch bonuses (Fetch price base) */
+  /** what a miss drops: round((distance + items) × comboMul × windMul) — no PB, no catch bonuses (Fetch price base) */
   dropped: number;
 }
 
-/** the haul a throw carries right now (grey, locked): round((distance + items) × streakMul × windMul) */
-export function haulValue(perBiomeM: ThrowResult['perBiomeM'], itemCoins: number, relicsRetrieved: number, streak: number, windOfDay: WindOfDayIdT, bonusMul = 1): number {
-  return Math.round((distanceCoins(perBiomeM, relicsRetrieved) + itemCoins) * streakMul(streak) * (WIND_OF_DAY[windOfDay].mods.coinMul ?? 1) * bonusMul);
+/** the haul a throw carries right now (grey, locked): round((distance + items) × comboMul × windMul) */
+export function haulValue(perBiomeM: ThrowResult['perBiomeM'], itemCoins: number, relicsRetrieved: number, combo: number, windOfDay: WindOfDayIdT, bonusMul = 1): number {
+  return Math.round((distanceCoins(perBiomeM, relicsRetrieved) + itemCoins) * ECONOMY.haulMul * comboMul(combo) * (WIND_OF_DAY[windOfDay].mods.coinMul ?? 1) * bonusMul);
 }
 
 export function bank(i: BankInput): Bank {
@@ -50,15 +50,15 @@ export function bank(i: BankInput): Bank {
   const distance = distanceCoins(r.perBiomeM, i.relicsRetrieved);
   const items = r.haul.reduce((a, h) => a + h.coins, 0);
   const pb = r.caught ? Math.max(0, r.distanceM - i.bestM) * ECONOMY.pbPerM : 0;
-  const base = distance + items + pb;
+  const base = (distance + items) * ECONOMY.haulMul + pb;
   const cm = r.caught ? ECONOMY.catchMul[r.quality ?? 'good'] : 0;
   const clutch = r.caught && r.clutch ? ECONOMY.clutch.mul : 1;
-  const sm = streakMul(i.streak);
+  const sm = comboMul(i.combo);
   const wm = WIND_OF_DAY[i.windOfDay].mods.coinMul ?? 1, bm = i.bonusMul ?? 1;
   let b = r.caught ? Math.round(base * cm * clutch * sm * wm * bm) : 0;
   if (r.caught && i.firstCatchEver) b = Math.max(b, ECONOMY.firstCatchMin);
-  const dropped = r.caught ? 0 : haulValue(r.perBiomeM, items, i.relicsRetrieved, i.streak, i.windOfDay, bm);
-  return { distance, items, pb, base, catchMul: cm, clutchMul: clutch, streakMul: sm, windMul: wm, bank: b, dropped };
+  const dropped = r.caught ? 0 : haulValue(r.perBiomeM, items, i.relicsRetrieved, i.combo, i.windOfDay, bm);
+  return { distance, items, pb, base, catchMul: cm, clutchMul: clutch, comboMul: sm, windMul: wm, bank: b, dropped };
 }
 
 /** cost of lv → lv + 1: round(base × (lv + 1)^exp × geo^lv), gentler growth from lateFrom on; null at max level */

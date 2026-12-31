@@ -2,10 +2,15 @@
 import type { EconomyDef } from './types';
 
 export const ECONOMY: EconomyDef = {
+  // every throw's distance and pocket coins x haulMul: pays for the ~2x income of the catch combo and the faster way
+  // home (BALANCE 5c). One knob for all, so the combo badge stays an honest x2 / x3
+  haulMul: 0.40,
   coinPerM: 0.4, pbPerM: 0.2, mistyMul: 0.25,
   catchMul: { perfect: 1.17, good: 1.0 },
   clutch: { spinBelow: 0.25, mul: 1.25 },
-  streak: { step: 0.08, cap: 2.0 },
+  // 2026-12-30 feedback: catch combo, by catches in a row before this one (1st x1, 2nd x2, 3rd and on x3).
+  // Replaces the +8 %-a-catch streak multiplier: the two never stack.
+  combo: [1, 2, 3],
   // UPU benchmark 1 (2026-12-30): the very first upgrade (Arm Lv1, table price 36) costs this while nothing is bought,
   // and a run that ends in a miss tops the wallet up to it, so the first throw always pays for the first upgrade
   starter: { id: 'arm', price: 5 },

@@ -85,8 +85,9 @@ Star Lantern spin burn × 0.87 (lasts 15 % longer).
 | `outSagMul` | 0.3 | sag applied on the way out |
 | `kTrack` | 4.0 /s | vertical tracking gain |
 | `maxVy` | 900 px/s | clamp |
-| `passMarginPx` | 60 | beyond the hand → MISSED('passed') |
+| `passMarginPx` | 120 | beyond the hand → MISSED('passed') |
 | `passTicks` | 3 | late-catch tolerance |
+| `returnRate` | 2 | flight steps per tick in RETURN: same path, half the time (5c) |
 | `whiffLockTicks` | 15 | |
 | `catchCam` | render 0.6× when ticksToHand ≤ 24 | render only |
 | Assist | first 3 throws auto-catch at ticksToHand ≤ 2; first 15 throws goodTicks × 2 (T17; was 10) | |
@@ -134,8 +135,8 @@ gust zone = vertical band ±60, relic 24.
 ### 4.3 Biomes
 | # | startM | endM | relicAtM | coinMul | sagMul | wind |
 |---|---|---|---|---|---|---|
-| 1 | 0 | 100 | 95 | 0.65 | 1.0 | none |
-| 2 | 100 | 300 | 290 | 4.2 | 1.0 | gusts |
+| 1 | 0 | 100 | 95 | 0.56 | 1.0 | none |
+| 2 | 100 | 300 | 290 | 3.9 | 1.0 | gusts |
 | 3 | 300 | 700 | 680 | 4.2 | 1.0 | sea wind ax ±40 px/s² in seeded 50 m bands |
 | 4 | 700 | 1400 | 1380 | 7.5 | 0.85 | updraft columns |
 | 5 | 1400 | 2500 | 2450 | 6.6 | 0.6 | gusts |
@@ -177,20 +178,20 @@ designed. The bot must confirm (§7 targets "safe throw").
 distanceCoins = Σ_b metresInside(b, maxX) × coinPerM(0.4) × coinMul[b] × (misty ? 0.25 : 1)
 itemCoins     = Σ haul coins
 pbBonus       = max(0, distanceM − bestM) × 0.2           // only when caught
-base          = distanceCoins + itemCoins + pbBonus
-bank          = round(base × catchMul × clutchMul × streakMul × windOfDay.coinMul × relic coin bonus)
+base          = (distanceCoins + itemCoins) × haulMul(0.40) + pbBonus          // 5c
+bank          = round(base × catchMul × clutchMul × comboMul × windOfDay.coinMul × relic coin bonus)
 catchMul      = PERFECT 1.17 | GOOD 1.0     clutchMul = s < 0.25 ? 1.25 : 1      // T17: PERFECT was 1.5; E2: 1.2 → 1.17
-streakMul     = min(1 + 0.08 × streak, 2.0) // streak = consecutive catches before this one, this run (T17: was 0.2, cap 3.0)
+comboMul      = [1, 2, 3][min(combo, 2)]     // catches in a row before this one; 0 after a miss (the B2 save too) or a whiffed press (5c)
 first catch ever = max(bank, 10)   (A1: throw → upgrade → farther fits the first minute; was 40 for a 36-coin Arm Lv1, §6b)
-miss          → bank 0, streak 0, run ends
-droppedHaul   = round((distanceCoins + itemCoins) × streakMul × windOfDay.coinMul)   // T11: no PB, no catch bonuses;
+miss          → bank 0, streak 0, combo 0, run ends
+droppedHaul   = round((distanceCoins + itemCoins) × haulMul × comboMul × windOfDay.coinMul)   // T11: no PB, no catch bonuses;
                 the grey HUD value during flight; Fetch price base
 ```
-Distance-only reference (no items, GOOD, streak 0, all relics retrieved):
+Distance-only reference (no items, GOOD, combo 0, all relics retrieved; before haulMul .41):
 
 | Distance m | 30 | 60 | 100 | 200 | 300 | 500 | 700 | 1,000 | 1,400 | 2,000 | 2,500 | 3,000 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Coins | 8 | 16 | 26 | 182 | 338 | 674 | 1,010 | 1,910 | 3,110 | 4,694 | 6,014 | 7,334 |
+| Coins | 7 | 13 | 22 | 178 | 334 | 670 | 1,006 | 1,906 | 3,106 | 4,690 | 6,010 | 7,330 |
 
 Fetch by rewarded ad pays `round(recoverFraction × droppedHaul)`, `recoverFraction` 2.0 (T17; the knob existed at 1.0 but
 the game paid the bare haul): "Pip brings it back with interest". Fetch for coins still pays the haul itself.
@@ -229,6 +230,24 @@ metre than the Canyon (7.5), which replaces the T17 rule that coinMul never drop
 0.65 / 0.80 / 0.99 (casual / reasonable / skilled). The bots buy the cheapest affordable perk first; the first one
 comes around throw 11. **Thin margins:** relic 1 6.1 (floor 6), relic 2 18.5 (floor 18), relic 5 90.2 (floor 90),
 casual catch 0.65 (top 0.65).
+
+## 5c. Double-speed way home and the catch combo (player feedback 2026-12-30, part 1-A; 2026-12-31) — 19/19, report hash `52391736fa954521`
+
+- **Way home ×2.** `returnRate` 2: in RETURN a tick runs two flight steps, so the path, sag, spin burn and pickup are the
+  same and only the time halves (empty air, Lv0 103 → 52 ticks; arm/twist 6 383 → 192; arm 12 / twist 10 966 → 484).
+  `returnPullMul`, `returnMinFallVy` and the damping constants are unchanged. `ticksToHand`, `goodTicks`, `perfectTicks`,
+  `passTicks` and the whiff lock stay in played ticks, so the reaction window in milliseconds is what it was.
+  `passMarginPx` 60 → 120 (the same late window at double speed), `catchCamTicks` 24 → 12 (the same share of the path).
+- **Catch combo** replaces `streakMul` (+8 % a catch, cap ×2), it does not stack on it: ×1, ×2, ×3 by catches in a row;
+  reset by a miss (the B2 free save keeps the streak and its speed bonus, not the combo) and by a whiffed press, even
+  when that throw is caught afterwards. The chain event adds one step.
+- **Economy.** Combo + faster return made progress about twice as fast (relic 1 at 3.3 min, skilled 100 % at 35 min).
+  `haulMul` 0.40 on distance + pocket coins, Orchard `coinMul` 0.65 → 0.56 (Meadows stays 3.9).
+- **One target changed:** throw duration p50 at the start 4–7 s → **3.5–7 s**. It measured 4.85 s before and 3.92 s
+  now; the drop is the requested double-speed way home itself, which no economy number moves.
+- Measured (`reasonable`): relics 6.5 / 19.6 / 38.3 / 74.9 / 92.2 min, all maxed 306, catch 0.80, next-goal gap p95 4;
+  casual catch 0.648, relic 1 12.5 min; skilled 100 % 68.7 min; ads 12.8 % sooner. **Thin margins:** casual catch
+  (top 0.65), next-goal gap (top 4), relic 5 (floor 90).
 
 ## 6. Upgrade costs
 `cost(lv) = round(base × (lv + 1)^exp × geo^min(lv, lateFrom) × lateGeo^max(0, lv − lateFrom))`, lv = current level (cost of lv → lv+1).
@@ -285,7 +304,7 @@ how punishing haul is; `goodTicks` table for catch difficulty.
 | All upgrades maxed | 240–360 min (was 140–190; the owner asked for a longer climb on 2026-12-18) |
 | Catch rate | 65–85 % of throws (reasonable); 40–65 % casual; ≥ 88 % skilled |
 | Median run length | 3–8 throws |
-| Throw duration | p50 4–7 s at start → 25–45 s at 100 %; cap never hit |
+| Throw duration | p50 3.5–7 s at start (was 4–7, 5c) → 25–45 s at 100 %; cap never hit |
 | Next-goal gap (an upgrade affordable, a relic, or a PB) | ≤ 4 runs, 95th pct |
 | `noAds` vs `ads` (accepts every allowed rewarded) | ads reach 100 % 10–30 % sooner, never > 40 % |
 | `casual` | still retrieves relic 1 by minute 15 |

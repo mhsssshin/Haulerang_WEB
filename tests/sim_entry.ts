@@ -42,4 +42,5 @@ import './buycue.test';
 import './progression.test';
 import './cards.test';
 import './firstflight.test';
+import './combo.test';
 export { cases } from './lib/t';

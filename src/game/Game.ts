@@ -13,7 +13,7 @@ import type { Loadout, ThrowResult } from './data/types';
 import type { HintId, WindOfDayIdT } from './data/ids';
 import { journeyAt } from './meta/Journey';
 import { applyThrowProgress, type ProgressEvents } from './meta/Progress';
-import { bank, affordable, starterGrant, type Bank } from './meta/Economy';
+import { bank, affordable, starterGrant, comboMul, type Bank } from './meta/Economy';
 import { addThrowXp, incomeMul, costMul, type XpGain } from './meta/Progression';
 import { newRun, runCatch, runMiss, runSave,missCause,nextGoal, nextMilestone, endLine, type RunState, type Summary } from './meta/Run';
 import { applyQuestThrow, questView } from './meta/Quest';
@@ -114,8 +114,8 @@ export class Game {
     this.refreshHint();
   }
 
-  /** E28: streak steps the bank uses for the throw in the air */
-  get bankStreak(): number { return this.run.streak + eventStreakAdd(this.st?.event ?? null); }
+  /** catch combo steps the bank uses for the throw in the air (E28: the chain event adds one) */
+  get bankCombo(): number { return this.run.combo + eventStreakAdd(this.st?.event ?? null); }
   private arm(): void {
     armEvent(this.events, { runsTotal: this.save.runsTotal, throwsTotal: this.save.throwsTotal, runThrows: this.run.throws, daily: this.dailyRun !== null });
   }
@@ -261,6 +261,7 @@ export class Game {
     if (!st) return [];
     const ev = stepThrow(st, input);
     for (const e of ev) {
+      if (e.type === 'whiff') this.run.combo = 0; // a mistimed press breaks the catch combo, caught later or not
       if (e.type === 'itemUse' && e.item === 'midas') this.midasThrow = true;
       if (e.type === 'throw') {
         this.midasThrow = false; this.rescued = false;
@@ -286,7 +287,7 @@ export class Game {
     s.stats.stretchTicks += r.stretchTicks;
     s.carryItems = carryOver(st, s.items.equipped); // E25: caught or not
     // bank before progress: the PB bonus and misty zones use the state the throw was flown in (BALANCE §5)
-    const b = bank({ r, bestM: s.bestM, relicsRetrieved: s.relics.length, streak: this.run.streak + eventStreakAdd(st.event), windOfDay: this.windOfDay, firstCatchEver: s.stats.catches === 0, bonusMul: relicBonus(s.relics, 'coins') * incomeMul(s) });
+    const b = bank({ r, bestM: s.bestM, relicsRetrieved: s.relics.length, combo: this.run.combo + eventStreakAdd(st.event), windOfDay: this.windOfDay, firstCatchEver: s.stats.catches === 0, bonusMul: relicBonus(s.relics, 'coins') * incomeMul(s) });
     this.lastBank = b;
     this.rescued = !r.caught && this.saveReady && !this.midasThrow;
     if (r.caught) {
@@ -327,7 +328,7 @@ export class Game {
       s.coins += starter;
       this.summary = {
         starter,
-        runBank: this.run.bank, dropped: b.dropped, bestStreak: this.run.bestStreak, distanceM: r.distanceM, runBestM: this.run.bestM,
+        runBank: this.run.bank, dropped: b.dropped, bestStreak: this.run.bestStreak, bestCombo: comboMul(this.run.bestCombo - 1), distanceM: r.distanceM, runBestM: this.run.bestM,
         cause: missCause(r), nextGoal: nextGoal(s.relics.length, s.bestM), nextMilestone: nextMilestone(s.relics.length, s.bestM), affordable: affordable(s.upgrades, s.coins, costMul(s)), tomorrow: tomorrowPreview(s),
         daily: this.dailyRun !== null ? { day: dayNumber(this.dailyRun) } : null,
         tier: { run: this.runTier, best: s.bestTier, isNew: this.runNewTier },
