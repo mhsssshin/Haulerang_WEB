@@ -11,23 +11,6 @@
 .hr-btn.hr-lbmain { color: #fff; background-color: #ee6c22; background-image: linear-gradient(180deg, #ff9d3c 0%, #ee6c22 52%, #c9500f 100%); text-shadow: 0 0.07em 0 #7a3410, 0 0 0.14em #7a3410; }
 /* the panel opened from a Run Summary: this run's records, each with its own one-shot Post */
 .hr-lbrun { display: flex; flex-direction: column; gap: 0.35em; padding: 0.55em 0.9em 0.6em; border-radius: 1.3em; background: linear-gradient(#fff8dc, #ffecb0); border: 0.2em solid #e2b54a; text-align: left; }
-/* the summary with the strip is one row fuller: its height comes out of the gaps around it so 720p still has no scroll */
-.hr-sum:has(#lbStrip) .hr-hook { margin-bottom: 0.25em; }
-.hr-sum:has(#lbStrip) .hr-btnrow { margin-top: 0.5em; }
-/* short screens (800×450, phone landscape): the English summary needs a little less air to fit without a scroll */
-@media (max-height: 460px) {
-  .hr-sum:has(#lbStrip.ask) .hr-hook { margin-bottom: 0.05em; }
-  .hr-sum:has(#lbStrip.ask) .hr-why, .hr-sum:has(#lbStrip.ask) .hr-goalbox { margin-top: 0.25em; }
-  .hr-sum:has(#lbStrip.ask) .hr-chips { margin-top: 0.25em; }
-  .hr-sum:has(#lbStrip.ask) .hr-offer { margin-top: 0.6em; }
-  .hr-sum:has(#lbStrip.ask) .hr-btnrow { margin-top: 0.35em; }
-  .hr-sum:has(#lbStrip.ask) .hr-lbstrip.ask { margin-top: 0.3em; }
-  .hr-sum.hr-panel:has(#lbStrip.ask) { padding-bottom: 0.8em; }
-  #ui.hr-mobile .hr-sum:has(#lbStrip.ask) .hr-why, #ui.hr-mobile .hr-sum:has(#lbStrip.ask) .hr-goalbox { margin-top: 0.2em; padding-top: 0.25em; padding-bottom: 0.25em; }
-  #ui.hr-mobile .hr-sum:has(#lbStrip.ask) .hr-offer { margin-top: 0.4em; }
-  #ui.hr-mobile .hr-sum:has(#lbStrip.ask) .hr-btnrow { margin-top: 0.35em; }
-  #ui.hr-mobile .hr-sum:has(#lbStrip.ask) .hr-hook { margin-bottom: 0.05em; }
-}
 .hr-lbrunhead { display: flex; align-items: center; gap: 0.5em; font-size: 1.8em; font-weight: 700; color: #7a4a10; }
 .hr-lbrunhead .hr-ico { width: 1.6em; height: 1.6em; flex: none; }
 .hr-lbrunrow { display: flex; align-items: center; gap: 0.7em; padding: 0 0 0 0.2em; font-size: 1.9em; font-weight: 600; color: #3b2a48; }
@@ -70,18 +53,7 @@
 .hr-rankbest { font-size: 2em; font-weight: 700; color: #7a4a10; } .hr-rankbest .hr-coin { width: 1em; height: 1em; vertical-align: -0.12em; }
 .hr-rankfoot .hr-btn { font-size: 2.4em; width: auto; min-width: 7em; padding: 0 1em; }
 #ui:has(#rankPanel) #summary { display: none; }
-/* touch: 48 px buttons in the ranking line, paid for by tighter gaps in that summary only */
-.hr-mobile .hr-sum:has(#lbStrip) .hr-why, .hr-mobile .hr-sum:has(#lbStrip) .hr-goalbox { margin-top: 0.55em; }
-.hr-mobile .hr-sum:has(#lbStrip) .hr-chips { margin-top: 0.4em; } .hr-mobile .hr-sum:has(#lbStrip) .hr-btnrow { margin-top: 0.8em; }
 .hr-mobile .hr-lbstrip { margin-top: 0.45em; padding-top: 0; padding-bottom: 0; }
-/* E27: the hook row's height on a landscape phone comes out of the title bar (its session line keeps its size) */
-.hr-mobile .hr-sum:has(#lbStrip) h2 { font-size: 2.6em; margin-bottom: 0.2em; padding-top: 0.1em; padding-bottom: 0.14em; }
-.hr-mobile .hr-sum:has(#lbStrip) #sumSession { font-size: 0.7em; }
-.hr-mobile .hr-sum:has(#lbStrip) .hr-hook { margin: -0.1em 0 0.2em; line-height: 1.05; }
-/* touch + the ranking question: "why" and "next goal" share one row so the 48 px buttons still fit a landscape phone */
-.hr-mobile .hr-sum:has(#lbStrip.ask) .hr-why, .hr-mobile .hr-sum:has(#lbStrip.ask) .hr-goalbox { display: inline-flex; vertical-align: top; box-sizing: border-box; width: calc(50% - 0.5em); min-height: 6.4em; padding: 0.5em 0.9em; gap: 0.8em; }
-.hr-mobile .hr-sum:has(#lbStrip.ask) .hr-why { margin-right: 1em; }
-.hr-mobile .hr-sum:has(#lbStrip.ask) .hr-why > .hr-ico, .hr-mobile .hr-sum:has(#lbStrip.ask) .hr-goalbox > .hr-ico { width: 3em; height: 3em; }
 /* what is ranked (distance / best throw) on its own line; C3: Today / All time tabs beside the subtitle under it.
    Both are hidden while the post form is up */
 .hr-rankhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5em 1em; margin-bottom: 0.5em; }

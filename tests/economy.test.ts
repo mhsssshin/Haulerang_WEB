@@ -90,6 +90,9 @@ function play(g: Game, catchIt: boolean): void {
   }
 }
 
+/** the catch pose, then on from its summary (the run goes on) */
+function next(g: Game): void { for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE); eq(g.state, 'RUN_SUMMARY'); g.throwAgain(); }
+
 test('run: catches bank into the wallet with the streak; a miss banks 0, resets the streak and opens RUN_SUMMARY with the dropped haul', () => {
   const states: string[] = [];
   let cx = 0; // E11: first-find bonuses go to the wallet, not the run bank
@@ -97,12 +100,12 @@ test('run: catches bank into the wallet with the streak; a miss banks 0, resets 
   play(g, true); eq(g.state, 'CAUGHT');
   const first = g.lastBank?.bank ?? 0;
   assert(first >= 10, `first catch pays ≥ 10 (${first})`); eq([g.save.coins, g.streak], [first + cx, 1]);
-  for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE);
+  next(g);
   play(g, true); eq(g.state, 'CAUGHT');
   const second = g.lastBank; eq(second?.comboMul, 2, 'second catch in a row pays ×2');
   eq(g.save.coins, first + (second?.bank ?? 0) + cx); eq(g.run.bank, g.save.coins - cx);
-  for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE);
-  for (let k = 0; k < 2; k++) { play(g, true); for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE); }
+  next(g);
+  for (let k = 0; k < 2; k++) { play(g, true); next(g); }
   const before = g.save.coins;
   g.saveUsed = true; // B2: the ordinary miss, the free save already spent
   play(g, false);
@@ -111,11 +114,11 @@ test('run: catches bank into the wallet with the streak; a miss banks 0, resets 
   for (let i = 0; i < MISSED_TICKS; i++) g.step(IDLE);
   eq(g.state, 'RUN_SUMMARY');
   const s = g.summary;
-  eq([s?.runBank, s?.dropped, s?.bestStreak, g.save.runsTotal, g.save.stats.bestRunBank], [before - cx, g.lastBank?.dropped, 4, 1, before - cx]);
+  eq([s?.runBank, s?.dropped, s?.bestStreak, g.save.runsTotal, g.save.stats.bestRunBank], [before - cx, g.lastBank?.dropped, 4, 0, before - cx]);
   for (let i = 0; i < 30; i++) g.step(PRESS);
   eq(g.state, 'RUN_SUMMARY', 'presses never leave the summary (buttons do)');
-  g.throwAgain(); eq([g.state, g.run.throws, g.streak], ['READY', 0, 0]);
-  eq(states.filter((x) => x === 'RUN_SUMMARY').length, 1);
+  g.throwAgain(); eq([g.state, g.run.throws, g.streak, g.save.runsTotal], ['READY', 0, 0, 1]);
+  eq(states.filter((x) => x === 'RUN_SUMMARY').length, 5, 'every throw ends on a summary');
 });
 
 test('run: the best single throw is kept apart from the summed bank (ranking, ADR 0004)', () => {
@@ -130,7 +133,7 @@ test('run: the best single throw is kept apart from the summed bank (ranking, AD
 
   const g = new Game(defaultSave(), 7, { onSaveDirty: () => undefined, onEvents: () => undefined });
   const banks: number[] = [];
-  for (let k = 0; k < 3; k++) { play(g, true); eq(g.state, 'CAUGHT'); banks.push(g.lastBank?.bank ?? 0); for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE); }
+  for (let k = 0; k < 3; k++) { play(g, true); eq(g.state, 'CAUGHT'); banks.push(g.lastBank?.bank ?? 0); next(g); }
   const top = Math.max(...banks);
   eq([g.save.stats.bestThrowCoins, g.run.bestThrowCoins], [top, top]);
   assert(g.run.bank > top, 'the run total is more than any one throw');
@@ -146,14 +149,14 @@ test('run: the best single throw is kept apart from the summed bank (ranking, AD
 test('run: the Workshop from READY ends the run (streak 0) and keeps banked coins; never from FLIGHT', () => {
   let cx = 0; // E11: first-find bonuses go to the wallet, not the run bank
   const g = new Game({ ...defaultSave(), throwsTotal: 20, stats: { ...defaultSave().stats, catches: 20 } }, 7, { onSaveDirty: () => undefined, onEvents: () => undefined, onCodex: (f) => { cx += f.coins; } });
-  play(g, true); for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE);
-  play(g, true); for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE);
+  play(g, true); next(g);
+  play(g, true); next(g);
   const coins = g.save.coins; eq([g.state, g.streak], ['READY', 2]);
   g.step(PRESS); eq(g.openWorkshop(), false, 'not from WINDUP');
   for (let i = 1; i < 36; i++) g.step(HOLD); g.step(RELEASE);
   eq(g.openWorkshop(), false, 'not from FLIGHT');
   let n = 0; while (g.state === 'FLIGHT' && n++ < 4000) { const st = g.st; if (st && st.phase === 'RETURN' && ticksToHand(st) <= 1.5 && st.x > 0) g.step(PRESS); else g.step(IDLE); }
-  for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE);
+  next(g);
   const coins2 = g.save.coins; assert(coins2 > coins, 'third catch banked');
   eq(g.openWorkshop(), true);
   eq([g.state, g.streak, g.save.coins, g.save.runsTotal, g.save.stats.bestRunBank], ['WORKSHOP', 0, coins2, 1, coins2 - cx]);

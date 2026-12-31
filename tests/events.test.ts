@@ -84,7 +84,7 @@ test('events: Game arms on the third run, the throw carries it, the Daily Run st
   g.step({ pressed: true, released: false, down: true });
   eq(g.st?.event, 'gold');
   let n = 0; while (g.state !== 'RUN_SUMMARY' && n++ < 8000) g.step({ pressed: false, released: false, down: false });
-  eq([g.state, g.events.current], ['RUN_SUMMARY', null]);
+  eq(g.summary?.caught, false);
   g.throwAgain();
   eq(g.events.current, null, 'the next run is plain');
   const d = new Game({ ...defaultSave(), throwsTotal: 20, runsTotal: 2 }, 1, quiet, 'calm', '2026-12-28');

@@ -62,6 +62,7 @@ function play(g: Game, mode: 'catch' | 'miss' | 'whiffCatch'): void {
     else g.step(IDLE);
   }
   for (let i = 0; i < CAUGHT_TICKS && g.state === 'CAUGHT'; i++) g.step(IDLE);
+  if (g.lastResult?.caught) g.throwAgain(); // on from the catch's summary
 }
 const quiet = { onSaveDirty: () => undefined, onEvents: () => undefined };
 /** past the auto-catch and wide-window throws, so a press is what catches */
@@ -87,5 +88,7 @@ test('catch combo: a whiffed press resets it even when the throw is caught after
   eq([g.state, g.lastBank?.comboMul, g.run.combo, g.streak], ['READY', 1, 1, 3]);
   play(g, 'catch'); eq(g.lastBank?.comboMul, 2);
   play(g, 'miss');
+  for (let i = 0; i < MISSED_TICKS; i++) g.step(IDLE);
+  eq(g.rescue(), true);
   eq([g.rescued, g.streak, g.run.combo], [true, 4, 0]);
 });

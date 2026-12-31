@@ -88,8 +88,8 @@ test('daily run (C3): offered after the coach, once a day; starting it uses the 
   missOnce(g);
   eq(g.state, 'RUN_SUMMARY');
   eq(g.summary?.daily, { day: dayNumber(DAY) }, 'the summary posts to today\'s board');
-  eq(g.dailyRun, null, 'the run ended');
   g.throwAgain();
+  eq(g.dailyRun, null, 'the run ended');
   eq(g.dailyRunOffered, false, 'one try a day');
   eq(g.saveUsed, false, 'B2: the ranked run left the free save alone');
   missOnce(g);
@@ -106,6 +106,7 @@ test('daily run (C3): the same day gives every player the same throw seeds; anot
       let m = 0;
       while (g.state === 'FLIGHT' && m++ < 4000) { if (g.st?.phase === 'RETURN' && Math.abs(g.st.x) < 400) g.step(PRESS); else g.step(IDLE); }
       for (let i = 0; i < Math.max(MISSED_TICKS, CAUGHT_TICKS); i++) g.step(IDLE);
+      g.throwAgain();
       if (g.state !== 'READY') break;
     }
     return out;

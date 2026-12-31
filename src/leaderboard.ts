@@ -191,9 +191,9 @@ export interface RunRecord { metric: Metric; score: number; board: Board }
  * and the most coins one caught throw of the run banked (only when it caught one). The values come from the run's
  * Summary alone, so the saved all-time bests can never be sent.
  */
-export function runRecords(run: { runBestM: number; bestThrowCoins: number; daily?: { day: number } | null }): RunRecord[] {
+export function runRecords(run: { distanceM: number; bestThrowCoins: number; daily?: { day: number } | null }): RunRecord[] {
   const out: RunRecord[] = [];
-  const dist = cleanScore(run.runBestM);
+  const dist = cleanScore(run.distanceM);
   if (dist > 0) out.push({ metric: 'dist', score: dist, board: boardFor('dist', run.daily?.day ?? null) });
   const coins = cleanScore(run.bestThrowCoins);
   if (coins > 0) out.push({ metric: 'throw', score: coins, board: THROW_ALL });

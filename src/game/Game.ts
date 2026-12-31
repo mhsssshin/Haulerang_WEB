@@ -1,6 +1,7 @@
-// App state machine (ARCHITECTURE §3.1): READY → WINDUP → FLIGHT → CAUGHT → READY (streak kept), or MISSED →
-// RUN_SUMMARY → READY | WORKSHOP; READY → WORKSHOP ends the run. A catch banks (meta/Economy), a miss drops the haul. Pure of the DOM and the clock: the shell feeds it
-// one TickInput per tick and reads `view` to draw.
+// App state machine (ARCHITECTURE §3.1): READY → WINDUP → FLIGHT → CAUGHT | MISSED → RUN_SUMMARY → READY | WORKSHOP:
+// every throw ends on the summary. Leaving a catch's summary keeps the run, leaving a miss's ends it (unless rescued);
+// the Workshop always ends it. A catch banks (meta/Economy), a miss drops the haul. Pure of the DOM and the clock: the
+// shell feeds it one TickInput per tick and reads `view` to draw.
 import { discover, type CodexFind } from './meta/Codex';
 import { treasureDue } from './meta/Treasure';
 import { recordDistance, distanceView } from './meta/DailyDistance';
@@ -29,7 +30,7 @@ import type { ItemId } from './data/items';
 import { biomeAtM, relicBonus } from './data/biomes';
 
 export type AppState = 'READY' | 'WINDUP' | 'FLIGHT' | 'CAUGHT' | 'MISSED' | 'RUN_SUMMARY' | 'WORKSHOP';
-/** ticks the CAUGHT pose holds before READY (ARCHITECTURE §3.1) */
+/** ticks the CAUGHT pose holds before the Run Summary (ARCHITECTURE §3.1) */
 export const CAUGHT_TICKS = 36;
 /** a miss shows the dropped haul scattering this long, then the Run Summary */
 export const MISSED_TICKS = 60;
@@ -81,7 +82,7 @@ export class Game {
   get streak(): number { return this.run.streak; }
   /** the last throw's bank breakdown (catch or miss) */
   lastBank: Bank | null = null;
-  /** the Run Summary of the run that just ended */
+  /** the Run Summary of the throw that just ended */
   summary: Summary | null = null;
   stateTicks = 0;
   ghost: Prediction | null = null;
@@ -100,8 +101,12 @@ export class Game {
   private sessionThrows = 0;
   /** B2: the session's one free save is spent (in memory only: a new page load has it again) */
   saveUsed = false;
-  /** B2: the free save took the throw that just ended */
+  /** B2: the session's rescue took the throw that just ended */
   rescued = false;
+  /** B2: the run as it stood before the miss on screen, while its summary offers the rescue */
+  private rescuable: { run: RunState; distanceM: number } | null = null;
+  /** which run of this page load (a record posted from one summary is not offered again by a later one) */
+  private runId = 0;
   /** B2: the Midas shield fired on this throw — it has its own save, so the free one does not stack on it */
   private midasThrow = false;
   /** C3: the day key while this run is the Daily Run (same seeds for everyone that day); dies with the run, never saved */
@@ -197,7 +202,7 @@ export class Game {
     return (this.state === 'READY' || this.state === 'WINDUP') && (this.coach !== null || this.sessionThrows === 0);
   }
 
-  /** B2: the free save would take a miss now: unspent, a streak to protect, not in the ranked Daily Run */
+  /** B2: a miss now could be rescued (by a rewarded ad on its summary): unspent, a streak to protect, not the Daily Run */
   get saveReady(): boolean { return !this.saveUsed && this.run.streak > 0 && this.dailyRun === null; }
 
   /** C3: the Daily Run can start now (READY, coach over, not played today) */
@@ -244,13 +249,10 @@ export class Game {
         ev = this.stepThrow(input);
         break;
       case 'CAUGHT':
-        if (this.stateTicks >= CAUGHT_TICKS) this.toReady();
+        if (this.stateTicks >= CAUGHT_TICKS) this.toSummary();
         break;
       case 'MISSED':
-        if (this.stateTicks >= MISSED_TICKS) {
-          if (this.rescued) this.toReady(); // B2: saved — no summary, the run goes on
-          else { this.st = null; this.setState('RUN_SUMMARY'); }
-        }
+        if (this.stateTicks >= MISSED_TICKS) this.toSummary();
         break;
       case 'RUN_SUMMARY':
       case 'WORKSHOP':
@@ -295,7 +297,8 @@ export class Game {
     // bank before progress: the PB bonus and misty zones use the state the throw was flown in (BALANCE §5)
     const b = bank({ r, bestM: s.bestM, relicsRetrieved: s.relics.length, combo: this.run.combo + eventStreakAdd(st.event), windOfDay: this.windOfDay, firstCatchEver: s.stats.catches === 0, bonusMul: relicBonus(s.relics, 'coins') * incomeMul(s) });
     this.lastBank = b;
-    this.rescued = !r.caught && this.saveReady && !this.midasThrow;
+    // B2: decided before the miss resets the streak
+    this.rescuable = !r.caught && this.saveReady && !this.midasThrow ? { run: { ...this.run }, distanceM: r.distanceM } : null;
     if (r.caught) {
       s.coins += b.bank;
       s.stats.bestThrowCoins = Math.max(s.stats.bestThrowCoins, b.bank);
@@ -306,8 +309,8 @@ export class Game {
       s.stats.bestStreak = Math.max(s.stats.bestStreak, this.run.streak);
       this.setState('CAUGHT');
     } else {
-      if (this.rescued) { this.saveUsed = true; runSave(this.run, r.distanceM); }
-      else runMiss(this.run, r.distanceM);
+      s.stats.bestRunBank = Math.max(s.stats.bestRunBank, this.run.bank); // kept even if the page closes on the summary
+      runMiss(this.run, r.distanceM);
       s.stats.misses++;
       this.setState('MISSED');
     }
@@ -331,27 +334,27 @@ export class Game {
     const questPaid = applyQuestThrow(s, r.distanceM); // UPU 2: caught or not
     const gain = addThrowXp(s, r); // XP for every throw, caught or not
     this.runQuestPaid += questPaid;
-    if (!r.caught && !this.rescued) {
-      const starter = starterGrant(s); // the first upgrade is always within reach after a first miss
-      s.coins += starter;
-      this.summary = {
-        starter,
-        runBank: this.run.bank, dropped: b.dropped, bestStreak: this.run.bestStreak, bestCombo: comboMul(this.run.bestCombo - 1), distanceM: r.distanceM, runBestM: this.run.bestM, bestThrowCoins: this.run.bestThrowCoins,
-        cause: missCause(r), nextGoal: nextGoal(s.relics.length, s.bestM), nextMilestone: nextMilestone(s.relics.length, s.bestM), affordable: affordable(s.upgrades, s.coins, costMul(s)), tomorrow: tomorrowPreview(s),
-        daily: this.dailyRun !== null ? { day: dayNumber(this.dailyRun) } : null,
-        tier: { run: this.runTier, best: s.bestTier, isNew: this.runNewTier },
-        saved: [...s.carryItems],
-        end: endLine(r.endReason, r.distanceM, b.dropped),
-        quest: questView(s),
-        questPaid: this.runQuestPaid,
-        first: !s.summarySeen,
-        treasure: this.run.treasure,
-        today: distanceView(s.daily.distance, this.day),
-        wayPct: journeyAt(Math.max(s.bestM, s.quest.bestM)).pct,
-      };
-      s.summarySeen = true;
-      this.endRun();
-    }
+    const starter = r.caught ? 0 : starterGrant(s); // the first upgrade is always within reach after a first miss
+    s.coins += starter;
+    this.summary = {
+      caught: r.caught, perfect: r.caught && r.quality === 'perfect', coins: b.bank,
+      streak: this.run.streak, combo: b.comboMul, rescue: this.rescuable !== null, runId: this.runId,
+      starter,
+      // ranking (ADR 0004): a catch offers its own throw's coins, a miss the run's best coin throw
+      runBank: this.run.bank, dropped: b.dropped, bestStreak: this.run.bestStreak, bestCombo: comboMul(this.run.bestCombo - 1), distanceM: r.distanceM, runBestM: this.run.bestM, bestThrowCoins: r.caught ? b.bank : this.run.bestThrowCoins,
+      cause: r.caught ? undefined : missCause(r), nextGoal: nextGoal(s.relics.length, s.bestM), nextMilestone: nextMilestone(s.relics.length, s.bestM), affordable: affordable(s.upgrades, s.coins, costMul(s)), tomorrow: tomorrowPreview(s),
+      daily: this.dailyRun !== null ? { day: dayNumber(this.dailyRun) } : null,
+      tier: { run: this.runTier, best: s.bestTier, isNew: this.runNewTier },
+      saved: [...s.carryItems],
+      end: r.caught ? undefined : endLine(r.endReason, r.distanceM, b.dropped),
+      quest: questView(s),
+      questPaid: this.runQuestPaid,
+      first: !s.summarySeen,
+      treasure: this.run.treasure,
+      today: distanceView(s.daily.distance, this.day),
+      wayPct: journeyAt(Math.max(s.bestM, s.quest.bestM)).pct,
+    };
+    s.summarySeen = true;
     this.lastProgress = prog;
     this.ghost = null;
     this.hooks.onSaveDirty();
@@ -362,17 +365,31 @@ export class Game {
     if (paid.length) this.hooks.onOrders?.(paid, this);
     if (windPaid) this.hooks.onWindGoal?.(windPaid, this);
     if (eventPaid) this.hooks.onEventBonus?.(eventPaid, this);
-    // E25: a miss says it on the summary; a catch has no panel, so it gets a toast (last, with the codex note on it)
-    if ((r.caught || this.rescued) &&s.carryItems.length)this.hooks.onCarry?.([...s.carryItems], this);
+    // E25: a miss says it on the summary; a catch gets a toast (last, with the codex note on it)
+    if (r.caught && s.carryItems.length) this.hooks.onCarry?.([...s.carryItems], this);
   }
 
-  /** RUN_SUMMARY → READY: a new run */
-  throwAgain(): void { if (this.state === 'RUN_SUMMARY') this.toReady(); }
-  /** READY or RUN_SUMMARY → WORKSHOP; from READY it ends the run (streak 0), banked coins stay (PRD §3.2) */
+  /** RUN_SUMMARY → READY: after a catch the run goes on, after a miss a new one starts */
+  throwAgain(): void {
+    if (this.state !== 'RUN_SUMMARY') return;
+    if (this.summary && !this.summary.caught) this.endRun();
+    this.toReady();
+  }
+  /** B2: the rewarded ad of a miss summary was watched — the haul stays lost, the streak and the run go on */
+  rescue(): boolean {
+    const r = this.rescuable;
+    if (this.state !== 'RUN_SUMMARY' || !r || this.saveUsed) return false;
+    this.run = r.run; runSave(this.run, r.distanceM);
+    this.saveUsed = true; this.rescued = true;
+    this.hooks.onSaveDirty();
+    this.toReady();
+    return true;
+  }
+  /** READY or RUN_SUMMARY → WORKSHOP; it ends the run (streak 0), banked coins stay (PRD §3.2) */
   openWorkshop(): boolean {
-    if (this.state === 'READY') { if (this.run.throws > 0) this.endRun(); }
-    else if (this.state !== 'RUN_SUMMARY') return false;
-    this.st = null; this.setState('WORKSHOP');
+    if (this.state !== 'READY' && this.state !== 'RUN_SUMMARY') return false;
+    if (this.run.throws > 0) this.endRun();
+    this.st = null; this.rescuable = null; this.setState('WORKSHOP');
     return true;
   }
   closeWorkshop(): void { if (this.state === 'WORKSHOP') this.toReady(); }
@@ -382,14 +399,15 @@ export class Game {
     const s = this.save;
     s.runsTotal++;
     s.stats.bestRunBank = Math.max(s.stats.bestRunBank, this.run.bank);
-    this.run = newRun();
+    this.run = newRun(); this.runId++;
     this.runTier = 0; this.runNewTier = false; this.runQuestPaid = 0;
     this.dailyRun = null;
     this.events.current = null; // E28: the event belongs to its run
     this.hooks.onSaveDirty();
   }
 
-  private toReady(): void { this.st = null; this.arm(); this.setState('READY'); }
+  private toSummary(): void { this.st = null; this.setState('RUN_SUMMARY'); }
+  private toReady(): void { this.st = null; this.rescuable = null; this.arm(); this.setState('READY'); }
   private setState(s: AppState): void {
     const changed = s !== this.state;
     this.state = s; this.stateTicks = 0;

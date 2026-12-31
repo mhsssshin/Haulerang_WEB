@@ -1,6 +1,7 @@
 // Runs (PRD §3.2, §7.1): a run is a chain of catches. A catch banks and grows the streak; a miss banks 0, resets
-// the streak and ends the run (→ RUN_SUMMARY); going to the Workshop from READY ends it too, banked coins safe.
-// B2: once a session, a miss that would break a streak is saved — the run goes on, streak kept (the haul is still lost).
+// the streak and ends the run; going to the Workshop ends it too, banked coins safe. Every throw ends on the summary.
+// B2: once a session, a miss that would break a streak can be rescued by a rewarded ad — the run goes on, streak kept
+// (the haul is still lost).
 // Never persisted (the streak dies with the tab — AGENTS §3).
 import { RELIC_ORDER } from '../data/biomes';
 import { MILESTONES } from '../data/milestones';
@@ -88,9 +89,20 @@ export interface Summary {
   bestCombo?: number;
   distanceM: number;
   runBestM: number;
-  /** the most coins one caught throw of this run banked (0: nothing caught) */
+  /** the coin record this summary may post: a catch's own coins, a miss's best coin throw of the run (0: none) */
   bestThrowCoins: number;
-  cause: Cause;
+  /** why it was missed; absent on a catch */
+  cause?: Cause;
+  /** the throw this summary is about: caught, PERFECT, the coins it banked, the streak and catch combo it left */
+  caught?: boolean;
+  perfect?: boolean;
+  coins?: number;
+  streak?: number;
+  combo?: number;
+  /** B2: this miss can be rescued by a rewarded ad */
+  rescue?: boolean;
+  /** which run of this page load */
+  runId?: number;
   /** next relic and metres still to go past the best distance; null when all are home */
   nextGoal: { relic: RelicId; nameKey: string; atM: number; toGoM: number } | null;
   /** B1: the next distance marker when it comes before the next relic (shown instead of the relic line) */

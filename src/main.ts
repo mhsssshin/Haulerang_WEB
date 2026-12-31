@@ -34,15 +34,13 @@ import { visitDay, basketClaimable, claimBasketGift, dayNumber } from './game/me
 import { basketCoins } from './game/meta/Economy';
 import { offlineVisit, claimOffline } from './game/meta/Offline';
 import { newSessionRewards, setSessionHidden, sessionElapsedMs, claimSessionRewards, nextSessionReward, sessionCoins } from './game/meta/Session';
-import { summaryHook } from './game/meta/Goals';
 import { bindQuickRetry } from './ui/QuickRetry';
 import { ensureOrdersDay, rerollOrders, progressOf } from './game/meta/Orders';
 import { TRAILS } from './game/data/trails';
 import type { LocaleKey } from './game/data/locales';
 import { AdFlow } from './sdk/AdFlow';
-import { newAdSession, summaryOffer, midgameAllowed, onRunEnd, onOfferShown, onFetchAdPaid, fetchAdCooldownSec, type SummaryOffer } from './game/meta/AdRules';
-import { affordable, cheapestNext, fetchPrice, fetchAdReward } from './game/meta/Economy';
-import type { OfferView } from './ui/Panels';
+import { newAdSession, midgameAllowed, onRunEnd } from './game/meta/AdRules';
+import { affordable } from './game/meta/Economy';
 import { TAILWIND_MAX_THROWS } from './game/data/ids';
 import { Settings, type SettingKey } from './ui/Settings';
 import { buyUpgrade, equipModel, buyModel, canBuyModel, equipTrail, buyTailwind, buyItem, equipItem, buySwap } from './game/meta/Shop';
@@ -52,7 +50,6 @@ import type { RankingUi } from './ui/Leaderboard';
 import type { RankingCard } from './ui/RankingCard';
 import type { Leaderboard } from './leaderboard';
 import { domEl, domButton } from './ui/dom';
-import type { UpgradeId } from './game/data/ids';
 import type { AppState } from './game/Game';
 import { t } from './game/data/locales';
 import { biomeAtM } from './game/data/biomes';
@@ -278,16 +275,10 @@ async function boot(): Promise<void> {
   let ordersOpen: () => void = () => undefined, boomOpen: () => void = () => undefined, rankOpen: () => void = () => undefined, codexOpen: () => void = () => undefined;
   // optional online ranking (ADR 0004), a lazy chunk loaded after boot (below); requests only on CrazyGames proper
   let ranking: RankingUi | null = null, leaderboard: Leaderboard | null = null, rankCard: RankingCard | null = null;
-  /** UPU 2: Skip puts the goal bar away until the next visit */
-  let questSkipped = false;
   const cues = new BuyCues(data); // item 1: which cards just became affordable
   let bought = 0; // this visit's purchases: Pip's lines take turns
   const cheer = (family: QuipFamily, cardId: string): void => { if (uiRoot) celebrate(uiRoot, cardId, t(renderer.locale, quipFor(family, bought++))); };
   const panels = uiRoot ? new Panels(uiRoot, renderer.locale, {
-    fresh: () => cues.fresh(),
-    costMul: () => costMul(data),
-    questHidden: () => questSkipped,
-    skipQuest: () => { questSkipped = true; },
     openRanking: () => rankOpen(),
     openCodex: () => codexOpen(),
     claimOffline: () => {
@@ -306,17 +297,14 @@ async function boot(): Promise<void> {
       readyButtons(game.state === 'READY' && overlay === null);
     },
     summaryExtra: (s) => ranking?.summaryStrip(s) ?? null,
-    sessionNote: () => summaryPaid ?? sessionCountdown(),
-    hook: (s) => summaryHook(s, game.save),
-    mobile: () => renderer.mobile,
     throwAgain: () => game.throwAgain(),
-    openWorkshop: (focus) => { wsFocus = focus ?? null; game.openWorkshop(); },
-    offer: (choice) => takeOffer(choice),
+    openWorkshop: () => { game.openWorkshop(); },
+    rescue: () => takeRescue(),
     openOrders: () => ordersOpen(),
     openBoomerangs: () => boomOpen(),
   }) : null;
 
-  // ── ads (T14, PRD §12): one rewarded offer per summary, midgame only on summary enter, spinner + frozen sim ──
+  // ── ads (T14, PRD §12): the rescue is a miss summary's one rewarded ad, midgame only on summary enter, spinner + frozen sim ──
   const adUi = uiRoot ? new AdUi(uiRoot) : null;
   const windBadge = uiRoot ? new WindBadge(uiRoot) : null;
   const adFlow = new AdFlow(sdk, audio, {
@@ -331,15 +319,14 @@ async function boot(): Promise<void> {
     toast: (k) => adUi?.toast(t(renderer.locale, k)),
   });
   const adSession = newAdSession(performance.now(), data.runsTotal === 0);
-  let currentOffer: SummaryOffer = null;
+  /** a miss summary that offered the rescue is up: its run counts as ended only if it is left without one */
+  let runEndPending = false;
 
   // ── B3 session milestones: paid by themselves on READY or on entering the summary, told in place (no toast, no tap) ──
   const SESSION_PAID_MS = 6000;
   const sessionRewards = newSessionRewards();
   setSessionHidden(sessionRewards, document.visibilityState === 'hidden', performance.now());
   let sessionPaid: { text: string; atMs: number } | null = null;
-  /** what the summary on screen paid, kept for its redraws */
-  let summaryPaid: string | null = null;
   const sessionElapsed = (): number => sessionElapsedMs(sessionRewards, adSession.startMs, performance.now());
   /** pays what is due; returns the line that says so */
   function paySession(): string | null {
@@ -366,44 +353,14 @@ async function boot(): Promise<void> {
     const line = sessionCountdown(true);
     renderer.sessionChip = line ? { text: line, done: false } : { text: t(renderer.locale, 'session.done'), done: true };
   }
-  const offerView = (o: SummaryOffer): OfferView | null => {
+  /** B2: the rewarded ad of a miss summary — the rescue only after adFinished; otherwise the summary stays for another try */
+  function takeRescue(): void {
     const s = game.summary;
-    if (!s || !o) return null;
-    if (o === 'fetch') {
-      const price = fetchPrice(s.dropped);
-      return { kind: 'fetch', dropped: s.dropped, adReward: fetchAdReward(s.dropped), price, canPay: game.save.coins >= price, adsOff: adFlow.unavailable,
-        cooldownEndMs: performance.now() + fetchAdCooldownSec(adSession, performance.now()) * 1000 };
-    }
-    return { kind: 'doubleRun', runBank: s.runBank, adsOff: adFlow.unavailable };
-  };
-  /** summary reward paid (Fetch / Double Run): wallet, run total, best run, toast; the offer row goes away */
-  const payOffer = (coins: number, toastKey: 'offer.fetched' | 'offer.doubled'): void => {
-    const s = game.summary;
-    game.save.coins += coins;
-    if (s) { s.runBank += coins; game.save.stats.bestRunBank = Math.max(game.save.stats.bestRunBank, s.runBank); }
-    save.flush();
-    adUi?.toast(t(renderer.locale, toastKey, { n: coins }));
-    currentOffer = null;
-    if (s) panels?.showSummary(s, game.save.upgrades, null);
-  };
-  function takeOffer(choice: 'ad' | 'coins' | 'decline'): void {
-    const s = game.summary, o = currentOffer;
-    if (!s || !o || game.state !== 'RUN_SUMMARY') return;
-    if (choice === 'decline') { currentOffer = null; panels?.clearOffer(); return; }
-    if (o === 'fetch' && choice === 'coins') {
-      const price = fetchPrice(s.dropped);
-      if (game.save.coins < price) return;
-      game.save.coins -= price;
-      payOffer(s.dropped, 'offer.fetched');
-      return;
-    }
-    if (choice !== 'ad' || adFlow.unavailable) return;
-    if (o === 'fetch' && fetchAdCooldownSec(adSession, performance.now()) > 0) return;
-    const reward = o === 'fetch' ? fetchAdReward(s.dropped) : s.runBank;
+    if (!s?.rescue || game.state !== 'RUN_SUMMARY' || adFlow.unavailable) return;
     adFlow.request('rewarded', (ok) => {
-      if (!ok) { if (s === game.summary && game.state === 'RUN_SUMMARY') panels?.showSummary(s, game.save.upgrades, offerView(currentOffer)); return; }
-      if (o === 'fetch') onFetchAdPaid(adSession, performance.now());
-      payOffer(reward, o === 'fetch' ? 'offer.fetched' : 'offer.doubled');
+      if (s !== game.summary || game.state !== 'RUN_SUMMARY') return;
+      if (ok && game.rescue()) { adUi?.toast(t(renderer.locale, 'save.callout', { n: game.streak })); save.flush(); }
+      else panels?.showSummary(s, adFlow.unavailable); // redrawn: ads may have just gone off for the session
     });
   }
   /** PRD §13 game context on RUN_SUMMARY / WORKSHOP */
@@ -412,7 +369,6 @@ async function boot(): Promise<void> {
     return { screen, bestM: Math.round(d.bestM), biome: biomeAtM(d.bestM).id, relics: d.relics.length, ...d.upgrades, streakBest: d.stats.bestStreak };
   };
   // Workshop: every purchase / equip is saved immediately (T12, E17)
-  let wsFocus: UpgradeId | null = null;
   let workshop: Workshop | null = null;
   let padPanel: LaunchPad | null = null;
   const shopDone = (ok: boolean): void => { if (ok) { save.flush(); renderer.world.invalidate(); } workshop?.render(); };
@@ -436,17 +392,19 @@ async function boot(): Promise<void> {
     sdk.setPlaying(live(s));
     readyButtons(s === 'READY' && game.save.throwsTotal > 0 && overlay === null);
     if (pause) pause.button.style.display = inMenu(s) ? 'none' : '';
+    if (s !== 'RUN_SUMMARY' && runEndPending) { runEndPending = false; if (!game.rescued) onRunEnd(adSession); }
     if (s === 'RUN_SUMMARY' && game.summary) {
       const sm = game.summary;
-      onRunEnd(adSession);
-      summaryPaid = paySession(); // B3: before the offer, so its price check sees the coins
-      currentOffer = summaryOffer(adSession, { dropped: sm.dropped, runBank: sm.runBank, cheapestNext: cheapestNext(game.save.upgrades) });
-      onOfferShown(adSession, currentOffer);
-      panels?.showSummary(sm, game.save.upgrades, offerView(currentOffer));
+      const paid = paySession(); // B3
+      if (paid) adUi?.toast(withCodex(paid));
+      panels?.showSummary(sm, adFlow.unavailable);
       sdk.setContext(gameContext('summary'));
-      // midgame: summary enter only, never with Fetch on screen; the SDK paces it (adCooldown → continue)
-      if (midgameAllowed(adSession, performance.now(), currentOffer)) adFlow.request('midgame', () => undefined);
-    } else { currentOffer = null; panels?.hideSummary(); ranking?.dropStrip(); if (overlay !== 'ranking') ranking?.close(); }
+      // midgame: only as a run ends on a miss, never beside the rescue's rewarded ad (nor after a catch); the SDK paces it
+      if (!sm.caught) {
+        if (sm.rescue) runEndPending = true;
+        else { onRunEnd(adSession); if (midgameAllowed(adSession, performance.now(), null)) adFlow.request('midgame', () => undefined); }
+      }
+    } else { panels?.hideSummary(); ranking?.dropStrip(); if (overlay !== 'ranking') ranking?.close(); }
     if (s === 'WORKSHOP' && uiRoot) {
       workshop?.remove();
       workshop = new Workshop(uiRoot, renderer.locale, game.save, {
@@ -469,8 +427,7 @@ async function boot(): Promise<void> {
             back: () => { cues.markSeen('item:', 'swap'); padPanel?.remove(); padPanel = null; workshop?.render(); },
           });
         },
-      }, wsFocus);
-      wsFocus = null;
+      });
       sdk.setContext(gameContext('workshop'));
     } else { workshop?.remove(); workshop = null; padPanel?.remove(); padPanel = null; }
     if (inMenu(s)) ctxSet = true;
@@ -504,11 +461,11 @@ async function boot(): Promise<void> {
     if (settings) settings.locale = loc;
     muteBtn?.setLabels({ mute: t(loc, 'ui.mute'), unmute: t(loc, 'ui.unmute') });
     syncRankCard();
-    if (game.state === 'RUN_SUMMARY' && game.summary) panels?.showSummary(game.summary, game.save.upgrades);
+    if (game.state === 'RUN_SUMMARY' && game.summary) panels?.showSummary(game.summary, adFlow.unavailable);
   }
-  // E27: one press on the summary (Space, a click or a tap off the controls) starts the next run's throw
+  // the summary closes by its buttons; Space too, once it has been up a moment
   bindQuickRetry({
-    win: window, canvas, queue: input.queue,
+    win: window,
     ready: () => game.state === 'RUN_SUMMARY' && overlay === null && !adFlow.busy && !paused && input.enabled,
     retry: () => game.throwAgain(),
   });

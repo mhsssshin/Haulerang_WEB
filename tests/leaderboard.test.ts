@@ -189,19 +189,19 @@ test('leaderboard: metres carry their unit, coins are the bare number', () => {
 
 test('leaderboard: a finished run offers only its own single-throw records: best throw (m) and best coin throw', () => {
   // the run's own values, rounded like cleanScore: never a saved best
-  eq(runRecords({ runBestM: 237.6, bestThrowCoins: 456.4 }), [
+  eq(runRecords({ distanceM: 237.6, bestThrowCoins: 456.4 }), [
     { metric: 'dist', score: 238, board: DIST_ALL },
     { metric: 'throw', score: 456, board: THROW_ALL },
   ]);
   // a Daily Run's throw goes to that day's board; its coins still have only the all-time coin board
-  eq(runRecords({ runBestM: 120, bestThrowCoins: 30, daily: { day: 20813 } }), [
+  eq(runRecords({ distanceM: 120, bestThrowCoins: 30, daily: { day: 20813 } }), [
     { metric: 'dist', score: 120, board: boardFor('dist', 20813) },
     { metric: 'throw', score: 30, board: THROW_ALL },
   ]);
   // nothing caught: no coin record to offer; nothing thrown: nothing at all
-  eq(runRecords({ runBestM: 80, bestThrowCoins: 0 }), [{ metric: 'dist', score: 80, board: DIST_ALL }]);
-  eq(runRecords({ runBestM: 0, bestThrowCoins: 0 }), []);
-  eq(runRecords({ runBestM: -5, bestThrowCoins: Number.NaN }), []);
+  eq(runRecords({ distanceM: 80, bestThrowCoins: 0 }), [{ metric: 'dist', score: 80, board: DIST_ALL }]);
+  eq(runRecords({ distanceM: 0, bestThrowCoins: 0 }), []);
+  eq(runRecords({ distanceM: -5, bestThrowCoins: Number.NaN }), []);
 });
 
 test('leaderboard: each record of a run has its own one-shot ledger; a new run starts fresh', () => {

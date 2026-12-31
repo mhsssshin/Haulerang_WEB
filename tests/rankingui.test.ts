@@ -117,7 +117,7 @@ function setup(o: { online?: boolean; best?: { dist: number; throw: number }; ni
 }
 
 const summary = (o: Partial<Summary> = {}): Summary => ({
-  runBank: 120, dropped: 20, bestStreak: 2, distanceM: 260, runBestM: 237.6, bestThrowCoins: 456.2,
+  runBank: 120, dropped: 20, bestStreak: 2, distanceM: 237.6, runBestM: 999, bestThrowCoins: 456.2, runId: 1,
   cause: { key: 'cause.stall', params: {} }, nextGoal: null, affordable: [], ...o,
 });
 const byId = (root: El, id: string): El | null => root.all().find((e) => e.id === id) ?? null;
@@ -142,7 +142,7 @@ test('ranking ui: READY opens a lookup-only panel — no post button, no form, n
 
 test('ranking ui: the summary posts this run\'s own best throw and best coin throw, once each — never the shown saved best', async () => {
   const s = setup({ best: { dist: 9999, throw: 8888 } });
-  const run = summary({ runBestM: 237.6, bestThrowCoins: 456.2 });
+  const run = summary({ distanceM: 237.6, bestThrowCoins: 456.2 });
   const strip = s.show(run);
   eq(byId(strip, 'lbMsg')?.textContent, "Post this run's records to the ranking?", 'both records on offer');
   eq(ids(strip).filter((id) => id !== 'lbStrip' && id !== 'lbMsg').join(), 'lbPostOpen,lbSkip');
@@ -167,7 +167,7 @@ test('ranking ui: the summary posts this run\'s own best throw and best coin thr
   eq(s.ui.postState(run), { dist: 'sending', throw: 'ask' }, 'claimed at once; the coin record stays open');
   await flush();
   eq(s.state.posted.length, 1);
-  eq(s.state.posted[0]?.body, { game_slug: 'haulerang', mode: 'haulerang_dist', nickname: 'Pip', score: 238, wave: 0 }, 'runBestM, rounded — not the saved best');
+  eq(s.state.posted[0]?.body, { game_slug: 'haulerang', mode: 'haulerang_dist', nickname: 'Pip', score: 238, wave: 0 }, 'this throw\'s metres, rounded — not the saved best nor the run\'s best');
   eq(s.ui.postState(run), { dist: 'sent', throw: 'ask' });
   eq([byId(panel, 'lbForm'), byId(panel, 'lbPostDist'), byId(panel, 'lbDoneDist')?.textContent, byId(panel, 'lbPostThrow') !== null], [null, null, 'Posted!', true], 'only the posted record says Posted!; the coin record is still offered');
 
@@ -195,7 +195,7 @@ test('ranking ui: the summary posts this run\'s own best throw and best coin thr
 
 test('ranking ui: a coin-less run offers only its distance; Skip posts nothing; a Daily Run throw posts to that day\'s board', async () => {
   const s = setup();
-  const run = summary({ runBestM: 150.4, bestThrowCoins: 0 });
+  const run = summary({ distanceM: 150.4, bestThrowCoins: 0 });
   const strip = s.show(run);
   eq(byId(strip, 'lbMsg')?.textContent, "Post this run's best throw, 150 m, to the ranking?", 'one record: its question names it');
   (byId(strip, 'lbPostOpen') as El).click();
@@ -210,7 +210,7 @@ test('ranking ui: a coin-less run offers only its distance; Skip posts nothing; 
 
   // a Daily Run, with a catch: distance → the day board (wave = day), coins → the all-time coin board
   const daily = setup();
-  const day = summary({ runBestM: 120.4, bestThrowCoins: 30, daily: { day: 20813 } });
+  const day = summary({ distanceM: 120.4, bestThrowCoins: 30, daily: { day: 20813 } });
   const strip2 = daily.show(day);
   (byId(strip2, 'lbPostOpen') as El).click();
   panel = byId(daily.root, 'rankPanel') as El;
@@ -228,9 +228,27 @@ test('ranking ui: a coin-less run offers only its distance; Skip posts nothing; 
   eq(daily.state.posted[1]?.body, { game_slug: 'haulerang', mode: 'haulerang_throw', nickname: 'Pip', score: 30, wave: 0 });
 });
 
+test('ranking ui: a coin throw posted from its summary is not offered again by the run\'s miss summary', async () => {
+  const s = setup({ nick: 'Pip' });
+  const caught = summary({ distanceM: 100, bestThrowCoins: 70 });
+  (byId(s.show(caught), 'lbPostOpen') as El).click();
+  const panel = byId(s.root, 'rankPanel') as El;
+  (byId(panel, 'lbPostThrow') as El).click();
+  (byId(panel, 'lbNick') as El).value = 'Pip'; (byId(panel, 'lbNick') as El).emit('input');
+  (byId(panel, 'lbPost') as El).click();
+  await flush();
+  s.ui.close();
+  const miss = summary({ distanceM: 150, bestThrowCoins: 70 });
+  s.show(miss);
+  eq(s.ui.postState(miss), { dist: 'ask', throw: 'skipped' }, 'only this throw\'s distance is left');
+  const later = summary({ distanceM: 150, bestThrowCoins: 70, runId: 2 });
+  s.show(later);
+  eq(s.ui.postState(later), { dist: 'ask', throw: 'ask' }, 'another run\'s record is its own');
+});
+
 test('ranking ui: a failed post is final for that record (no retry); the other record can still go, and the strip says so', async () => {
   const s = setup({ fail: true });
-  const run = summary({ runBestM: 90.2, bestThrowCoins: 44 });
+  const run = summary({ distanceM: 90.2, bestThrowCoins: 44 });
   const strip = s.show(run);
   (byId(strip, 'lbPostOpen') as El).click();
   const panel = byId(s.root, 'rankPanel') as El;

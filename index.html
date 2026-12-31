@@ -175,76 +175,46 @@
     .hr-coin { border-color: #7a4a10; }
     .hr-btn, .hr-buy, .hr-chip, .hr-sel, .hr-tog, .hr-day { font-weight: 700; }
     .hr-btnrow { margin-top: 1.4em; } .hr-btnrow .hr-btn { font-size: 2.6em; width: 9.4em; }
-    /* run summary */
-    .hr-sum { width: 78em; }
-    .hr-sum .hr-tip b { font-weight: 700; }
-    /* UPU 2: the big goal bar */
-    .hr-quest { display: flex; align-items: center; gap: 1em; margin-top: 0.4em; padding: 0.2em 1em; border-radius: 1.4em; background: linear-gradient(#5a3b8c, #3f2766); border: 0.2em solid #ffd23f; color: #fff; text-align: left; }
-    .hr-qmain { flex: 1; min-width: 0; }
-    .hr-qpaid { font-size: 1.9em; font-weight: 700; color: #9cf08a; line-height: 1.15; }
-    .hr-qhead { display: flex; justify-content: space-between; align-items: baseline; gap: 1em; line-height: 1.15; }
-    .hr-qhead b { font-size: 2.1em; font-weight: 700; } .hr-qreward { font-size: 2.1em; font-weight: 700; color: #ffd23f; white-space: nowrap; }
-    .hr-qbar { position: relative; height: 2em; margin-top: 0.15em; border-radius: 1em; background: rgba(255,255,255,0.2); overflow: hidden; }
-    .hr-qfill { height: 100%; background: linear-gradient(#ffe066, #f0a81c); }
-    .hr-qnum { position: absolute; left: 0; right: 0; top: 0; text-align: center; font-size: 1.75em; line-height: 1.14; font-weight: 700; text-shadow: 0 0 0.3em #2f2338, 0 0 0.3em #2f2338; }
-    .hr-sum .hr-qskip { flex: none; font-size: 1.8em; width: auto; padding: 0.3em 0.9em; }
-    .hr-mobile .hr-sum .hr-qskip { margin: -7px 0; } /* the 48 px touch target may not set the row's height */
-    /* touch + goal bar + ranking question, the fullest summary: a wider cause box, and the paid line is left to its toast */
-    .hr-mobile .hr-sum:has(#sumQuest):has(#lbStrip.ask) .hr-why { width: calc(66% - 0.5em); min-height: 0; }
-    .hr-mobile .hr-sum:has(#sumQuest):has(#lbStrip.ask) .hr-goalbox { width: calc(34% - 0.5em); min-height: 0; }
-    .hr-mobile .hr-sum:has(#sumQuest):has(#lbStrip.ask) .hr-qpaid { display: none; }
-    @media (max-height: 420px) {
-      .hr-mobile .hr-sum:has(#sumQuest):has(#lbStrip.ask) .hr-chips { display: none; }
-      .hr-mobile .hr-sum.hr-panel:has(#sumQuest):has(#lbStrip.ask) { padding-bottom: 0.6em; }
-      .hr-mobile .hr-sum:has(#sumQuest):has(#lbStrip.ask) .hr-btnrow { margin-top: 0.3em; }
-      .hr-mobile .hr-sum:has(#sumQuest):has(#lbStrip.ask) .hr-why, .hr-mobile .hr-sum:has(#sumQuest):has(#lbStrip.ask) .hr-goalbox, .hr-mobile .hr-sum:has(#sumQuest):has(#lbStrip.ask) .hr-quest, .hr-mobile .hr-sum:has(#sumQuest):has(#lbStrip.ask) .hr-lbstrip { margin-top: 0.2em; }
+    /* run summary (every throw): the result in the title band, this throw's metres and coins, one small line, the
+       ranking strip and the buttons — nothing else */
+    .hr-sum.hr-panel { width: 62em; padding-bottom: 1.6em; }
+    .hr-sum h2 { white-space: nowrap; }
+    .hr-sum.win h2 { background: linear-gradient(#86d957, #46a32c); text-shadow: 0 0.07em 0 #235a14, 0 0 0.14em #235a14; }
+    .hr-sum.lose h2 { font-size: 2.5em; margin: 0 -1.04em 0.6em; padding: 0.35em 0.2em; background: linear-gradient(#e96a4c, #bb3a24); text-shadow: 0 0.07em 0 #6b1c10, 0 0 0.14em #6b1c10; }
+    .hr-score { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2em; }
+    .hr-scorebox { border-radius: 1.4em; padding: 0.6em 0.4em; background: #fffdf6; border: 0.2em solid #dcbf92; min-width: 0; }
+    .hr-scorebox.coins { background: linear-gradient(#fff2b8, #ffd86b); border-color: #d18f00; }
+    .hr-scorebox.lost { background: #ffe9e0; border-color: #f0a58c; }
+    .hr-scorebox.lost.none { background: #f3ecdf; border-color: #b7a68c; }
+    .hr-scoreline { display: flex; align-items: center; justify-content: center; gap: 0.8em; }
+    .hr-scoreline b { font-size: 4.6em; font-weight: 700; line-height: 1.15; color: #3b2a48; white-space: nowrap; }
+    .hr-scorebox.coins b { color: #a86400; } .hr-scorebox.lost b { color: #b5331f; } .hr-scorebox.lost.none b { color: #8d7c66; }
+    .hr-scoreline .hr-coin { width: 2.8em; height: 2.8em; border-width: 0.24em; vertical-align: 0; }
+    .hr-sumsub { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.2em 1.4em; margin-top: 0.4em; font-size: 2em; font-weight: 600; color: #7a5c42; }
+    .hr-sum .hr-btnrow { margin-top: 1em; gap: 1.2em; align-items: center; }
+    .hr-sum .hr-btnrow .hr-btn { flex: 1 1 0; min-width: 0; width: auto; font-size: 2.4em; padding: 0 0.3em; white-space: nowrap; }
+    .hr-sum .hr-btnrow .hr-second { flex: 0 0 auto; font-size: 2em; padding: 0 1.1em; }
+    /* with the rescue, its two equal buttons take the whole row (the ad label needs the width) and the Workshop goes under them */
+    .hr-sum .hr-btnrow:has(#btnRescue) { flex-wrap: wrap; }
+    .hr-sum .hr-btnrow:has(#btnRescue) .hr-btn:not(.hr-second) { flex-basis: 40%; }
+    /* a phone held upright: the stage is a thin strip, so the summary takes the screen, in px type */
+    @media (max-aspect-ratio: 1/1) and (max-width: 600px) {
+      #ui .hr-sum.hr-panel { position: fixed; left: 8px; right: 8px; top: 50%; transform: translateY(-50%); width: auto; max-width: none; max-height: calc(100% - 96px); font-size: 8px; }
+      #ui .hr-sum h2 { font-size: 3.3em; margin: 0 -0.79em 0.5em; }
+      #ui .hr-sum.lose h2 { font-size: 2.1em; margin: 0 -1.24em 0.8em; white-space: normal; }
+      #ui .hr-sum .hr-lbstrip { flex-wrap: wrap; justify-content: center; padding: 0.6em; }
+      #ui .hr-sum .hr-lbstrip > .hr-ico { display: none; }
+      #ui .hr-sum .hr-lbmsg { flex: 1 1 100%; text-align: center; }
+      #ui .hr-sum .hr-btnrow { flex-direction: column; align-items: stretch; gap: 10px; }
+      #ui .hr-sum .hr-btnrow .hr-btn { flex: none; height: 48px; }
     }
-    .hr-sumtop { display: grid; grid-template-columns: 1fr 1.55fr; gap: 1.2em; }
-    .hr-bank { border-radius: 1.4em; padding: 0.7em 0.6em; background: linear-gradient(#fff2b8, #ffd86b); border: 0.2em solid #d18f00; display: flex; flex-direction: column; justify-content: center; }
-    .hr-bank.none { background: linear-gradient(#f3ecdf, #e2d8c6); border-color: #b7a68c; } .hr-bank.none .hr-big { color: #8d7c66; } .hr-bank .hr-cap { color: #6b4a12; }
     .hr-bankline { display: flex; align-items: center; justify-content: center; gap: 0.8em; } .hr-bankline .hr-coin { width: 3.6em; height: 3.6em; border-width: 0.3em; vertical-align: 0; }
     .hr-bankline .hr-big { font-size: 4.6em; font-weight: 700; margin: 0; line-height: 1.15; color: #a86400; text-shadow: 0 0.04em 0 #fff6d0; }
-    .hr-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.9em; }
-    .hr-tierline { margin-left: 0.4em; padding: 0.2em 0.6em; border-radius: 1em; background: rgba(255,255,255,0.6); font-weight: 700; font-size: 1.8em; color: #5a3b8c; line-height: 1.15; white-space: nowrap; }
-    .hr-tierline.new { color: #b3470e; }
-    /* E25: "saved for next throw", inside the summary's title bar */
-    .hr-saved { display: inline-block; margin-left: 1em; vertical-align: middle; font-size: 0.45em; font-weight: 700; letter-spacing: 0; white-space: nowrap; }
-    #sumSession { font-size: 0.55em; } /* B3: on every summary, so it keeps the 11.5 px floor at 800×450 */
-    /* UPU 3 item 4: the first summary's badge and the share of the whole journey, at the title bar's right end; the title
-       moves left to make room. Out of the flow: no extra row, and the title never wraps */
-    .hr-sum h2:has(.hr-flight) { position: relative; text-align: left; padding-left: 1.1em; }
-    .hr-flight { position: absolute; right: 0.6em; top: 2px; min-height: calc(100% - 4px); display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 1px; font-size: max(0.5em, 11.6px); letter-spacing: 0; text-shadow: none; white-space: nowrap; }
-    .hr-first, .hr-way { font-weight: 700; line-height: 1.05; padding: 0 0.4em; border-radius: 0.8em; border: 0.12em solid #4a2c16; color: #4a2c16; }
-    .hr-first { background: #ffd23f; } .hr-way { background: #fff8e8; }
-    /* on the summary a toast (level up, codex...) goes under the panel, off the title bar and its badge */
-    #ui:has(.hr-sum) .hr-toast { top: auto; bottom: 0.3em; }
-    /* E27: the one "why one more run" line under the title, and the one-press hint */
-    .hr-hook { display: flex; align-items: baseline; justify-content: center; gap: 1.6em; white-space: nowrap; margin: -0.7em 0 0.6em; line-height: 1.15; }
-    .hr-hook b { font-size: 2.2em; font-weight: 700; color: #b3470e; } .hr-hook span { font-size: 2em; font-weight: 600; color: #7a5c42; }
-    /* the row's height comes out of the summary's own spacing, so the panel still fits 844×390 */
-    .hr-sum.hr-panel { padding-bottom: 1.4em; } .hr-sum .hr-why, .hr-sum .hr-goalbox { margin-top: 0.6em; padding-top: 0.5em; padding-bottom: 0.5em; }
-    .hr-sum .hr-btnrow { margin-top: 0.9em; }
-    /* 1-C: today's record takes the goal bar's row, so the panel is no taller than before */
-    .hr-sum .hr-goalbox:has(#sumToday) .hr-obar { display: none; }
-    .hr-sum .hr-goalbox:has(#sumToday) .hr-tomorrow { margin-top: 0.1em; line-height: 1.15; }
-    /* the fullest touch summary has a narrow goal box: its text gets the icon's width, so the record wraps less */
-    .hr-mobile .hr-sum:has(#sumQuest):has(#lbStrip.ask) .hr-goalbox:has(#sumToday) > .hr-ico { display: none; }
-    /* UPU 2: portrait letterboxes the stage to ~219 px; the summary starts under the journey bar and grows down into the free band */
-    @media (max-aspect-ratio: 1/1) { .hr-sum.hr-panel { top: 6%; max-height: none; transform: translate(-50%, 0); } }
-    .hr-tile { border-radius: 1.4em; padding: 0.9em 0.4em; background: #fffdf6; border: 0.2em solid #dcbf92; display: flex; flex-direction: column; justify-content: center; gap: 0.2em; }
-    /* UPU 2: with the goal bar on the summary, its height comes out of the rest: one big bar, tighter boxes */
-    .hr-sum:has(#sumQuest) .hr-tile { padding: 0.2em 0.4em; gap: 0; } .hr-sum:has(#sumQuest) .hr-bank { padding: 0.15em 0.6em; }
-    .hr-sum:has(#sumQuest) .hr-bankline .hr-big { font-size: 3.6em; } .hr-sum:has(#sumQuest) .hr-bankline .hr-coin { width: 2.8em; height: 2.8em; }
-    .hr-sum:has(#sumQuest) .hr-why, .hr-sum:has(#sumQuest) .hr-goalbox { margin-top: 0.4em; padding-top: 0.2em; padding-bottom: 0.2em; }
-    .hr-sum:has(#sumQuest) .hr-goalbox .hr-obar { display: none; }
-    .hr-sum:has(#sumQuest) .hr-chips { margin-top: 0.35em; } .hr-sum:has(#sumQuest) .hr-btnrow { margin-top: 0.55em; }
-    .hr-tile b { font-size: 2.9em; font-weight: 700; color: #3b2a48; line-height: 1.1; }
-    .hr-why, .hr-goalbox { display: flex; align-items: center; gap: 1.2em; text-align: left; margin-top: 1em; padding: 0.7em 1.2em; border-radius: 1.4em; }
-    .hr-why { background: #ffe9e0; border: 0.2em solid #f0a58c; } .hr-goalbox { background: #e9f7ff; border: 0.2em solid #9fd2ee; }
-    .hr-why > .hr-ico, .hr-goalbox > .hr-ico { width: 4em; height: 4em; flex: none; }
-    .hr-cause { margin: 0; font-size: 2.1em; font-weight: 700; color: #b5331f; } .hr-tip { font-size: 1.9em; font-weight: 500; color: #5b4336; }
-    .hr-goaltext { flex: 1; } .hr-goal { margin: 0; font-size: 1.9em; font-weight: 600; color: #24506b; } .hr-goalbox .hr-obar { margin: 0.5em 0 0.2em; }
-    .hr-chips { margin: 0.65em 0 0; font-size: 1.8em; font-weight: 600; gap: 0.5em; } .hr-chip { padding: 0.28em 0.7em; white-space: nowrap; }
+    /* with the summary up, a toast (level up, goal, codex...) goes to the very top, clear of its buttons */
+    #ui:has(.hr-sum) .hr-toast { box-sizing: border-box; top: 2px; width: max-content; max-width: 94%; white-space: normal; text-align: center; font-size: 1.25em; padding: 0.2em 1em; }
+    @media (max-aspect-ratio: 1/1) and (max-width: 600px) { #ui:has(.hr-sum) .hr-toast { position: fixed; top: 8px; font-size: 13px; } }
+    /* a tablet held upright: the summary starts under the journey bar and grows down into the free band */
+    @media (max-aspect-ratio: 1/1) and (min-width: 601px) { .hr-sum.hr-panel { top: 6%; max-height: none; transform: translate(-50%, 0); } }
     .hr-offer { min-width: 0; } .hr-offer .hr-btn { font-size: 1.95em; }
     /* workshop */
     .hr-ws { padding: 0 2em 1.2em; gap: 1em; }

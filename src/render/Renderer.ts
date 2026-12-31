@@ -332,8 +332,7 @@ export class Renderer {
       } else if (e.type === 'whiff') { this.say('catch.whiff', '#ffb3a7'); this.poseFlash = { pose: 'whiff', age: 0 }; }
       else if (e.type === 'relicSnag') { this.say('hud.relicCarried', '#ffd23f'); this.cheerT = CHEER_SEC; }
       else if (e.type === 'missed') {
-        if (g?.rescued) this.say('save.callout', '#9cf08a', { n: String(g.streak) }); // B2: the free save took this one
-        else this.say(`miss.${e.reason}` as LocaleKey, '#ff7a6b');
+        this.say(`miss.${e.reason}` as LocaleKey, '#ff7a6b');
       }
     }
   }
@@ -375,12 +374,11 @@ export class Renderer {
       this.pipMood = null; this.pipShown = 0; this.pipLabel = null;
       this.pipView = { scale: 1, alpha: 1, label: null, box: null }; return;
     }
-    const saved = g.state === 'MISSED' && g.rescued; // B2: relief, not "NOOO!"
-    const mood: PipMood = g.state === 'MISSED' ? (saved ? 'cheer' : 'miss') : this.cheerT > 0 ? 'cheer' : this.boostMoodT > 0 ? 'boost'
+    const mood: PipMood = g.state === 'MISSED' ? 'miss' : this.cheerT > 0 ? 'cheer' : this.boostMoodT > 0 ? 'boost'
       : this.combo >= 2 && this.time - this.comboAt < COMBO_MOOD_SEC ? 'combo' : this.overload > 0 ? 'heavy' : 'fly';
     if (mood !== this.pipMood) {
       this.pipMood = mood; this.pipAge = 0;
-      if (mood !== 'fly' && !(this.pipLabel && this.pipLabel.age < 0.05)) this.pipSay(saved ? 'pip.saved' : PIP_LABEL[mood]); // E19 ③: one short line a reaction
+      if (mood !== 'fly' && !(this.pipLabel && this.pipLabel.age < 0.05)) this.pipSay(PIP_LABEL[mood]); // E19 ③: one short line a reaction
     } else this.pipAge += dtSec;
     this.pipShown += dtSec;
     if (this.pipLabel) { this.pipLabel.age += dtSec; if (this.pipLabel.age >= LABEL_SEC) this.pipLabel = null; }

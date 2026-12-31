@@ -66,6 +66,8 @@ export class RankingUi {
   private onPanelClose: (() => void) | null = null;
   /** what this session posted to each board, to mark the row in the table */
   private readonly mine = new Map<string, { nickname: string; score: number }>();
+  /** coin throws already sent, as run:score — the run's miss summary must not offer one of them again */
+  private readonly sentThrows = new Set<string>();
   /** the board the open panel shows (metric tabs; C3: Today / All time for distance) */
   private board: Board = DIST_ALL;
   /** the distance period last picked in the open panel */
@@ -80,7 +82,7 @@ export class RankingUi {
     return { dist: this.posts.dist.peek(s)?.kind ?? 'none', throw: this.posts.throw.peek(s)?.kind ?? 'none' };
   }
 
-  private runScore(s: Summary, metric: Metric): number { return cleanScore(metric === 'dist' ? s.runBestM : s.bestThrowCoins); }
+  private runScore(s: Summary, metric: Metric): number { return cleanScore(metric === 'dist' ? s.distanceM : s.bestThrowCoins); }
 
   private target(s: Summary, metric: Metric): Target {
     return { key: s, metric, score: this.runScore(s, metric), board: metric === 'throw' ? boardFor('throw') : boardOf(s) };
@@ -90,7 +92,10 @@ export class RankingUi {
   private best(metric: Metric): number { return cleanScore(this.h.myBest(metric)); }
 
   /** a record of this run can still be posted while online and worth posting */
-  private eligible(s: Summary, metric: Metric): boolean { return this.runScore(s, metric) > 0 && this.h.lb.online; }
+  private eligible(s: Summary, metric: Metric): boolean {
+    if (metric === 'throw' && this.sentThrows.has(`${s.runId}:${this.runScore(s, metric)}`)) return false;
+    return this.runScore(s, metric) > 0 && this.h.lb.online;
+  }
 
   private stateOf(s: Summary, metric: Metric): PostState {
     return this.posts[metric].state(s, this.eligible(s, metric), this.h.loadNick());
@@ -393,6 +398,7 @@ export class RankingUi {
         return;
       }
       this.mine.set(boardKey(t.board), { nickname: nick, score: t.score });
+      if (t.metric === 'throw') this.sentThrows.add(`${t.key.runId}:${t.score}`);
       const top = await this.h.lb.fetchTop(true, t.board);
       const i = top.ok ? top.rows.findIndex((e) => e.nickname === nick && e.score === t.score) : -1;
       const rank = i >= 0 ? i + 1 : null;

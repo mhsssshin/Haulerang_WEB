@@ -33,6 +33,7 @@ test('treasure: gone after the first catch; only the first three throws of a cat
   const { g } = firstThrow(7);
   eq(treasureDue(g.save), false);
   for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE);
+  g.throwAgain();
   g.step(PRESS);
   eq(g.st?.treasure, false);
   const s = defaultSave();
