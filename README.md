@@ -9,6 +9,7 @@ CrazyGames용 HTML5 부메랑 런치 & 업그레이드 게임입니다. 부메�
 하지만 **돌아올 때 잡아야만** 은행에 들어가고, 많이 실을수록 무거워져 집으로 데려오기 어려워집니다.
 나가는 동안 홀드하면 더 멀리 가지만 스핀을 태우고, 연속으로 잡으면 배수가 쌓입니다. 바이옴 끝의 유물을 잡아 와야 다음 땅이 열립니다.
 TypeScript + Vite + Canvas 2D + Web Audio + CrazyGames HTML5 SDK v3, 런타임 의존성 0.
+던지기가 끝날 때마다 결산창(거리·코인·랭킹 등록, 실패하면 원인과 광고 구제)이 뜨고, 버튼을 눌러야 다음으로 넘어갑니다.
 
 이 저장소는 **AI 코딩 에이전트(Claude Code, Codex, Copilot 등)가 바로 개발을 시작할 수 있게** 준비되어 있습니다.
 
@@ -26,6 +27,8 @@ blade — but only what you **catch on the return** is banked, and every extra i
 Hold while it flies out to stretch the throw (burning spin), chain catches for a Hot Hand multiplier, and bring back
 each land's heavy relic to open the next one.
 Stack: TypeScript, Vite, Canvas 2D, Web Audio, CrazyGames HTML5 SDK v3 — zero runtime dependencies.
+Every throw ends on a Run Summary (distance, coins, ranking post; on a miss the cause and a rewarded-ad streak save);
+it moves on only by its buttons.
 
 ### Start with an agent
 1. Check the open decisions in `docs/PRD_v2.md` §17 (D1 name, D2 Fetch rate, D3 languages, …). Defaults apply otherwise.

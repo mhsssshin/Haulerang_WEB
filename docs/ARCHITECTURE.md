@@ -136,8 +136,10 @@ RAF(now)
 
 ### 3.1 App (Game.ts)
 ```text
-BOOT ─► READY ─press─► WINDUP ─release─► FLIGHT(OUT→RETURN) ─caught─► CAUGHT(36 ticks) ─► READY (streak+1)
-          │                                   └─ground/stall/passed/cap─► RUN_SUMMARY ─► READY | WORKSHOP
+BOOT ─► READY ─press─► WINDUP ─release─► FLIGHT(OUT→RETURN) ─caught─► CAUGHT(36 ticks) ─► RUN_SUMMARY (streak+1)
+          │                                   └─ground/stall/passed/cap─► MISSED ─► RUN_SUMMARY
+          │        RUN_SUMMARY ─"Throw again"─► READY (after a catch: same run; after a miss: new run)
+          │        RUN_SUMMARY ─rewarded "Save streak" (after a miss)─► READY (same run)  ·  ─"Workshop"─► WORKSHOP
           └─Workshop button─► WORKSHOP (ends run, streak 0) ─► READY
 Any ─pause (P, button, visibility hidden)─► PAUSED ─► previous
 Any ─ad requested─► AD_BLOCKING (spinner) ─adFinished/adError/timeout─► previous
@@ -147,7 +149,7 @@ Modal panels (Orders, Daily Basket, Settings) open from READY/WORKSHOP without c
 |---|---|---|---|
 | READY / WINDUP | start | ticking (wind-up) | none |
 | FLIGHT / CAUGHT | start | running | **none** |
-| RUN_SUMMARY | stop | frozen | midgame on enter (AdRules), one rewarded (Fetch **or** Double Run) |
+| RUN_SUMMARY | stop | frozen | miss: rewarded streak save, or midgame on enter (AdRules) when no save is on offer; catch: none |
 | WORKSHOP | stop | frozen | rewarded Tailwind, Basket 2× |
 | PAUSED / AD_BLOCKING | stop | frozen | — |
 `adapter.setPlaying(bool)` is idempotent; `Game` calls it on every state entry.
@@ -156,6 +158,11 @@ M1 slice (T06, `src/game/Game.ts`): READY → WINDUP → FLIGHT → CAUGHT (36 t
 cause callout) → READY until the Run Summary exists (T11). Presses during CAUGHT/MISSED are ignored. Hit-stop is
 counted in rendered frame time (4 × FIXED_DT) so `?manual=1` stepping sees it too. One-shot hints (`hintsSeen`):
 `holdToWind` until the first press, `releaseToThrow` until the first launch, `tapToCatch` on the first return only.
+
+Run Summary (2027-01-01): every throw ends on it; it closes by its buttons only (Space after 1200 ms, `ui/QuickRetry.ts`).
+`Game.rescue()` restores the run as it stood before the miss (once a session, streak > 0, not the Daily Run, not a
+Midas throw); the run ends only when a miss summary is left without it. Fetch / Double Run are no longer offered
+(`AdRules` still has their rules).
 
 T11 implementation: `Game` banks in `finish()` before `applyThrowProgress` (PB bonus and misty zones use the state the
 throw was flown in); `meta/Run.ts` holds the run (streak, bank, best streak; never saved); a miss → MISSED (60 ticks of
