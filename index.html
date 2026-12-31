@@ -136,6 +136,10 @@
     .hr-toast { background: linear-gradient(180deg, #4a3a55, #2f2338); border: 0.12em solid rgba(255,226,140,0.7); box-shadow: 0 0.2em 0 rgba(0,0,0,0.3), 0 0.4em 1em rgba(0,0,0,0.3); }
     .hr-cause { text-shadow: 0 0.06em 0 #fff; }
     /* ── panel layout pass: a coloured title band, one thing big, icons with every choice, plain words first ── */
+    /* every screen and dialog is its own stacking layer: a z-index inside one (.hr-evolve) never paints over the one opened
+       after it */
+    .hr-panel, .hr-ws { isolation: isolate; }
+    #ui:has(#launchPad) #workshop { visibility: hidden; } /* the Launch Pad replaces the Workshop: nothing under it shows or takes focus */
     .hr-panel, .hr-ws { border-color: #4a2c16; animation: hrin 0.16s ease-out; }
     @keyframes hrin { from { opacity: 0; } }
     .hr-panel { width: 62em; min-width: 0; padding: 0 2.6em 2.4em; }
@@ -236,6 +240,7 @@
     /* boomerang shop */
     .hr-boomgrid.hr-padgrid { grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); } /* E7 ①⑤ Launch Pad; E24: 7 cards */
     .hr-padsub { margin: 0; font-size: 1.9em; font-weight: 700; color: #7a4a26; text-align: center; }
+    .hr-boomgrid.hr-padgrid:has(.hr-evo) { margin-top: 1.1em; row-gap: 1.8em; } /* the Pad's own buy tags stand clear of the line above and the row above */
     .hr-ws-pad { font-size: 2em; height: 2.1em; padding: 0 0.9em; }
     .hr-boomgrid { display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 0.7em 1em; flex: 1; min-height: 0; }
     .hr-bcard { align-items: center; text-align: center; gap: 0.1em; padding: 0.3em 0.5em 0.5em; min-height: 0; min-width: 0; }
@@ -332,7 +337,6 @@
       #workshop .hr-pips { gap: 1px; } #workshop .hr-pips i { border-width: 1px; }
       #workshop .hr-card .hr-now { font-size: 1.75em; }
       #workshop.hr-ws { z-index: 5; }
-      #ui:has(#launchPad) #workshop { visibility: hidden; } /* the Launch Pad opens on the stage; it must get the taps */
       #workshop .hr-buy { font-size: 2em; height: 44px; }
       #workshop .hr-card .hr-buy { flex: none; }
       #workshop .hr-ws-foot { grid-template-columns: minmax(0, 1fr); gap: 0.8em; }

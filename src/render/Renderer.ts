@@ -124,6 +124,8 @@ export class Renderer {
   /** a DOM modal (Summary, Workshop, Orders, Basket, Pause, Settings) is open: the canvas HUD is not drawn, so its
    *  wallet/haul numbers never show through or beside the card (set by main each frame) */
   modalOpen = false;
+  /** the DOM Claim pill is waiting: on READY the route card (canvas) makes way for it (set by main each frame) */
+  claimUp = false;
   /** B3: the session milestone line for READY, set by the shell each frame */
   sessionChip: { text: string; done: boolean } | null = null;
   private readyFrames = 0;
@@ -733,6 +735,7 @@ export class Renderer {
   /** before the throw: today's wind and what waits along the way, up to a bit past the best distance */
   private forecastCard(c: CanvasRenderingContext2D, g: Game, coached: boolean): void {
     if (coached || (g.state !== 'READY' && g.state !== 'WINDUP')) return;
+    if (g.state === 'READY' && this.claimUp) return; // the Claim pill has this spot until it is taken or a throw starts
     const st = g.st, wind = dayWind(g.windOfDay, g.save.tailwindThrowsLeft > 0);
     const reach = Math.max(FORECAST_MIN_M, g.save.bestM * 1.2) * TUNING.pxPerM;
     const marks = pickMarks(routeAhead({ seed: st?.seed ?? g.nextSeed, throwIndex: st?.throwIndex ?? g.save.throwsTotal, relicsRetrieved: g.save.relics.length, event: st ? st.event : g.loadout().event }, 0, reach));

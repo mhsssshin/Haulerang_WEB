@@ -1059,6 +1059,8 @@ export const cases = {
       if (ready) { await p.click('#offlineBtn'); await step(p, 2); }
       const after = await p.evaluate(() => ({ coins: window.__hr.game.coins, state: window.__hr.game.state, toast: document.getElementById('toast')?.textContent ?? '' }));
       const gone = (await pill()) === null;
+      // the route card waits while the pill does, and is there once the coins are taken
+      if (!(await p.evaluate(() => window.__hr.render.hudBoxes.some((b) => b.id === 'forecast')))) bad.push(`${tag} no route card after the claim`);
       await p.reload(); await hookReady(p); await step(p, 2);
       const again = { pill: await pill(), coins: await p.evaluate(() => window.__hr.game.coins) };
       const ok = underBasket === null && ready && ready.over.length === 0 && !ready.out && after.coins === coins + 22 && after.state === 'READY' && gone
@@ -2441,6 +2443,68 @@ cases['E63'] = async () => {
   }
   return [ok, out.join(' | ')];
 };
+// hotfix 1-D: the Workshop's buy cues (card outline, tag, finger) stay under the Launch Pad at every size, and come back
+const e64 = (vw, vh, mobile, locale) => async () => {
+  const bad = [], tag = `${vw}x${vh}`;
+  const p = await open({ viewport: { width: vw, height: vh }, locale, query: DEFAULT_QUERY + (mobile ? '&device=mobile' : ''),
+    init: `localStorage.setItem('haulerang_save_v1', ${JSON.stringify(JSON.stringify({ v: 1, coins: 0, throwsTotal: 20, runsTotal: 3, upgrades: { arm: 6, twist: 5, grip: 5 }, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'] }))})` });
+  await hookReady(p); await step(p, 2);
+  await p.evaluate(() => window.__hr.save.setCoins(50000));
+  await p.click('#workshopBtn'); await step(p, 2); await p.waitForTimeout(250);
+  // every cue on the Workshop: is it shown, and is it what lies on top at its own centre? (tag and finger take no pointer,
+  // so they are made hittable for the look)
+  const cues = () => p.evaluate(() => {
+    const els = [...document.querySelectorAll('#workshop .hr-evolve, #workshop .hr-evo, #workshop .hr-finger')];
+    for (const e of els) e.style.pointerEvents = 'auto';
+    const out = els.map((e) => {
+      const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, on = x >= 0 && y >= 0 && x < innerWidth && y < innerHeight;
+      const top = on ? document.elementFromPoint(x, y) : null;
+      return { name: `${e.closest('.hr-card').id}:${e.classList[e.classList.length - 1]}`, on, shown: r.width > 0 && getComputedStyle(e).visibility !== 'hidden', own: !!top && e.contains(top), pad: !!top?.closest('#launchPad') };
+    });
+    for (const e of els) e.style.pointerEvents = '';
+    return out;
+  });
+  const before = await cues();
+  if (!before.some((c) => c.name === 'card_grip:hr-evo') || !before.some((c) => c.name.endsWith('hr-finger'))) bad.push(`no cues on the Workshop: ${before.map((c) => c.name)}`);
+  // on its own screen a tag lies over its neighbours, never under them
+  const tagsUnder = before.filter((c) => c.name.endsWith(':hr-evo') && c.on && !c.own).map((c) => c.name);
+  if (tagsUnder.length) bad.push(`tags covered on the Workshop: ${tagsUnder}`);
+  await snap(p, `E64-workshop_${tag}.png`);
+  await p.click('#btnPad'); await step(p, 2); await p.waitForTimeout(250);
+  const under = await cues();
+  const leaks = under.filter((c) => c.shown || (c.on && c.own)).map((c) => c.name);
+  if (leaks.length) bad.push(`cues over the Launch Pad: ${leaks}`);
+  // landscape: the stacking alone must hold as well (other overlays do not hide what is below them). The upright phone's
+  // Workshop is a full screen with its own z-index, so there the hiding above is what keeps the pad on top
+  if (vw > vh) {
+    const force = await p.addStyleTag({ content: '#ui #workshop { visibility: visible !important; }' });
+    const through = (await cues()).filter((c) => c.on && !c.pad).map((c) => c.name);
+    if (through.length) bad.push(`cues painted through the Launch Pad: ${through}`);
+    await force.evaluate((e) => e.remove());
+  }
+  // the Pad's own tags (its items are affordable too) cover neither its text nor its buttons
+  const own = await p.evaluate(() => {
+    const pad = document.getElementById('launchPad'), rects = (s) => [...pad.querySelectorAll(s)].map((e) => e.getBoundingClientRect());
+    const sub = document.createRange(); sub.selectNodeContents(pad.querySelector('.hr-padsub'));
+    const tags = rects('.hr-evo'), under = [...sub.getClientRects(), ...rects('.hr-buy'), ...rects('.hr-ws-head')];
+    return { tags: tags.length, hit: tags.filter((a) => under.some((b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5)).length, scroll: pad.scrollHeight - pad.clientHeight };
+  });
+  if (!own.tags || own.hit || own.scroll > 1) bad.push(`Pad tags ${JSON.stringify(own)}`);
+  await snap(p, `E64-pad_${tag}.png`);
+  await p.click('#btnPadBack'); await step(p, 2);
+  const back = await cues();
+  if (back.length !== before.length || back.some((c) => !c.shown)) bad.push(`after Back ${JSON.stringify(back)}`);
+  const coins = await p.evaluate(() => window.__hr.game.coins);
+  await p.click('#buy_grip'); await step(p, 1);
+  if (!((await p.evaluate(() => window.__hr.game.coins)) < coins)) bad.push('buying after Back did nothing');
+  if (p.errs.length) bad.push(`errors=${p.errs.join('|')}`);
+  await p.ctx.close();
+  return [bad.length === 0, bad.length ? bad.join('; ') : `${before.length} cues under the Launch Pad, back afterwards (${tag})`];
+};
+cases['E64_1280x720'] = e64(1280, 720, false, 'en-US');
+cases['E64_907x510'] = e64(907, 510, false, 'en-US');
+cases['E64_844x390m'] = e64(844, 390, true, 'ko-KR');
+cases['E64_390x844m'] = e64(390, 844, true, 'ko-KR');
 export { open, hookReady };
 
 /** run one case: an exception is a FAIL; a failed case's pages are captured before its contexts close */

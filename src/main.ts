@@ -252,6 +252,7 @@ async function boot(): Promise<void> {
         if (hitStopLeft > 0) { scale = 0; hitStopLeft -= dt; }
         engine.renderTickScale = scale;
         renderer.modalOpen = !!uiRoot?.querySelector('.hr-panel, .hr-ws');
+        renderer.claimUp = !!panels && panels.offlineBtn.style.display !== 'none';
         renderer.draw(stage.begin('#000'), game, alpha, dt, scale, paused);
         for (const q of renderer.takeCues()) sfx?.cue(q); // E5: space entry / re-entry
         if (sfx) {
