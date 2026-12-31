@@ -12,7 +12,8 @@ sandboxes. New for v2: catch judging in ticks, Predict-on-clone purity, the "saf
 | Node sim/unit | `npm test` | < 60 s | Node 20 (esbuild bundle of `src/game/sim`, `src/game/meta`, `src/core/{rng,dayKey}`, save schema) | every task |
 | Bench | `npm run bench` | < 30 s | Node | T05, T18 |
 | Balance bots | `npm run balance` | < 90 s | Node | M5+ and any change to `data/`, `sim/`, `meta/` |
-| E2E | `npm run test:e2e` (after `npm run build`) | ~5 min (chunk with `ONLY=`) | Playwright Chromium headless vs `tests/serve.mjs` | M4+ and any UI/SDK change |
+| E2E smoke | `npm run test:e2e:smoke` (after `npm run build`) | ~2 min | 12 core cases (`SMOKE` in `tests/e2e.mjs`) | every task, plus `ONLY=<changed feature>` |
+| E2E full | `WORKERS=4 npm run test:e2e` (after `npm run release`) | tens of minutes (chunk with `ONLY=`) | Playwright Chromium headless vs `tests/serve.mjs` | right before a release or a store review |
 | Soak | e2e `E24` | 60 s per biome | Chromium | T09, T18 |
 | Manual | QA_CHECKLIST "👁" rows | — | human or agent reviewing screenshots | M4, M6 |
 
@@ -79,7 +80,8 @@ Default URL: `/?nosdk=1&test=1&manual=1&adfast=1&seed=7&day=2026-12-12`. Each te
 | E27 | Boot screen: visible before the game script has arrived and with a hanging SDK request, bar position strictly increasing over 8 samples, removed once the game runs | — |
 
 Screenshots: `docs/screens/<state>_<w>x<h>.png` for READY, WINDUP, OUT per biome, RETURN with ghost, CAUGHT PERFECT, MISS scatter, RUN_SUMMARY (Fetch / Double Run / none), WORKSHOP, PAUSE, SETTINGS, ads-unavailable.
-Report: `tests/e2e-report.json`. Chunking: `ONLY='^E0' npm run test:e2e`, then `ONLY='^E1'`, `ONLY='^E2'`.
+Screenshots are opt-in: `SHOTS_ON=1` (or `SAVE_SHOTS=1`) writes them to `docs/screens/`, `SHOTS=<dir>` to another folder; a normal run captures only failed cases (`tests/e2e-fail/<id>.png`), `NO_SHOTS=1` none. `WORKERS` (default 4, 1 = sequential) cases run at once; `E10, E12, E20, E21b, E24*, E25, E27` read the wall clock and run alone.
+Report: `tests/e2e-report.json`, written once at the end of a run. Chunking: `ONLY='^E0' npm run test:e2e`, then `ONLY='^E1'`, `ONLY='^E2'`.
 
 ## 4. Balance (`npm run balance`)
 BALANCE.md §7–§8. Profiles `casual`, `reasonable`, `skilled`, `noAds`, `ads`; seeds 1..50; assert every target; rerun-hash equality (determinism of the whole economy loop); safe-throw sweep repeated with real data.

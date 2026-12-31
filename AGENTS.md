@@ -90,13 +90,16 @@ Rebuild offscreen caches after context loss / visibility change / resize. Every 
 Every task adds or updates tests. A task is not done if its tests are missing.
 - `npm test` — Node, sim bundled with esbuild: determinism across 30/60/144/165/240 Hz + jitter, physics and catch unit tests, spawner purity, economy/save tests, sim-purity grep. < 60 s.
 - `npm run balance` — bots (`casual`, `reasonable`, `skilled`, `noAds`, `ads`) play the real sim through the economy; writes `tests/balance-report.json`; asserts BALANCE.md §7.
-- `npm run test:e2e` — Playwright against `dist/` with URL flags (`?nosdk=1`, `?test=1`, `?manual=1`, `?adfail=1`, `?adblock=1`, `?adsdisabled=1`, `?muteAudio=true`, `?device=mobile`, `?seed=N`, `?day=YYYY-MM-DD`). Screenshots to `docs/screens/`.
+- `npm run test:e2e` — Playwright against `dist/` with URL flags (`?nosdk=1`, `?test=1`, `?manual=1`, `?adfail=1`, `?adblock=1`, `?adsdisabled=1`, `?muteAudio=true`, `?device=mobile`, `?seed=N`, `?day=YYYY-MM-DD`). `npm run release` first (E26 boots `release/index.html`).
+- **Which e2e run:** everyday work = `npm run test:e2e:smoke` **plus** `ONLY=<cases of the changed feature> npm run test:e2e`. The full suite (`WORKERS=4 npm run test:e2e`) only right before a release or a store review.
+- `WORKERS` (default 4) cases run at once; `WORKERS=1` is strictly one after another. Wall-clock cases (frame budgets, load time, audio gain) always run alone at the end.
+- Screenshots: a normal run saves only failed cases (`tests/e2e-fail/`, ignored by git). `SHOTS_ON=1` writes the evidence set to `docs/screens/`; `SHOTS=<dir>` writes it elsewhere. A task that needs a screenshot as proof runs its cases with `SHOTS_ON=1`.
 - In sandboxes with a 2-minute command limit, run e2e in chunks (`ONLY='^E0[1-5]' npm run test:e2e`).
 - Test hooks are exposed as `window.__hr` **only** with `?test=1`.
 
 ## 8. Definition of Done (per task)
 1. Acceptance criteria in the task card all met, each shown by a test or a screenshot.
-2. `npm run typecheck`, `npm test` pass; `npm run test:e2e` for affected areas once e2e exists (M4+); `npm run balance` once it exists (M5+).
+2. `npm run typecheck`, `npm test` pass; `npm run test:e2e:smoke` and `ONLY=<affected cases> npm run test:e2e` (§7); `npm run balance` once it exists (M5+).
 3. Budgets in §5 respected (`npm run release` prints size/file count once it exists).
 4. No new player-visible strings outside locales; EN complete.
 5. Docs updated if behaviour, numbers, data shape or SDK usage changed (`BALANCE.md`, `DATA_SCHEMAS.md`, `ARCHITECTURE.md`, `QA_CHECKLIST.md` status column).
@@ -131,7 +134,8 @@ npm test               # node: determinism, physics, catch, spawner, economy, sa
 npm run bench          # sim step + Predict timing
 npm run balance        # bots → tests/balance-report.json
 npm run build          # tsc --noEmit + vite build → dist/
-npm run test:e2e       # Playwright vs dist/ (build first)
+npm run test:e2e:smoke # 12 core e2e cases, no screenshots unless one fails
+npm run test:e2e       # full Playwright suite vs dist/ (release first; WORKERS, ONLY, SHOTS_ON — §7)
 npm run release        # build + scripts/zip_release.mjs → release/*.zip, checks CrazyGames limits
 npm run art            # repaint src/assets + atlas.ts (Python, ADR 0002)
 npm run fonts -- <Fredoka.ttf> <Jua.ttf>  # re-subset the UI fonts after adding Korean text (ADR 0003)

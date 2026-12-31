@@ -66,7 +66,8 @@ Setup: Node ≥ 20, `npm install`, `npx playwright install chromium` (or `CHROME
 | `npm run typecheck` | `tsc --noEmit` (strict, `noUncheckedIndexedAccess`) |
 | `npm test` | Node suite: sim-purity grep + `tests/**/*.test.ts` bundled with esbuild (`ONLY=<regex>`) → `tests/sim-report.json` |
 | `npm run build` | typecheck + `vite build` → `dist/` (relative paths) |
-| `npm run test:e2e` | Playwright Chromium against `dist/` (`ONLY=<regex>`, `REPORT=<path>`) → `tests/e2e-report.json`, `docs/screens/` |
+| `npm run test:e2e:smoke` | 12 core e2e cases (everyday check); screenshots only of failures |
+| `npm run test:e2e` | Full Playwright Chromium suite against `dist/` (`WORKERS=<n>`, default 4; `ONLY=<regex>`, `REPORT=<path>`) → `tests/e2e-report.json`; `SHOTS_ON=1` → `docs/screens/` |
 | `npm run release` | build + `scripts/zip_release.mjs` → `release/haulerang-web-v<version>.zip`; fails on absolute paths, external URLs other than the SDK, > 1,500 files, > 20 MB |
 | `npm run bench` | sim timing → `tests/bench-report.json` (placeholder loop until T05) |
 | `npm run balance` | 5 bots × 50 seeds on the real sim + economy → `tests/balance-report.json`, asserts BALANCE §7 (~70 s) |

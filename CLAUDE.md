@@ -9,7 +9,7 @@ This file only adds Claude-specific workflow notes. Game: **Haulerang** (boomera
 1. Pick the next task with status `todo` in `docs/MILESTONES.md` (ordered; respect `Depends on`).
 2. Read the task card in `docs/tasks/`, then the doc sections it lists under *Inputs*.
 3. Plan in a short checklist, write the tests the card lists first, then implement.
-4. Run `npm run typecheck && npm test` (and `npm run test:e2e` / `npm run balance` when they exist and the task touches them).
+4. Run `npm run typecheck && npm test` (and `npm run balance` when the task touches it). e2e, after `npm run release`: daily work = `npm run test:e2e:smoke` + `ONLY=<changed feature> npm run test:e2e`; the full `WORKERS=4 npm run test:e2e` only right before a release or a store review. `SHOTS_ON=1` when a screenshot is the evidence (AGENTS.md §7).
 5. Update docs named in the card, set the card's `Status:` to `done`, commit with Conventional Commits + `Task: Txx`.
 6. Report: what changed, test results (numbers), anything left open — never claim a check passed without running it.
 
