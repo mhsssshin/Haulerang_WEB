@@ -51,8 +51,20 @@
 .hr-mobile .hr-sum:has(#lbStrip.ask) .hr-why, .hr-mobile .hr-sum:has(#lbStrip.ask) .hr-goalbox { display: inline-flex; vertical-align: top; box-sizing: border-box; width: calc(50% - 0.5em); min-height: 6.4em; padding: 0.5em 0.9em; gap: 0.8em; }
 .hr-mobile .hr-sum:has(#lbStrip.ask) .hr-why { margin-right: 1em; }
 .hr-mobile .hr-sum:has(#lbStrip.ask) .hr-why > .hr-ico, .hr-mobile .hr-sum:has(#lbStrip.ask) .hr-goalbox > .hr-ico { width: 3em; height: 3em; }
-/* C3: Today / All time tabs beside the subtitle; hidden while the post form is up */
-.hr-rankhead { display: flex; align-items: center; justify-content: space-between; gap: 1em; margin-bottom: 0.5em; }
+/* what is ranked (distance / best throw) on its own line; C3: Today / All time tabs beside the subtitle under it.
+   Both are hidden while the post form is up */
+.hr-rankhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5em 1em; margin-bottom: 0.5em; }
+.hr-rankmetrics { display: flex; justify-content: center; gap: 0.3em; flex-basis: 100%; border-bottom: 0.3em solid #e2b54a; }
+.hr-btn.alt.hr-rankmetric { width: auto; min-width: 9em; height: 1.8em; font-size: 2em; padding: 0 1em; border-radius: 0.6em 0.6em 0 0; box-shadow: none; opacity: 0.75; }
+.hr-btn.alt.hr-rankmetric.on { opacity: 1; background: #ffd23f; }
+.hr-rank.posting .hr-rankmetrics { display: none; }
+/* touch landscape: 48 px buttons leave no room for a second row, so the metric tabs share the subtitle's */
+@media (min-aspect-ratio: 4/5) {
+  .hr-mobile .hr-rankhead { flex-wrap: nowrap; }
+  .hr-mobile .hr-rankmetrics { flex: none; border-bottom: 0; }
+  .hr-mobile .hr-btn.alt.hr-rankmetric { min-width: 0; padding: 0 0.7em; border-radius: 0.6em; }
+  .hr-mobile .hr-rankhead .hr-ranksub { flex: 1; min-width: 0; line-height: 1.15; text-align: center; }
+}
 .hr-rankhead .hr-ranksub { margin-bottom: 0; }
 .hr-ranktabs { display: flex; gap: 0.5em; flex: none; }
 .hr-ranktab { width: auto; height: 1.9em; font-size: 1.9em; padding: 0 0.8em; opacity: 0.75; }

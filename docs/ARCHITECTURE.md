@@ -82,9 +82,9 @@ src/
     RunSummary.ts Workshop.ts LaunchPad.ts (E7 ①⑤: start item + Swap, from the Workshop) BoomerangShop.ts (buy / equip + relic powers, own READY button) Pause.ts Settings.ts DailyBasket.ts Orders.ts Toasts.ts Spinner.ts
     Codex.ts (E11 silhouette codex panel: found in colour, the rest silhouettes, the mystery locked; READY button from 3 throws)
     WindBadge.ts                READY bottom left: today's-wind badge and its popover (effect, route marks, tip); goals and session time sit in Orders.ts
-    Leaderboard.ts              ranking (ADR 0004): Run Summary line "Post +N? [Post] [Skip]", Top 20 panel (READY button), nickname form beside the Top 10
+    Leaderboard.ts              ranking (ADR 0004): Run Summary line "Post this run's best throw? [Post] [Skip]", Top 20 panel with Distance / Best Throw tabs (READY button), nickname form beside the Top 10
     rankingEntry.ts leaderboard.css  lazy chunk loaded after the first frame: creates Leaderboard + RankingUi, injects the CSS (no runtime imports from the entry)
-  leaderboard.ts                optional Supabase leaderboard: GET Top 20 / POST one row, 3.5 s abort, never throws; nickname/score cleaning; PostLedger (once per run)
+  leaderboard.ts                optional Supabase leaderboard: GET Top 20 / POST one row, 3.5 s abort, never throws; nickname/score cleaning; PostLedger (once per run), BestPosts (lock per board and score); single-throw boards only
   testing/
     hooks.ts                    window.__hr (only with ?test=1): state, step(n), stepExact(n) (store recording: pauses not counted), setSeed, giveCoins, setLevels, teleportBiome, render.stage / render.cover (store covers: fixed camera, pose, no HUD), sdk.calls, sdk.firstStartMs, forceAd…
 tests/
@@ -222,7 +222,7 @@ interface SaveV1 {
            dailyRunDay: string | null;                                    // C3: the day the Daily Run was started (one try a day)
            windGoal: { day: string | null; progress: number; done: boolean } };  // C3: today's wind goal
   settings: { muted: boolean; locale: 'auto' | LocaleId; catchCam: boolean; assist: boolean };
-  stats: { catches: number; perfects: number; misses: number; bestStreak: number; bestRunBank: number; stretchTicks: number };
+  stats: { catches: number; perfects: number; misses: number; bestStreak: number; bestRunBank: number; bestThrowCoins: number; stretchTicks: number };
   quest: { done: number; bestM: number };   // UPU 2 summary goals (DATA_SCHEMAS)
   growth: { level: number; xp: number; gems: number; perks: Record<PerkId, number> };  // BALANCE §5b; a v1 save gets level 1
   summarySeen: boolean;   // FIRST FLIGHT! is the first summary ever; missing → runsTotal > 0

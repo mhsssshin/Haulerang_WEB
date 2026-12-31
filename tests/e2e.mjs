@@ -534,21 +534,21 @@ export const cases = {
       await snap(p, `c3_daily_on_${vw}x${vh}.png`);
       if (vw !== 390) { // the post + tabs flow (portrait letterboxes to a 390×219 stage where panels scroll, E29)
         await throwAnd(p, 'catch'); await throwAnd(p, 'far'); await step(p, 2);
-        const sum = await p.evaluate(() => ({ state: window.__hr.game.state, daily: window.__hr.game.summary?.daily, bank: window.__hr.game.summary?.runBank, msg: document.getElementById('lbMsg')?.textContent }));
+        const sum = await p.evaluate(() => ({ state: window.__hr.game.state, daily: window.__hr.game.summary?.daily, best: Math.round(window.__hr.game.summary?.runBestM ?? 0), msg: document.getElementById('lbMsg')?.textContent }));
         if (sum.state !== 'RUN_SUMMARY' || sum.daily?.day !== DAYNO || !/today's Daily Run/.test(sum.msg ?? '')) bad.push(`summary ${JSON.stringify(sum)}`);
         await p.click('#lbPostOpen'); await step(p, 1); await sleep(p, 200);
         const tabsHidden = await p.evaluate(() => getComputedStyle(document.getElementById('rankTabs')).display === 'none');
         await p.fill('#lbNick', 'Daily Pip'); await p.click('#lbPost'); await sleep(p, 400); await step(p, 1);
         const b = posts[0] ?? {};
         const after = await p.evaluate(() => ({ me: document.querySelector('#rankTable .hr-rankrow.me .hr-rankname')?.textContent, today: document.getElementById('rankTabToday')?.classList.contains('on'), tabs: getComputedStyle(document.getElementById('rankTabs')).display }));
-        if (!tabsHidden || posts.length !== 1 || b.mode !== 'daily' || b.wave !== DAYNO || b.game_slug !== 'haulerang' || b.score !== sum.bank || !after.me?.startsWith('Daily Pip') || !after.today || after.tabs === 'none') bad.push(`post ${JSON.stringify({ tabsHidden, posts, after })}`);
-        if (!gets.some((u) => u.includes('mode=eq.daily') && u.includes(`wave=eq.${DAYNO}`))) bad.push('no daily GET');
+        if (!tabsHidden || posts.length !== 1 || b.mode !== 'haulerang_dist_daily' || b.wave !== DAYNO || b.game_slug !== 'haulerang' || !(sum.best > 0) || b.score !== sum.best ||!after.me?.startsWith('Daily Pip') || !after.today || after.tabs === 'none') bad.push(`post ${JSON.stringify({ tabsHidden, posts, after })}`);
+        if (!gets.some((u) => u.includes('mode=eq.haulerang_dist_daily') && u.includes(`wave=eq.${DAYNO}`))) bad.push('no daily GET');
         await snap(p, `c3_rank_today_${vw}x${vh}.png`);
         const fitT = vw === 844 ? [] : await modalCheck(p, 'RANK today', '#rankPanel', vw, vh);
         bad.push(...fitT);
         await p.click('#rankTabAll'); await sleep(p, 300); await step(p, 1);
         const all = await p.evaluate(() => ({ all: document.getElementById('rankTabAll')?.classList.contains('on'), sub: document.getElementById('rankSub')?.textContent }));
-        if (!all.all || !gets.some((u) => u.includes('mode=eq.default') && !u.includes('wave=')) || !/all players/.test(all.sub ?? '')) bad.push(`all tab ${JSON.stringify(all)}`);
+        if (!all.all || !gets.some((u) => /mode=eq\.haulerang_dist(&|$)/.test(u) && !u.includes('wave=')) ||!/all players/.test(all.sub ?? '')) bad.push(`all tab ${JSON.stringify(all)}`);
         await p.click('#rankBack'); await step(p, 1);
         await p.click('#btnAgain'); await step(p, 2);
         const again = await p.evaluate(() => ({ offered: window.__hr.game.dailyOffered, btn: getComputedStyle(document.getElementById('dailyBtn')).display }));
@@ -1440,11 +1440,11 @@ export const cases = {
     const LB = 'https://waevdbksckdgdnazmtkl.supabase.co/rest/v1/leaderboards';
     const board = Array.from({ length: 20 }, (_, i) => ({ nickname: `Pilot${i + 1}`, score: 400 - i * 15, wave: 0, created_at: `2026-12-1${i % 9}T00:00:00Z` }));
     const out = [], errs = [];
-    const toSummary = async (p) => { await throwAnd(p, 'catch'); await throwAnd(p, 'catch'); await throwAnd(p, 'far'); await step(p, 2); return p.evaluate(() => ({ state: window.__hr.game.state, bank: window.__hr.game.summary?.runBank ?? 0, post: window.__hr.lb.post })); };
+    const toSummary = async (p) => { await throwAnd(p, 'catch'); await throwAnd(p, 'catch'); await throwAnd(p, 'far'); await step(p, 2); return p.evaluate(() => ({ state: window.__hr.game.state, bank: window.__hr.game.summary?.runBank ?? 0, best: Math.round(window.__hr.game.summary?.runBestM ?? 0), post: window.__hr.lb.post })); };
     const strip = (p) => p.evaluate(() => { const e = document.getElementById('lbStrip'); return e ? { cls: e.className, msg: document.getElementById('lbMsg')?.textContent, btns: [...e.querySelectorAll('button')].map((b) => b.id) } : null; });
     // 1) offline (?nosdk=1, the default): no request at all, the strip and the panel show the local best only
     {
-      const p = await open({ init: adSave({ stats: { catches: 20, bestRunBank: 777 } }) });
+      const p = await open({ init: adSave({ bestM: 777 }) });
       const reqs = []; p.on('request', (r) => { if (r.url().includes('supabase')) reqs.push(r.url()); });
       await hookReady(p); await step(p, 2);
       await p.click('#rankBtn'); await step(p, 1); await sleep(p, 150);
@@ -1454,8 +1454,8 @@ export const cases = {
       const back = await p.evaluate(() => ({ playing: window.__hr.sdk.calls.filter((c) => c.startsWith('gameplay')).pop(), panel: !!document.getElementById('rankPanel') }));
       const s = await toSummary(p);
       const st = await strip(p);
-      const ok = panel.off && /777/.test(panel.best) && panel.playing === 'gameplayStop' && fit.length === 0 && back.playing === 'gameplayStart' && !back.panel
-        && s.state === 'RUN_SUMMARY' && s.bank > 0 && s.post === 'skipped' && st && /777|\d/.test(st.msg) && st.btns.length === 0 && reqs.length === 0;
+      const ok = panel.off && /777 m/.test(panel.best) &&panel.playing === 'gameplayStop' && fit.length === 0 && back.playing === 'gameplayStart' && !back.panel
+        && s.state === 'RUN_SUMMARY' && s.bank > 0 && s.post === 'skipped' && st && /777 m/.test(st.msg) &&st.btns.length === 0 && reqs.length === 0;
       out.push(ok ? 'offline ok' : `offline ${JSON.stringify({ panel, fit, back, s, st, reqs })}`);
       errs.push(...p.errs); await p.ctx.close();
     }
@@ -1489,10 +1489,10 @@ export const cases = {
       await p.click('#rankBack'); await step(p, 1);
       const after = { st: await strip(p), post: await p.evaluate(() => window.__hr.lb.post), summaryShown: await p.evaluate(() => getComputedStyle(document.getElementById('summary')).display !== 'none') };
       const b = posts[0]?.b ?? {}, h = posts[0]?.h ?? {};
-      const ok = s1.bank > 0 && ask && ask.btns.join() === 'lbPostOpen,lbSkip' && fitSum.length === 0 && skipped.post === 'skipped' && skipped.posts === 0 && skipped.st.btns.join() === 'lbView'
+      const ok = s1.bank > 0 && s1.best > 0 && ask && ask.msg.includes(`${s1.best.toLocaleString('en-US')} m`) && ask.btns.join() === 'lbPostOpen,lbSkip' &&fitSum.length === 0 && skipped.post === 'skipped' && skipped.posts === 0 && skipped.st.btns.join() === 'lbView'
         && s2.post === 'ask' && form.disabled && form.focus === 'lbNick' && form.rows === 10 && form.note && blank && fitForm.length === 0
         && typed.v === 'Ace Pilot ' && typed.state === 'RUN_SUMMARY'
-        && posts.length === 1 && b.game_slug === 'haulerang' && b.mode === 'default' && b.wave === 0 && b.nickname === 'Ace Pilot' && b.score === s2.bank && h['prefer'] === 'return=minimal' && /^Bearer sb_publishable_/.test(h['authorization'] ?? '')
+        && posts.length === 1 && b.game_slug === 'haulerang' && b.mode === 'haulerang_dist' && b.wave === 0 && b.nickname === 'Ace Pilot' && b.score === s2.best &&h['prefer'] === 'return=minimal' && /^Bearer sb_publishable_/.test(h['authorization'] ?? '')
         && done.me?.startsWith('Ace Pilot') && !done.form && done.rows === 20 && /#\d+|\d+위/.test(done.sub) && done.nick === 'Ace Pilot' && fitTable.length === 0
         && after.post === 'sent' && after.st.btns.join() === 'lbView' && after.summaryShown && gets.every((u) => u.includes('game_slug=eq.haulerang'));
       out.push(ok ? 'online ok' : `online ${JSON.stringify({ s1, ask, fitSum, skipped, s2, form, fitForm, blank, typed, posts, done, fitTable, after })}`);
@@ -1500,8 +1500,8 @@ export const cases = {
     }
     // 3) online but failing: the table falls back to the local best, the post says so, nothing throws or blocks
     {
-      const p = await open({ init: adSave({ stats: { catches: 20, bestRunBank: 55 } }), query: DEFAULT_QUERY + '&lb=on' });
-      await p.ctx.route(`${LB}**`, (r) => (r.request().method() === 'POST' ? r.fulfill({ status: 500, body: 'no' }) : r.abort()));
+      const p = await open({ init: adSave({ bestM: 55 }), query: DEFAULT_QUERY + '&lb=on' });
+      await p.ctx.route(`${LB}**`, (r) => (r.request().method() === 'POST' ?r.fulfill({ status: 500, body: 'no' }) : r.abort()));
       await hookReady(p); await step(p, 2);
       await p.click('#rankBtn'); await step(p, 1); await sleep(p, 300);
       const off = await p.evaluate(() => !!document.getElementById('rankOffline'));
@@ -1551,15 +1551,15 @@ export const cases = {
   },
   async E36() { // ADR 0004 amendment: the "current ranking" card on READY — visible, clear of everything, throw-through
     const LB = 'https://waevdbksckdgdnazmtkl.supabase.co/rest/v1/leaderboards';
-    const board = Array.from({ length: 20 }, (_, i) => ({ nickname: i === 1 ? 'Pip' : `Boomerang Player ${i + 1}`, score: 98000 - i * 1000, wave: 0, created_at: 't' }));
+    const board = Array.from({ length: 20 }, (_, i) => ({ nickname: i === 1 ? 'Pip' : `Boomerang Player ${i + 1}`, score: 3000 - i * 100, wave: 0, created_at: 't' }));
     const nick = `localStorage.setItem('haulerang.lb.nick', 'Pip');`;
     const firstUpgrade = `if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); (${seasonedSave})(); }`;
     const out = [], errs = [];
     const clash = cardClash;
     const shown = (p) => p.evaluate(() => { const c = document.getElementById('rankCard'); return !!c && c.getBoundingClientRect().width > 0 && getComputedStyle(c).visibility !== 'hidden'; });
     const cases36 = [
-      [1280, 720, '', 'en-US', adSave({ stats: { catches: 20, bestRunBank: 55 } }) + nick],
-      [390, 844, '&device=mobile', 'ko-KR', adSave({ stats: { catches: 20, bestRunBank: 55 } }) + nick],
+      [1280, 720, '', 'en-US', adSave({ bestM: 55 }) + nick],
+      [390, 844, '&device=mobile', 'ko-KR', adSave({ bestM: 55 }) + nick],
       [844, 390, '&device=mobile', 'ko-KR', adSave() + nick],
       [800, 450, '&device=mobile', 'en-US', firstUpgrade + nick],
       [844, 390, '&device=mobile', 'ko-KR', firstUpgrade + nick],
@@ -1569,11 +1569,14 @@ export const cases = {
       const tag = `${vw}x${vh}${extra ? 'm' : ''}${init ? '' : ' first visit'}`;
       const p = await open({ viewport: { width: vw, height: vh }, locale, init, query: DEFAULT_QUERY + '&lb=on' + extra });
       const reqs = [];
-      await p.ctx.route(`${LB}**`, (r) => { reqs.push(r.request().method()); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(board) }); });
+      const urls = [];
+      await p.ctx.route(`${LB}**`, (r) => { reqs.push(r.request().method()); urls.push(r.request().url()); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(board) }); });
       await hookReady(p); await step(p, 2);
       await p.waitForFunction(() => document.querySelectorAll('#rankCard .hr-rcardrow').length === 5, null, { timeout: 5000 });
       await sleep(p, 200); await step(p, 30); // the pull tip has finished popping in
       const bad = [];
+      const shownCard = await p.evaluate(() => ({ head: document.getElementById('rankCardOpen').textContent, first: document.querySelector('#rankCard .hr-rcardscore')?.textContent, mine: document.querySelector('#rankCard .hr-rcardmine')?.textContent }));
+      if (!/TOP 5/.test(shownCard.head) || !/\(m\)/i.test(shownCard.head) || shownCard.first !== '3,000 m' || (!!init && init.includes('bestM') && !/: 55 m/.test(shownCard.mine)) || !/mode=eq\.haulerang_dist&/.test(urls[0] ?? '')) bad.push(`card ${JSON.stringify({ shownCard, urls })}`);
       const c = await clash(p);
       if (c.hit.length || !c.inside) bad.push(`layout ${JSON.stringify(c)}`);
       await snap(p, `e36_rank_card_${vw}x${vh}${init ? '' : '_first'}.png`);
@@ -1604,15 +1607,32 @@ export const cases = {
       errs.push(...p.errs); await p.ctx.close();
       out.push(bad.length ? `${tag}: ${bad.join(' ')}` : `${tag} ok ${c.box.join(',')}`);
     }
+    // the card's button: the form, then one POST of the longest throw to the all-time distance board
+    {
+      const posts = [];
+      const p = await open({ init: adSave({ bestM: 1728.4 }) + nick, query: DEFAULT_QUERY + '&lb=on' });
+      await p.ctx.route(`${LB}**`, (r) => {
+        if (r.request().method() !== 'POST') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(board) });
+        posts.push(JSON.parse(r.request().postData()));
+        return r.fulfill({ status: 201, body: '' });
+      });
+      await hookReady(p); await step(p, 2);
+      await p.click('#rankCardPost'); await step(p, 1); await sleep(p, 200);
+      await p.click('#lbPost'); await sleep(p, 500); await step(p, 1);
+      const sent = posts[0] ?? {};
+      const ok = posts.length === 1 && sent.mode === 'haulerang_dist' && sent.score === 1728 && sent.wave === 0 && sent.nickname === 'Pip';
+      out.push(ok ? 'post ok' : `post ${JSON.stringify(posts)}`);
+      errs.push(...p.errs); await p.ctx.close();
+    }
     // offline (no lb=on): no request, no error text, only the local best
     {
-      const p = await open({ init: adSave({ stats: { catches: 20, bestRunBank: 55 } }) });
+      const p = await open({ init: adSave({ bestM: 55 }) });
       const reqs = []; p.on('request', (r) => { if (r.url().includes('supabase')) reqs.push(r.url()); });
       await hookReady(p); await step(p, 2);
       await p.waitForSelector('#rankCard', { state: 'visible' });
       const txt = await p.evaluate(() => document.querySelector('#rankCard .hr-rcardbody').textContent);
       const c = await clash(p);
-      const ok = reqs.length === 0 && txt === 'My best run: 55' && c.hit.length === 0 && c.inside;
+      const ok = reqs.length === 0 && txt === 'My longest throw: 55 m' &&c.hit.length === 0 && c.inside;
       out.push(ok ? 'offline ok' : `offline ${JSON.stringify({ reqs, txt, c })}`);
       errs.push(...p.errs); await p.ctx.close();
     }
@@ -2601,9 +2621,10 @@ const e65 = (vw, vh, mobile, locale) => async () => {
   const ko = locale.startsWith('ko'), text = ko ? { score: '랭킹 등록', best: '랭킹 등록', posted: '등록 완료' } : { score: 'Post Score', best: 'Post to Ranking', posted: 'Posted!' };
   const view = { viewport: { width: vw, height: vh }, locale };
   const query = DEFAULT_QUERY + (mobile ? '&device=mobile' : '');
-  const save = adSave({ stats: { catches: 20, bestRunBank: 55 } });
+  // the longest throw starts low, so the 'far' throws below set a new record
+  const save = adSave({ bestM: 55, stats: { catches: 20, bestThrowCoins: 1234 } });
   const online = async (init, status = () => 201) => {
-    const board = Array.from({ length: 20 }, (_, i) => ({ nickname: `Boomerang Player ${i + 1}`, score: 98000 - i * 1000, wave: 0, created_at: 't' }));
+    const board = Array.from({ length: 20 }, (_, i) => ({ nickname: `Boomerang Player ${i + 1}`, score: 3000 - i * 100, wave: 0, created_at: 't' }));
     const posts = [];
     const p = await open({ ...view, init, query: query + '&lb=on' });
     await p.ctx.route(`${LB}**`, (r) => {
@@ -2694,7 +2715,7 @@ const e65 = (vw, vh, mobile, locale) => async () => {
     if (mobile) await p.click('#lbPost'); else await p.press('#lbNick', 'Enter');
     await sleep(p, 500); await step(p, 1);
     const sent = posts[0] ?? {};
-    if (posts.length !== 1 || Object.keys(sent).sort().join() !== 'game_slug,mode,nickname,score,wave' || sent.game_slug !== 'haulerang' || sent.mode !== 'default' || sent.wave !== 0 || sent.nickname !== 'Ace Pilot' || sent.score !== 55) bad.push(`posts ${JSON.stringify(posts)}`);
+    if (posts.length !== 1 || Object.keys(sent).sort().join() !== 'game_slug,mode,nickname,score,wave' || sent.game_slug !== 'haulerang' || sent.mode !== 'haulerang_dist' || sent.wave !== 0 || sent.nickname !== 'Ace Pilot' || sent.score !== 55) bad.push(`posts ${JSON.stringify(posts)}`);
     const done = await p.evaluate(() => ({ me: document.querySelector('#rankTable .hr-rankrow.me .hr-rankname')?.textContent, sub: document.getElementById('rankSub')?.textContent, form: !!document.getElementById('lbForm') }));
     const doneCta = await btn(p, 'lbPostBest');
     if (!done.me?.startsWith('Ace Pilot') || done.form || !/#20|20위/.test(done.sub) || !doneCta?.disabled || doneCta.text !== text.posted) bad.push(`after post ${JSON.stringify({ done, doneCta })}`);
@@ -2713,7 +2734,9 @@ const e65 = (vw, vh, mobile, locale) => async () => {
     await p.click('#rankBack'); await step(p, 1);
     // the summary's Post is the big one, and a higher best opens the READY buttons again
     await throwAnd(p, 'catch'); await throwAnd(p, 'catch'); await throwAnd(p, 'far'); await step(p, 2);
-    const bank = await p.evaluate(() => window.__hr.game.summary?.runBank ?? 0);
+    const far = await p.evaluate(() => Math.round(window.__hr.game.summary?.runBestM ?? 0));
+    const ask = await p.evaluate(() => document.getElementById('lbMsg')?.textContent);
+    if (!ask?.includes(`${far.toLocaleString('en-US')} m`)) bad.push(`summary ask ${ask}`);
     const strip = await btn(p, 'lbPostOpen');
     if (!strip || strip.h < (vw === 1280 || mobile ? 42 : 0) || !strip.top) bad.push(`summary button ${JSON.stringify(strip)}`);
     sizes.summary = strip?.h;
@@ -2721,26 +2744,30 @@ const e65 = (vw, vh, mobile, locale) => async () => {
     const hit = await overlapping(p, '#summary h2, #summary .hr-why, #summary .hr-goalbox, #summary .hr-quest, #summary .hr-chips, #summary .hr-offer, #summary .hr-btnrow, #summary #lbStrip, #summary #lbMsg, #summary #lbPostOpen, #summary #lbSkip');
     if (hit.length) bad.push(`summary overlap ${hit}`);
     await snap(p, `E65-summary_${tag}.png`);
-    if (!(bank > 55)) bad.push(`run bank ${bank} is not a new best`);
+    if (!(far > 55)) bad.push(`run best ${far} m is not a new record`);
     await p.click('#lbSkip'); await step(p, 1);
     await p.click('#btnAgain'); await step(p, 2);
     const again = await btn(p, 'rankCardPost');
     if (!again || again.disabled || again.text !== text.score) bad.push(`card after a new best ${JSON.stringify(again)}`);
     await p.click('#rankCardPost'); await step(p, 1); await sleep(p, 200);
     await p.click('#lbPost'); await sleep(p, 500); await step(p, 1);
-    if (posts.length !== 2 || posts[1]?.score !== bank) bad.push(`new best post ${JSON.stringify(posts)} bank=${bank}`);
+    if (posts.length !== 2 || posts[1]?.score !== far || posts[1]?.mode !== 'haulerang_dist') bad.push(`new best post ${JSON.stringify(posts)} far=${far}`);
     errs.push(...p.errs); await p.ctx.close();
   }
   // 2) a score posted from the summary is not offered again on READY; a failed post can be tried again
   {
-    const { p, posts } = await online(adSave({ stats: { catches: 20, bestRunBank: 1 } }));
+    const { p, posts } = await online(adSave({ bestM: 1 }));
     await throwAnd(p, 'catch'); await throwAnd(p, 'catch'); await throwAnd(p, 'far'); await step(p, 2);
     await p.click('#lbPostOpen'); await step(p, 1);
     await p.fill('#lbNick', 'Pip'); await p.click('#lbPost'); await sleep(p, 500); await step(p, 1);
     if (await btn(p, 'lbPostBest')) bad.push('the summary panel has the READY CTA');
     await p.click('#rankBack'); await step(p, 1); await p.click('#btnAgain'); await step(p, 2);
     const locked = await doneLine(p);
-    if (!locked || locked.text !== text.posted || (await btn(p, 'rankCardPost')) || posts.length !== 1) bad.push(`card after a summary post ${JSON.stringify({ locked, posts })}`);
+    if (!locked || locked.text !== text.posted || (await btn(p, 'rankCardPost')) || posts.length !== 1 || posts[0]?.mode !== 'haulerang_dist') bad.push(`card after a summary post ${JSON.stringify({ locked, posts })}`);
+    // the coin board is not locked by that distance post
+    await p.click('#rankBtn'); await step(p, 1); await p.click('#rankMetricThrow'); await step(p, 1); await sleep(p, 150);
+    const coins = await btn(p, 'lbPostBest');
+    if (!coins || coins.disabled || coins.text !== text.best) bad.push(`coin CTA after a distance post ${JSON.stringify(coins)}`);
     errs.push(...p.errs); await p.ctx.close();
   }
   {
@@ -2759,7 +2786,7 @@ const e65 = (vw, vh, mobile, locale) => async () => {
   }
   // 3) with the first-upgrade tag above the Workshop the taller card still stands clear
   {
-    const fresh = `if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', ${JSON.stringify(JSON.stringify({ v: 1, coins: 120, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'], stats: { catches: 20, bestRunBank: 55 } }))}); }`;
+    const fresh = `if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', ${JSON.stringify(JSON.stringify({ v: 1, coins: 120, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'], bestM: 55, stats: { catches: 20 } }))}); }`;
     const { p } = await online(fresh);
     if (!(await p.evaluate(() => !!document.querySelector('.hr-nudge'))) || !(await btn(p, 'rankCardPost'))) bad.push('nudge state not set up');
     sizes.nudgeBox = (await card(p, 'nudge')).join(',');
@@ -2788,8 +2815,8 @@ const e66 = (vw, vh, mobile) => async () => {
   const LB = 'https://waevdbksckdgdnazmtkl.supabase.co/rest/v1/leaderboards';
   const tag = `${vw}x${vh}`, bad = [], heights = {};
   const save = adSave({ coins: 40, throwsTotal: 48, bestM: 2600, relics: ['kite', 'weathervane'], upgrades: { arm: 8, twist: 7, grip: 8, aerofoil: 8, counterweight: 8 }, growth: { level: 8, xp: 900, gems: 9 },
-    stats: { catches: 20, bestRunBank: 55 }, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12', windGoal: { day: '2026-12-12', progress: 4, done: true }, distance: { day: '2026-12-12', bestM: 2600, prevDay: null, prevM: 0 } } });
-  const board = Array.from({ length: 20 }, (_, i) => ({ nickname: `Boomerang Player ${i + 1}`, score: 98000 - i * 1000, wave: 0, created_at: 't' }));
+    stats: { catches: 20, bestThrowCoins: 1234 }, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12', windGoal: { day: '2026-12-12', progress: 4, done: true }, distance: { day: '2026-12-12', bestM: 2600, prevDay: null, prevM: 0 } } });
+  const board = Array.from({ length: 20 }, (_, i) => ({ nickname: `Boomerang Player ${i + 1}`, score: 3000 - i * 100, wave: 0, created_at: 't' }));
   const posts = [];
   const p = await open({ viewport: { width: vw, height: vh }, locale: 'ko-KR', query: DEFAULT_QUERY + '&lb=on' + (mobile ? '&device=mobile' : ''), init: `${save}\nlocalStorage.setItem('haulerang.lb.nick', 'Pip');` });
   await p.ctx.route(`${LB}**`, (r) => {
@@ -2850,7 +2877,7 @@ const e66 = (vw, vh, mobile) => async () => {
   await p.click('#lbPost'); await sleep(p, 500); await step(p, 1);
   await p.click('#rankBack'); await step(p, 3); await sleep(p, 200);
   const sent = await p.evaluate(() => ({ button: document.getElementById('rankCardPost').getBoundingClientRect().width, done: document.getElementById('rankCardDone').textContent, shown: document.getElementById('rankCardDone').getBoundingClientRect().width > 0 }));
-  if (posts.length !== 1 || sent.button !== 0 || !sent.shown || sent.done !== '등록 완료') bad.push(`posted ${JSON.stringify({ sent, posts: posts.length })}`);
+  if (posts.length !== 1 || posts[0]?.mode !== 'haulerang_dist' || posts[0]?.score !== 2600 || sent.button !== 0 || !sent.shown || sent.done !== '등록 완료') bad.push(`posted ${JSON.stringify({ sent, posts: posts.length })}`);
   await check('sent');
   if (!(heights.sent < heights.open - 10)) bad.push(`heights ${JSON.stringify(heights)}`);
   // a tap off the popover closes it (the tap itself goes on to the game)
@@ -2901,6 +2928,130 @@ const e67 = (vw, vh, mobile) => async () => {
 };
 cases['E67_1280x720'] = e67(1280, 720, false);
 cases['E67_844x390m'] = e67(844, 390, true);
+// the two single-throw rankings: the card and the panel read metres, the coin tab reads coins, and each board locks alone
+const e68 = (vw, vh, mobile, locale) => async () => {
+  const LB = 'https://waevdbksckdgdnazmtkl.supabase.co/rest/v1/leaderboards';
+  const tag = `${vw}x${vh}`, bad = [];
+  const ko = locale.startsWith('ko');
+  const text = ko
+    ? { head: '거리 (m)', mine: '내 최고 기록: 1,728 m', sub: '한 판 최고 코인', cta: '랭킹 등록', posted: '등록 완료' }
+    : { head: 'DISTANCE (m)', mine: 'My longest throw: 1,728 m', sub: 'single throw', cta: 'Post to Ranking', posted: 'Posted!' };
+  const dist = Array.from({ length: 20 }, (_, i) => ({ nickname: `Far${i + 1}`, score: 2000 - i * 50, wave: 0, created_at: 't' }));
+  const coins = Array.from({ length: 20 }, (_, i) => ({ nickname: `Rich${i + 1}`, score: 5000 - i * 200, wave: 0, created_at: 't' }));
+  const posts = [], gets = [];
+  const init = `${adSave({ bestM: 1728, stats: { catches: 20, bestThrowCoins: 1234 } })}\nlocalStorage.setItem('haulerang.lb.nick', 'Pip');`;
+  const p = await open({ viewport: { width: vw, height: vh }, locale, init, query: DEFAULT_QUERY + '&lb=on' + (mobile ? '&device=mobile' : '') });
+  await p.ctx.route(`${LB}**`, (r) => {
+    if (r.request().method() === 'POST') { posts.push(JSON.parse(r.request().postData())); return r.fulfill({ status: 201, body: '' }); }
+    const mode = new URL(r.request().url()).searchParams.get('mode');
+    gets.push(mode);
+    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(mode === 'eq.haulerang_throw' ? coins : dist) });
+  });
+  await hookReady(p); await step(p, 2);
+  await p.waitForFunction(() => document.querySelectorAll('#rankCard .hr-rcardrow').length === 5, null, { timeout: 5000 });
+  await sleep(p, 200); await step(p, 30);
+  const clash = async (label) => {
+    const c = await cardClash(p);
+    const inner = await p.evaluate(() => {
+      const els = [...document.querySelectorAll('#rankCard > *')].filter((e) => e.getBoundingClientRect().width > 0);
+      const out = [];
+      for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {
+        const a = els[i].getBoundingClientRect(), b = els[j].getBoundingClientRect();
+        if (a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5) out.push(`${i}×${j}`);
+      }
+      return out;
+    });
+    if (c.hit.length || !c.inside || inner.length) bad.push(`${label} card ${JSON.stringify({ c, inner })}`);
+  };
+  const panel = async (label) => {
+    const r = await p.evaluate(() => {
+      const m = document.getElementById('rankPanel'), b = m.getBoundingClientRect();
+      const scroll = [m, ...m.querySelectorAll('*')].filter((e) => (e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1) && ['auto', 'scroll'].includes(getComputedStyle(e).overflowY)).map((e) => e.id || e.className);
+      const els = [...m.querySelectorAll('.hr-rankhead, #lbForm, #rankBody, #rankBest, .hr-rankfoot button')].filter((e) => e.getBoundingClientRect().width > 0);
+      const over = [];
+      for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {
+        const a = els[i].getBoundingClientRect(), c = els[j].getBoundingClientRect();
+        if (!els[i].contains(els[j]) && !els[j].contains(els[i]) && a.left < c.right - 0.5 && c.left < a.right - 0.5 && a.top < c.bottom - 0.5 && c.top < a.bottom - 0.5) over.push(`${els[i].id || els[i].className}×${els[j].id || els[j].className}`);
+      }
+      return { scroll, over, inside: b.left >= -0.5 && b.top >= -0.5 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5 };
+    });
+    if (r.scroll.length || r.over.length || !r.inside) bad.push(`${label} ${JSON.stringify(r)}`);
+  };
+  const look = () => p.evaluate(() => {
+    const shown = (id) => { const e = document.getElementById(id); return !!e && e.getBoundingClientRect().width > 0; };
+    const on = (id) => !!document.getElementById(id)?.classList.contains('on');
+    const b = document.getElementById('lbPostBest');
+    return {
+      dist: on('rankMetricDist'), throw: on('rankMetricThrow'), metrics: shown('rankMetricDist') || shown('rankMetricThrow'),
+      periods: shown('rankTabs'), today: on('rankTabToday'), all: on('rankTabAll'),
+      sub: document.getElementById('rankSub')?.textContent, best: document.getElementById('rankBest')?.textContent,
+      scores: [...document.querySelectorAll('#rankTable .hr-rankscore')].map((e) => e.textContent.trim()),
+      icons: document.querySelectorAll('#rankTable .hr-rankscore .hr-coin').length,
+      cta: b ? { text: b.textContent, disabled: b.disabled } : null,
+      form: shown('lbForm'), ask: document.querySelector('#lbForm .hr-lbask')?.textContent ?? null,
+    };
+  });
+  const settle = async () => { await step(p, 1); await sleep(p, 250); };
+  const submit = async () => { await p.fill('#lbNick', 'Pip'); if (mobile) await p.click('#lbPost'); else await p.press('#lbNick', 'Enter'); await sleep(p, 500); await step(p, 1); };
+
+  // the READY card: metres
+  const card = await p.evaluate(() => ({ rows: document.querySelectorAll('#rankCard .hr-rcardrow').length, first: document.querySelector('#rankCard .hr-rcardscore')?.textContent, mine: document.querySelector('#rankCard .hr-rcardmine')?.textContent, head: document.getElementById('rankCardOpen').textContent }));
+  if (card.rows !== 5 || !/^[\d,]+ m$/.test(card.first ?? '') || card.first !== '2,000 m' || !card.mine?.includes(text.mine) || !card.head.includes(text.head)) bad.push(`card ${JSON.stringify(card)}`);
+  await clash('READY');
+  await snap(p, `E68-ready_${tag}.png`);
+
+  // the panel: distance first, with the Today / All time tabs
+  await p.click('#rankCardOpen'); await settle();
+  let v = await look();
+  if (!v.dist || v.throw || !v.periods || !v.all || v.scores.length !== 20 || !v.scores.every((s) => s.endsWith(' m')) || v.icons !== 0 || !v.best?.includes('1,728 m') || !v.cta || v.cta.disabled) bad.push(`distance ${JSON.stringify(v)}`);
+  await panel('distance');
+  await snap(p, `E68-dist_${tag}.png`);
+  await p.click('#rankTabToday'); await settle();
+  v = await look();
+  if (!v.today || v.all || !v.dist || gets.at(-1) !== 'eq.haulerang_dist_daily') bad.push(`today ${JSON.stringify({ v, gets })}`);
+  await panel('today');
+  await p.click('#rankTabAll'); await settle();
+  if (!gets.includes('eq.haulerang_dist') || !(await look()).all) bad.push(`all time ${JSON.stringify(gets)}`);
+
+  // the coin tab: bare numbers with the coin, no period tabs
+  await p.click('#rankMetricThrow'); await settle();
+  v = await look();
+  if (!v.throw || v.dist || v.periods || !v.sub?.includes(text.sub) || v.scores.length !== 20 || !v.scores.every((s) => /^[\d,]+$/.test(s)) || v.icons !== 20 || !v.best?.includes('1,234') || v.cta?.text !== text.cta || v.cta.disabled) bad.push(`coins ${JSON.stringify(v)}`);
+  await panel('coins');
+  await snap(p, `E68-throw_${tag}.png`);
+
+  // posting the distance leaves the coin board open
+  await p.click('#rankMetricDist'); await settle();
+  await p.click('#lbPostBest'); await settle();
+  v = await look();
+  if (!v.form || v.metrics || v.periods || v.cta) bad.push(`distance form ${JSON.stringify(v)}`);
+  await panel('distance form');
+  await submit();
+  v = await look();
+  if (posts.length !== 1 || JSON.stringify(posts[0]) !== JSON.stringify({ game_slug: 'haulerang', mode: 'haulerang_dist', nickname: 'Pip', score: 1728, wave: 0 }) || v.cta?.text !== text.posted || !v.cta.disabled || !v.metrics) bad.push(`distance post ${JSON.stringify({ posts, v })}`);
+  await panel('distance posted');
+  await p.click('#rankMetricThrow'); await settle();
+  v = await look();
+  if (v.cta?.text !== text.cta || v.cta.disabled) bad.push(`coin CTA locked ${JSON.stringify(v.cta)}`);
+  await p.click('#lbPostBest'); await settle();
+  v = await look();
+  if (!v.form || v.metrics || v.periods || v.cta || !v.ask?.includes('1,234')) bad.push(`coin form ${JSON.stringify(v)}`);
+  await panel('coin form');
+  await submit();
+  v = await look();
+  if (posts.length !== 2 || JSON.stringify(posts[1]) !== JSON.stringify({ game_slug: 'haulerang', mode: 'haulerang_throw', nickname: 'Pip', score: 1234, wave: 0 }) || v.cta?.text !== text.posted || !v.cta.disabled || !v.throw) bad.push(`coin post ${JSON.stringify({ posts, v })}`);
+  await panel('coin posted');
+  await snap(p, `E68-throw-posted_${tag}.png`);
+  await p.click('#rankBack'); await step(p, 1);
+  await clash('posted');
+  if (p.errs.length) bad.push(`errors=${p.errs.join('|')}`);
+  await p.ctx.close();
+  return [bad.length === 0, `${tag} posts=${posts.map((x) => `${x.mode}:${x.score}`).join(',')}${bad.length ? ` BAD ${bad.join('; ')}` : ' no overlap, no scroll'}`];
+};
+cases['E68_1280x720'] = e68(1280, 720, false, 'en-US');
+cases['E68_907x510'] = e68(907, 510, false, 'en-US');
+cases['E68_844x390m'] = e68(844, 390, true, 'ko-KR');
+cases['E68_390x844m'] = e68(390, 844, true, 'ko-KR');
 export { open, hookReady };
 
 /** run one case: an exception is a FAIL; a failed case's pages are captured before its contexts close */

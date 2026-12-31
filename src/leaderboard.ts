@@ -7,12 +7,26 @@
 export const LEADERBOARD_URL = 'https://waevdbksckdgdnazmtkl.supabase.co/rest/v1/leaderboards';
 export const LEADERBOARD_KEY = 'sb_publishable_B2SaieIHhmnwywknUGgorA_pkfm-Fwh';
 export const GAME_SLUG = 'haulerang';
-export const LB_MODE = 'default';
-/** C3: the Daily Run board — mode 'daily' (the column value the owner's other games already use) and wave = UTC day number */
-export const LB_DAILY_MODE = 'daily';
-export type Board = { mode: 'default' } | { mode: 'daily'; day: number };
-export const ALL_TIME: Board = { mode: 'default' };
-const boardKey = (b: Board): string => (b.mode === 'daily' ? `daily:${b.day}` : 'default');
+// Both rankings are single-throw records, never a run's summed coins. The table's columns are unchanged: each board is
+// its own `mode` value (the older 'default'/'daily' rows held run totals and are neither read nor written).
+export const LB_MODE_DIST = 'haulerang_dist';
+export const LB_MODE_THROW = 'haulerang_throw';
+/** C3: the Daily Run distance board, wave = UTC day number. Coins per throw have the all-time board only */
+export const LB_MODE_DIST_DAILY = 'haulerang_dist_daily';
+/** 'dist': the longest single throw in whole metres; 'throw': the most coins one caught throw banked */
+export type Metric = 'dist' | 'throw';
+/** `day` is set only on the Daily Run distance board */
+export type Board = { metric: Metric; day: number | null };
+export const DIST_ALL: Board = { metric: 'dist', day: null };
+export const THROW_ALL: Board = { metric: 'throw', day: null };
+export function boardFor(metric: Metric, day: number | null = null): Board {
+  return metric === 'throw' ? THROW_ALL : day === null ? DIST_ALL : { metric, day };
+}
+export function boardKey(b: Board): string { return b.metric === 'throw' ? 'throw:all' : b.day === null ? 'dist:all' : `dist:${b.day}`; }
+function boardRow(b: Board): { mode: string; wave: number | null } {
+  if (b.metric === 'throw') return { mode: LB_MODE_THROW, wave: null };
+  return b.day === null ? { mode: LB_MODE_DIST, wave: null } : { mode: LB_MODE_DIST_DAILY, wave: Math.max(0, Math.floor(b.day)) };
+}
 export const LB_TIMEOUT_MS = 3500;
 export const LB_TOP = 20;
 export const NICK_MAX = 20;
@@ -44,10 +58,16 @@ export function cleanNickname(raw: unknown): string | null {
   return Array.from(s).slice(0, NICK_MAX).join('').trim();
 }
 
-/** run coins as a safe, non-negative integer */
+/** a score (metres or coins) as a safe, non-negative integer */
 export function cleanScore(v: unknown): number {
   const n = typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : 0;
   return Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, n));
+}
+
+/** how a board's score reads: metres carry their unit, coins are the bare number (the UI draws the coin) */
+export function formatScore(metric: Metric, score: number): string {
+  const n = cleanScore(score).toLocaleString('en-US');
+  return metric === 'dist' ? `${n} m` : n;
 }
 
 /** rows from the table, defensively: anything malformed is dropped, names are cleaned like our own */
@@ -64,10 +84,12 @@ export function parseRows(data: unknown): LbEntry[] {
   return out;
 }
 
-/** Top N of one board: the all-time board is mode 'default' only (daily rows never mix in), a daily board is one day */
-export function topQuery(board: Board = ALL_TIME, limit = LB_TOP): string {
+/** Top N of one board: each board is one mode (they never mix), the daily board is also one day */
+export function topQuery(board: Board = DIST_ALL, limit = LB_TOP): string {
   const q = new URLSearchParams({ select: 'nickname,score,wave,created_at', game_slug: `eq.${GAME_SLUG}` });
-  if (board.mode === 'daily') { q.set('mode', `eq.${LB_DAILY_MODE}`); q.set('wave', `eq.${board.day}`); } else q.set('mode', `eq.${LB_MODE}`);
+  const { mode, wave } = boardRow(board);
+  q.set('mode', `eq.${mode}`);
+  if (wave !== null) q.set('wave', `eq.${wave}`);
   q.set('order', 'score.desc,created_at.asc'); q.set('limit', String(limit));
   return `${LEADERBOARD_URL}?${q.toString()}`;
 }
@@ -105,7 +127,7 @@ export class Leaderboard {
   }
 
   /** Top N by score (ties: earlier first) of one board. Cached per board for LB_CACHE_MS unless `fresh`. */
-  async fetchTop(fresh = false, board: Board = ALL_TIME): Promise<TopResult> {
+  async fetchTop(fresh = false, board: Board = DIST_ALL): Promise<TopResult> {
     if (!this.online) return { ok: false, reason: 'offline' };
     const hit = this.cache.get(boardKey(board));
     if (!fresh && hit && this.host.now() - hit.at < LB_CACHE_MS) return { ok: true, rows: hit.rows };
@@ -119,12 +141,12 @@ export class Leaderboard {
   }
 
   /** one INSERT into a board; the caller makes sure it happens at most once per run */
-  async submitScore(nickname: string, score: number, board: Board = ALL_TIME): Promise<SubmitResult> {
+  async submitScore(nickname: string, score: number, board: Board = DIST_ALL): Promise<SubmitResult> {
     const nick = cleanNickname(nickname);
     if (!nick) return { ok: false, reason: 'invalid' };
     if (!this.online) return { ok: false, reason: 'offline' };
-    const mode = board.mode === 'daily' ? LB_DAILY_MODE : LB_MODE, wave = board.mode === 'daily' ? Math.max(0, Math.floor(board.day)) : 0;
-    const body = JSON.stringify({ game_slug: GAME_SLUG, mode, nickname: nick, score: cleanScore(score), wave });
+    const { mode, wave } = boardRow(board);
+    const body = JSON.stringify({ game_slug: GAME_SLUG, mode, nickname: nick, score: cleanScore(score), wave: wave ?? 0 });
     const r = await this.call(LEADERBOARD_URL, { method: 'POST', headers: this.headers({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }), body });
     if (!r || r.status < 200 || r.status >= 300) { if (r) this.warn(`submit: HTTP ${r.status}`); return { ok: false, reason: 'failed' }; }
     this.cache.delete(boardKey(board));
@@ -160,6 +182,30 @@ export function loadNick(): string {
 }
 export function storeNick(n: string): void {
   try { window.localStorage.setItem(NICK_KEY, n); } catch { /* private mode: just not remembered */ }
+}
+
+export type LockState = 'open' | 'sending' | 'sent';
+
+/**
+ * What this session has sent, per board and score, so one record is never posted twice from two places. Boards are
+ * independent: posting a distance never locks the coin board (or the daily one). A failed post opens again.
+ */
+export class BestPosts {
+  private readonly m = new Map<string, 'sending' | 'sent'>();
+  private key(board: Board, score: number): string { return `${boardKey(board)}:${score}`; }
+  state(board: Board, score: number): LockState { return this.m.get(this.key(board, score)) ?? 'open'; }
+  /** open → sending; false if it is on its way or there already */
+  claim(board: Board, score: number): boolean {
+    if (this.state(board, score) !== 'open') return false;
+    this.m.set(this.key(board, score), 'sending');
+    return true;
+  }
+  /** sending → sent, or back to open when the post failed */
+  finish(board: Board, score: number, ok: boolean): void {
+    const k = this.key(board, score);
+    if (this.m.get(k) !== 'sending') return;
+    if (ok) this.m.set(k, 'sent'); else this.m.delete(k);
+  }
 }
 
 /** a run's place in the post flow; only 'ask' can still send anything */

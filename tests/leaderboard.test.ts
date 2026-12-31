@@ -2,8 +2,8 @@
 // shape (slug, mode, wave, headers, query), and at most one post per run.
 import { test, eq, assert } from './lib/t';
 import {
-  Leaderboard, PostLedger, isOwnSite, cleanNickname, cleanScore, parseRows, topQuery,
-  GAME_SLUG, LEADERBOARD_URL, LEADERBOARD_KEY, LB_TIMEOUT_MS, type LbHost,
+  BestPosts, Leaderboard, PostLedger, boardFor, boardKey, formatScore, isOwnSite, cleanNickname, cleanScore, parseRows, topQuery,
+  DIST_ALL, THROW_ALL, GAME_SLUG, LEADERBOARD_URL, LEADERBOARD_KEY, LB_TIMEOUT_MS, type LbHost,
 } from '../src/leaderboard';
 
 interface Sent { url: string; method: string; headers: Record<string, string>; body: string | undefined }
@@ -64,7 +64,7 @@ test('leaderboard: Top 20 query and rows from the shared table (haulerang only, 
   eq(q.searchParams.get('order'), 'score.desc,created_at.asc');
   eq(q.searchParams.get('limit'), '20');
   eq(q.searchParams.get('select'), 'nickname,score,wave,created_at');
-  eq(q.searchParams.get('mode'), 'eq.default', 'C3: the all-time board never shows Daily Run rows');
+  eq(q.searchParams.get('mode'), 'eq.haulerang_dist', 'the default board is all-time distance: no Daily Run rows, no run totals');
   eq(q.searchParams.get('wave'), null);
   eq(parseRows([{ nickname: ' Pip ', score: 10.2, created_at: 'a' }, { nickname: '', score: 5 }, { nickname: 'x' }, null, 7, { nickname: 'z', score: '3' }]),
     [{ nickname: 'Pip', score: 10, createdAt: 'a' }]);
@@ -92,7 +92,7 @@ test('leaderboard: submit sends one INSERT with slug, mode, wave 0, cleaned nick
   eq(s?.method, 'POST');
   eq(s?.headers['Content-Type'], 'application/json');
   eq(s?.headers['Prefer'], 'return=minimal');
-  eq(JSON.parse(s?.body ?? '{}'), { game_slug: 'haulerang', mode: 'default', nickname: 'Pip', score: 472, wave: 0 });
+  eq(JSON.parse(s?.body ?? '{}'), { game_slug: 'haulerang', mode: 'haulerang_dist', nickname: 'Pip', score: 472, wave: 0 });
   // a blank name never leaves the page
   const g = host([]);
   eq(await new Leaderboard(g.h).submitScore('   ', 10), { ok: false, reason: 'invalid' });
@@ -154,17 +154,56 @@ test('leaderboard: the owner portal counts as an online host, nothing else does'
   assert(!isOwnSite('github.io') && !isOwnSite('evil.mhsssshin.github.io.example') && !isOwnSite('localhost') && !isOwnSite('crazygames.com'), 'other hosts');
 });
 
-test('leaderboard (C3): the Daily Run board reads and writes mode daily with wave = the UTC day number; boards cache apart', async () => {
-  const d = new URL(topQuery({ mode: 'daily', day: 20813 }));
-  eq([d.searchParams.get('game_slug'), d.searchParams.get('mode'), d.searchParams.get('wave'), d.searchParams.get('order'), d.searchParams.get('limit')],
-    [`eq.${GAME_SLUG}`, 'eq.daily', 'eq.20813', 'score.desc,created_at.asc', '20']);
-  const f = host([{ status: 200, body: [] }, { status: 200, body: [] }, { status: 201 }]);
+test('leaderboard: each board is its own mode (distance, coins per throw, Daily Run distance with wave = day) and caches apart', async () => {
+  const daily = boardFor('dist', 20813);
+  const table: Array<[typeof DIST_ALL, string, string | null, number]> = [
+    [DIST_ALL, 'haulerang_dist', null, 0], [THROW_ALL, 'haulerang_throw', null, 0], [daily, 'haulerang_dist_daily', 'eq.20813', 20813],
+  ];
+  const f = host([]);
   const lb = new Leaderboard(f.h);
-  await lb.fetchTop(false, { mode: 'daily', day: 20813 }); await lb.fetchTop(false, { mode: 'default' });
-  eq(f.sent.length, 2, 'two boards, two requests');
-  assert((f.sent[0]?.url ?? '').includes('mode=eq.daily') && (f.sent[1]?.url ?? '').includes('mode=eq.default'), 'board urls');
-  const r = await lb.submitScore('Pip', 300, { mode: 'daily', day: 20813 });
-  assert(r.ok, JSON.stringify(r));
-  eq(JSON.parse(f.sent[2]?.body ?? '{}'), { game_slug: 'haulerang', mode: 'daily', nickname: 'Pip', score: 300, wave: 20813 });
-  eq(f.sent[2]?.method, 'POST');
+  for (const [board, mode, wave] of table) {
+    const u = new URL(topQuery(board));
+    eq([u.searchParams.get('game_slug'), u.searchParams.get('mode'), u.searchParams.get('wave'), u.searchParams.get('order'), u.searchParams.get('limit')],
+      [`eq.${GAME_SLUG}`, `eq.${mode}`, wave, 'score.desc,created_at.asc', '20']);
+    await lb.fetchTop(false, board); await lb.fetchTop(false, board);
+  }
+  eq(f.sent.length, 3, 'three boards, three requests, each cached');
+  eq(f.sent.map((s) => new URL(s.url).searchParams.get('mode')), table.map(([, mode]) => `eq.${mode}`));
+  for (const [board, mode, , wave] of table) {
+    const g = host([{ status: 201 }]);
+    const r = await new Leaderboard(g.h).submitScore('Pip', 300, board);
+    assert(r.ok, JSON.stringify(r));
+    eq(g.sent[0]?.method, 'POST');
+    eq(JSON.parse(g.sent[0]?.body ?? '{}'), { game_slug: 'haulerang', mode, nickname: 'Pip', score: 300, wave });
+  }
+  eq(boardFor('throw', 20813), THROW_ALL, 'coins per throw have no daily board');
+  eq([boardKey(DIST_ALL), boardKey(THROW_ALL), boardKey(daily)], ['dist:all', 'throw:all', 'dist:20813']);
+});
+
+test('leaderboard: metres carry their unit, coins are the bare number', () => {
+  eq(formatScore('dist', 1728), '1,728 m');
+  eq(formatScore('throw', 1234), '1,234');
+  eq(formatScore('dist', 0), '0 m');
+  eq([formatScore('dist', -3), formatScore('throw', Number.NaN)], ['0 m', '0']);
+});
+
+test('leaderboard: the post lock is per board and score: a posted distance leaves the coin and daily boards open', () => {
+  const locks = new BestPosts();
+  const daily = boardFor('dist', 20813);
+  assert(locks.claim(DIST_ALL, 1728));
+  eq(locks.state(DIST_ALL, 1728), 'sending');
+  assert(!locks.claim(DIST_ALL, 1728), 'not twice while sending');
+  locks.finish(DIST_ALL, 1728, true);
+  eq(locks.state(DIST_ALL, 1728), 'sent');
+  assert(!locks.claim(DIST_ALL, 1728), 'not again');
+  locks.finish(DIST_ALL, 1728, false);
+  eq(locks.state(DIST_ALL, 1728), 'sent', 'finish only from sending');
+  eq([locks.state(THROW_ALL, 1234), locks.state(THROW_ALL, 1728), locks.state(daily, 1728)], ['open', 'open', 'open']);
+  eq(locks.state(DIST_ALL, 1800), 'open', 'a higher record opens again');
+  assert(locks.claim(THROW_ALL, 1234));
+  locks.finish(THROW_ALL, 1234, false);
+  eq(locks.state(THROW_ALL, 1234), 'open', 'a failure can be retried');
+  assert(locks.claim(daily, 1728));
+  locks.finish(daily, 1728, true);
+  eq([locks.state(daily, 1728), locks.state(DIST_ALL, 1800)], ['sent', 'open']);
 });

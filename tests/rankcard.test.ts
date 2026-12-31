@@ -40,7 +40,7 @@ function setup(o: { offline?: boolean; status?: number; rows?: unknown; nick?: s
     tr: (k, p) => t(o.locale ?? 'en', k, p),
     el: ((_tag: string, cls?: string, text?: string) => { const e = new El(); e.className = cls ?? ''; if (text !== undefined) e.textContent = text; return e; }) as unknown as RankingCardHost['el'],
     button: ((cls: string, label: string, id: string, fn: () => void) => { const e = new El(); e.className = cls; e.textContent = label; e.id = id; e.click = fn; return e; }) as unknown as RankingCardHost['button'],
-    myBest: () => o.best ?? 55,
+    myBest: (metric) => (metric === 'dist' ? o.best ?? 55 : 999),
     loadNick: () => o.nick ?? '',
     openRanking: (postBest) => { state.opened++; state.postBest = postBest === true; },
     bestState: () => state.best,
@@ -52,22 +52,23 @@ function setup(o: { offline?: boolean; status?: number; rows?: unknown; nick?: s
   return { card, box, state, text };
 }
 
-test('rank card: hidden until READY; loading, then the Top 5 in coins and my best; the title opens the panel', async () => {
+test('rank card: hidden until READY; loading, then the distance Top 5 in metres and my best; the title opens the panel', async () => {
   const s = setup();
   eq(s.box.style['display'], 'none');
   eq(s.state.sent.length, 0, 'nothing is asked before it is shown');
   s.card.show(true);
   eq(s.box.style['display'], '');
   eq(s.text('hr-rcardmsg'), ['Loading…']);
-  eq(s.text('hr-rcardmine'), ['My best run: 55']);
+  eq(s.text('hr-rcardmine'), ['My longest throw: 55 m']);
   await flush();
   eq(s.box.all('hr-rcardrow').length, CARD_TOP);
   eq(s.text('hr-rcardname'), ['P1', 'P2', 'P3', 'P4', 'P5']);
-  eq(s.text('hr-rcardscore')[0], '9,000');
-  eq(s.text('hr-rcardhead'), ['RANKING · TOP 5']);
+  eq(s.text('hr-rcardscore')[0], '9,000 m');
+  eq(s.box.all('hr-coin').length, 0, 'metres, no coin icon');
+  eq(s.text('hr-rcardhead'), ['DISTANCE (m) · TOP 5']);
   eq(s.text('hr-rcardmsg'), []);
-  eq(s.text('hr-rcardmine'), ['My best run: 55'], 'no nickname, no place');
-  assert(s.state.sent.length === 1 && (s.state.sent[0] ?? '').startsWith('GET ') && (s.state.sent[0] ?? '').includes('mode=eq.default'), s.state.sent.join());
+  eq(s.text('hr-rcardmine'), ['My longest throw: 55 m'], 'no nickname, no place');
+  assert(s.state.sent.length === 1 && (s.state.sent[0] ?? '').startsWith('GET ') && (s.state.sent[0] ?? '').includes('mode=eq.haulerang_dist&'), s.state.sent.join());
   (s.box.all('hr-rcardhead')[0] as El).click();
   eq(s.state.opened, 1);
 });
@@ -76,15 +77,15 @@ test('rank card: the remembered nickname is marked in the Top 5, or gets its pla
   const top = setup({ nick: 'P2' });
   top.card.show(true); await flush();
   eq(top.box.all('me').map((e) => e.all('hr-rcardname')[0]?.textContent), ['P2']);
-  eq(top.text('hr-rcardmine'), ['My best run: 55#2']);
+  eq(top.text('hr-rcardmine'), ['My longest throw: 55 m#2']);
   const low = setup({ nick: 'P7', locale: 'ko' });
   low.card.show(true); await flush();
   eq(low.box.all('me').length, 0);
-  eq(low.text('hr-rcardmine'), ['내 최고 기록: 557위']);
-  eq(low.text('hr-rcardhead'), ['랭킹 · TOP 5']);
+  eq(low.text('hr-rcardmine'), ['내 최고 기록: 55 m7위']);
+  eq(low.text('hr-rcardhead'), ['거리 (m) · TOP 5']);
   const none = setup({ nick: 'Nobody' });
   none.card.show(true); await flush();
-  eq(none.text('hr-rcardmine'), ['My best run: 55']);
+  eq(none.text('hr-rcardmine'), ['My longest throw: 55 m']);
   const empty = setup({ rows: [] });
   empty.card.show(true); await flush();
   eq(empty.text('hr-rcardmsg'), ['No scores yet. Be the first!']);
@@ -94,12 +95,12 @@ test('rank card: offline and failed loads show only my best, and READY does not 
   const off = setup({ offline: true });
   off.card.show(true); await flush();
   eq(off.state.sent.length, 0);
-  eq(off.box.all('hr-rcardbody')[0]?.textContent, 'My best run: 55');
+  eq(off.box.all('hr-rcardbody')[0]?.textContent, 'My longest throw: 55 m');
   eq(off.text('hr-rcardhead'), ['RANKING']);
 
   const bad = setup({ status: 500 });
   bad.card.show(true); await flush();
-  eq(bad.box.all('hr-rcardbody')[0]?.textContent, 'My best run: 55', 'no error text, no spinner');
+  eq(bad.box.all('hr-rcardbody')[0]?.textContent, 'My longest throw: 55 m', 'no error text, no spinner');
   for (let i = 0; i < 5; i++) { bad.card.show(false); bad.card.show(true); }
   await flush();
   eq(bad.state.sent.length, 1, 'no retry storm');

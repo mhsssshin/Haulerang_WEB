@@ -1,15 +1,15 @@
-// The "current ranking" card on READY (ADR 0004 amendment 2026-12-30): the all-time Top 5 and the player's own best,
-// visible before every throw. Part of the lazy ranking chunk, so like ui/Leaderboard.ts it imports nothing at runtime
+// The "current ranking" card on READY (ADR 0004 amendment 2026-12-30): the all-time distance Top 5 and the player's
+// own longest throw, visible before every throw. It stays slim: the coin board is a tab in the panel. Part of the lazy ranking chunk, so like ui/Leaderboard.ts it imports nothing at runtime
 // from the entry chunk. It only reads (the same cached Top 20 GET as the panel) and never shows an error: offline or a
 // failed load leaves the local best alone.
 // Only the title and the big "Post Score" button under the list take presses. The card and its rows are
 // pointer-events: none (leaderboard.css), so a press or a pull-back that starts on them still reaches the canvas and
-// throws. The button shows online once there is a best run, and opens the panel with the nickname form up; once that
+// throws. The button shows online once there is a best throw, and opens the panel with the nickname form up; once that
 // best is posted a small "posted" line replaces it.
 import type { domButton, domEl } from './dom';
 import type { LocaleKey } from '../game/data/locales';
 import type { BestState } from './Leaderboard';
-import { ALL_TIME, cleanScore, LB_CACHE_MS, type Leaderboard, type LbEntry } from '../leaderboard';
+import { cleanScore, DIST_ALL, formatScore, LB_CACHE_MS, type Leaderboard, type LbEntry, type Metric } from '../leaderboard';
 
 export const CARD_TOP = 5;
 
@@ -19,12 +19,13 @@ export interface RankingCardHost {
   tr(k: LocaleKey, p?: Record<string, string | number>): string;
   el: typeof domEl;
   button: typeof domButton;
-  myBest(): number;
+  /** the player's record for a metric: whole metres, or coins from one throw */
+  myBest(metric: Metric): number;
   loadNick(): string;
   /** the full ranking panel, under the same rules as the READY button; `postBest` opens it on the nickname form */
   openRanking(postBest?: boolean): void;
-  /** has this session posted (or is it posting) the current best run? */
-  bestState(): BestState;
+  /** has this session posted (or is it posting) the current record? */
+  bestState(metric?: Metric): BestState;
   now(): number;
 }
 
@@ -71,7 +72,7 @@ export class RankingCard {
     if (this.pending || !this.h.lb.online) return;
     if (this.failedAt !== null && this.h.now() - this.failedAt < LB_CACHE_MS) return;
     this.pending = true;
-    const r = await this.h.lb.fetchTop(false, ALL_TIME);
+    const r = await this.h.lb.fetchTop(false, DIST_ALL);
     this.pending = false;
     this.rows = r.ok ? r.rows : null;
     this.failedAt = r.ok ? null : this.h.now();
@@ -80,7 +81,7 @@ export class RankingCard {
 
   private draw(): void {
     const online = this.h.lb.online, rows = online ? this.rows : null;
-    this.head.textContent = this.h.tr(rows?.length ? 'lb.top5' : 'lb.title');
+    this.head.textContent = this.h.tr(rows?.length ? 'lb.top5Dist' : 'lb.title');
     this.body.textContent = '';
     // nicknames are not accounts: the best row carrying the remembered name is taken as the player's
     const nick = this.h.loadNick();
@@ -92,8 +93,7 @@ export class RankingCard {
         li.appendChild(this.h.el('span', 'hr-rcardno', `${i + 1}`));
         li.appendChild(this.h.el('span', 'hr-rcardname', e.nickname));
         const score = this.h.el('span', 'hr-rcardscore');
-        score.appendChild(this.h.el('span', 'hr-coin'));
-        score.appendChild(this.h.el('span', undefined, e.score.toLocaleString('en-US')));
+        score.appendChild(this.h.el('span', undefined, formatScore('dist', e.score)));
         li.appendChild(score);
         ol.appendChild(li);
       });
@@ -104,10 +104,11 @@ export class RankingCard {
       this.body.appendChild(this.h.el('div', 'hr-rcardmsg', this.h.tr('lb.loading')));
     }
     const best = this.h.el('div', 'hr-rcardmine');
-    best.appendChild(this.h.el('span', undefined, this.h.tr('lb.myBest', { n: this.h.myBest() })));
+    const longest = cleanScore(this.h.myBest('dist'));
+    best.appendChild(this.h.el('span', undefined, this.h.tr('lb.myBestDist', { n: formatScore('dist', longest) })));
     if (mine >= 0) best.appendChild(this.h.el('b', undefined, this.h.tr('lb.place', { r: mine + 1 })));
     this.body.appendChild(best);
-    const can = online && cleanScore(this.h.myBest()) > 0, st = this.h.bestState();
+    const can = online && longest > 0, st = this.h.bestState('dist');
     this.post.style.display = can && st !== 'sent' ? '' : 'none';
     this.post.textContent = this.h.tr(st === 'sending' ? 'lb.sending' : 'lb.postScore');
     this.post.disabled = st !== 'open';

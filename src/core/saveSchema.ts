@@ -56,7 +56,7 @@ export interface SaveV1 {
     distance: DistanceRecord;
   };
   settings: { muted: boolean; locale: 'auto' | LocaleId; catchCam: boolean; assist: boolean };
-  stats: { catches: number; perfects: number; misses: number; bestStreak: number; bestRunBank: number; stretchTicks: number };
+  stats: { catches: number; perfects: number; misses: number; bestStreak: number; bestRunBank: number; bestThrowCoins: number; stretchTicks: number };
   /** UPU 2: the summary's distance goals — how many are paid, and the longest throw (caught or not) */
   quest: { done: number; bestM: number };
   /** a RUN_SUMMARY has been shown: the next one is not the first flight any more */
@@ -75,7 +75,7 @@ export function defaultSave(): SaveV1 {
     orders: { day: null, active: [], rerolledToday: false },
     daily: { lastBasketDay: null, loginStreak: 0, lastSeenDay: null, dailyRunDay: null, windGoal: { day: null, progress: 0, done: false }, distance: newDistanceRecord() },
     settings: { muted: false, locale: 'auto', catchCam: true, assist: false },
-    stats: { catches: 0, perfects: 0, misses: 0, bestStreak: 0, bestRunBank: 0, stretchTicks: 0 },
+    stats: { catches: 0, perfects: 0, misses: 0, bestStreak: 0, bestRunBank: 0, bestThrowCoins: 0, stretchTicks: 0 },
     quest: { done: 0, bestM: 0 },
     summarySeen: false,
   };
@@ -196,7 +196,7 @@ export function sanitize(input: unknown): SaveV1 {
     },
     stats: {
       catches: num(st['catches'], 0, 0, BIG), perfects: num(st['perfects'], 0, 0, BIG), misses: num(st['misses'], 0, 0, BIG),
-      bestStreak: num(st['bestStreak'], 0, 0, BIG), bestRunBank: num(st['bestRunBank'], 0, 0, BIG), stretchTicks: num(st['stretchTicks'], 0, 0, BIG),
+      bestStreak: num(st['bestStreak'], 0, 0, BIG), bestRunBank: num(st['bestRunBank'], 0, 0, BIG), bestThrowCoins: num(st['bestThrowCoins'], 0, 0, BIG), stretchTicks: num(st['stretchTicks'], 0, 0, BIG),
     },
     quest: { done: num(qu['done'], 0, 0, QUESTS.length), bestM: num(qu['bestM'], 0, 0, 1e7) },
     // an older save with a run behind it has had its first flight

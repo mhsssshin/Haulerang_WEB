@@ -619,7 +619,7 @@ async function boot(): Promise<void> {
     import('./ui/rankingEntry').then((m) => {
       const r = m.default({
         root: uiRoot, tr: (k, p) => t(renderer.locale, k, p), el: domEl, button: domButton,
-        myBest: () => game.save.stats.bestRunBank, isCurrent: (s) => game.summary === s && game.state === 'RUN_SUMMARY', today: () => dayNumber(day),
+        myBest: (metric) => (metric === 'dist' ? Math.round(game.save.bestM) : game.save.stats.bestThrowCoins),isCurrent: (s) => game.summary === s && game.state === 'RUN_SUMMARY', today: () => dayNumber(day),
         sdk, force: test && host.query.get('lb') === 'on', openRanking: (postBest) => rankOpen(postBest),
       });
       ranking = r.ui; leaderboard = r.lb; rankCard = r.card;

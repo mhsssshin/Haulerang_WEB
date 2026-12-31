@@ -15,16 +15,19 @@ export interface RunState {
   combo: number;
   bestCombo: number;
   bank: number;
+  /** the most coins one caught throw of this run banked (the single-throw ranking, ADR 0004) */
+  bestThrowCoins: number;
   throws: number;
   catches: number;
   bestM: number;
   /** the first treasure was banked in this run */
   treasure?: boolean;
 }
-export function newRun(): RunState { return { streak: 0, bestStreak: 0, combo: 0, bestCombo: 0, bank: 0, throws: 0, catches: 0, bestM: 0 }; }
+export function newRun(): RunState { return { streak: 0, bestStreak: 0, combo: 0, bestCombo: 0, bank: 0, bestThrowCoins: 0, throws: 0, catches: 0, bestM: 0 }; }
 
 export function runCatch(run: RunState, banked: number, distanceM: number): void {
   run.throws++; run.catches++; run.bank += banked; run.streak++; run.combo++;
+  run.bestThrowCoins = Math.max(run.bestThrowCoins, banked);
   run.bestCombo = Math.max(run.bestCombo, run.combo);
   run.bestStreak = Math.max(run.bestStreak, run.streak); run.bestM = Math.max(run.bestM, distanceM);
 }
@@ -85,6 +88,8 @@ export interface Summary {
   bestCombo?: number;
   distanceM: number;
   runBestM: number;
+  /** the most coins one caught throw of this run banked (0: nothing caught) */
+  bestThrowCoins: number;
   cause: Cause;
   /** next relic and metres still to go past the best distance; null when all are home */
   nextGoal: { relic: RelicId; nameKey: string; atM: number; toGoM: number } | null;

@@ -298,6 +298,7 @@ export class Game {
     this.rescued = !r.caught && this.saveReady && !this.midasThrow;
     if (r.caught) {
       s.coins += b.bank;
+      s.stats.bestThrowCoins = Math.max(s.stats.bestThrowCoins, b.bank);
       runCatch(this.run, b.bank, r.distanceM);
       if (r.haul.some((h) => h.treasure)) this.run.treasure = true;
       s.stats.catches++;
@@ -335,7 +336,7 @@ export class Game {
       s.coins += starter;
       this.summary = {
         starter,
-        runBank: this.run.bank, dropped: b.dropped, bestStreak: this.run.bestStreak, bestCombo: comboMul(this.run.bestCombo - 1), distanceM: r.distanceM, runBestM: this.run.bestM,
+        runBank: this.run.bank, dropped: b.dropped, bestStreak: this.run.bestStreak, bestCombo: comboMul(this.run.bestCombo - 1), distanceM: r.distanceM, runBestM: this.run.bestM, bestThrowCoins: this.run.bestThrowCoins,
         cause: missCause(r), nextGoal: nextGoal(s.relics.length, s.bestM), nextMilestone: nextMilestone(s.relics.length, s.bestM), affordable: affordable(s.upgrades, s.coins, costMul(s)), tomorrow: tomorrowPreview(s),
         daily: this.dailyRun !== null ? { day: dayNumber(this.dailyRun) } : null,
         tier: { run: this.runTier, best: s.bestTier, isNew: this.runNewTier },

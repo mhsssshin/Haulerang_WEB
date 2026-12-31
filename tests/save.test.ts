@@ -50,6 +50,15 @@ test('save: default ≤ 16 KB, roundtrip equal, sanitize is idempotent', () => {
   eq(migrate({ v: 1, coins: 1 }), { v: 2, coins: 1 }, 'v1 → v2: the same fields, `growth` comes from sanitize');
 });
 
+test('save: an older save has no best single throw: it starts at 0, the rest is kept; junk is 0', () => {
+  for (const v of [1, 2]) {
+    const old = parseSave(JSON.stringify({ v, coins: 77, bestM: 1728.4, stats: { catches: 30, bestRunBank: 900, bestStreak: 6 } }));
+    eq([old.stats.bestThrowCoins, old.stats.bestRunBank, old.stats.catches, old.stats.bestStreak, old.coins, old.bestM], [0, 900, 30, 6, 77, 1728.4], `v${v}`);
+  }
+  const of = (x: unknown): number => sanitize({ v: 2, stats: { bestThrowCoins: x } }).stats.bestThrowCoins;
+  eq([of(1234), of(12.9), of(-5), of('99'), of(Number.NaN), of(null)], [1234, 12, 0, 0, 0, 0]);
+});
+
 test('save: backend picks SDK.data on crazygames/local, localStorage on stub, memory when both throw', () => {
   const ok = (): StorageBackend => memoryBackend();
   const throwing: StorageBackend = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); }, removeItem: () => undefined };

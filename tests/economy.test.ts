@@ -1,6 +1,6 @@
 import { test, eq, assert, near } from './lib/t';
 import { bank, upgradeCost, upgradePrice, cheapestNext, affordable, tailwindPrice, fetchPrice, basketCoins, comboMul, haulValue } from '../src/game/meta/Economy';
-import { missCause } from '../src/game/meta/Run';
+import { missCause, newRun, runCatch, runMiss, runSave } from '../src/game/meta/Run';
 import { ticksToHand } from '../src/game/sim/Catch';
 import { perBiomeMetres } from '../src/game/sim/Flight';
 import { UPGRADES } from '../src/game/data/upgrades';
@@ -116,6 +116,31 @@ test('run: catches bank into the wallet with the streak; a miss banks 0, resets 
   eq(g.state, 'RUN_SUMMARY', 'presses never leave the summary (buttons do)');
   g.throwAgain(); eq([g.state, g.run.throws, g.streak], ['READY', 0, 0]);
   eq(states.filter((x) => x === 'RUN_SUMMARY').length, 1);
+});
+
+test('run: the best single throw is kept apart from the summed bank (ranking, ADR 0004)', () => {
+  const run = newRun();
+  eq(run.bestThrowCoins, 0);
+  runCatch(run, 120, 300);
+  eq(run.bestThrowCoins, 120);
+  runCatch(run, 80, 400);
+  eq([run.bestThrowCoins, run.bestM, run.bank], [120, 400, 200]);
+  runMiss(run, 500); runSave(run, 600);
+  eq([run.bestThrowCoins, run.bestM], [120, 600]);
+
+  const g = new Game(defaultSave(), 7, { onSaveDirty: () => undefined, onEvents: () => undefined });
+  const banks: number[] = [];
+  for (let k = 0; k < 3; k++) { play(g, true); eq(g.state, 'CAUGHT'); banks.push(g.lastBank?.bank ?? 0); for (let i = 0; i < CAUGHT_TICKS; i++) g.step(IDLE); }
+  const top = Math.max(...banks);
+  eq([g.save.stats.bestThrowCoins, g.run.bestThrowCoins], [top, top]);
+  assert(g.run.bank > top, 'the run total is more than any one throw');
+  g.saveUsed = true;
+  play(g, false);
+  eq(g.save.stats.bestThrowCoins, top, 'a miss adds nothing');
+  for (let i = 0; i < MISSED_TICKS; i++) g.step(IDLE);
+  eq(g.summary?.bestThrowCoins, top);
+  g.throwAgain();
+  eq([g.run.bestThrowCoins, g.save.stats.bestThrowCoins], [0, top], 'a new run starts over, the record stays');
 });
 
 test('run: the Workshop from READY ends the run (streak 0) and keeps banked coins; never from FLIGHT', () => {

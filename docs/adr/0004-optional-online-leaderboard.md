@@ -69,6 +69,23 @@ request except the SDK script.
   best-run post can be retried. The card therefore has a second pressable element; the rest still lets presses through.
 - Tests: `tests/rankcard.test.ts`, e2e E65.
 
+## Amendment 2026-12-31 — single-throw records, two boards (owner request; replaces run totals)
+Rankings no longer use a run's summed coins (`run.bank`, `stats.bestRunBank`). This supersedes what the sections above
+and the Daily Run amendment say about scores, `mode` values and the "Post +N" wording.
+
+| Board | `mode` | `wave` | score |
+|---|---|---|---|
+| Longest throw, all time | `haulerang_dist` | 0 | whole metres of `save.bestM` |
+| Best coins from one throw | `haulerang_throw` | 0 | `save.stats.bestThrowCoins` |
+| Longest throw, today's Daily Run | `haulerang_dist_daily` | UTC day number | the run's longest throw |
+
+- Same table and columns. The old `default` / `daily` rows are neither read nor written, so the boards start empty.
+- Distance counts every throw, caught or not (as `save.bestM` always has). Coins count caught throws only.
+- The panel has **Distance (m) / Best Throw** tabs; Today / All time show for distance only. The READY card is distance.
+- The summary asks about the run's longest throw, so it asks after any run while online, also one with no catch.
+- The duplicate lock is per board and score (`BestPosts`).
+- Tests: `tests/leaderboard.test.ts`, `tests/rankcard.test.ts`, e2e E29, E34, E36, E65, E66, E68.
+
 ## Amendment 2026-12-26 — Daily Run board (IMPROVEMENTS C3)
 - A second board for the **Daily Run**: one run a day (READY "Daily Run" button after the coach, `save.daily.dailyRunDay`)
   whose throw seeds are `hash32('dailyRun', day, throwInRun)`, the same for every player that day.

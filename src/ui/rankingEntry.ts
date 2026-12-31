@@ -18,7 +18,7 @@ function createRanking(b: RankingBoot): { ui: RankingUi; lb: Leaderboard; card: 
   const lb = new Leaderboard(browserLbHost(b.sdk, b.force));
   let card: RankingCard | null = null;
   const ui = new RankingUi({ ...b, lb, loadNick, storeNick, bestChanged: () => card?.redraw() });
-  card = new RankingCard({ ...b, lb, loadNick, now: () => performance.now(), bestState: () => ui.bestState() });
+  card = new RankingCard({ ...b, lb, loadNick, now: () => performance.now(), bestState: (m) => ui.bestState(m ?? 'dist') });
   return { ui, lb, card };
 }
 export default createRanking;
