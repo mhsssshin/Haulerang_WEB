@@ -86,6 +86,11 @@ const adSave = (extra = {}) => {
   const save = JSON.stringify({ v: 1, coins: 300, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, runsTotal: 5, upgrades: { arm: 6, twist: 5, grip: 8, aerofoil: 8, counterweight: 8 }, relics: ['kite', 'weathervane'], hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'], stats: { catches: 20 }, ...extra });
   return `if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', ${JSON.stringify(save)}); }`;
 };
+/** on from a catch's Run Summary (the run goes on); returns G(p). A miss summary is left up for the case to read */
+async function onFromCatch(p) {
+  if (await p.evaluate(() => window.__hr.game.state === 'RUN_SUMMARY' && window.__hr.game.summary.caught)) { await p.click('#btnAgain'); await step(p, 2); }
+  return G(p);
+}
 async function throwAnd(p, mode, metres = 150) { // mode: 'catch' | 'far' (ground at ≥ metres) | 'near' (stall at once)
   await holdSpace(p, mode === 'catch' ? 14 : 36);   // a short wind-up for catches: a light haul that reaches the hand
   let g = await G(p), n = 0;
@@ -97,8 +102,8 @@ async function throwAnd(p, mode, metres = 150) { // mode: 'catch' | 'far' (groun
   }
   await step(p, mode === 'catch' ? 40 : 70);
   // the 4-tick hit-stop leaves step(40) at 34 ticks when frames render on time, and CAUGHT holds 36: finish the pose
-  for (let i = 0; i < 10 && mode === 'catch' && (g = await G(p)).state === 'CAUGHT'; i++) await step(p, 1);
-  return G(p);
+  for (let i = 0; i < 80 && mode === 'catch' && (g = await G(p)).state === 'CAUGHT'; i++) await step(p, 1);
+  return mode === 'catch' ? onFromCatch(p) : G(p);
 }
 const box = (p, id) => p.evaluate((i) => { const e = document.getElementById(i); if (!e) return null; const b = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { w: b.width, h: b.height, font: cs.fontSize + ' ' + cs.fontFamily + ' ' + cs.fontWeight, bg: cs.backgroundColor, color: cs.color, text: e.textContent, disabled: e.disabled, svg: !!e.querySelector('svg'), visible: b.width > 0 && getComputedStyle(e).visibility !== 'hidden' }; }, id);
 const same = (a, b) => a && b && Math.abs(a.w - b.w) <= 1 && Math.abs(a.h - b.h) <= 1 && a.font === b.font && a.bg === b.bg && a.color === b.color;
@@ -202,11 +207,11 @@ function e14(vw, vh) {
     await p.keyboard.down('Space'); await step(p, 24); bad.push(...await hudCheck(p, 'WINDUP', vw, vh)); await shot(p, 'windup');
     await p.keyboard.up('Space'); await step(p, 40); bad.push(...await hudCheck(p, 'OUT', vw, vh)); await shot(p, 'out');
     await p.evaluate(() => window.__hr.game.forceEnd('stall')); await step(p, 70);
-    bad.push(...await modalCheck(p, 'SUMMARY none', '#summary', vw, vh)); await shot(p, 'summary_none');
-    const none = await p.evaluate(() => !document.getElementById('offer'));
-    if (!none) bad.push('first summary has an offer');
+    bad.push(...await modalCheck(p, 'SUMMARY miss', '#summary', vw, vh)); await shot(p, 'summary_miss');
+    const none = await p.evaluate(() => !document.getElementById('btnRescue'));
+    if (!none) bad.push('a miss with no streak offers a rescue');
     await p.click('#btnAgain'); await step(p, 2);
-    // a caught throw: RETURN with ghost, CAUGHT callout; then a stall → Double Run summary
+    // a caught throw: RETURN with ghost, CAUGHT callout, its summary
     await holdSpace(p, 14);
     let g = await G(p), n = 0;
     while (!(g.phase === 'RETURN' && g.ttH !== null && g.ttH < 30) && g.state === 'FLIGHT' && n++ < 600) { await step(p, 1); g = await G(p); }
@@ -215,17 +220,13 @@ function e14(vw, vh) {
     await p.keyboard.press('Space'); await step(p, 3);
     const caught = await p.evaluate(() => ({ s: window.__hr.game.state, grade: window.__hr.game.lastResult?.grade ?? window.__hr.game.lastResult?.reason ?? null }));
     bad.push(...await hudCheck(p, 'CAUGHT', vw, vh)); await shot(p, 'caught');
-    await step(p, 60); // E3: a PERFECT catch adds a 0.4 s slow-mo (render 0.6×) before READY
-    await throwAnd(p, 'catch'); // a second catch in a row pays x2: the run bank reaches the Double Run floor (100)
-    await holdSpace(p, 36); await step(p, 8); await p.evaluate(() => window.__hr.game.forceEnd('stall')); await step(p, 6); // early: a small drop, no Fetch
+    await step(p, 60); // E3: a PERFECT catch adds a 0.4 s slow-mo (render 0.6×) before the summary
+    bad.push(...await modalCheck(p, 'SUMMARY catch', '#summary', vw, vh)); await shot(p, 'summary_catch');
+    await onFromCatch(p);
+    await holdSpace(p, 36); await step(p, 8); await p.evaluate(() => window.__hr.game.forceEnd('stall')); await step(p, 6);
     bad.push(...await hudCheck(p, 'MISS', vw, vh)); await shot(p, 'miss');
     await step(p, 64);
-    bad.push(...await modalCheck(p, 'SUMMARY double', '#summary', vw, vh)); await shot(p, 'summary_double');
-    const dbl = await p.evaluate(() => /Double run/.test(document.getElementById('offerAd')?.textContent ?? ''));
-    await p.click('#btnAgain'); await step(p, 2);
-    await throwAnd(p, 'far', 220);
-    bad.push(...await modalCheck(p, 'SUMMARY fetch', '#summary', vw, vh)); await shot(p, 'summary_fetch');
-    const fetch = await p.evaluate(() => /Fetch/.test(document.getElementById('offerAd')?.textContent ?? ''));
+    bad.push(...await modalCheck(p, 'SUMMARY dropped', '#summary', vw, vh)); await shot(p, 'summary_dropped');
     await p.click('#btnWorkshop'); await step(p, 1);
     bad.push(...await modalCheck(p, 'WORKSHOP', '#workshop', vw, vh)); await shot(p, 'workshop');
     await p.click('#btnBack'); await step(p, 1);
@@ -243,8 +244,8 @@ function e14(vw, vh) {
     bad.push(...await modalCheck(q, 'ADS OFF', '#workshop', vw, vh)); await shot(q, 'ads_off');
     const note = await q.evaluate(() => document.getElementById('adNote')?.textContent ?? null);
     await q.ctx.close();
-    const ok = bad.length === 0 && caught.s === 'CAUGHT' && dbl && fetch && note === 'Ads unavailable' && p.errs.length === 0 && q.errs.length === 0;
-    return [ok, `${tag}: text ${px.number.toFixed(1)}/${px.body.toFixed(1)} px catch=${caught.s} offers none/double/fetch=${none}/${dbl}/${fetch} adsOff="${note}" problems=${JSON.stringify(bad)} errors=${p.errs.concat(q.errs).join('|')}`];
+    const ok = bad.length === 0 && caught.s === 'CAUGHT' && note === 'Ads unavailable' && p.errs.length === 0 && q.errs.length === 0;
+    return [ok, `${tag}: text ${px.number.toFixed(1)}/${px.body.toFixed(1)} px catch=${caught.s} adsOff="${note}" problems=${JSON.stringify(bad)} errors=${p.errs.concat(q.errs).join('|')}`];
   };
 }
 
@@ -377,8 +378,9 @@ export const cases = {
       if (i === 0) await snap(p, `m1_caught_1280x720.png`);
       const coins = await p.evaluate(() => window.__hr.game.coins);
       per.push({ state: g.state, reason: g.result?.endReason, hints: [...hints], streak: g.streak, coins });
-      await step(p, 40); // + a PERFECT catch's slow-mo: wait for READY before the next press
-      for (let k = 0; k < 60 && (await G(p)).state !== 'READY'; k++) await step(p, 2);
+      await step(p, 40); // + a PERFECT catch's slow-mo: the Run Summary, then "Throw again" goes back to READY
+      for (let k = 0; k < 60 && (await G(p)).state === 'CAUGHT'; k++) await step(p, 2);
+      await onFromCatch(p);
       if (i === 0) { // A1: back in READY after the first catch, the Workshop is affordable and pulses under its tag
         per.nudge = await p.evaluate(() => { const b = document.getElementById('workshopBtn'); const r = b?.getBoundingClientRect(); return { on: !!b?.classList.contains('hr-nudge'), dot: !!b?.classList.contains('hr-dot'), tag: b?.dataset.nudge ?? '', visible: !!r && r.width > 0 && getComputedStyle(document.getElementById('readyBar')).display !== 'none' }; });
         await snap(p, `a1_first_upgrade_nudge_1280x720.png`);
@@ -409,7 +411,7 @@ export const cases = {
     }
     return [out.every((x) => x.endsWith(' ok')) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
   },
-  async E31() { // B1 + C2: after relic 1 the summary's goal is the next distance marker; the day before a strip gift it previews tomorrow
+  async E31() { // B1: after relic 1 the next goal is the distance marker (Orders panel); the summary itself carries no goal or tomorrow line
     const save = JSON.stringify({ v: 1, coins: 50, throwsTotal: 20, relics: ['kite'], bestM: 120, daily: { lastBasketDay: '2026-12-12', loginStreak: 2, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'], stats: { catches: 20 } });
     const init = `if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', ${JSON.stringify(save)}); }`;
     const out = [], errs = [];
@@ -424,16 +426,14 @@ export const cases = {
         const m = document.getElementById('summary'); if (!m) return null;
         const b = m.getBoundingClientRect();
         const sc = [m, ...m.querySelectorAll('*')].filter((e) => e.scrollHeight > e.clientHeight + 1 && getComputedStyle(e).overflowY !== 'visible').map((e) => e.id || e.className);
-        const tm = document.getElementById('sumTomorrow');
-        return { goal: document.getElementById('sumGoal')?.textContent ?? '', tomorrow: tm?.textContent ?? '', tmFits: !!tm && tm.scrollWidth <= tm.clientWidth + 1, sc, inside: b.left >= -0.5 && b.top >= -0.5 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5 };
+        return { extra: ['sumQuest', 'sumGoal', 'sumTomorrow', 'sumToday', 'sumBuy', 'offer'].filter((id) => document.getElementById(id)), buttons: [...m.querySelectorAll('.hr-btnrow button')].map((e) => e.id).join(), sc, inside:b.left >= -0.5 && b.top >= -0.5 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5 };
       });
       await snap(p, `b1c2_summary_${vw}x${vh}.png`);
       const bad = [];
       if (ready !== 'READY') bad.push(`ready card: ${ready}`);
       if (!r) bad.push('no summary');
       else {
-        if (!/150 m marker/.test(r.goal)) bad.push(`goal "${r.goal}"`);
-        if (!/Tomorrow: basket \+\d+ coins \+ Petals trail · day 3/.test(r.tomorrow) || !r.tmFits) bad.push(`tomorrow "${r.tomorrow}" fits=${r.tmFits}`);
+        if (r.extra.length || r.buttons !== 'btnAgain,btnWorkshop') bad.push(`summary extras ${r.extra} buttons ${r.buttons}`);
         if (r.sc.length || !r.inside) bad.push(`fit ${JSON.stringify({ sc: r.sc, inside: r.inside })}`);
       }
       out.push(bad.length ? `${vw}x${vh}: ${bad.join(', ')}` : `${vw}x${vh} ok`);
@@ -534,7 +534,7 @@ export const cases = {
       await snap(p, `c3_daily_on_${vw}x${vh}.png`);
       if (vw !== 390) { // the post + tabs flow (portrait letterboxes to a 390×219 stage where panels scroll, E29)
         await throwAnd(p, 'catch'); await throwAnd(p, 'far'); await step(p, 2);
-        const sum = await p.evaluate(() => ({ state: window.__hr.game.state, daily: window.__hr.game.summary?.daily, best: Math.round(window.__hr.game.summary?.runBestM ?? 0), msg: document.getElementById('lbMsg')?.textContent }));
+        const sum = await p.evaluate(() => ({ state: window.__hr.game.state, daily: window.__hr.game.summary?.daily, best: Math.round(window.__hr.game.summary?.distanceM ?? 0), msg: document.getElementById('lbMsg')?.textContent }));
         if (sum.state !== 'RUN_SUMMARY' || sum.daily?.day !== DAYNO || sum.msg !== "Post this run's records to the ranking?") bad.push(`summary ${JSON.stringify(sum)}`);
         await p.click('#lbPostOpen'); await step(p, 1); await sleep(p, 200);
         const runAsk = await p.evaluate(() => ({ dist: document.getElementById('lbRunDist')?.textContent ?? '', throwRow: !!document.getElementById('lbRunThrow') }));
@@ -984,7 +984,7 @@ export const cases = {
     }
     return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
   },
-  async E51() { // IMPROVEMENTS E17: nine altitude tiers — each tier's sky + landmark (staged at its height), the tier toast (NEW HEIGHT on a record), the best tier on the summary; 2 sizes
+  async E51() { // IMPROVEMENTS E17: nine altitude tiers — each tier's sky + landmark (staged at its height), the tier toast (NEW HEIGHT on a record), the summary after it fits; 2 sizes
     const MS = [20, 40, 300, 300, 300, 300, 300, 300, 300], ALTS = [140, 700, 1200, 1900, 2750, 3750, 5000, 6600, 8200], NAMES = ['ground', 'clouds', 'strato', 'satellite', 'moon', 'mars', 'jupiter', 'sun', 'galaxy'];
     const out = [], errs = [];
     for (const [vw, vh, mob] of [[1280, 720, false], [844, 390, true]]) {
@@ -1006,12 +1006,12 @@ export const cases = {
       const tb = toast.boxes.find((b) => b.id === 'tier'), clash = tb ? toast.boxes.filter((b) => b.id !== 'tier' && b.x < tb.x + tb.w && tb.x < b.x + b.w && b.y < tb.y + tb.h && tb.y < b.y + b.h).map((b) => b.id) : ['none'];
       await step(p, 160);
       const gone = await p.evaluate(() => window.__hr.render.vfx.tierToast);
-      // a real throw ending in a miss: the summary line names the run's tier and the saved best (Mars)
+      // a real throw ending in a miss: its Run Summary fits (the tier is told by the in-flight toast only)
       await p.evaluate(() => window.__hr.game.forceEnd('ground')); await step(p, 90);
-      const sum = await p.evaluate(() => { const pn = document.getElementById('summary'); return { state: window.__hr.game.state, line: document.getElementById('sumTier')?.textContent ?? null, scroll: pn ? pn.scrollHeight - pn.clientHeight : -1 }; });
+      const sum = await p.evaluate(() => { const pn = document.getElementById('summary'); return { state: window.__hr.game.state, scroll: pn ? pn.scrollHeight - pn.clientHeight : -1 }; });
       await snap(p, `e17_summary_${vw}x${vh}.png`);
-      const ok = tiersOk && /7\/9|8\/9/.test(toast.t ?? '') && toast.pip === 'cheer' && clash.length === 0 && gone === null && /Mars/.test(sum.line ?? '') && sum.scroll <= 1 && p.errs.length === 0;
-      out.push(`${vw}x${vh} ${ok ? 'ok' : 'BAD'} pos=${pos.map((v) => v.toFixed(2)).join(',')} toast=${toast.t} pip=${toast.pip} clash=${clash.join('+')} gone=${gone === null} sum=${sum.state}:${sum.line} scroll=${sum.scroll}`);
+      const ok = tiersOk && /7\/9|8\/9/.test(toast.t ?? '') && toast.pip === 'cheer' && clash.length === 0 && gone === null && sum.state === 'RUN_SUMMARY' && sum.scroll <= 1 && p.errs.length === 0;
+      out.push(`${vw}x${vh} ${ok ? 'ok' : 'BAD'} pos=${pos.map((v) => v.toFixed(2)).join(',')} toast=${toast.t} pip=${toast.pip} clash=${clash.join('+')} gone=${gone === null} sum=${sum.state} scroll=${sum.scroll}`);
       errs.push(...p.errs); await p.ctx.close();
     }
     return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
@@ -1066,7 +1066,7 @@ export const cases = {
     }
     return [out.every((x) => / ok /.test(x)) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
   },
-  async E53() { // IMPROVEMENTS B2: the free save — chip on READY once there is a streak (no overlap), a real missed throw keeps the streak and returns to READY without a summary; the next miss ends the run; 3 sizes
+  async E53() { // IMPROVEMENTS B2: the rescue — chip on READY once there is a streak (no overlap), a real missed throw opens the summary with the rescue ad, watched it keeps the streak; the next miss offers none; 3 sizes
     const bad = [], seen = [];
     for (const [w, h, mob, locale] of [[1280, 720, false, 'en-US'], [844, 390, true, 'ko-KR'], [390, 844, true, 'en-US']]) {
       const tag = `${w}x${h}`;
@@ -1087,20 +1087,20 @@ export const cases = {
       const miss = async () => {
         await holdSpace(p, 36);
         let n = 0; while ((await G(p)).state === 'FLIGHT' && n++ < 1500) await step(p, 2);
-        await step(p, 10);
-        return p.evaluate(() => ({ state: window.__hr.game.state, save: window.__hr.game.save, callout: window.__hr.render.vfx.callout, pip: window.__hr.render.vfx.pipLabel, coins: window.__hr.game.coins }));
+        await step(p, 70);
+        return p.evaluate(() => ({ state: window.__hr.game.state, streak: window.__hr.game.streak, rescue: !!document.getElementById('btnRescue'), cause: document.getElementById('sumCause')?.textContent, coins: window.__hr.game.coins }));
       };
       const first = await miss();
+      await snap(p, `b2_offer_${tag}.png`);
+      await p.click('#btnRescue'); await sleep(p, 700); await step(p, 2);
+      const after = await p.evaluate(() => ({ state: window.__hr.game.state, streak: window.__hr.game.streak, summary: !!document.getElementById('summary'), rescued: window.__hr.game.save.rescued, toast: document.getElementById('toast')?.textContent ?? '' }));
       bad.push(...await hudCheck(p, `${tag} SAVED`, w, h)); await snap(p, `b2_saved_${tag}.png`);
-      await step(p, 80);
-      const after = await p.evaluate(() => ({ state: window.__hr.game.state, summary: !!document.getElementById('summary') }));
       const gone = (await chip()) === null;
-      const second = await miss(); await step(p, 80);
-      const end = (await G(p)).state;
-      const ok = first.state === 'MISSED' && first.save.rescued && first.coins === coins && /SAVE! Streak of 1|1연속/.test(first.callout ?? '')
-        && (mob && h > w ? first.pip === null : first.pip === 'PHEW!') && after.state === 'READY' && !after.summary && gone && !second.save.rescued && end === 'RUN_SUMMARY' && p.errs.length === 0;
-      if (!ok) bad.push(`${tag} ${JSON.stringify({ coins, first, after, gone, second, end, errs: p.errs })}`);
-      seen.push(`${tag} "${first.callout}"`);
+      const second = await miss();
+      const ok = first.state === 'RUN_SUMMARY' && first.rescue && first.streak === 0 && !!first.cause && first.coins === coins && after.state === 'READY' && after.streak === 1 && after.rescued && !after.summary
+        && /Streak of 1|1연속/.test(after.toast) && gone && second.state === 'RUN_SUMMARY' && !second.rescue && p.errs.length === 0;
+      if (!ok) bad.push(`${tag} ${JSON.stringify({ coins, first, after, gone, second, errs: p.errs })}`);
+      seen.push(`${tag} "${after.toast}"`);
       await p.ctx.close();
     }
     return [bad.length === 0, `${seen.join('; ')} problems=${JSON.stringify(bad)}`];
@@ -1186,21 +1186,17 @@ export const cases = {
       await p.click('#btnOrdersBack'); await step(p, 1);
       await step(p, 30);
       const still = await look();
-      // the 8- and 10-minute marks pass in flight: paid when the summary opens, told in its title bar
+      // the 8- and 10-minute marks pass in flight: paid when the summary opens, told in a toast at the top
       await holdSpace(p, 36);
       await p.evaluate(() => { window.__hr.ads.age(300); window.__hr.game.forceEnd('stall'); });
       // (12 minutes is still ahead: it is paid on the READY that follows)
       for (let i = 0; i < 100 && (await p.evaluate(() => window.__hr.game.state)) !== 'RUN_SUMMARY'; i++) await step(p, 4);
       const sum = await p.evaluate(() => {
-        const n = document.getElementById('sumSession'), h2 = n?.parentElement;
-        if (!n || !h2) return { text: null };
-        const panel = document.getElementById('summary').getBoundingClientRect(), before = h2.getBoundingClientRect().height;
-        // the longest neighbour the title can have (E25 "saved for next throw", two items): still one line, inside the panel
-        const s = document.createElement('span'); s.className = 'hr-saved'; s.textContent = document.documentElement.lang === 'ko' || /[가-힣]/.test(n.textContent) ? '다음 던지기에 남음: 로켓, 자석' : 'Saved for next throw: Rocket, Magnet';
-        h2.insertBefore(s, n);
-        const r = n.getBoundingClientRect(), grown = h2.getBoundingClientRect().height - before;
-        s.remove();
-        return { text: n.textContent, grown, out: r.left < panel.left || r.right > panel.right || panel.left < 0 || panel.right > innerWidth || panel.top < 0 || panel.bottom > innerHeight, coins: window.__hr.game.coins };
+        const n = document.getElementById('toast');
+        if (!n) return { text: null };
+        const r = n.getBoundingClientRect();
+        const hit = [...document.querySelectorAll('#summary button')].filter((e) => { const b = e.getBoundingClientRect(); return r.left < b.right && b.left < r.right && r.top < b.bottom && b.top < r.bottom; }).length;
+        return { text: n.textContent, out: hit > 0 || r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight, coins: window.__hr.game.coins };
       });
       await sleep(p, 250);
       await snap(p, `session_summary_${tag}.png`);
@@ -1216,7 +1212,7 @@ export const cases = {
       const ok = first.coins === 120 && (ko ? /^2분 보상까지 [12]:\d\d \(\+5\)$/ : /^2-min bonus in [12]:\d\d \(\+5\)$/).test(first.text ?? '') && first.done === false
         && two.coins === 125 && two.text === (ko ? '2분 보상 +5코인' : '2-min bonus +5')
         && five.coins === 130 && five.done && (ko ? '5분 보상 +5코인' : '5-min bonus +5') === five.text && still.coins === 130
-        && sum.coins === 140 && (ko ? /^10분 보상 \+10코인$/ : /^10-min bonus \+10$/).test(sum.text ?? '') && sum.grown < 2 && !sum.out
+        && sum.coins === 140 && (ko ? /^10분 보상 \+10코인/ : /^10-min bonus \+10/).test(sum.text ?? '') && !sum.out
         && done.done && done.coins === 145 && done.text === (ko ? '이번 접속 보상 완료' : 'Session bonuses done') && later.coins === 145
         && (ko ? /^2분 보상까지 / : /^2-min bonus in /).test(again.text ?? '') && again.coins === 145 && p.errs.length === 0;
       if (!ok) bad.push(`${tag} ${JSON.stringify({ first, two, five, still, sum, done, later, again, errs: p.errs })}`);
@@ -1225,7 +1221,7 @@ export const cases = {
     }
     return [bad.length === 0, `${seen.join('; ')} problems=${JSON.stringify(bad)}`];
   },
-  async E56() { // IMPROVEMENTS E27: on the summary one press (Space / click or tap off the controls) throws again; buttons and the offer keep their own; the hook line fits, Korean included; 4 sizes
+  async E56() { // the summary closes by its buttons only: a click or tap elsewhere does nothing, Space only after 1200 ms; 4 sizes
     const bad = [], seen = [];
     for (const [w, h, mob, locale] of [[1280, 720, false, 'en-US'], [800, 450, false, 'ko-KR'], [844, 390, true, 'ko-KR'], [390, 844, true, 'ko-KR']]) {
       const tag = `${w}x${h}`;
@@ -1237,46 +1233,26 @@ export const cases = {
         for (let i = 0; i < 100 && (await state()) !== 'RUN_SUMMARY'; i++) await step(p, 4);
       };
       await toSummary();
-      const look = await p.evaluate(() => {
-        const row = document.getElementById('sumHook'), panel = document.getElementById('summary');
-        if (!row || !panel) return null;
-        const r = row.getBoundingClientRect(), b = panel.getBoundingClientRect();
-        return { text: row.textContent, inside: r.left >= b.left && r.right <= b.right && b.top >= 0 && b.bottom <= innerHeight + 0.5 && b.left >= 0 && b.right <= innerWidth + 0.5, scroll: panel.scrollHeight - panel.clientHeight,
-          font: Math.min(...[...row.children].map((e) => parseFloat(getComputedStyle(e).fontSize))) };
-      });
-      await snap(p, `retry_summary_${tag}.png`);
-      // the widest hook rows (three carried items; one item + the hint) stay on one line inside the panel
-      const wide = await p.evaluate((ko) => {
-        const row = document.getElementById('sumHook'), kept = [...row.childNodes];
-        const fits = (texts) => { row.replaceChildren(...texts.map(([tag, t]) => Object.assign(document.createElement(tag), { textContent: t }))); return row.scrollWidth <= row.clientWidth + 1; };
-        const three = fits([['b', ko ? '다음 투척에도 보유: 자동 캐치 장갑, 세 갈래 분신, 무중력 날개' : 'Saved for next throw: Auto-Reel Glove, Magnet Blast, Zero-G Feather']]);
-        const one = fits([['b', ko ? '다음 투척에도 보유: 자동 캐치 장갑' : 'Saved for next throw: Auto-Reel Glove'], ['span', ko ? '누르면 바로 던지기 (Space)' : 'Click or Space: throw again']]);
-        row.replaceChildren(...kept);
-        return { three, one };
-      }, locale === 'ko-KR');
       // too soon: the press is ignored
       await p.keyboard.press('Space'); await step(p, 2);
       const early = await state();
-      await sleep(p, 450);
+      await sleep(p, 500);
+      await p.keyboard.press('Space'); await step(p, 2);
+      const soon = await state();
+      await sleep(p, 900); // past 1200 ms
+      if (mob) await p.touchscreen?.tap(4, Math.round(h / 2)).catch(() => undefined);
+      await p.mouse.click(4, Math.round(h / 2)); await step(p, 2); // off the panel
+      const off = await state();
+      await p.click('#sumCause'); await step(p, 2); // the panel body
+      const body = await state();
       await p.keyboard.press('Space'); await step(p, 2);
       const space = await state();
       for (let i = 0; i < 200 && (await state()) !== 'RUN_SUMMARY'; i++) { if ((await state()) === 'FLIGHT') await p.evaluate(() => window.__hr.game.forceEnd('stall')); await step(p, 4); }
-      await sleep(p, 450);
-      await p.mouse.click(4, Math.round(h / 2)); await step(p, 2); // off the panel
-      const off = await state();
-      for (let i = 0; i < 200 && (await state()) !== 'RUN_SUMMARY'; i++) { if ((await state()) === 'FLIGHT') await p.evaluate(() => window.__hr.game.forceEnd('stall')); await step(p, 4); }
-      await sleep(p, 450);
-      await p.click('#sumCause'); await step(p, 2); // the panel body
-      const body = await state();
-      for (let i = 0; i < 200 && (await state()) !== 'RUN_SUMMARY'; i++) { if ((await state()) === 'FLIGHT') await p.evaluate(() => window.__hr.game.forceEnd('stall')); await step(p, 4); }
-      await sleep(p, 450);
       await p.click('#btnWorkshop'); await step(p, 2); // a button keeps its own press
       const ws = await state();
-      // font floor at the landscape QA sizes (portrait is letterboxed)
-      const ok = look && look.inside && look.scroll <= 1 && wide.three && wide.one &&(h > w || look.font >= 11.5) && early === 'RUN_SUMMARY'
-        && ['WINDUP', 'FLIGHT'].includes(space) && ['WINDUP', 'FLIGHT'].includes(off) && ['WINDUP', 'FLIGHT'].includes(body) && ws === 'WORKSHOP' && p.errs.length === 0;
-      if (!ok) bad.push(`${tag} ${JSON.stringify({ look, wide, early, space, off, body, ws, errs: p.errs })}`);
-      seen.push(`${tag} "${look?.text}" font ${look?.font?.toFixed(1)}`);
+      const ok = early === 'RUN_SUMMARY' && soon === 'RUN_SUMMARY' && off === 'RUN_SUMMARY' && body === 'RUN_SUMMARY' && ['WINDUP', 'FLIGHT'].includes(space) && ws === 'WORKSHOP' && p.errs.length === 0;
+      if (!ok) bad.push(`${tag} ${JSON.stringify({ early, soon, off, body, space, ws, errs: p.errs })}`);
+      seen.push(`${tag} ${ok ? 'ok' : 'BAD'}`);
       await p.ctx.close();
     }
     return [bad.length === 0, `${seen.join('; ')} problems=${JSON.stringify(bad)}`];
@@ -1341,7 +1317,7 @@ export const cases = {
         if (m === 'passed') {
           const L = await layout(p);
           const inside = (b) => b && b.x >= 0 && b.y >= 0 && b.x + b.w <= L.vw + 0.5 && b.y + b.h <= L.vh + 0.5;
-          const ok = s.state === 'RUN_SUMMARY' && inside(L.panel) && inside(L.again) && inside(L.ws) && Math.abs(L.again.w - L.ws.w) < 0.5 && Math.abs(L.again.h - L.ws.h) < 0.5
+          const ok = s.state === 'RUN_SUMMARY' && inside(L.panel) && inside(L.again) && inside(L.ws) && L.again.w > L.ws.w
             && L.again.x + L.again.w <= L.ws.x && L.cause.fs >= 12 && L.again.fs >= 12 && L.scroll <= 1;
           out.push(`${vp.width}x${vp.height}:${ok ? 'ok' : 'BAD ' + JSON.stringify(L)}`);
           await snap(p, `summary_${vp.width}x${vp.height}.png`);
@@ -1352,7 +1328,8 @@ export const cases = {
         // a catch (tap on time), then the READY Workshop button ends the run; banked coins stay
         await holdSpace(p, 36);
         let g = await G(p), n = 0; while (g.state === 'FLIGHT' && n++ < 2000) { if (g.phase === 'RETURN' && g.ttH !== null && g.ttH <= 1.5) await p.keyboard.press('Space'); await step(p, 1); g = await G(p); }
-        const caught = g.state; await step(p, 60); // E3: a PERFECT catch adds a 0.4 s slow-mo (render 0.6×) before READY
+        const caught = g.state; await step(p, 60); // E3: a PERFECT catch adds a 0.4 s slow-mo (render 0.6×) before the summary
+        await onFromCatch(p);
         const c0 = await p.evaluate(() => ({ coins: window.__hr.game.coins, streak: window.__hr.game.streak }));
         await p.click('#workshopBtn'); await step(p, 2);
         const inWs = await p.evaluate(() => ({ state: window.__hr.game.state, coins: window.__hr.game.coins, streak: window.__hr.game.streak, calls: window.__hr.sdk.calls.slice(-3) }));
@@ -1453,9 +1430,9 @@ export const cases = {
   },
   async E29() { // optional online ranking (ADR 0004): offline = no request + local best; online (mocked) = only the Run Summary posts this run's own record, once; Skip sends nothing, failures fall back quietly; fits
     const LB = 'https://waevdbksckdgdnazmtkl.supabase.co/rest/v1/leaderboards';
-    const board = Array.from({ length: 20 }, (_, i) => ({ nickname: `Pilot${i + 1}`, score: 400 - i * 15, wave: 0, created_at: `2026-12-1${i % 9}T00:00:00Z` }));
+    const board = Array.from({ length: 20 }, (_, i) => ({ nickname: `Pilot${i + 1}`, score: 200 - i * 9, wave: 0, created_at: `2026-12-1${i % 9}T00:00:00Z` }));
     const out = [], errs = [];
-    const toSummary = async (p) => { await throwAnd(p, 'catch'); await throwAnd(p, 'catch'); await throwAnd(p, 'far'); await step(p, 2); return p.evaluate(() => ({ state: window.__hr.game.state, bank: window.__hr.game.summary?.runBank ?? 0, best: Math.round(window.__hr.game.summary?.runBestM ?? 0), coins: window.__hr.game.summary?.bestThrowCoins ?? 0, post: window.__hr.lb.post })); };
+    const toSummary = async (p) => { await throwAnd(p, 'catch'); await throwAnd(p, 'catch'); await throwAnd(p, 'far'); await step(p, 2); return p.evaluate(() => ({ state: window.__hr.game.state, bank: window.__hr.game.summary?.runBank ?? 0, best: Math.round(window.__hr.game.summary?.distanceM ?? 0), coins: window.__hr.game.summary?.bestThrowCoins ?? 0, post: window.__hr.lb.post })); };
     const strip = (p) => p.evaluate(() => { const e = document.getElementById('lbStrip'); return e ? { cls: e.className, msg: document.getElementById('lbMsg')?.textContent, btns: [...e.querySelectorAll('button')].map((b) => b.id) } : null; });
     // 1) offline (?nosdk=1, the default): no request at all, the strip and the panel show the local best only
     {
@@ -1669,7 +1646,8 @@ export const cases = {
     await hookReady(p); await step(p, 2);
     await holdSpace(p, 36);
     let g = await G(p), n = 0; while (g.state === 'FLIGHT' && n++ < 2000) { if (g.phase === 'RETURN' && g.ttH !== null && g.ttH <= 1.5) await p.keyboard.press('Space'); await step(p, 1); g = await G(p); }
-    await step(p, 60); // E3: a PERFECT catch adds a 0.4 s slow-mo (render 0.6×) before READY
+    await step(p, 60); // E3: a PERFECT catch adds a 0.4 s slow-mo (render 0.6×) before the summary
+    await onFromCatch(p);
     await p.click('#workshopBtn'); await step(p, 1);
     await p.click('#buy_arm'); await p.click('#btnBack'); await step(p, 1);
     await p.click('#boomerangBtn'); await step(p, 1); await p.click('#model_triWing'); await p.click('#btnBoomBack'); await step(p, 1);
@@ -1757,55 +1735,40 @@ export const cases = {
     const ok = ['READY', 'WINDUP', 'FLIGHT', 'CAUGHT'].every((st) => states.includes(st)) && seen.every((x) => x.ads === 0) && p.errs.length === 0;
     return [ok, `samples=${seen.length} states=${states.join('>')} adButtonsSeen=${seen.reduce((a, x) => a + x.ads, 0)} errors=${p.errs.join('|')}`];
   },
-  async E05() { // (T14) Double Run: equal ad/"Continue" buttons, video icon + Ad, reward only after adFinished (+ toast), not again within 2 runs
+  async E05() { // rescue: equal ad / "Throw again" buttons, video icon + Ad, the streak kept only after adFinished, once a session
     const p = await open({ init: adSave() });
-    await hookReady(p); await step(p, 2);
-    const caught = await throwAnd(p, 'catch');
+    await bootReady(p); await step(p, 2);
+    await throwAnd(p, 'catch');
     await throwAnd(p, 'near');
-    const run1 = await p.evaluate(() => window.__hr.game.summary);
-    const ad = await box(p, 'offerAd'), cont = await box(p, 'offerSkip');
-    await snap(p, `offer_double_1280x720.png`);
-    const c0 = await p.evaluate(() => window.__hr.game.coins);
-    await p.click('#offerAd');
-    const during = await p.evaluate(() => ({ coins: window.__hr.game.coins, spinner: !!document.getElementById('adSpinner'), flow: window.__hr.ads.state }));
-    await sleep(p, 700);
-    const after = await p.evaluate(() => ({ coins: window.__hr.game.coins, spinner: !!document.getElementById('adSpinner'), toast: document.getElementById('toast')?.textContent, offer: !!document.getElementById('offer'), bank: document.getElementById('sumBank').textContent }));
-    const offers = [];
-    for (let k = 0; k < 3; k++) { await p.click('#btnAgain'); await step(p, 2); await throwAnd(p, 'catch'); await throwAnd(p, 'near'); offers.push(await p.evaluate(() => { const t = document.getElementById('offerAd')?.textContent ?? ''; return /Double run/.test(t) ? 'doubleRun' : /Fetch/.test(t) ? 'fetch' : '-'; })); }
+    const ad = await box(p, 'btnRescue'), again = await box(p, 'btnAgain');
+    const order = await p.evaluate(() => [...document.querySelectorAll('#summary .hr-btnrow button')].map((b) => b.id).join());
+    await snap(p, `rescue_offer_1280x720.png`);
+    await p.click('#btnRescue');
+    const during = await p.evaluate(() => ({ state: window.__hr.game.state, streak: window.__hr.game.streak, spinner: !!document.getElementById('adSpinner') }));
+    await sleep(p, 700); await step(p, 2);
+    const after = await p.evaluate(() => ({ state: window.__hr.game.state, streak: window.__hr.game.streak, rescued: window.__hr.game.save.rescued, ready: window.__hr.game.save.ready, summary: !!document.getElementById('summary'), toast: document.getElementById('toast')?.textContent }));
+    await throwAnd(p, 'near');
+    const second = await p.evaluate(() => ({ rescue: !!document.getElementById('btnRescue'), buttons: [...document.querySelectorAll('#summary .hr-btnrow button')].map((b) => b.id).join() }));
     await p.ctx.close();
-    const ok = caught.state === 'READY' && run1.runBank >= 100 && /Double run/.test(ad.text) && same(ad, cont) && ad.visible && cont.visible && ad.svg && /Ad/.test(ad.text) && /Double run \+\d+/.test(ad.text)
-      && during.coins === c0 && during.spinner && after.coins === c0 + run1.runBank && !after.spinner && /Run doubled/.test(after.toast) && !after.offer
-      && after.bank === `+${run1.runBank * 2}` && JSON.stringify(offers) === '["-","-","doubleRun"]' && p.errs.length === 0;
-    return [ok, `runBank=${run1.runBank} ad=${JSON.stringify(ad)} continue=${JSON.stringify(cont)} during=${JSON.stringify(during)} after=${JSON.stringify(after)} next offers=${offers} errors=${p.errs.join('|')}`];
+    const ok = order === 'btnRescue,btnAgain,btnWorkshop' && same(ad, again) && ad.visible && ad.svg && /^\s*Ad\s+Save streak$/.test(ad.text) && !ad.disabled
+      && during.state === 'RUN_SUMMARY' && during.streak === 0 && during.spinner && after.state === 'READY' && after.streak === 1 && after.rescued && !after.ready && !after.summary && /Streak of 1 kept/.test(after.toast)
+      && !second.rescue && second.buttons === 'btnAgain,btnWorkshop' && p.errs.length === 0;
+    return [ok, `order=${order} ad=${JSON.stringify(ad)} during=${JSON.stringify(during)} after=${JSON.stringify(after)} second=${JSON.stringify(second)} errors=${p.errs.join('|')}`];
   },
-  async E06() { // (T14) Fetch!: shown when dropped ≥ threshold; ad / coins / "Leave it" equal; cooldown timer after use; no midgame on that summary
+  async E06() { // no midgame beside the rescue's ad nor after a catch, even past 180 s; a summary never shows two ad buttons
+    const count = (l) => l.filter((x) => x === 'requestAd:midgame').length;
     const p = await open({ init: adSave() });
-    await hookReady(p); await step(p, 2);
-    await p.evaluate(() => window.__hr.ads.age(400));                // past 180 s: a midgame would be allowed if not for Fetch
+    await bootReady(p); await step(p, 2);
+    await p.evaluate(() => window.__hr.ads.age(400));
+    await throwAnd(p, 'catch'); const afterCatch = count(await calls(p));
     await throwAnd(p, 'far', 220);
-    const sm = await p.evaluate(() => window.__hr.game.summary);
-    const a = await box(p, 'offerAd'), c = await box(p, 'offerCoins'), l = await box(p, 'offerSkip');
-    await snap(p, `offer_fetch_1280x720.png`);
-    const c0 = await p.evaluate(() => window.__hr.game.coins);
-    await p.click('#offerAd'); await sleep(p, 700);
-    const paid = await p.evaluate(() => ({ coins: window.__hr.game.coins, toast: document.getElementById('toast')?.textContent }));
-    const log1 = await calls(p);
+    const s = await p.evaluate(() => ({ rescue: window.__hr.game.summary.rescue, ads: document.querySelectorAll('#summary [data-ad]').length, offer: !!document.getElementById('offer') }));
+    const onRescue = count(await calls(p));
     await p.click('#btnAgain'); await step(p, 2);
-    await throwAnd(p, 'far', 220);
-    const sm2 = await p.evaluate(() => window.__hr.game.summary);
-    await sleep(p, 1100);
-    const timer = await box(p, 'offerAd');
-    await snap(p, `offer_fetch_cooldown_1280x720.png`);
-    const c1 = await p.evaluate(() => window.__hr.game.coins);
-    const price = Number((await box(p, 'offerCoins')).text.match(/\d+/)[0]);
-    await p.click('#offerCoins');
-    const coinPaid = await p.evaluate(() => window.__hr.game.coins);
-    const log2 = await calls(p);
+    await throwAnd(p, 'near'); const plainMiss = count(await calls(p));
     await p.ctx.close();
-    const ok = sm.dropped >= 60 && same(a, c) && same(c, l) && a.svg && /Ad/.test(a.text) && !a.disabled && paid.coins === c0 + Math.round(2 * sm.dropped) && a.text.includes(String(Math.round(2 * sm.dropped))) && /Haul fetched/.test(paid.toast)
-      && !log1.includes('requestAd:midgame') && timer.disabled && /Ready in 4:5\d/.test(timer.text) && coinPaid === c1 - price + sm2.dropped && price === Math.max(80, Math.round(0.6 * sm2.dropped))
-      && !log2.includes('requestAd:midgame') && p.errs.length === 0;
-    return [ok, `dropped=${sm.dropped} ad=${a.text} coins=${c.text} leave=${l.text} equal=${same(a, c) && same(c, l)} paid ${c0}→${paid.coins} timer="${timer.text}" disabled=${timer.disabled} coinFetch ${c1}-${price}+${sm2.dropped}=${coinPaid} midgame=${log2.includes('requestAd:midgame')} errors=${p.errs.join('|')}`];
+    const ok = s.rescue && s.ads === 1 && !s.offer && afterCatch === 0 && onRescue === 0 && plainMiss === 1 && p.errs.length === 0;
+    return [ok, `${JSON.stringify(s)} midgames after catch=${afterCatch} rescue summary=${onRescue} plain miss=${plainMiss} errors=${p.errs.join('|')}`];
   },
   async E07() { // (T14) midgame: not before 180 s, not before run 3 of a first session; on RUN_SUMMARY enter afterwards; never on navigation buttons
     const count = (l) => l.filter((x) => x === 'requestAd:midgame').length;
@@ -1834,15 +1797,15 @@ export const cases = {
   },
   async E08() { // (T14) ?adfail=1: rewarded → "Ad unavailable — try again later", spinner hides, no reward, game continues
     const p = await open({ query: DEFAULT_QUERY + '&adfail=1', init: adSave() });
-    await hookReady(p); await step(p, 2);
+    await bootReady(p); await step(p, 2);
+    await throwAnd(p, 'catch');
     await throwAnd(p, 'far', 220);
-    const c0 = await p.evaluate(() => window.__hr.game.coins);
-    await p.click('#offerAd'); await sleep(p, 400);
-    const r = await p.evaluate(() => ({ coins: window.__hr.game.coins, spinner: !!document.getElementById('adSpinner'), toast: document.getElementById('toast')?.textContent, offer: !!document.getElementById('offerAd'), flow: window.__hr.ads.state }));
+    await p.click('#btnRescue'); await sleep(p, 400);
+    const r = await p.evaluate(() => ({ state: window.__hr.game.state, streak: window.__hr.game.streak, spinner: !!document.getElementById('adSpinner'), toast: document.getElementById('toast')?.textContent, rescue: document.getElementById('btnRescue')?.disabled, flow: window.__hr.ads.state }));
     await p.click('#btnAgain'); await step(p, 2);
     const again = await throwAnd(p, 'catch');
     await p.ctx.close();
-    const ok = r.coins === c0 && !r.spinner && r.toast === 'Ad unavailable — try again later' && r.offer && r.flow === 'IDLE' && again.state === 'READY' && p.errs.length === 0;
+    const ok = r.state === 'RUN_SUMMARY' && r.streak === 0 && !r.spinner && r.toast === 'Ad unavailable — try again later' && r.rescue === false && r.flow === 'IDLE' && again.state === 'READY' && p.errs.length === 0;
     return [ok, `${JSON.stringify(r)} next throw=${again.state} errors=${p.errs.join('|')}`];
   },
   async E09() { // (T14) ?adblock=1 and ?adsdisabled=1: after the first signal no clickable ad button anywhere, a note, coin options work, no popups, 10 runs
@@ -1850,11 +1813,12 @@ export const cases = {
     for (const flag of ['adblock', 'adsdisabled']) {
       const p = await open({ query: DEFAULT_QUERY + `&${flag}=1`, init: adSave({ coins: 2000 }) });
       let dialogs = 0; p.on('dialog', (d) => { dialogs++; void d.dismiss(); });
-      await hookReady(p); await step(p, 2);
+      await bootReady(p); await step(p, 2);
+      await throwAnd(p, 'catch');
       await throwAnd(p, 'far', 220);
-      if (flag === 'adsdisabled') { await p.click('#offerAd'); await sleep(p, 400); await p.click('#btnAgain'); await step(p, 2); await throwAnd(p, 'far', 220); }
-      const ad = await box(p, 'offerAd'), note = await p.evaluate(() => document.getElementById('adNote')?.textContent);
-      const c0 = await p.evaluate(() => window.__hr.game.coins); await p.click('#offerCoins'); const c1 = await p.evaluate(() => window.__hr.game.coins);
+      // ads switched off only shows itself on the first request: the summary is redrawn with the button disabled
+      if (flag === 'adsdisabled') { await p.click('#btnRescue'); await sleep(p, 400); }
+      const ad = await box(p, 'btnRescue'), note = await p.evaluate(() => document.getElementById('adNote')?.textContent);
       await p.click('#btnWorkshop'); await step(p, 1);
       const tw = await box(p, 'tailwindAd'), twNote = await p.evaluate(() => document.getElementById('adNote')?.textContent);
       await p.click('#buyTailwind'); const twOn = await p.evaluate(() => window.__hr.save.data.tailwindThrowsLeft);
@@ -1869,10 +1833,10 @@ export const cases = {
         }
         runs++;
       }
-      out.push({ flag, ad: ad && ad.disabled, note, coinFetch: c1 > c0 - 1 && c1 !== c0, tw: tw && tw.disabled, twNote, twOn, runs, clickableAds, dialogs, errs: p.errs.length });
+      out.push({ flag, ad: ad && ad.disabled, note, tw: tw && tw.disabled, twNote, twOn, runs, clickableAds, dialogs, errs: p.errs.length });
       await p.ctx.close();
     }
-    const ok = out.every((o) => o.ad && o.note === 'Ads unavailable' && o.coinFetch && o.tw && o.twNote === 'Ads unavailable' && o.twOn === 3 && o.runs === 10 && o.clickableAds === 0 && o.dialogs === 0 && o.errs === 0);
+    const ok = out.every((o) => o.ad && o.note === 'Ads unavailable' && o.tw&& o.twNote === 'Ads unavailable' && o.twOn === 3 && o.runs === 10 && o.clickableAds === 0 && o.dialogs === 0 && o.errs === 0);
     return [ok, JSON.stringify(out)];
   },
   async E10() { // (T14) midgame adError → summary usable at once (spinner gone, buttons work)
@@ -1885,7 +1849,7 @@ export const cases = {
     await p.click('#btnAgain'); await step(p, 2);
     const st = await p.evaluate(() => window.__hr.game.state);
     await p.ctx.close();
-    const ok = log.calls.includes('requestAd:midgame') && log.flow.length === 1 && log.flow[0][0] === 'midgame' && log.flow[0][1] === false && waited < 1000 && log.toast === null && st === 'READY' && p.errs.length === 0;
+    const ok = log.calls.includes('requestAd:midgame') && log.flow.length === 1 && log.flow[0][0] === 'midgame' && log.flow[0][1] === false && waited < 1000 && !/Ad unavailable/.test(log.toast ?? '') && st === 'READY' && p.errs.length === 0;
     return [ok, `midgame ${JSON.stringify(log.flow)} spinner gone after ${waited} ms, toast=${log.toast}, Throw again → ${st} errors=${p.errs.join('|')}`];
   },
   async E19() { // (T14, QA 5) no <a>, no fullscreen API, no external URL in the build except the SDK script and the leaderboard (ADR 0004)
@@ -2179,7 +2143,9 @@ export const cases = {
     if (r.env === 'local') {
       await p.keyboard.down('Space'); await p.waitForTimeout(600); await p.keyboard.up('Space');
       // a fresh save's first throws are assist-caught: back on READY the Workshop button ends the run (gameplayStop)
-      await p.waitForFunction(() => window.__hr.game.state === 'READY' && window.__hr.save.data.throwsTotal > 0, null, { timeout: 20000 }).catch(() => undefined);
+      await p.waitForFunction(() => ['READY', 'RUN_SUMMARY'].includes(window.__hr.game.state) && window.__hr.save.data.throwsTotal > 0, null, { timeout: 20000 }).catch(() => undefined);
+      // (the real SDK throttles gameplay calls closer than 1 s apart)
+      if (await p.evaluate(() => window.__hr.game.state === 'RUN_SUMMARY')) { await p.waitForTimeout(1200); await p.click('#btnAgain'); await p.waitForTimeout(1200); }
       const mark = await p.evaluate(() => window.__hr.sdk.calls.length);
       await p.click('#workshopBtn');
       await p.click('#tailwindAd');
@@ -2323,7 +2289,7 @@ cases['E58_800x450'] = e58(800, 450, false, 'en-US');
 cases['E58_844x390m'] = e58(844, 390, true, 'ko-KR');
 cases['E58_390x844m'] = e58(390, 844, true, 'ko-KR');
 
-// UPU benchmark 3 item 4: BEST is drawn from the first READY frame; the first summary says FIRST FLIGHT! and how far along
+// UPU benchmark 3 item 4: BEST is drawn from the first READY frame; the first Run Summary is clean (no FIRST FLIGHT! / journey badges)
 const e59 = (vw, vh, mobile, locale) => async () => {
   const bad = [], tag = `${vw}x${vh}`;
   const p = await open({ viewport: { width: vw, height: vh }, locale, query: DEFAULT_QUERY + (mobile ? '&device=mobile' : '') });
@@ -2341,7 +2307,7 @@ const e59 = (vw, vh, mobile, locale) => async () => {
         return ['sumFirst', 'sumWay'].filter((id) => { const t = document.getElementById(id)?.getBoundingClientRect(); return t && text.some((a) => a.left < t.right - 1 && t.left < a.right - 1 && a.top < t.bottom - 2 && t.top < a.bottom - 2); }); })(),
       covered: [...document.querySelectorAll('.hr-toast')].some((x) => { const a = x.getBoundingClientRect(), b = h.getBoundingClientRect(); return a.height > 0 && a.top < b.bottom && a.bottom > b.top; }) };
   });
-  // throw and never tap to catch; the first throws are assisted, so go on until a miss ends the run
+  // throw and never tap to catch: the first throw is assisted, and its catch opens the first Run Summary
   let state = (await G(p)).state;
   for (let i = 0; i < 400 && state !== 'RUN_SUMMARY'; i++) {
     if (state === 'READY') await p.keyboard.press('Space');
@@ -2351,12 +2317,12 @@ const e59 = (vw, vh, mobile, locale) => async () => {
   else {
     await p.waitForTimeout(250);
     const a = await title();
-    if (!a.first || !/\d+\.\d%/.test(a.way ?? '') || a.over || a.scroll > 1 || !a.inside || a.covered || a.hits.length) bad.push(`first summary ${JSON.stringify(a)}`);
+    if (a.first !== null || a.way !== null || a.over || a.scroll > 1 || !a.inside || a.covered || a.hits.length) bad.push(`first summary ${JSON.stringify(a)}`);
     await snap(p, `e59_summary_${tag}.png`);
   }
   if (p.errs.length) bad.push(`errors=${p.errs.join('|')}`);
   await p.ctx.close();
-  return [bad.length === 0, bad.length ? bad.join('; ') : `BEST from the first frame, FIRST FLIGHT! with the journey % (${tag})`];
+  return [bad.length === 0, bad.length ? bad.join('; ') : `BEST from the first frame, a clean first Run Summary (${tag})`];
 };
 cases['E59_1280x720'] = e59(1280, 720, false, 'en-US');
 cases['E59_800x450'] = e59(800, 450, false, 'en-US');
@@ -2373,7 +2339,8 @@ const e60 = (vw, vh, mobile, locale) => async () => {
   let shot = 0;
   // throws 1–3 catch themselves (assist): three in a row
   for (let k = 0; k < 3; k++) {
-    for (let i = 0; i < 300 && (await look()).state !== 'READY'; i++) await step(p, 4);
+    for (let i = 0; i < 100 && (await look()).state === 'CAUGHT'; i++) await step(p, 4);
+    await onFromCatch(p); // the catch's Run Summary → "Throw again": the same run
     await p.keyboard.press('Space'); await step(p, 2);
     let v = await look(), home = 0;
     for (let i = 0; i < 1500 && v.state !== 'CAUGHT' && v.state !== 'MISSED'; i++) {
@@ -2397,7 +2364,7 @@ const e60 = (vw, vh, mobile, locale) => async () => {
   // the first catch brings the first treasure, so its badge is the coins it banked
   if (!(ko ? /^\+\d+코인$/ : /^\+\d+ coins$/).test(combos[0] ?? '') || combos[1] !== `${word} ×2!` || combos[2] !== `${word} ×3!`) bad.push(`badges ${JSON.stringify(combos)}`);
   if (homes.some((h) => h <= 0 || h > 90)) bad.push(`way home too long (ticks): ${homes}`);
-  // never tap again: the free save takes the first miss, the next one ends the run
+  // the third catch's own Run Summary shows the combo
   let state = (await G(p)).state;
   for (let i = 0; i < 500 && state !== 'RUN_SUMMARY'; i++) {
     if (state === 'READY') await p.keyboard.press('Space');
@@ -2520,6 +2487,7 @@ const e62 = (vw, vh, mobile) => async () => {
   if (g.state !== 'CAUGHT') bad.push(`first throw ${g.state}`);
   if (!said.includes('TREASURE SNATCHED!') || !said.includes('TREASURE BANKED!')) bad.push(`callouts ${said}`);
   await step(p, 80);
+  await onFromCatch(p); // the catch's Run Summary, then READY with the same run
   const ready = await p.evaluate(() => ({ state: window.__hr.game.state, run: window.__hr.game.run, boxes: window.__hr.render.hudBoxes.map((b) => b.id), goals: window.__hr.game.goals, lang: document.documentElement.lang }));
   if (ready.state !== 'READY' || !ready.run.treasure || ready.boxes.includes('goals') || !ready.goals.some((s) => /^TODAY \d+ m · Beat it again tomorrow!$/.test(s)) || ready.lang !== 'en') bad.push(`after the catch ${JSON.stringify(ready)}`);
   // still coached (throw 2 of 5): the panel holds today's record only, as the READY card did
@@ -2537,7 +2505,7 @@ const e62 = (vw, vh, mobile) => async () => {
   if (koButton !== 'Korean') bad.push(`language button ${koButton}`);
   const errs = [...p.errs];
   await p.ctx.close();
-  // a day later: yesterday's 400 m is on READY as the one to beat, and the summary says what today reached
+  // a day later: yesterday's 400 m is on READY as the one to beat; today's best is saved (the summary has no today line)
   const q = await open({ ...view, init: `${adSave({ daily: { lastBasketDay: '2026-12-12', loginStreak: 2, lastSeenDay: '2026-12-12', distance: { day: '2026-12-11', bestM: 400, prevDay: null, prevM: 0 } } })}\n${hangulSpy}` });
   await hookReady(q); await step(q, 2);
   const day2 = await q.evaluate(() => ({ goals: window.__hr.game.goals, card: window.__hr.render.hudBoxes.some((b) => b.id === 'goals'), daily: (document.querySelector('.hr-dailybtn')?.getBoundingClientRect().width ?? 0) > 0 }));
@@ -2547,7 +2515,7 @@ const e62 = (vw, vh, mobile) => async () => {
   await snap(q, `e62_day2_ready_${tag}.png`);
   await holdSpace(q, 14); await step(q, 20); await q.evaluate(() => window.__hr.game.forceEnd('stall')); await step(q, 70);
   const sum = await q.evaluate(() => ({ today: document.getElementById('sumToday')?.textContent ?? null, saved: window.__hr.save.data.daily.distance }));
-  if (!/^Today's best \d+ m · \d+ m to beat yesterday$/.test(sum.today ?? '') || sum.saved.day !== '2026-12-12' || sum.saved.prevM !== 400) bad.push(`summary ${JSON.stringify(sum)}`);
+  if (sum.today !== null || !(sum.saved.bestM > 0) || sum.saved.day !== '2026-12-12' || sum.saved.prevM !== 400) bad.push(`summary ${JSON.stringify(sum)}`);
   // portrait scales the whole stage down (small text there predates 1-C): check fit and scroll only
   const fit = await modalCheck(q, 'SUMMARY', '#summary', vw, vh);
   const unfit = (m) => { const r = JSON.parse(m.slice(m.indexOf('{'))); return r.scroll > 0 || r.x < -0.5 || r.y < -0.5 || r.r > vw + 0.5 || r.b > vh + 0.5; };
@@ -2556,7 +2524,7 @@ const e62 = (vw, vh, mobile) => async () => {
   errs.push(...q.errs);
   await q.ctx.close();
   if (errs.length) bad.push(`errors=${errs.join('|')}`);
-  return [bad.length === 0, bad.length ? bad.join('; ') : `English on ko-KR, treasure banked in ${n} ticks, ${sum.today} (${tag})`];
+  return [bad.length === 0, bad.length ? bad.join('; ') : `English on ko-KR, treasure banked in ${n} ticks, today ${sum.saved.bestM} m (${tag})`];
 };
 cases['E62_1280x720'] = e62(1280, 720, false);
 cases['E62_907x510'] = e62(907, 510, false);
@@ -2725,7 +2693,7 @@ const e65 = (vw, vh, mobile, locale) => async () => {
     }
     // end the run: both of its records are on offer (two catches, then a far miss)
     await throwAnd(p, 'catch'); await throwAnd(p, 'catch'); await throwAnd(p, 'far'); await step(p, 2);
-    const sum = await p.evaluate(() => { const s = window.__hr.game.summary; return { far: Math.round(s.runBestM), coins: s.bestThrowCoins, state: window.__hr.game.state, post: window.__hr.lb.post }; });
+    const sum = await p.evaluate(() => { const s = window.__hr.game.summary; return { far: Math.round(s.distanceM), coins: s.bestThrowCoins, state: window.__hr.game.state, post: window.__hr.lb.post }; });
     if (!(sum.state === 'RUN_SUMMARY' && sum.far > 0 && sum.coins > 0 && sum.far !== 4321 && sum.coins !== 2222) || sum.post.dist !== 'ask' || sum.post.throw !== 'ask') bad.push(`run ${JSON.stringify(sum)}`);
     const askMsg = await p.evaluate(() => document.getElementById('lbMsg')?.textContent);
     if (askMsg !== text.askRun) bad.push(`summary ask ${askMsg}`);
@@ -2733,7 +2701,7 @@ const e65 = (vw, vh, mobile, locale) => async () => {
     if (!strip || strip.h < (vw === 1280 || mobile ? 42 : 0) || !strip.top) bad.push(`summary button ${JSON.stringify(strip)}`);
     sizes.summary = strip?.h;
     await fit(p, 'SUMMARY', '#summary');
-    const hit = await overlapping(p, '#summary h2, #summary .hr-why, #summary .hr-goalbox, #summary .hr-quest, #summary .hr-chips, #summary .hr-offer, #summary .hr-btnrow, #summary #lbStrip, #summary #lbMsg, #summary #lbPostOpen, #summary #lbSkip');
+    const hit = await overlapping(p, '#summary h2, #summary .hr-score, #summary .hr-sumsub, #summary .hr-btnrow, #summary #lbStrip, #summary #lbMsg, #summary #lbPostOpen, #summary #lbSkip');
     if (hit.length) bad.push(`summary overlap ${hit}`);
     await snap(p, `E65-summary_${tag}.png`);
     // the run card: this run's own distance and coin throw, each with its own Post
@@ -2793,7 +2761,7 @@ const e65 = (vw, vh, mobile, locale) => async () => {
   {
     const { p, posts } = await online(save);
     await throwAnd(p, 'catch'); await throwAnd(p, 'catch'); await throwAnd(p, 'far'); await step(p, 2);
-    const sum = await p.evaluate(() => { const s = window.__hr.game.summary; return { far: Math.round(s.runBestM), coins: s.bestThrowCoins }; });
+    const sum = await p.evaluate(() => { const s = window.__hr.game.summary; return { far: Math.round(s.distanceM), coins: s.bestThrowCoins }; });
     await p.click('#lbPostOpen'); await step(p, 1);
     await p.click('#lbPostDist'); await step(p, 1);
     await p.fill('#lbNick', 'Pip'); await p.click('#lbPost'); await sleep(p, 500); await step(p, 1);
@@ -3075,7 +3043,7 @@ const e68 = (vw, vh, mobile, locale) => async () => {
 
   // the Run Summary posts this run's own records: its distance to the all-time distance board, its coin throw to the coin board
   await throwAnd(p, 'catch'); await throwAnd(p, 'catch'); await throwAnd(p, 'far'); await step(p, 2);
-  const sum = await p.evaluate(() => { const s = window.__hr.game.summary; return { far: Math.round(s.runBestM), coins: s.bestThrowCoins, post: window.__hr.lb.post }; });
+  const sum = await p.evaluate(() => { const s = window.__hr.game.summary; return { far: Math.round(s.distanceM), coins: s.bestThrowCoins, post: window.__hr.lb.post }; });
   if (!(sum.far > 0 && sum.coins > 0 && sum.far !== 1728 && sum.coins !== 1234) || sum.post.dist !== 'ask' || sum.post.throw !== 'ask') bad.push(`run ${JSON.stringify(sum)}`);
   await p.click('#lbPostOpen'); await settle();
   v = await look();
@@ -3114,6 +3082,53 @@ cases['E68_1280x720'] = e68(1280, 720, false, 'en-US');
 cases['E68_907x510'] = e68(907, 510, false, 'en-US');
 cases['E68_844x390m'] = e68(844, 390, true, 'ko-KR');
 cases['E68_390x844m'] = e68(390, 844, true, 'ko-KR');
+
+// Run Summary revamp: success and failure (with the ad rescue) show only the score, the ranking strip and their buttons;
+// nothing overlaps (toast included), nothing scrolls, inside the viewport; screenshots summary_{catch,miss}_<size>
+const e69 = (vw, vh, mobile, locale) => async () => {
+  const bad = [], tag = `${vw}x${vh}`;
+  const p = await open({ viewport: { width: vw, height: vh }, locale, query: DEFAULT_QUERY + '&lb=on' + (mobile ? '&device=mobile' : ''), init: adSave({ orders: { day: '2026-12-12', rerolledToday: false, active: [{ id: 'catches10', progress: 9, done: false, claimed: false }, { id: 'acorn1', progress: 0, done: false, claimed: false }, { id: 'runBank800', progress: 0, done: false, claimed: false }] } }) });
+  await p.ctx.route('https://waevdbksckdgdnazmtkl.supabase.co/rest/v1/leaderboards**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  await bootReady(p); await step(p, 2); // not hookReady: the streak save stays, so the miss offers the rescue
+  const look = () => p.evaluate(() => {
+    const panel = document.getElementById('summary'); if (!panel) return null;
+    const rect = (e) => e.getBoundingClientRect();
+    const parts = [...panel.querySelectorAll('h2, .hr-scorebox, .hr-sumsub span, #lbStrip, .hr-btnrow button, #adNote'), ...document.querySelectorAll('.hr-toast')].filter((e) => rect(e).width > 0 && rect(e).height > 0);
+    const name = (e) => e.id || e.className || e.tagName;
+    const overlap = [];
+    for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) {
+      const a = rect(parts[i]), b = rect(parts[j]);
+      if (!parts[i].contains(parts[j]) && !parts[j].contains(parts[i]) && a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5) overlap.push(`${name(parts[i])}×${name(parts[j])}`);
+    }
+    const outside = [panel, ...parts].filter((e) => { const r = rect(e); return r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5; }).map(name);
+    // (the Workshop's red dot hangs over its corner on purpose, so that button's scroll width is not a clipped label)
+    const clipped = [...panel.querySelectorAll('h2, button:not(.hr-dot), .hr-scorebox, .hr-sumsub span')].filter((e) => e.scrollWidth > e.clientWidth + 1).map(name);
+    const scroll = [panel.scrollHeight - panel.clientHeight, panel.scrollWidth - panel.clientWidth, document.documentElement.scrollWidth - innerWidth];
+    return { overlap, outside, clipped, scroll, title: panel.querySelector('h2')?.textContent ?? '', buttons: [...panel.querySelectorAll('.hr-btnrow button')].map((b) => b.id).join(), dist: document.getElementById('sumDist')?.textContent ?? '', coins: !!document.getElementById('sumCoins'), dropped: !!document.getElementById('sumDropped'), strip: !!document.getElementById('lbStrip') };
+  });
+  const check = async (label, buttons) => {
+    await p.waitForTimeout(300);
+    const v = await look();
+    if (!v || v.overlap.length || v.outside.length || v.clipped.length || v.scroll.some((s) => s > 1) || v.buttons !== buttons || !/ m$/.test(v.dist) || !v.title || !v.strip || (label === 'catch' ? !v.coins : !v.dropped)) bad.push(`${label} ${JSON.stringify(v)}`);
+    await snap(p, `summary_${label}_${tag}.png`);
+  };
+  // a catch that also completes an order: the toast is up while the summary shows
+  await holdSpace(p, 14);
+  let g = await G(p), n = 0;
+  while (g.state === 'FLIGHT' && n++ < 3000) { if (g.phase === 'RETURN' && g.ttH !== null && g.ttH <= 1.5) await p.keyboard.press('Space'); await step(p, 1); g = await G(p); }
+  await step(p, 60);
+  await check('catch', 'btnAgain,btnWorkshop');
+  await p.click('#btnAgain'); await step(p, 2);
+  await holdSpace(p, 36); await step(p, 20); await p.evaluate(() => window.__hr.game.forceEnd('stall')); await step(p, 70);
+  await check('miss', 'btnRescue,btnAgain,btnWorkshop');
+  if (p.errs.length) bad.push(`errors=${p.errs.join('|')}`);
+  await p.ctx.close();
+  return [bad.length === 0, bad.length ? bad.join('; ') : `catch + miss Run Summary: no overlap, no scroll, buttons in order (${tag})`];
+};
+cases['E69_1280x720'] = e69(1280, 720, false, 'en-US');
+cases['E69_907x510'] = e69(907, 510, false, 'en-US');
+cases['E69_844x390m'] = e69(844, 390, true, 'ko-KR');
+cases['E69_390x844m'] = e69(390, 844, true, 'ko-KR');
 export { open, hookReady };
 
 /** run one case: an exception is a FAIL; a failed case's pages are captured before its contexts close */
