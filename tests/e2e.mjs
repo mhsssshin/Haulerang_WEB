@@ -523,7 +523,7 @@ export const cases = {
     }
     return [out.every((x) => x.endsWith(' ok')) && errs.length === 0, `${out.join(' | ')} errors=${errs.join('|')}`];
   },
-  async E36() { // E1: the throw leaves at ~45°, the camera rides up and down (zooming out high), the apex swing and the dive home stay on screen
+  async E36b() { // (was a second "E36", silently replaced by the rank-card case below) E1: the throw leaves at ~45°, the camera rides up and down (zooming out high), the apex swing and the dive home stay on screen
     const p = await open({ init: adSave({ relics: ['kite'], bestM: 150 }) });
     await hookReady(p); await step(p, 2);
     await holdSpace(p, 34);
