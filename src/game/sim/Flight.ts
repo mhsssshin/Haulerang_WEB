@@ -36,7 +36,7 @@ export function createThrow(seed: number, loadout: Loadout, opts: ThrowOpts = {}
   const queue = [...(start ? [start] : []), ...carried].slice(0, ITEMS.queueMax);
   return {
     seed: seed >>> 0, stats: resolveStats(loadout), event: loadout.event ?? null,
-    throwIndex: loadout.throwIndex, assistSetting: loadout.assistSetting, relics: [...loadout.relics], windOfDay: loadout.windOfDay,
+    throwIndex: loadout.throwIndex, treasure: loadout.treasure === true, assistSetting: loadout.assistSetting, relics: [...loadout.relics], windOfDay: loadout.windOfDay,
     world: opts.world ?? true, snagged: [], haul: [], relic: null, activeObjects: 0, maxActiveObjects: 0,
     phase: 'WINDUP', tick: 0, flightTicks: 0, windTicks: 0, p: 0, perfect: false, v0: 0,
     reels: opts.reels ? [...opts.reels] : opts.slot ? reelsFor(seed >>> 0) : null,

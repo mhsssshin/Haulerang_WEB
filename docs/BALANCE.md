@@ -108,6 +108,10 @@ Star Lantern spin burn × 0.87 (lasts 15 % longer).
 | gustZone | 0 | 0 | updraft only since E2 (the half that blew down is no longer spawned): vertical impulse +1,700 px/s × (1 + 1.2 × min(1, x / 2,500 px)), cap 4,500; dies out in 2.2 s (5 time constants), 3 × faster in RETURN. E22: a rising gust is a bonus, not a hazard: it holds sag × 0.4 for 90 ticks like a ring and lifts on the way out only; on the way home any remaining lift fades out inside 600 px of the hand (`gustReturnCushionPx`), though it still pushes up to hand height. 19/19, hash `65c497931751fed3` | biome 2 |
 | relic | 0 | 0.15 (T17; was 0.25) | unlock on catch | one per biome |
 Mass is multiplied by `massMul × model.massMul` when picked up. `m = 1 + Σ effective mass`.
+
+**First treasure (1-C, `TREASURE` in data/objects.ts):** while a save has no catch, throws 1–3 (the auto-catch throws)
+carry one golden acorn at x = 200 px, snagged at any height. 40 coins, mass 0 (the flight is unchanged), no first-time
+codex bonus, never in the Daily Run. 19/19, hash `065cd94b7d0f9406`.
 Relics (T08): only the **next** relic stands in the world (relic b + 1 appears once relic b is retrieved); it is a band, so
 passing its x snags it at any height. Misty = every biome past the next un-retrieved relic's biome.
 Sea wind: ±40 px/s² per seeded 50 m band (Lighthouse Cliffs only). Updraft columns: one seeded column per 100 m Canyon

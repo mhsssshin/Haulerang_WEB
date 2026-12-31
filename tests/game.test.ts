@@ -134,9 +134,10 @@ test('camera: rests with the hand at 22 %; zooms out to 0.35 with distance; keep
   assert(handScreen >= 0 && handScreen <= 1280 && boomScreen >= 0 && boomScreen <= 1280, `hand ${handScreen.toFixed(0)} boom ${boomScreen.toFixed(0)}`);
 });
 
-test('locales: ko has exactly the en key set; ko-KR → ko, fr-FR → en; {n} substitution', () => {
+test('locales: ko has exactly the en key set; Auto is English for every system locale; {n} substitution', () => {
   eq(Object.keys(LOCALES.ko).sort(), Object.keys(LOCALES.en).sort());
-  eq([pickLocale('ko-KR'), pickLocale('fr-FR'), pickLocale('en-US', 'ko')], ['ko', 'en', 'ko']);
+  eq([pickLocale('ko-KR'), pickLocale('fr-FR'), pickLocale('en-US', 'ko')], ['en', 'en', 'ko']); // owner 2026-12-31: English by default
+  eq(Object.entries(LOCALES.en).filter(([, v]) => /[가-힣]/.test(v)).map(([k]) => k), [], 'no Korean in the English table');
   eq(t('en', 'hud.metres', { n: 12 }), '12 m');
 });
 
@@ -159,7 +160,7 @@ test('fonts: every character of every locale string is in the bundled subset (re
   eq(missing, []);
 });
 
-test('locales: every key non-empty in en and ko with the same {placeholders}; auto follows the SDK, an override wins', () => {
+test('locales: every key non-empty in en and ko with the same {placeholders}; auto is English, an override wins', () => {
   const ph = (v: string): string => (v.match(/\{\w+\}/g) ?? []).sort().join(',');
   const bad: string[] = [];
   for (const k of Object.keys(LOCALES.en) as Array<keyof typeof LOCALES.en>) {
@@ -167,7 +168,7 @@ test('locales: every key non-empty in en and ko with the same {placeholders}; au
     if (!en.trim() || !ko.trim() || ph(en) !== ph(ko)) bad.push(k);
   }
   eq(bad, [], 'keys with empty text or mismatched placeholders');
-  eq([pickLocale('ko', 'auto'), pickLocale('ko-KR', 'en'), pickLocale('de-DE', 'auto'), pickLocale('', 'auto')], ['ko', 'en', 'en', 'en']);
+  eq([pickLocale('ko', 'auto'), pickLocale('en-US', 'ko'), pickLocale('de-DE', 'auto'), pickLocale('', 'auto')], ['en', 'ko', 'en', 'en']);
 });
 
 test('pull tooltip: up for every player until the first throw of a session, longer while the coach runs', () => {

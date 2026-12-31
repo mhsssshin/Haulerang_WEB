@@ -1,7 +1,7 @@
 // Seeded chunk spawner (PRD §5.6): the content of a 100 m chunk is a pure function of (throw seed, chunk index, ctx).
 // It is keyed to the boomerang's world x — there is deliberately no camera parameter.
 import { TUNING } from '../data/tuning';
-import { OBJECTS, SPAWN_ORDER, HAUL_KINDS } from '../data/objects';
+import { OBJECTS, SPAWN_ORDER, HAUL_KINDS, TREASURE } from '../data/objects';
 import { biomeAtM, RELIC_ORDER } from '../data/biomes';
 import { mulberry32, hash32 } from '../../core/rng';
 import { arcPx } from './GlideLine';
@@ -17,13 +17,17 @@ export interface ChunkCtx {
   relicsRetrieved: number;
   /** E28: the throw's run event (extra loot, appended last) */
   event?: RunEventId | null;
+  /** this throw carries the first treasure (meta/Treasure) */
+  treasure?: boolean;
 }
-export interface Spawn { id: number; kind: ObjectKind; x: number; y: number; r: number; band: boolean; gustSign: 1 | -1; /** E25: sky lane loot */ sky?: true; /** E28: golden fruit */ gold?: true }
+export interface Spawn { id: number; kind: ObjectKind; x: number; y: number; r: number; band: boolean; gustSign: 1 | -1; /** E25: sky lane loot */ sky?: true; /** E28: golden fruit */ gold?: true; /** the first treasure */ treasure?: true }
 
 /** no objects this close to the thrower (they would be snagged on release) */
 export const SPAWN_MIN_X_PX = 150;
 /** ids are chunkIndex × ID_STRIDE + n */
 export const ID_STRIDE = 1000;
+/** the first treasure's id inside chunk 0 */
+export const TREASURE_SLOT = 998;
 /** the relic's id inside its chunk */
 export const RELIC_SLOT = 999;
 
@@ -79,6 +83,8 @@ export function chunkContent(seed: number, chunkIndex: number, ctx: ChunkCtx): S
   if (chunkIndex >= PLANET_GEMS.firstChunk && !misty) n = planetGems(seed, chunkIndex, x0, L, out, n);
   if (!misty) n = skyLane(seed, chunkIndex, x0, L, out, n);
   if (ctx.event && !misty) eventLoot(ctx.event, seed, chunkIndex, x0, L, table.bandAboveHandPx, out, n);
+  // fixed place, no random draw: the rest of the chunk is exactly what it was without it
+  if (ctx.treasure && chunkIndex === 0) out.push({ id: TREASURE_SLOT, kind: TREASURE.kind, x: TREASURE.x, y: TUNING.hand.y + TREASURE.aboveHandPx, r: OBJECTS[TREASURE.kind].radiusPx, band: true, gustSign: 1, treasure: true });
   return out;
 }
 
@@ -201,16 +207,16 @@ function eventLoot(event: RunEventId, seed: number, chunkIndex: number, x0: numb
 
 // Memo of the pure function above: one numeric-keyed map per (seed, relics) context, the 8 most recent kept. The sim
 // asks for the 3 chunks around the boomerang every tick (Predict runs 120 ticks on a clone), so lookups must be cheap.
-interface ThrowMemo { seed: number; relics: number; event: RunEventId | null; chunks: Map<number, Spawn[]> }
+interface ThrowMemo { seed: number; relics: number; event: RunEventId | null; treasure: boolean; chunks: Map<number, Spawn[]> }
 const MEMOS: ThrowMemo[] = [];
 const MEMO_THROWS = 8;
 export function chunkCached(seed: number, chunkIndex: number, ctx: ChunkCtx): readonly Spawn[] {
   let m = MEMOS[0];
-  const event = ctx.event ?? null;
-  if (!m || m.seed !== seed || m.relics !== ctx.relicsRetrieved || m.event !== event) {
-    const i = MEMOS.findIndex((x) => x.seed === seed && x.relics === ctx.relicsRetrieved && x.event === event);
+  const event = ctx.event ?? null, treasure = ctx.treasure === true;
+  if (!m || m.seed !== seed || m.relics !== ctx.relicsRetrieved || m.event !== event || m.treasure !== treasure) {
+    const i = MEMOS.findIndex((x) => x.seed === seed && x.relics === ctx.relicsRetrieved && x.event === event && x.treasure === treasure);
     if (i >= 0) { m = MEMOS[i] as ThrowMemo; MEMOS.splice(i, 1); }
-    else m = { seed, relics: ctx.relicsRetrieved, event, chunks: new Map() };
+    else m = { seed, relics: ctx.relicsRetrieved, event, treasure, chunks: new Map() };
     MEMOS.unshift(m);
     if (MEMOS.length > MEMO_THROWS) MEMOS.pop();
   }

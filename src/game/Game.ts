@@ -2,6 +2,8 @@
 // RUN_SUMMARY → READY | WORKSHOP; READY → WORKSHOP ends the run. A catch banks (meta/Economy), a miss drops the haul. Pure of the DOM and the clock: the shell feeds it
 // one TickInput per tick and reads `view` to draw.
 import { discover, type CodexFind } from './meta/Codex';
+import { treasureDue } from './meta/Treasure';
+import { recordDistance, distanceView } from './meta/DailyDistance';
 import { createThrow, stepThrow, isOver, throwResult } from './sim/Flight';
 import { predictArrival, type Prediction } from './sim/Predict';
 import { ticksToHand } from './sim/Catch';
@@ -131,7 +133,7 @@ export class Game {
     return {
       levels: { ...s.upgrades }, model: s.models.equipped, streak: this.streak,
       tailwind: s.tailwindThrowsLeft > 0, windOfDay: this.windOfDay, relics: [...s.relics], bestM: s.bestM,
-      throwIndex: s.throwsTotal, assistSetting: s.settings.assist,
+      throwIndex: s.throwsTotal, assistSetting: s.settings.assist, treasure: this.dailyRun === null && treasureDue(s),
       startItem: s.items.equipped, swap: s.items.swap, carry: [...s.carryItems],
       event: this.dailyRun !== null ? null : this.events.current?.id ?? null, // E28: the ranked course stays plain
     };
@@ -154,7 +156,7 @@ export class Game {
     if (!st.world) return false;
     const c0 = Math.floor(st.x / 1000);
     for (let c = c0; c <= c0 + 1; c++) {
-      for (const o of chunkCached(st.seed, c, { relicsRetrieved: st.relics.length, event: st.event })) {
+      for (const o of chunkCached(st.seed, c, { relicsRetrieved: st.relics.length, event: st.event, treasure: st.treasure })) {
         if (o.kind === 'relic' && o.x >= st.x && o.x <= st.x + RELIC_VIEW_PX && !st.snagged.includes(o.id)) return true;
       }
     }
@@ -288,6 +290,7 @@ export class Game {
     this.lastResult = r;
     const s = this.save;
     s.stats.stretchTicks += r.stretchTicks;
+    recordDistance(s.daily.distance, this.day, r.distanceM);
     s.carryItems = carryOver(st, s.items.equipped); // E25: caught or not
     // bank before progress: the PB bonus and misty zones use the state the throw was flown in (BALANCE §5)
     const b = bank({ r, bestM: s.bestM, relicsRetrieved: s.relics.length, combo: this.run.combo + eventStreakAdd(st.event), windOfDay: this.windOfDay, firstCatchEver: s.stats.catches === 0, bonusMul: relicBonus(s.relics, 'coins') * incomeMul(s) });
@@ -296,6 +299,7 @@ export class Game {
     if (r.caught) {
       s.coins += b.bank;
       runCatch(this.run, b.bank, r.distanceM);
+      if (r.haul.some((h) => h.treasure)) this.run.treasure = true;
       s.stats.catches++;
       if (r.quality === 'perfect') s.stats.perfects++;
       s.stats.bestStreak = Math.max(s.stats.bestStreak, this.run.streak);
@@ -340,6 +344,8 @@ export class Game {
         quest: questView(s),
         questPaid: this.runQuestPaid,
         first: !s.summarySeen,
+        treasure: this.run.treasure,
+        today: distanceView(s.daily.distance, this.day),
         wayPct: journeyAt(Math.max(s.bestM, s.quest.bestM)).pct,
       };
       s.summarySeen = true;

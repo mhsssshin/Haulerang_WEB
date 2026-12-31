@@ -22,7 +22,7 @@ const WORKERS = Math.max(1, Math.floor(Number(process.env.WORKERS)) || 4);
 const SMOKE = ['E00', 'E01', 'E02', 'E02c', 'E22', 'E17', 'E36', 'E29', 'E11', 'E13', 'E16', 'E59_390x844m'];
 const TIER = process.argv.includes('--smoke') ? 'smoke' : process.env.TIER || 'full';
 /** frame-time budgets, load times and audio-gain sampling read the wall clock: nothing else may run beside them */
-const SERIAL = /^(E24|E21b$|E25$|E27$|E10$|E12$|E20$)/;
+const SERIAL = /^(E24|E21b$|E25$|E27$|E10$|E12$|E20$|E63$)/;
 if (SAVE) mkdirSync(SHOTS, { recursive: true });
 if (!existsSync('dist/index.html')) { console.error('dist/ missing: run `npm run build` first'); process.exit(1); }
 
@@ -42,12 +42,15 @@ async function newContext(opts) {
   return ctx;
 }
 
+/** the Settings language set to Korean, on top of whatever save the case seeds */
+const pickKorean = `try { const k = 'haulerang_save_v1', s = JSON.parse(localStorage.getItem(k) || '{"v":2}'); if (!s.settings || !s.settings.locale || s.settings.locale === 'auto') { s.settings = { ...s.settings, locale: 'ko' }; localStorage.setItem(k, JSON.stringify(s)); } } catch {}`;
 /** TEST_PLAN §3 default flags; `sdk: 'real'` loads the real SDK script (network), anything else blocks it */
 export const DEFAULT_QUERY = 'nosdk=1&test=1&manual=1&adfast=1&seed=7&day=2026-12-12';
-async function open({ query = DEFAULT_QUERY, viewport = { width: 1280, height: 720 }, sdk = 'blocked', locale = 'en-US', init } = {}) {
+async function open({ query = DEFAULT_QUERY, viewport = { width: 1280, height: 720 }, sdk = 'blocked', locale = 'en-US', init, koSetting = locale.startsWith('ko') } = {}) {
   const ctx = await newContext({ viewport, locale, deviceScaleFactor: 1 });
   if (sdk !== 'real') await ctx.route('https://sdk.crazygames.com/**', (r) => r.abort());
   if (init) await ctx.addInitScript(init);
+  if (koSetting) await ctx.addInitScript(pickKorean); // Auto is English: the Korean cases choose KO in the save
   const page = await ctx.newPage();
   page.errs = []; page.warns = [];
   page.on('pageerror', (e) => page.errs.push(e.message));
@@ -1324,7 +1327,7 @@ export const cases = {
     errs.push(...p.errs); await p.ctx.close();
     let coins = 1000; const buyOk = buys.every((b, i) => { coins -= b.expect; return b.c === b.expect && b.coins === coins && b.storedArm === i + 1 && b.storedCoins === coins && b.text === String(coins); });
     const ok = sizes.every((x) => x.endsWith(':ok')) && locksOk && JSON.stringify(shown) === JSON.stringify(expected) && buyOk && /Speed 56 → 65 m\/s/.test(buys[2].prev)
-      && st.stored.tailwindThrowsLeft === 3 && /3 throws left/.test(st.tw) && st.lockedDisabled
+      && st.stored.tailwindThrowsLeft === 3 && /throws left: 3/.test(st.tw) && st.lockedDisabled
       && re.lv === 'Lv 3/16' && re.tw === 3 && re.coins === st.stored.coins && errs.length === 0;
     return [ok, `fit ${sizes.join(' ')} costs=${JSON.stringify(shown)} buys=${JSON.stringify(buys.map((b) => [b.c, b.coins, b.storedArm, b.prev]))} tailwind="${st.tw}" reload=${JSON.stringify(re)} errors=${errs.join('|')}`];
   },
@@ -1585,8 +1588,8 @@ export const cases = {
       && koLabel === '돌아가기' && same && after.hint === '일시정지' && after.muted === true && p.errs.length === 0;
     return [ok, `caught=${g.state} saved=${JSON.stringify(before)} restored=${JSON.stringify(after)} koBack=${koLabel} errors=${p.errs.join('|')}`];
   },
-  async E11() { // (T13) locale from the SDK/browser: fr-FR → EN, ko-KR → KO; the settings override wins and persists
-    const hintOf = async (locale, query = DEFAULT_QUERY) => { const p = await open({ locale, query }); await hookReady(p); await step(p, 2); const r = await p.evaluate(() => ({ hint: window.__hr.game.hint, pause: document.getElementById('pauseBtn').getAttribute('aria-label') })); const e = p.errs; await p.ctx.close(); return { ...r, e }; };
+  async E11() { // (T13) Auto is English for every SDK/browser locale, ko-KR included; the settings override wins and persists
+    const hintOf = async (locale, query = DEFAULT_QUERY) => { const p = await open({ locale, query, koSetting: false });await hookReady(p); await step(p, 2); const r = await p.evaluate(() => ({ hint: window.__hr.game.hint, pause: document.getElementById('pauseBtn').getAttribute('aria-label') })); const e = p.errs; await p.ctx.close(); return { ...r, e }; };
     const fr = await hintOf('fr-FR'), ko = await hintOf('ko-KR'), en = await hintOf('en-GB');
     const p = await open({ locale: 'fr-FR', init: () => { if (!sessionStorage.getItem('s')) { sessionStorage.setItem('s', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, settings: { locale: 'ko' } })); } } });
     await hookReady(p); await step(p, 2);
@@ -1594,7 +1597,7 @@ export const cases = {
     await p.click('#pauseBtn'); await p.click('#btnSettings'); await p.click('#lang_auto');
     const back = await p.evaluate(() => document.getElementById('btnSettingsBack').textContent);
     await p.ctx.close();
-    const ok2 = fr.hint === 'TAP TO THROW' && en.hint === 'TAP TO THROW' && ko.hint !== 'TAP TO THROW' && ko.pause === '일시정지' && over === ko.hint && back === 'Back' && [fr, ko, en].every((x) => x.e.length === 0) && p.errs.length === 0;
+    const ok2 = fr.hint === 'TAP TO THROW' && en.hint === 'TAP TO THROW' && ko.hint === 'TAP TO THROW' && ko.pause === 'Pause' && over === '탭해서 던지기' && back === 'Back' && [fr, ko, en].every((x) => x.e.length === 0) && p.errs.length === 0;
     return [ok2, `fr=${fr.hint}/${fr.pause} ko=${ko.hint}/${ko.pause} en=${en.hint} override(ko on fr-FR)=${over} → auto: ${back} errors=${p.errs.join('|')}`];
   },
   async E13() { // (T13) mobile layout from the device type only: desktop with touch → desktop layout; ?device=mobile → ≥ 48 px buttons, no overlap with the hand or HUD
@@ -2284,7 +2287,8 @@ const e60 = (vw, vh, mobile, locale) => async () => {
   }
   const word = ko ? '캐치 연속' : 'CATCH COMBO';
   if (shot === 0) bad.push('the zone never showed GOOD');
-  if (combos[0] !== null || combos[1] !== `${word} ×2!` || combos[2] !== `${word} ×3!`) bad.push(`badges ${JSON.stringify(combos)}`);
+  // the first catch brings the first treasure, so its badge is the coins it banked
+  if (!(ko ? /^\+\d+코인$/ : /^\+\d+ coins$/).test(combos[0] ?? '') || combos[1] !== `${word} ×2!` || combos[2] !== `${word} ×3!`) bad.push(`badges ${JSON.stringify(combos)}`);
   if (homes.some((h) => h <= 0 || h > 90)) bad.push(`way home too long (ticks): ${homes}`);
   // never tap again: the free save takes the first miss, the next one ends the run
   let state = (await G(p)).state;
@@ -2293,7 +2297,7 @@ const e60 = (vw, vh, mobile, locale) => async () => {
     await step(p, 60); state = (await G(p)).state;
   }
   const sum = await p.evaluate(() => { const el = document.getElementById('summary'); return { combo: document.getElementById('sumCombo')?.textContent ?? null, scroll: el ? el.scrollHeight - el.clientHeight : -1 }; });
-  if (sum.combo !== (ko ? '캐치 연속 ×3' : 'catch ×3') || sum.scroll > 1) bad.push(`summary ${state} ${JSON.stringify(sum)}`);
+  if (sum.combo !== (ko ? '캐치 연속 ×3' : 'Combo ×3') || sum.scroll > 1) bad.push(`summary ${state} ${JSON.stringify(sum)}`);
   await p.waitForTimeout(250);
   await snap(p, `e60_summary_${tag}.png`);
   if (p.errs.length) bad.push(`errors=${p.errs.join('|')}`);
@@ -2359,6 +2363,84 @@ cases['E61_1280x720'] = e61(1280, 720, false, 'en-US');
 cases['E61_907x510'] = e61(907, 510, false, 'en-US');
 cases['E61_844x390m'] = e61(844, 390, true, 'ko-KR');
 cases['E61_390x844m'] = e61(390, 844, true, 'ko-KR');
+// 1-C: English UI on any system locale (canvas and DOM), the first treasure, today's distance on READY and the summary
+/** collects every Hangul string the canvas is asked to draw */
+const hangulSpy = `window.__ko = []; for (const f of ['fillText', 'strokeText']) { const o = CanvasRenderingContext2D.prototype[f]; CanvasRenderingContext2D.prototype[f] = function (s, ...a) { if (/[ㄱ-ㅎ가-힣]/.test(s)) window.__ko.push(String(s)); return o.call(this, s, ...a); }; }`;
+const hangulIn = (p, where) => p.evaluate((w) => {
+  const attrs = [...document.querySelectorAll('*')].flatMap((e) => ['aria-label', 'title', 'placeholder', 'alt', 'data-say', 'data-nudge', 'data-gift'].map((a) => e.getAttribute(a)).filter(Boolean));
+  return [document.body.innerText, ...attrs, ...window.__ko].filter((s) => /[ㄱ-ㅎ가-힣]/.test(s)).slice(0, 4).map((s) => `${w}: ${s}`);
+}, where);
+const e62 = (vw, vh, mobile) => async () => {
+  const bad = [], tag = `${vw}x${vh}`, extra = mobile ? '&device=mobile' : '';
+  const view = { viewport: { width: vw, height: vh }, locale: 'ko-KR', koSetting: false, query: DEFAULT_QUERY + extra };
+  const p = await open({ ...view, init: hangulSpy });
+  await hookReady(p); await step(p, 2);
+  bad.push(...await hangulIn(p, 'first READY'));
+  // the first throw: one press, the treasure is snatched on the way out and banked by the auto-catch
+  await p.keyboard.press('Space');
+  const said = [];
+  let n = 0, g = await G(p);
+  while ((g.state === 'WINDUP' || g.state === 'FLIGHT' || n === 0) && n < 1800) {
+    await step(p, 1); n++;
+    const c = await p.evaluate(() => window.__hr.render.vfx.callout);
+    if (c && said.at(-1) !== c) { said.push(c); if (c.startsWith('TREASURE')) await snap(p, `e62_${c.includes('BANKED') ? 'banked' : 'snatched'}_${tag}.png`); }
+    g = await G(p);
+  }
+  if (g.state !== 'CAUGHT') bad.push(`first throw ${g.state}`);
+  if (!said.includes('TREASURE SNATCHED!') || !said.includes('TREASURE BANKED!')) bad.push(`callouts ${said}`);
+  await step(p, 80);
+  const ready = await p.evaluate(() => ({ state: window.__hr.game.state, run: window.__hr.game.run, boxes: window.__hr.render.hudBoxes.map((b) => b.id), goals: window.__hr.game.goals, lang: document.documentElement.lang }));
+  if (ready.state !== 'READY' || !ready.run.treasure || !ready.boxes.includes('goals') || !ready.goals.some((s) => /^TODAY \d+ m · Beat it again tomorrow!$/.test(s)) || ready.lang !== 'en') bad.push(`after the catch ${JSON.stringify(ready)}`);
+  bad.push(...await hudCheck(p, 'READY first', vw, vh), ...await hangulIn(p, 'READY'));
+  await snap(p, `e62_ready_${tag}.png`);
+  for (const [open_, close] of [['#workshopBtn', '#btnBack'], ['#boomerangBtn', '#btnBoomBack'], ['#pauseBtn', null]]) {
+    await p.click(open_); await step(p, 1); bad.push(...await hangulIn(p, open_));
+    if (close) { await p.click(close); await step(p, 1); }
+  }
+  await p.click('#btnSettings'); await step(p, 1); bad.push(...await hangulIn(p, 'settings'));
+  const koButton = await p.evaluate(() => document.getElementById('lang_ko')?.textContent);
+  if (koButton !== 'Korean') bad.push(`language button ${koButton}`);
+  const errs = [...p.errs];
+  await p.ctx.close();
+  // a day later: yesterday's 400 m is on READY as the one to beat, and the summary says what today reached
+  const q = await open({ ...view, init: `${adSave({ daily: { lastBasketDay: '2026-12-12', loginStreak: 2, lastSeenDay: '2026-12-12', distance: { day: '2026-12-11', bestM: 400, prevDay: null, prevM: 0 } } })}\n${hangulSpy}` });
+  await hookReady(q); await step(q, 2);
+  const day2 = await q.evaluate(() => ({ goals: window.__hr.game.goals, card: window.__hr.render.hudBoxes.some((b) => b.id === 'goals'), daily: (document.querySelector('.hr-dailybtn')?.getBoundingClientRect().width ?? 0) > 0 }));
+  if (!day2.card || !day2.daily || !day2.goals.includes('TODAY 0 m · 400 m to beat yesterday')) bad.push(`day two READY ${JSON.stringify(day2)}`);
+  bad.push(...await hudCheck(q, 'READY day two', vw, vh), ...await hangulIn(q, 'READY day two'));
+  await snap(q, `e62_day2_ready_${tag}.png`);
+  await holdSpace(q, 14); await step(q, 20); await q.evaluate(() => window.__hr.game.forceEnd('stall')); await step(q, 70);
+  const sum = await q.evaluate(() => ({ today: document.getElementById('sumToday')?.textContent ?? null, saved: window.__hr.save.data.daily.distance }));
+  if (!/^Today's best \d+ m · \d+ m to beat yesterday$/.test(sum.today ?? '') || sum.saved.day !== '2026-12-12' || sum.saved.prevM !== 400) bad.push(`summary ${JSON.stringify(sum)}`);
+  // portrait scales the whole stage down (small text there predates 1-C): check fit and scroll only
+  const fit = await modalCheck(q, 'SUMMARY', '#summary', vw, vh);
+  const unfit = (m) => { const r = JSON.parse(m.slice(m.indexOf('{'))); return r.scroll > 0 || r.x < -0.5 || r.y < -0.5 || r.r > vw + 0.5 || r.b > vh + 0.5; };
+  bad.push(...(vh > vw ? fit.filter(unfit) : fit), ...await hangulIn(q, 'summary'));
+  await snap(q, `e62_day2_summary_${tag}.png`);
+  errs.push(...q.errs);
+  await q.ctx.close();
+  if (errs.length) bad.push(`errors=${errs.join('|')}`);
+  return [bad.length === 0, bad.length ? bad.join('; ') : `English on ko-KR, treasure banked in ${n} ticks, ${sum.today} (${tag})`];
+};
+cases['E62_1280x720'] = e62(1280, 720, false);
+cases['E62_907x510'] = e62(907, 510, false);
+cases['E62_390x844m'] = e62(390, 844, true);
+// 1-C wall clock (real rAF, no ?manual=1): load → first throw ≤ 5 s, → treasure banked ≤ 30 s
+cases['E63'] = async () => {
+  const out = [];
+  let ok = true;
+  for (const [w, h, extra] of [[1280, 720, ''], [390, 844, '&device=mobile']]) {
+    const p = await open({ viewport: { width: w, height: h }, query: 'nosdk=1&test=1&seed=7&day=2026-12-12' + extra });
+    await p.waitForFunction(() => window.__hr, null, { timeout: 15000, polling: 'raf' });
+    await p.keyboard.press('Space');
+    const thrown = await (await p.waitForFunction(() => (window.__hr.game.state === 'FLIGHT' ? performance.now() : null), null, { timeout: 10000, polling: 'raf' })).jsonValue();
+    const banked = await (await p.waitForFunction(() => (window.__hr.game.run.treasure ? performance.now() : null), null, { timeout: 30000, polling: 'raf' })).jsonValue();
+    ok = ok && thrown <= 5000 && banked <= 30000 && p.errs.length === 0;
+    out.push(`${w}x${h}: first throw ${(thrown / 1000).toFixed(2)} s, treasure banked ${(banked / 1000).toFixed(2)} s`);
+    await p.ctx.close();
+  }
+  return [ok, out.join(' | ')];
+};
 export { open, hookReady };
 
 /** run one case: an exception is a FAIL; a failed case's pages are captured before its contexts close */

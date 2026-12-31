@@ -14,7 +14,7 @@ const en = {
   'catch.whiff': 'TOO EARLY',
   'catch.zone': 'PERFECT',
   'catch.combo': 'CATCH COMBO ×{n}!',
-  'summary.combo': 'catch ×{n}',
+  'summary.combo': 'Combo ×{n}',
   'miss.ground': 'DROPPED!',
   'miss.stall': 'STALLED!',
   'miss.passed': 'MISSED!',
@@ -197,7 +197,7 @@ const en = {
   'summary.starter': 'Starter gift +{n}',
   'journey.label': '{s}/9 · {p}%',
   'ws.tailwind': 'Tailwind: ×{mul} speed, {n} throws',
-  'ws.tailwindActive': 'Tailwind on: {n} throws left',
+  'ws.tailwindActive': 'Tailwind on · throws left: {n}',
   'ws.bought': '{name} → Lv {n}',
   'stat.armSpeed': 'Speed {a} → {b} m/s',
   'stat.armSpeed.max': 'Speed {a} m/s · MAX',
@@ -226,7 +226,7 @@ const en = {
   'set.off': 'OFF',
   'set.langAuto': 'Auto',
   'set.langEn': 'English',
-  'set.langKo': '한국어',
+  'set.langKo': 'Korean',
   'ad.tag': 'Ad',
   'ad.off': 'Ads unavailable',
   'ad.failed': 'Ad unavailable — try again later',
@@ -241,7 +241,7 @@ const en = {
   'ws.tailwindAd': 'Tailwind',
   'ws.tailwindOn': 'Tailwind on for {n} throws',
   'hint.holdToStretch': 'HOLD TO STRETCH — FLY FARTHER',
-  'hint.heavyHaul': 'TOO HEAVY! Upgrade Grip or Counterweight',
+  'hint.heavyHaul': 'TOO HEAVY! Upgrade Grip Glove or Counterweight',
   'hint.relic': 'RELIC AHEAD — CATCH IT TO KEEP IT',
   'hint.misty': 'MISTY: NO COINS — BRING BACK THE RELIC',
   'btn.orders': 'Orders {d}/3',
@@ -297,7 +297,7 @@ const en = {
   'model.comet.fx': 'Tap in flight: rocket!',
   'model.phantom': 'Phantom',
   'model.phantom.fx': 'Missed? It loops back',
-  'relic.kite.fx': 'Less sag -10%',
+  'relic.kite.fx': 'Sag -10%',
   'relic.weathervane.fx': 'Throw power +3%',
   'relic.bell.fx': 'Catch reach +10%',
   'relic.sunCompass.fx': 'Coins +15%',
@@ -377,6 +377,20 @@ const en = {
   'lb.tabAll': 'All time',
   'lb.subDaily': "Today's Daily Run, all players",
   'lb.askDaily': "Post +{n} to today's Daily Run ranking?",
+  'treasure.label': 'TREASURE',
+  'treasure.snatched': 'TREASURE SNATCHED!',
+  'treasure.banked': 'TREASURE BANKED!',
+  'treasure.coins': '+{n} coins',
+  'summary.treasure': 'Treasure banked! This run',
+  'dist.today': 'TODAY {m} m · {note}',
+  'dist.tomorrow': 'Beat it again tomorrow!',
+  'dist.short': '{d} m to beat {when}',
+  'dist.record': 'RECORD! +{d} m vs {when}',
+  'dist.yesterday': 'yesterday',
+  'dist.lastDay': 'last visit',
+  'dist.sumFirst': "Today's best {m} m · beat it tomorrow!",
+  'dist.sumShort': "Today's best {m} m · {d} m to beat {when}",
+  'dist.sumRecord': "Today's best {m} m · RECORD +{d} m! Again tomorrow?",
 } as const;
 export type LocaleKey = keyof typeof en;
 
@@ -751,14 +765,27 @@ const ko: Record<LocaleKey, string> = {
   'lb.tabAll': '전체',
   'lb.subDaily': '오늘의 판, 모든 플레이어',
   'lb.askDaily': '오늘의 판 랭킹에 +{n} 올릴까요?',
+  'treasure.label': '보물',
+  'treasure.snatched': '보물 낚았다!',
+  'treasure.banked': '보물 회수!',
+  'treasure.coins': '+{n}코인',
+  'summary.treasure': '보물 회수! 이번 런 입금',
+  'dist.today': '오늘 {m} m · {note}',
+  'dist.tomorrow': '내일 다시 도전!',
+  'dist.short': '{when} 기록까지 {d} m',
+  'dist.record': '새 기록! {when}보다 +{d} m',
+  'dist.yesterday': '어제',
+  'dist.lastDay': '이전',
+  'dist.sumFirst': '오늘 최고 {m} m · 내일 다시 도전!',
+  'dist.sumShort': '오늘 최고 {m} m · {when} 기록까지 {d} m',
+  'dist.sumRecord': '오늘 최고 {m} m · 새 기록 +{d} m! 내일 다시 도전!',
 };
 
 export const LOCALES: Readonly<Record<LocaleId, Readonly<Record<LocaleKey, string>>>> = { en, ko };
 
-/** 'ko-KR' → 'ko'; anything unsupported → 'en' (QA: English fallback) */
-export function pickLocale(systemLocale: string, setting: 'auto' | LocaleId = 'auto'): LocaleId {
-  if (setting !== 'auto') return setting;
-  return systemLocale.toLowerCase().startsWith('ko') ? 'ko' : 'en';
+/** Owner, 2026-12-31 (CrazyGames: English first): Auto is English whatever the system says; KO is an opt-in in Settings */
+export function pickLocale(_systemLocale: string, setting: 'auto' | LocaleId = 'auto'): LocaleId {
+  return setting === 'auto' ? 'en' : setting;
 }
 
 export function t(locale: LocaleId, key: LocaleKey, vars?: Record<string, string | number>): string {

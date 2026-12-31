@@ -39,6 +39,7 @@ import { drawHud, drawGhost, drawJourney, hudRects, TIER_TOAST_SEC, JOURNEY_BOX 
 import { journeyAt } from '../game/meta/Journey';
 import { incomeMul, xpToNext } from '../game/meta/Progression';
 import { readyGoals } from '../game/meta/Goals';
+import { distanceView } from '../game/meta/DailyDistance';
 import { chainCoins } from '../game/meta/Events';
 import { EVENT } from '../game/data/events';
 import { altY, returnMix, throwAltY, turnFactor } from './Altitude';
@@ -247,6 +248,11 @@ export class Renderer {
         this.popT = POP_SEC;
         { const [tx, ty] = chipXY(e.kind); this.fx.itemFly(this.cam.sx(st.x), this.cam.sy(altY(st.x, st.y)), tx, ty, e.kind); this.pocketPop.set(e.kind, -0.6); } // E12: into the pocket (the chip pops when it lands)
         if (this.combo >= 3) this.say('fx.combo', '#ffd23f', { n: String(this.combo) });
+        if (e.treasure) { // the first treasure: the biggest pop of the throw
+          const sx = this.cam.sx(st.x), sy = this.cam.sy(altY(st.x, st.y));
+          this.say('treasure.snatched', '#ffd23f'); this.fx.confettiBurst(sx, sy, 40); this.fx.ring(sx, sy, '#ffd23f');
+          this.cheerT = CHEER_SEC; this.cam.shake = Math.max(this.cam.shake, 8);
+        }
       }
       if (st && e.type === 'hazard' && e.kind !== 'gustZone') this.fx.hazardPuff(st.x, altY(st.x, st.y));
       if (st && e.type === 'kink') {
@@ -311,6 +317,10 @@ export class Renderer {
         this.say(e.clutch ? 'catch.clutch' : e.quality === 'perfect' ? 'catch.perfect' : 'catch.good', e.quality === 'perfect' ? '#ffd23f' : '#ffffff');
         const mul = g?.lastBank?.comboMul ?? 1; // the catch combo this one paid, named apart from the snack chain
         if (mul > 1 && this.callout) this.callout.sub = t(this.locale, 'catch.combo', { n: mul });
+        if (g?.st?.haul.some((h) => h.treasure)) { // the treasure is home: say so, with what the catch paid
+          this.say('treasure.banked', '#ffd23f');
+          if (this.callout) this.callout.sub = t(this.locale, 'treasure.coins', { n: g.lastBank?.bank ?? 0 });
+        }
         this.cam.shake = e.quality === 'perfect' ? 8 : 4;
       } else if (e.type === 'whiff') { this.say('catch.whiff', '#ffb3a7'); this.poseFlash = { pose: 'whiff', age: 0 }; }
       else if (e.type === 'relicSnag') { this.say('hud.relicCarried', '#ffd23f'); this.cheerT = CHEER_SEC; }
@@ -430,7 +440,7 @@ export class Renderer {
     if (g.state === 'READY' && this.readyFrames++ % 8 === 7) this.world.warm(c, biomeAtM(g.save.bestM).id + 1);
     this.worldGoal(g);
     this.world.draw(c, this.cam, g.save.bestM, g.save.relics.length, this.time);
-    if (st && (g.state === 'FLIGHT' || g.state === 'MISSED')) drawObjects(c, this.cam, activeObjects(st, this.cam.x), this.time, st.stats.pickupRadiusPx > 0 && MODELS[g.save.models.equipped].mods.pickupMul ? { x: bx, y: returnMix(st) > 0 ? ay : by, r: st.stats.pickupRadiusPx, drawn: returnMix(st) > 0 } : null, altY); // loot stays put: the return curve is the blade's alone
+    if (st && (g.state === 'FLIGHT' || g.state === 'MISSED')) drawObjects(c, this.cam, activeObjects(st, this.cam.x), this.time, st.stats.pickupRadiusPx > 0 && MODELS[g.save.models.equipped].mods.pickupMul ? { x: bx, y: returnMix(st) > 0 ? ay : by, r: st.stats.pickupRadiusPx, drawn: returnMix(st) > 0 } : null, altY, t(this.locale, 'treasure.label')); // loot stays put: the return curve is the blade's alone
     if (st && g.state !== 'READY') { if (this.padHit) this.padHit.age += dtSec; drawBouncers(c, this.cam, st.seed, this.padHit); } // E10
     drawWalls(c, this.cam, st && (g.state === 'FLIGHT' || g.state === 'MISSED' || g.state === 'CAUGHT') ? st.wallsBroken : 0, this.time); // E8
     this.wind(c, g, bx, ay, dtSec);
@@ -549,10 +559,11 @@ export class Renderer {
       spin: st && g.state !== 'WINDUP' ? st.s : null, combo: comboMul(g.bankCombo),
       hint: coach ? null : this.hintText ?? (this.toast ? this.toast.text : null), callout: this.callout,
       banner: this.banner, tierToast: this.tierToast,
-      bestTail: g.save.bestTier > 0 ? t(this.locale, TIERS[g.save.bestTier]?.nameKey as LocaleKey) : null,
+      bestTail: g.save.bestTier > 0 && !coach ? t(this.locale, TIERS[g.save.bestTier]?.nameKey as LocaleKey) : null,
       footer: g.state === 'READY' ? t(this.locale, 'hud.wind', { name: t(this.locale, WIND_OF_DAY[g.windOfDay].nameKey as LocaleKey) }) : null, paused: null, // the PAUSED overlay is DOM (ui/Pause.ts)
       footerWind: dayWind(g.windOfDay, g.save.tailwindThrowsLeft > 0),
-      goals: g.state === 'READY' && g.save.throwsTotal > 0 && !coach ? this.goalLines(g) : null,
+      // while the coach is still teaching, the card holds only today's distance record
+      goals: g.state === 'READY' && g.save.throwsTotal > 0 ? (coach ? this.todayRows(g) : this.goalLines(g)) : null,
       // B2: shown while armed (a streak to protect), once the auto-catch throws are over
       save: g.state === 'READY' && g.saveReady && g.save.throwsTotal >= TUNING.assist.autoCatchThrows ? t(this.locale, 'save.ready') : null,
       session: g.state === 'READY' && g.save.throwsTotal > 0 && !coach ? this.sessionChip : null,
@@ -582,6 +593,17 @@ export class Renderer {
     const at = nowM === null ? null : journeyAt(nowM);
     this.journeyLabel = t(this.locale, 'journey.label', { s: best.stage + 1, p: best.pct.toFixed(1) });
     drawJourney(c, { fill: best.pct / 100, now: at ? at.pct / 100 : null, label: this.journeyLabel });
+  }
+
+  /** today's distance record, a goal-card row: what today reached, and what there is to beat now or tomorrow */
+  todayRows(g: Game): { text: string; frac: number; done: boolean }[] {
+    const v = distanceView(g.save.daily.distance, g.day);
+    if (v.todayM <= 0 && v.prevM <= 0) return [];
+    const when = t(this.locale, v.yesterday ? 'dist.yesterday' : 'dist.lastDay');
+    const note = v.prevM <= 0 ? t(this.locale, 'dist.tomorrow')
+      : v.beaten ? t(this.locale, 'dist.record', { d: Math.max(1, Math.round(v.todayM - v.prevM)), when })
+        : t(this.locale, 'dist.short', { d: Math.max(1, Math.ceil(v.prevM - v.todayM)), when });
+    return [{ text: t(this.locale, 'dist.today', { m: Math.round(v.todayM), note }), frac: v.prevM > 0 ? v.todayM / v.prevM : 1, done: v.beaten }];
   }
 
   /** E9: the PB flag's label and the next distance marker planted in the field (a relic already stands there itself) */
@@ -619,6 +641,7 @@ export class Renderer {
     const w = windGoalView(g.save, g.windOfDay, g.day), what = tr(w.def.textKey as LocaleKey, { n: w.def.target });
     out.push(w.done ? { text: tr('goal.windDone', { goal: what }), frac: 1, done: true }
       : { text: tr('goal.wind', { goal: what, p: w.progress, t: w.def.target, n: w.coins }), frac: w.progress / w.def.target, done: false });
+    out.push(...this.todayRows(g));
     return out;
   }
 

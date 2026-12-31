@@ -35,7 +35,7 @@ export interface ThrowState {
   stats: ResolvedStats;
   /** E28: the run event this throw is flown in (spawns, bank); null = a plain throw */
   event: import('../data/events').RunEventId | null;
-  throwIndex: number; assistSetting: boolean; relics: RelicId[]; windOfDay: WindOfDayIdT;
+  throwIndex: number; /** this throw carries the first treasure */ treasure: boolean; assistSetting: boolean; relics: RelicId[]; windOfDay: WindOfDayIdT;
   /** false = empty world (physics unit tests, BALANCE "no haul" sweeps) */
   world: boolean;
   /** ids of objects already snagged this throw (they never come back) */
@@ -119,7 +119,7 @@ export type SimEvent =
   | { type: 'stall' }
   /** a bird or a branch met on the way out: hit, slipped past by holding, or blocked (shield, rocket) */
   | { type: 'obstacle'; kind: 'bird' | 'branch'; outcome: 'hit' | 'dodge' | 'block'; x: number }
-  | { type: 'snag'; kind: ObjectKind; coins: number; leg: 'out' | 'return' }
+  | { type: 'snag'; kind: ObjectKind; coins: number; leg: 'out' | 'return'; treasure?: true }
   | { type: 'hazard'; kind: ObjectKind }
   /** the boomerang was thrown up (+1) or down (−1) by a gust zone, updraft ring or updraft column at world x */
   | { type: 'gust'; sign: 1 | -1; x: number }

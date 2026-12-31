@@ -197,6 +197,11 @@
     /* the row's height comes out of the summary's own spacing, so the panel still fits 844×390 */
     .hr-sum.hr-panel { padding-bottom: 1.4em; } .hr-sum .hr-why, .hr-sum .hr-goalbox { margin-top: 0.6em; padding-top: 0.5em; padding-bottom: 0.5em; }
     .hr-sum .hr-btnrow { margin-top: 0.9em; }
+    /* 1-C: today's record takes the goal bar's row, so the panel is no taller than before */
+    .hr-sum .hr-goalbox:has(#sumToday) .hr-obar { display: none; }
+    .hr-sum .hr-goalbox:has(#sumToday) .hr-tomorrow { margin-top: 0.1em; line-height: 1.15; }
+    /* the fullest touch summary has a narrow goal box: its text gets the icon's width, so the record wraps less */
+    .hr-mobile .hr-sum:has(#sumQuest):has(#lbStrip.ask) .hr-goalbox:has(#sumToday) > .hr-ico { display: none; }
     /* UPU 2: portrait letterboxes the stage to ~219 px; the summary starts under the journey bar and grows down into the free band */
     @media (max-aspect-ratio: 1/1) { .hr-sum.hr-panel { top: 6%; max-height: none; transform: translate(-50%, 0); } }
     .hr-tile { border-radius: 1.4em; padding: 0.9em 0.4em; background: #fffdf6; border: 0.2em solid #dcbf92; display: flex; flex-direction: column; justify-content: center; gap: 0.2em; }

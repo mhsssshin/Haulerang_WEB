@@ -6,6 +6,7 @@ import {
   TAILWIND_MAX_THROWS, type RelicId, type UpgradeId, type ModelId, type TrailId, type LocaleId, type HintId,
 } from '../game/data/ids';
 import { parseDayKey } from './dayKey';
+import { newDistanceRecord, type DistanceRecord } from '../game/meta/DailyDistance';
 import { CODEX_IDS, type CodexId } from '../game/data/codex';
 import { ITEMS, ITEM_IDS, migrateItemId, type ItemId } from '../game/data/items';
 import { TIERS } from '../game/data/altitude';
@@ -51,6 +52,8 @@ export interface SaveV1 {
     dailyRunDay: string | null;
     /** C3: today's wind goal */
     windGoal: { day: string | null; progress: number; done: boolean };
+    /** today's distance record and the last day's (meta/DailyDistance); an older save starts empty */
+    distance: DistanceRecord;
   };
   settings: { muted: boolean; locale: 'auto' | LocaleId; catchCam: boolean; assist: boolean };
   stats: { catches: number; perfects: number; misses: number; bestStreak: number; bestRunBank: number; stretchTicks: number };
@@ -70,7 +73,7 @@ export function defaultSave(): SaveV1 {
     items: { owned: [], equipped: null, swap: false }, carryItems: [], bestTier: 0,
     lastVisitMs: null, offlinePending: 0,
     orders: { day: null, active: [], rerolledToday: false },
-    daily: { lastBasketDay: null, loginStreak: 0, lastSeenDay: null, dailyRunDay: null, windGoal: { day: null, progress: 0, done: false } },
+    daily: { lastBasketDay: null, loginStreak: 0, lastSeenDay: null, dailyRunDay: null, windGoal: { day: null, progress: 0, done: false }, distance: newDistanceRecord() },
     settings: { muted: false, locale: 'auto', catchCam: true, assist: false },
     stats: { catches: 0, perfects: 0, misses: 0, bestStreak: 0, bestRunBank: 0, stretchTicks: 0 },
     quest: { done: 0, bestM: 0 },
@@ -147,6 +150,7 @@ export function sanitize(input: unknown): SaveV1 {
   }
   const da = obj(o['daily']);
   const wg = obj(da['windGoal']);
+  const di = obj(da['distance']);
   const se = obj(o['settings']);
   const loc = se['locale'];
   const st = obj(o['stats']);
@@ -182,6 +186,7 @@ export function sanitize(input: unknown): SaveV1 {
       lastBasketDay: day(da['lastBasketDay']), loginStreak: num(da['loginStreak'], 0, 0, 10000), lastSeenDay: day(da['lastSeenDay']),
       dailyRunDay: day(da['dailyRunDay']),
       windGoal: { day: day(wg['day']), progress: num(wg['progress'], 0, 0, 1000), done: bool(wg['done'], false) },
+      distance: { day: day(di['day']), bestM: num(di['bestM'], 0, 0, 1e7, false), prevDay: day(di['prevDay']), prevM: num(di['prevM'], 0, 0, 1e7, false) },
     },
     settings: {
       muted: bool(se['muted'], d.settings.muted),

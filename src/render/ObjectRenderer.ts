@@ -1,5 +1,6 @@
 // World objects (the same painted sprites as the haul stack). Draws the sim's active pool (read-only).
 import { drawCapsule } from './ItemIcons';
+import { FONT } from '../core/fonts';
 import { LOGICAL_W as W, LOGICAL_H as H } from '../config';
 import type { Spawn } from '../game/sim/ChunkSpawner';
 import type { Camera } from './Camera';
@@ -58,7 +59,7 @@ function goldMark(c: CanvasRenderingContext2D, x: number, y: number, r: number, 
   c.lineWidth = 3; c.strokeStyle = '#fff6b8'; c.stroke();
 }
 
-export function drawObjects(c: CanvasRenderingContext2D, cam: Camera, objs: readonly Spawn[], t: number, magnet: { x: number; y: number; r: number; drawn?: boolean } | null, altY: (x: number, y: number) => number): void {
+export function drawObjects(c: CanvasRenderingContext2D, cam: Camera, objs: readonly Spawn[], t: number, magnet: { x: number; y: number; r: number; drawn?: boolean } | null, altY: (x: number, y: number) => number, treasureLabel = ''): void {
   const k = Math.max(0.55, cam.z);
   for (const o of objs) {
     let x = cam.sx(o.x), ky = 0;
@@ -77,6 +78,17 @@ export function drawObjects(c: CanvasRenderingContext2D, cam: Camera, objs: read
       c.lineCap = 'butt';
       halo(c, x, y, r * (2.5 + 0.2 * Math.sin(t * 4)));
       drawItem(c, 'relic', x, y, r);
+      continue;
+    }
+    if (o.treasure) { // the first treasure: a big golden acorn with turning rays and its name (band = any height snags it)
+      const y = cam.sy(altY(o.x, o.y)), r = Math.max(26, o.r * cam.z * 1.8);
+      halo(c, x, y, r * (2.6 + 0.3 * Math.sin(t * 5)), 1);
+      c.strokeStyle = '#ffd23f'; c.lineWidth = 5; c.lineCap = 'round';
+      for (let i = 0; i < 8; i++) { const a = t * 1.5 + i * Math.PI / 4; c.beginPath(); c.moveTo(x + Math.cos(a) * r * 1.3, y + Math.sin(a) * r * 1.3); c.lineTo(x + Math.cos(a) * r * 1.75, y + Math.sin(a) * r * 1.75); c.stroke(); }
+      c.lineCap = 'butt';
+      drawItem(c, 'goldenAcorn', x, y, r);
+      c.font = `900 26px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.lineJoin = 'round'; c.lineWidth = 6; c.strokeStyle = '#2f2338'; c.strokeText(treasureLabel, x, y - r * 2.1); c.fillStyle = '#ffe066'; c.fillText(treasureLabel, x, y - r * 2.1);
       continue;
     }
     if (o.band) {

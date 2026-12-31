@@ -24,6 +24,10 @@ export const OBJECTS: Readonly<Record<ObjectKind, ObjectDef>> = {
   relic: { kind: 'relic', shape: 'circle', radiusPx: 24, coins: 0, mass: 0.15, effect: { type: 'relic' }, hazard: false, stacksOnBlade: true },
 };
 
+/** 2026-12-30 feedback: the first treasure. While nothing has been caught yet, the auto-catch throws carry one golden
+ *  acorn at x (world px), snagged at any height like a relic; every first throw flies past it (min reach ~240 px) */
+export const TREASURE: { readonly kind: 'goldenAcorn'; readonly x: number; readonly aboveHandPx: number; coins: number; codex: boolean } = { kind: 'goldenAcorn', x: 200, aboveHandPx: 28, coins: 40, codex: false };
+
 /** fixed order the spawner rolls kinds in (changing it changes every golden snapshot) */
 export const SPAWN_ORDER: readonly ObjectKind[] = ['apple', 'pear', 'melon', 'gem', 'goldenAcorn', 'whirlFeather', 'updraftRing', 'dandelionCloud', 'kiteString', 'gustZone'];
 export const HAUL_KINDS: readonly ObjectKind[] = ['apple', 'pear', 'melon', 'gem', 'goldenAcorn', 'star', 'comet', 'planetGem'];

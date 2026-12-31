@@ -2,6 +2,7 @@
 // and progress path as Game.finish, a shop visit at every run end. Wall clock = sim seconds + 6 s per throw,
 // + 5 s per Run Summary, + 15 s per Workshop visit that buys, + 30 s per rewarded ad watched.
 import { discover } from '../../src/game/meta/Codex';
+import { treasureDue } from '../../src/game/meta/Treasure';
 import { addThrowXp, affordablePerk, buyPerk, incomeMul, costMul } from '../../src/game/meta/Progression';
 import { applyQuestThrow } from '../../src/game/meta/Quest';
 import { createThrow, stepThrow, isOver, throwResult } from '../../src/game/sim/Flight';
@@ -97,7 +98,7 @@ export function runCareer(p: Policy, seed: number, limitMin = 400): Career {
     armEvent(events, { runsTotal: s.runsTotal, throwsTotal: s.throwsTotal, runThrows, daily: false });
     const lo: Loadout = {
       levels: { ...s.upgrades }, model: s.models.equipped, streak: run.streak, tailwind: s.tailwindThrowsLeft > 0,
-      windOfDay: 'calm', relics: [...s.relics], bestM: s.bestM, throwIndex: s.throwsTotal, assistSetting: s.settings.assist,
+      windOfDay: 'calm', relics: [...s.relics], bestM: s.bestM, throwIndex: s.throwsTotal, assistSetting: s.settings.assist, treasure: treasureDue(s),
       startItem: s.items.equipped, swap: s.items.swap, carry: s.carryItems, event: events.current?.id ?? null,
     };
     // E13: one tap spins the power slot; the throw leaves on the last reel (0.4 s). The old wind-up timing skill

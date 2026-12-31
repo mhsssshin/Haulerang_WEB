@@ -72,7 +72,6 @@ async function boot(): Promise<void> {
   // A3: the Latin font no longer holds the first frame: the boot screen still covers the game for its fill + fade
   // (420 ms, ui/BootScreen) and canvas text is drawn every frame, so it is picked up when it lands (~0.1 s at 4× CPU)
   void loadLatin();
-  if (pickLocale(navigator.language) === 'ko') void loadKorean(); // a guess; the real locale comes with the SDK and the save
   await sdk.init();
   installArt(await lite); // half-size art from the entry chunk: the first frame is complete at once
   const { kind, backend, firstRead } = pickBackend(sdk.env, sdk.storage(), host.localStorage);
@@ -99,6 +98,7 @@ async function boot(): Promise<void> {
   input.attach({ win: window, playArea: canvas });
   const renderer = new Renderer();
   renderer.locale = pickLocale(sdk.locale, data.settings.locale);
+  document.documentElement.lang = renderer.locale;
   renderer.mobile = sdk.deviceType !== 'desktop';
   // Korean: like the Latin font (A3) it no longer holds the first frame — the boot screen covers the game for its fill +
   // fade (420 ms) and canvas/DOM text picks the face up when it lands (it was a 250 ms wait on the cold-load path, E25)
@@ -492,6 +492,7 @@ async function boot(): Promise<void> {
   function applyLocale(): void {
     const loc = pickLocale(sdk.locale, game.save.settings.locale);
     renderer.locale = loc;
+    document.documentElement.lang = loc;
     if (loc === 'ko') void loadKorean();
     if (panels) { panels.locale = loc; panels.relabel(); }
     if (pause) { pause.locale = loc; pause.label(); }

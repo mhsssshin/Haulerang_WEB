@@ -204,6 +204,7 @@ export interface Loadout {
   relics: import('./ids').RelicId[];
   bestM: number;
   throwIndex: number;      // lifetime, drives assist
+  treasure?: boolean;      // the first treasure rides on this throw (meta/Treasure)
   assistSetting: boolean;
   /** E7 ①: the Launch Pad item that rides out at the front of the queue (null/absent: none) */
   startItem?: import('./items').ItemId | null;
@@ -218,7 +219,7 @@ export interface Loadout {
 export type ObjectKindT = ObjectKind;
 export type ObjectKind = 'apple' | 'pear' | 'melon' | 'gem' | 'goldenAcorn' | 'whirlFeather' | 'updraftRing'
   | 'dandelionCloud' | 'kiteString' | 'gustZone' | 'relic' | 'star' | 'comet' | 'capsule' | 'planetGem';
-export interface HaulItem { kind: ObjectKind; coins: number; effMass: number; atM: number; leg: 'out' | 'return' }
+export interface HaulItem { kind: ObjectKind; coins: number; effMass: number; atM: number; leg: 'out' | 'return'; treasure?: true }
 export interface ThrowResult {
   seed: number;
   endReason: 'caught' | 'ground' | 'stall' | 'passed' | 'cap';

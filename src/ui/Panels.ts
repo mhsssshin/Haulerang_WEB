@@ -149,7 +149,7 @@ export class Panels {
     // what the run earned (big), then what happened (three tiles)
     const top = el('div', 'hr-sumtop');
     const bank = el('div', `hr-bank${s.runBank > 0 ? '' : ' none'}`);
-    const cap = el('span', 'hr-cap', s.starter ? this.tr('summary.starter', { n: s.starter }) : this.tr('summary.banked')); cap.id = 'sumBankCap';
+    const cap = el('span', 'hr-cap', s.starter ? this.tr('summary.starter', { n: s.starter }) : this.tr(s.treasure ? 'summary.treasure' : 'summary.banked')); cap.id = 'sumBankCap';
     bank.appendChild(cap);
     const line = el('div', 'hr-bankline'); line.appendChild(el('span', 'hr-coin'));
     const big = el('b', 'hr-big', `+${s.runBank}`); big.id = 'sumBank'; line.appendChild(big);
@@ -192,6 +192,13 @@ export class Panels {
       const frac = ms ? 1 - ms.toGoM / Math.max(1, ms.atM - ms.fromM) : s.nextGoal ? 1 - s.nextGoal.toGoM / s.nextGoal.atM : 0;
       fill.style.width = `${Math.round(100 * Math.max(0.02, Math.min(1, frac)))}%`;
       bar.appendChild(fill); gt.appendChild(bar);
+    }
+    if (s.today && s.today.todayM > 0) { // today's distance record, and the reason to come back
+      const v = s.today, m = Math.round(v.todayM), when = this.tr(v.yesterday ? 'dist.yesterday' : 'dist.lastDay');
+      const line = el('div', 'hr-tomorrow', v.prevM <= 0 ? this.tr('dist.sumFirst', { m })
+        : v.beaten ? this.tr('dist.sumRecord', { m, d: Math.max(1, Math.round(v.todayM - v.prevM)) })
+          : this.tr('dist.sumShort', { m, d: Math.max(1, Math.ceil(v.prevM - v.todayM)), when }));
+      line.id = 'sumToday'; gt.appendChild(line);
     }
     if (s.tomorrow) { // C2: what tomorrow's visit brings (first day, or the day before a strip gift)
       const tm = s.tomorrow;

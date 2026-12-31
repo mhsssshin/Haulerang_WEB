@@ -18,6 +18,8 @@ export interface RunState {
   throws: number;
   catches: number;
   bestM: number;
+  /** the first treasure was banked in this run */
+  treasure?: boolean;
 }
 export function newRun(): RunState { return { streak: 0, bestStreak: 0, combo: 0, bestCombo: 0, bank: 0, throws: 0, catches: 0, bestM: 0 }; }
 
@@ -68,6 +70,10 @@ export interface Summary {
   /** UPU 2: the distance goal in progress (null = all paid) and the goal coins this run earned */
   quest?: import('./Quest').QuestView | null;
   questPaid?: number;
+  /** the first treasure was banked in this run */
+  treasure?: boolean;
+  /** today's distance record (meta/DailyDistance) */
+  today?: import('./DailyDistance').DistanceView;
   /** this player's first ever summary (FIRST FLIGHT!) */
   first?: boolean;
   /** how far along the nine-stage journey the best throw is, in % (the journey bar's number) */

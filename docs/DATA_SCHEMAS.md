@@ -160,6 +160,8 @@ export interface TrailDef { id: TrailId; nameKey: string; unlock: 'order' | null
                                      // reward; T16 names which order grants which trail
 
 // ───────── daily ─────────
+// save `daily.distance` (1-C; additive, same save version): the UTC day's best throw and the last played day's before it
+export interface DistanceRecord { day: string | null; bestM: number; prevDay: string | null; prevM: number }
 export interface WindOfDayDef {
   id: WindOfDayId;
   nameKey: string;
