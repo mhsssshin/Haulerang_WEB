@@ -43,4 +43,5 @@ import './progression.test';
 import './cards.test';
 import './firstflight.test';
 import './combo.test';
+import './forecast.test';
 export { cases } from './lib/t';

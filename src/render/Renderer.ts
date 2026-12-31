@@ -45,6 +45,9 @@ import { altY, returnMix, throwAltY, turnFactor } from './Altitude';
 import { windGoalView } from '../game/meta/WindGoal';
 import { drawObjects, drawWindColumn, WIND_UP, WIND_DOWN } from './ObjectRenderer';
 import { updraftColumnX, UPDRAFT_COLUMN_HALF_PX } from '../game/sim/Wind';
+import { dayWind, routeAhead, pickMarks, type RouteMark } from '../game/sim/Forecast';
+import { obstaclesBetween, type Obstacle } from '../game/sim/Obstacles';
+import { drawWindArrows, drawObstacles, drawEdgeWarning, drawForecastCard, cardX, CARD } from './Forecast';
 import { OBJECTS } from '../game/data/objects';
 /** E16: the blade resting in the glove stays in proportion to Pip's hand (the flying blade is the big one) */
 const GLOVE_BLADE_MUL = 0.72;
@@ -82,6 +85,12 @@ const GUST_TRAIL_VY = 350;
 
 /** E13: the slot panel lingers this long after the launch, fading */
 const SLOT_LINGER_SEC = 0.7;
+/** the route card looks at least this far; the off-screen warning this far ahead of the blade */
+const FORECAST_MIN_M = 150;
+const EDGE_WARN_PX = 700;
+/** right of the pull tip (ends ≈ 528 on desktop), under the level pill (ends 180), over the slot (starts 289) */
+const CARD_WINDUP = { x: 560, y: 184 } as const;
+
 export class Renderer {
   readonly cam = new Camera();
   readonly fx = new Fx();
@@ -248,6 +257,14 @@ export class Renderer {
       if (st && e.type === 'rocket') { this.rocketT = 0.9; this.fx.ring(this.cam.sx(st.x), this.cam.sy(altY(st.x, st.y)), '#ffae2e'); this.cam.shake = Math.max(this.cam.shake, 9); this.say('fx.rocket', '#ffae2e'); }
       if (st && e.type === 'hop') { this.fx.ring(this.cam.sx(st.x), this.cam.sy(altY(st.x, st.y)), '#9cf08a'); this.say('fx.hop', '#9cf08a'); }
       if (st && e.type === 'block') { this.fx.ring(this.cam.sx(st.x), this.cam.sy(altY(st.x, st.y)), '#8fe3ff'); this.say('fx.block', '#8fe3ff'); }
+      if (st && e.type === 'obstacle') { // 1-B: a rustle or a wing gust, or the blade slipped past (the bird flies on)
+        const sx = this.cam.sx(st.x), sy = this.cam.sy(altY(st.x, st.y));
+        if (e.outcome === 'hit') {
+          this.fx.ring(sx, sy, '#ffb3a7'); this.cam.shake = Math.max(this.cam.shake, 7);
+          if (e.kind === 'branch') this.fx.hazardPuff(st.x, altY(st.x, st.y)); else this.fx.gust(st.x, altY(st.x, st.y), -1, WIND_DOWN, 14);
+          this.say(e.kind === 'bird' ? 'obstacle.bird' : 'obstacle.branch', '#ffb3a7'); this.cues.push('swap');
+        } else { this.fx.ring(sx, sy, '#8fe3ff'); this.say(e.outcome === 'dodge' ? 'obstacle.dodge' : 'fx.block', '#8fe3ff'); }
+      }
       if (st && e.type === 'lucky') { this.fx.ring(this.cam.sx(st.x), this.cam.sy(altY(st.x, st.y)), '#ffe066'); this.say('fx.lucky', '#ffe066'); }
       if (st && e.type === 'loop') { this.fx.ring(this.cam.sx(st.x), this.cam.sy(altY(st.x, st.y)), '#c9b6ff'); this.say('fx.loop', '#d8c9ff'); }
       if (st && e.type === 'gust') {
@@ -417,6 +434,7 @@ export class Renderer {
     if (st && g.state !== 'READY') { if (this.padHit) this.padHit.age += dtSec; drawBouncers(c, this.cam, st.seed, this.padHit); } // E10
     drawWalls(c, this.cam, st && (g.state === 'FLIGHT' || g.state === 'MISSED' || g.state === 'CAUGHT') ? st.wallsBroken : 0, this.time); // E8
     this.wind(c, g, bx, ay, dtSec);
+    this.route(c, g, bx);
     this.trail(c, g, bx, ay, dtSec);
 
     // Pip
@@ -533,12 +551,14 @@ export class Renderer {
       banner: this.banner, tierToast: this.tierToast,
       bestTail: g.save.bestTier > 0 ? t(this.locale, TIERS[g.save.bestTier]?.nameKey as LocaleKey) : null,
       footer: g.state === 'READY' ? t(this.locale, 'hud.wind', { name: t(this.locale, WIND_OF_DAY[g.windOfDay].nameKey as LocaleKey) }) : null, paused: null, // the PAUSED overlay is DOM (ui/Pause.ts)
+      footerWind: dayWind(g.windOfDay, g.save.tailwindThrowsLeft > 0),
       goals: g.state === 'READY' && g.save.throwsTotal > 0 && !coach ? this.goalLines(g) : null,
       // B2: shown while armed (a streak to protect), once the auto-catch throws are over
       save: g.state === 'READY' && g.saveReady && g.save.throwsTotal >= TUNING.assist.autoCatchThrows ? t(this.locale, 'save.ready') : null,
       session: g.state === 'READY' && g.save.throwsTotal > 0 && !coach ? this.sessionChip : null,
       event: g.state === 'READY' && !coach ? this.eventBanner(g) : null,
     });
+    this.forecastCard(c, g, coach !== null);
     this.journey(c, g);
     hudRects.push({ id: 'journey', ...JOURNEY_BOX });
     if (coach) { const b = drawCoach(c, coach, this.time); hudRects.push({ id: 'coach', ...b }); }
@@ -663,6 +683,48 @@ export class Renderer {
     }
     this.gusts = this.gusts.filter((u) => u.age < GUST_AFTER_SEC);
     if (dt > 0 && Math.abs(st.gustVy) > GUST_TRAIL_VY && this.gustTick++ % 2 === 0) this.fx.gust(bx, by, st.gustVy > 0 ? 1 : -1, st.gustVy > 0 ? WIND_UP : WIND_DOWN, 2);
+  }
+
+  /** what the route card lists and the obstacles the world shows (test hook) */
+  forecast: { marks: RouteMark[]; obstacles: Obstacle[] } = { marks: [], obstacles: [] };
+
+  /** wind arrows and obstacles along the route: the next throw's on READY, this one's afterwards */
+  private route(c: CanvasRenderingContext2D, g: Game, bx: number): void {
+    const st = g.st;
+    this.forecast = { marks: [], obstacles: [] };
+    if (this.coverShot || (st && !st.world)) return;
+    const seed = st?.seed ?? g.nextSeed, throwIndex = st?.throwIndex ?? g.save.throwsTotal;
+    const before = g.state === 'READY' || g.state === 'WINDUP';
+    const bladeX = st && !before ? bx : 0;
+    drawWindArrows(c, this.cam, seed, before, this.time);
+    const half = LOGICAL_W / 2 / this.cam.z;
+    const obs = obstaclesBetween(seed, throwIndex, this.cam.x - half - 200, this.cam.x + half + 200);
+    this.forecast.obstacles = obs;
+    drawObstacles(c, this.cam, obs, st?.flightTicks ?? 0, bladeX, this.time);
+    if (g.state === 'FLIGHT' && st?.phase === 'OUT') { // the next one still off screen, 70 m ahead at most
+      const next = obstaclesBetween(seed, throwIndex, bladeX, bladeX + EDGE_WARN_PX).find((o) => this.cam.sx(o.x) > LOGICAL_W + 20);
+      if (next) drawEdgeWarning(c, this.cam, next, bladeX, this.time);
+    }
+  }
+
+  /** before the throw: today's wind and what waits along the way, up to a bit past the best distance */
+  private forecastCard(c: CanvasRenderingContext2D, g: Game, coached: boolean): void {
+    if (coached || (g.state !== 'READY' && g.state !== 'WINDUP')) return;
+    const st = g.st, wind = dayWind(g.windOfDay, g.save.tailwindThrowsLeft > 0);
+    const reach = Math.max(FORECAST_MIN_M, g.save.bestM * 1.2) * TUNING.pxPerM;
+    const marks = pickMarks(routeAhead({ seed: st?.seed ?? g.nextSeed, throwIndex: st?.throwIndex ?? g.save.throwsTotal, relicsRetrieved: g.save.relics.length, event: st ? st.event : g.loadout().event }, 0, reach));
+    this.forecast.marks = marks;
+    const risky = marks.some((m) => m.type === 'bird' || m.type === 'branch');
+    // winding up with the pull tip still out (a session's first throw): its bubble is wide, and no goal card is in the way
+    const aside = g.state === 'WINDUP' && g.pullTip;
+    const x = aside ? CARD_WINDUP.x : cardX(hudRects.find((r) => r.id === 'goals')?.x ?? LOGICAL_W), y = aside ? CARD_WINDUP.y : CARD.y;
+    drawForecastCard(c, {
+      title: t(this.locale, 'forecast.today', { name: t(this.locale, WIND_OF_DAY[g.windOfDay].nameKey as LocaleKey) }),
+      effect: t(this.locale, `forecast.${wind.dir}` as LocaleKey, { n: wind.pct }),
+      wind, marks, t: this.time,
+      tip: t(this.locale, risky ? 'forecast.hold' : 'forecast.clear'),
+    }, x, y);
+    hudRects.push({ id: 'forecast', ...CARD, x, y });
   }
 
   /** equipped trail (PRD §14): petals / sparkle particles, rainbow ribbon from recent positions */

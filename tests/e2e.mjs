@@ -2304,6 +2304,61 @@ cases['E60_1280x720'] = e60(1280, 720, false, 'en-US');
 cases['E60_907x510'] = e60(907, 510, false, 'en-US');
 cases['E60_844x390m'] = e60(844, 390, true, 'ko-KR');
 cases['E60_390x844m'] = e60(390, 844, true, 'ko-KR');
+// 1-B: wind arrows and bird / branch warnings before the throw — the route card clears the HUD and the DOM buttons on
+// READY and WINDUP, lists what the flight then shows, and stays away during the coached throws
+const e61 = (vw, vh, mobile, locale) => async () => {
+  const bad = [], tag = `${vw}x${vh}`, extra = mobile ? '&device=mobile' : '';
+  const init = adSave({ bestM: 300, throwsTotal: 48 }); // lifetime throw 48 with seed 7: a branch at 69 m
+  const p = await open({ viewport: { width: vw, height: vh }, locale, query: DEFAULT_QUERY + extra, init });
+  await hookReady(p); await step(p, 2);
+  const look = () => p.evaluate(() => {
+    const r = window.__hr.render, boxes = r.hudBoxes, card = boxes.find((b) => b.id === 'forecast') ?? null;
+    const covered = !card ? [] : [...document.querySelectorAll('button')].filter((e) => {
+      const b = e.getBoundingClientRect();
+      return b.width > 0 && getComputedStyle(e).visibility !== 'hidden' && b.left < card.x + card.w && card.x < b.right && b.top < card.y + card.h && card.y < b.bottom;
+    }).map((e) => e.id || e.textContent);
+    return { card, covered, footer: boxes.some((b) => b.id === 'footer'), forecast: r.forecast };
+  });
+  const ready = await look();
+  if (!ready.card) bad.push('no route card on READY');
+  if (!ready.footer) bad.push('no wind line');
+  if (ready.covered.length) bad.push(`buttons on the card: ${ready.covered}`);
+  const risks = ready.forecast.marks.filter((m) => m.type === 'bird' || m.type === 'branch');
+  if (risks.length === 0) bad.push(`no bird or branch listed: ${JSON.stringify(ready.forecast.marks)}`);
+  bad.push(...await hudCheck(p, 'READY', vw, vh));
+  await snap(p, `e61_ready_${tag}.png`);
+  await p.keyboard.press('Space'); await step(p, 8);
+  const wind = await look();
+  if (!wind.card || JSON.stringify(wind.forecast.marks) !== JSON.stringify(ready.forecast.marks)) bad.push('the WINDUP forecast differs from READY');
+  const overlap = await hudCheck(p, 'WINDUP', vw, vh);
+  if (overlap.length) bad.push(...overlap, JSON.stringify(await p.evaluate(() => window.__hr.render.hudBoxes.filter((b) => b.id === 'pullTip' || b.id === 'forecast'))));
+  await snap(p, `e61_windup_${tag}.png`);
+  // fly up to the first one: it is drawn in the world where the card said
+  const first = risks[0];
+  let seen = false, g = await G(p);
+  for (let i = 0; first && i < 600 && (g.state === 'WINDUP' || (g.state === 'FLIGHT' && g.phase === 'OUT')) && g.x < first.x - 250; i++) { await step(p, 1); g = await G(p); }
+  if (first && g.state === 'FLIGHT') {
+    const v = await look();
+    seen = v.forecast.obstacles.some((o) => Math.abs(o.x - first.x) < 1e-6);
+    if (!seen) bad.push(`obstacle at ${first.x} not drawn (blade at ${g.x})`);
+    if (v.card) bad.push('the card is still up in flight');
+    bad.push(...await hudCheck(p, 'FLIGHT', vw, vh));
+    await snap(p, `e61_flight_${tag}.png`);
+  }
+  if (p.errs.length) bad.push(`errors=${p.errs.join('|')}`);
+  await p.ctx.close();
+  // a new player: the coached throws keep the screen clean
+  const q = await open({ viewport: { width: vw, height: vh }, locale, query: DEFAULT_QUERY + extra });
+  await hookReady(q); await step(q, 2);
+  const fresh = await q.evaluate(() => ({ card: window.__hr.render.hudBoxes.some((b) => b.id === 'forecast'), obstacles: window.__hr.render.forecast.obstacles.length }));
+  if (fresh.card || fresh.obstacles) bad.push(`first throw: ${JSON.stringify(fresh)}`);
+  await q.ctx.close();
+  return [bad.length === 0, bad.length ? bad.join('; ') : `marks ${ready.forecast.marks.map((m) => `${m.type}@${Math.round(m.x / 10)}m`).join(' ')}, drawn in flight ${seen} (${tag})`];
+};
+cases['E61_1280x720'] = e61(1280, 720, false, 'en-US');
+cases['E61_907x510'] = e61(907, 510, false, 'en-US');
+cases['E61_844x390m'] = e61(844, 390, true, 'ko-KR');
+cases['E61_390x844m'] = e61(390, 844, true, 'ko-KR');
 export { open, hookReady };
 
 /** run one case: an exception is a FAIL; a failed case's pages are captured before its contexts close */

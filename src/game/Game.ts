@@ -120,6 +120,12 @@ export class Game {
     armEvent(this.events, { runsTotal: this.save.runsTotal, throwsTotal: this.save.throwsTotal, runThrows: this.run.throws, daily: this.dailyRun !== null });
   }
 
+  /** the seed the next press throws with (the READY forecast reads it). C3: a Daily Run throw's seed depends only on
+   *  the day and the throw's place in the run */
+  get nextSeed(): number {
+    return this.dailyRun !== null ? hash32('dailyRun', this.dailyRun, this.run.throws) : hash32(this.runSeed, this.save.throwsTotal);
+  }
+
   loadout(): Loadout {
     const s = this.save;
     return {
@@ -223,10 +229,7 @@ export class Game {
     switch (this.state) {
       case 'READY':
         if (input.pressed) {
-          const s = this.save;
-          // C3: a Daily Run throw's seed depends only on the day and the throw's place in the run
-          const seed = this.dailyRun !== null ? hash32('dailyRun', this.dailyRun, this.run.throws) : hash32(this.runSeed, s.throwsTotal);
-          this.st = createThrow(seed, this.loadout(), { slot: true }); // E13: the power slot launch
+          this.st = createThrow(this.nextSeed, this.loadout(), { slot: true }); // E13: the power slot launch
           this.prevX = this.st.x; this.prevY = this.st.y;
           this.ghost = null; this.lastResult = null;
           this.setState('WINDUP');

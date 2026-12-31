@@ -4,6 +4,8 @@
 import { FONT } from '../core/fonts';
 import { LOGICAL_W as W, LOGICAL_H as H } from '../config';
 import type { Camera } from './Camera';
+import { drawFooterArrow } from './Forecast';
+import type { DayWind } from '../game/sim/Forecast';
 
 export const HUD_NUMBER_PX = 46;
 export const HUD_BODY_PX = 30;
@@ -24,6 +26,8 @@ export interface HudData {
   bestTail?: string | null;
   /** small line bottom-left (wind of the day on READY) */
   footer: string | null;
+  /** the arrow after that line: which way today's wind helps */
+  footerWind?: DayWind | null;
   /** B2: the free save is still there — a small shield chip at the top centre */
   save?: string | null;
   /** E28: this run's event on READY — the top banner under the free-save chip */
@@ -134,9 +138,10 @@ export function drawHud(c: CanvasRenderingContext2D, d: HudData): void {
   if (d.tierToast) drawTierToast(c, d.tierToast);
   if (d.footer) {
     c.font = `700 ${HUD_BODY_PX}px ${FONT}`; c.textAlign = 'left';
-    const w = c.measureText(d.footer).width + 40;
+    const tw = c.measureText(d.footer).width, w = tw + 40 + (d.footerWind ? 58 : 0);
     pill(c, 24, H - 66, w, 46, 'rgba(47,35,56,0.6)'); box('footer', 24, H - 66, w, 46);
     c.fillStyle = '#e8f6ff'; c.fillText(d.footer, 44, H - 42);
+    if (d.footerWind) drawFooterArrow(c, d.footerWind, 44 + tw + 34, H - 43);
   }
   if (d.save) drawSaveChip(c, d.save);
   if (d.event && !d.hint) drawEventBanner(c, d.event);

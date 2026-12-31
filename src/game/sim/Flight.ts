@@ -22,6 +22,7 @@ import { judgeCatch, autoCatchDue, ticksToHand, catchWindow } from './Catch';
 import { stepPickup } from './Pickup';
 import { traceReturn } from './ReturnCurve';
 import { stepBiomeWind } from './Wind';
+import { stepObstacles } from './Obstacles';
 import type { ThrowState, TickInput, SimEvent, EndReason, CatchQuality } from './types';
 import type { ThrowResult } from '../data/types';
 
@@ -180,6 +181,7 @@ export function stepThrow(st: ThrowState, input: TickInput): SimEvent[] {
       }
       stepVertical(st);
       stepPickup(st, ax, ay, ev);
+      stepObstacles(st, ax, ay, stretch, ev);
       if (turning) st.home = traceReturn(st); // E21: after this tick's snags, so the curve starts with the haul it has
       if (st.y <= 0) {
         st.y = 0;

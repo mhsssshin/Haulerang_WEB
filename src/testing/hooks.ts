@@ -179,6 +179,8 @@ export function installHooks(b: BootInfo): void {
       },
       get hudPx(): { number: number; body: number } { const k = b.stage.layout.h / LOGICAL_H; return { number: HUD_NUMBER_PX * k, body: HUD_BODY_PX * k }; },
       get particles(): number { return b.renderer.fx.live; },
+      /** 1-B: the route card's marks and the obstacles drawn last frame */
+      get forecast(): unknown { return JSON.parse(JSON.stringify(b.renderer.forecast)); },
       /** B3: the session milestone line on READY */
       get sessionChip(): { text: string; done: boolean } | null { return b.renderer.sessionChip ? { ...b.renderer.sessionChip } : null; },
       /** E3: snag combo and overload tell as the renderer sees them */

@@ -145,6 +145,19 @@ gust zone = vertical band ±60, relic 24.
 T17 retune: coinMul and sagMul above replace the v2.0 values (1.0 / 1.8 / 3.0 / 5.0 / 8.0 / 8.0 and sagMul 0.7 for 5–6); coinMul never
 drops with distance, so a further biome always pays at least as much per metre. (Superseded for biomes 5–6 by §5b.)
 
+### 4.6 Route obstacles: bird and branch (player feedback 2026-12-30, part 1-B, `data/obstacles.ts`)
+Their own hash of (throw seed, chunk), so the object stream is untouched. At most one per 100 m chunk, chance 0.30, none
+before 60 m, in the first 5 lifetime throws, within 15 m of a wall or an updraft column. **Way out only.**
+
+| kind | where | hit | 
+|---|---|---|
+| branch | glide line − 30 px ± 40, half-height 90 px | vx × 0.90 |
+| bird | glide line − 30 px, swings ± 220 px (90-tick period), half-height 75 px | vx × 0.95, spin − 0.03 (never below stall + 0.10) |
+
+Holding (stretch) slips past either (the price is the stretch's own spin burn); a shield, Midas or the rocket blocks it;
+height alone (hop, lift, sag) can clear it. No reward or coin change. Tuning: chance 0.40 / 0.85 / 0.92 / 0.04 gave
+18/19 (`next-goal gap p95` 5 > 4); the values above give 19/19, report hash `15781c92a3c9ce3e`.
+
 ### 4.5 Distance markers (IMPROVEMENTS B1, 2026-12-26, `data/milestones.ts`)
 Relic 1 (95 m) → relic 2 (290 m) took ~17 min with no goal in between. Three one-time markers cut it into ~2–3-min steps:
 
