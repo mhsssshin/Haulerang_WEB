@@ -136,7 +136,10 @@ export class RankingUi {
   }
 
   private askText(t: Target): string {
-    const key: LocaleKey = t.board.metric === 'throw' ? 'lb.askThrow' : t.board.day !== null ? 'lb.askDaily' : 'lb.askDist';
+    const coins = t.board.metric === 'throw';
+    // no run: the player's all-time record from READY, not "this run's"
+    const key: LocaleKey = t.run === null ? (coins ? 'lb.askBestThrow' : 'lb.askBestDist')
+      : coins ? 'lb.askThrow' : t.board.day !== null ? 'lb.askDaily' : 'lb.askDist';
     return this.tr(key, { n: formatScore(t.board.metric, t.score) });
   }
 

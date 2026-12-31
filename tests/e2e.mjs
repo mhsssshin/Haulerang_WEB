@@ -2708,7 +2708,7 @@ const e65 = (vw, vh, mobile, locale) => async () => {
     }
     await p.click('#rankCardPost'); await step(p, 1); await sleep(p, 200);
     const form = await p.evaluate(() => ({ ask: document.querySelector('#lbForm .hr-lbask')?.textContent, nick: !!document.getElementById('lbNick'), post: !!document.getElementById('lbPost'), skip: !!document.getElementById('lbSkipForm'), notice: !!document.getElementById('lbNotice'), focus: document.activeElement?.id ?? '', rows: document.querySelectorAll('#rankTable .hr-rankrow').length }));
-    if (!form.ask?.includes('55') || !form.nick || !form.post || !form.skip || !form.notice || (form.focus === 'lbNick') === mobile || form.rows !== 10 || (await lastCall(p)) !== 'gameplayStop') bad.push(`card form ${JSON.stringify(form)} ${await lastCall(p)}`);
+    if (form.ask !== (ko ? '내 최고 거리 55 m를 랭킹에 올릴까요?' : 'Post your longest throw, 55 m, to the ranking?') || !form.nick || !form.post || !form.skip || !form.notice || (form.focus === 'lbNick') === mobile || form.rows !== 10 || (await lastCall(p)) !== 'gameplayStop') bad.push(`card form ${JSON.stringify(form)} ${await lastCall(p)}`);
     await panel(p, 'card form');
     await snap(p, `E65-form_${tag}.png`);
     await p.fill('#lbNick', 'Ace Pilot');
@@ -2736,7 +2736,7 @@ const e65 = (vw, vh, mobile, locale) => async () => {
     await throwAnd(p, 'catch'); await throwAnd(p, 'catch'); await throwAnd(p, 'far'); await step(p, 2);
     const far = await p.evaluate(() => Math.round(window.__hr.game.summary?.runBestM ?? 0));
     const ask = await p.evaluate(() => document.getElementById('lbMsg')?.textContent);
-    if (!ask?.includes(`${far.toLocaleString('en-US')} m`)) bad.push(`summary ask ${ask}`);
+    if (!ask?.includes(`${far.toLocaleString('en-US')} m`) || !ask.includes(ko ? '이번 판 최고 거리' : "this run's best throw")) bad.push(`summary ask ${ask}`);
     const strip = await btn(p, 'lbPostOpen');
     if (!strip || strip.h < (vw === 1280 || mobile ? 42 : 0) || !strip.top) bad.push(`summary button ${JSON.stringify(strip)}`);
     sizes.summary = strip?.h;
@@ -3024,7 +3024,7 @@ const e68 = (vw, vh, mobile, locale) => async () => {
   await p.click('#rankMetricDist'); await settle();
   await p.click('#lbPostBest'); await settle();
   v = await look();
-  if (!v.form || v.metrics || v.periods || v.cta) bad.push(`distance form ${JSON.stringify(v)}`);
+  if (!v.form || v.metrics || v.periods || v.cta || v.ask !== (ko ? '내 최고 거리 1,728 m를 랭킹에 올릴까요?' : 'Post your longest throw, 1,728 m, to the ranking?')) bad.push(`distance form ${JSON.stringify(v)}`);
   await panel('distance form');
   await submit();
   v = await look();
@@ -3035,7 +3035,7 @@ const e68 = (vw, vh, mobile, locale) => async () => {
   if (v.cta?.text !== text.cta || v.cta.disabled) bad.push(`coin CTA locked ${JSON.stringify(v.cta)}`);
   await p.click('#lbPostBest'); await settle();
   v = await look();
-  if (!v.form || v.metrics || v.periods || v.cta || !v.ask?.includes('1,234')) bad.push(`coin form ${JSON.stringify(v)}`);
+  if (!v.form || v.metrics || v.periods || v.cta || v.ask !== (ko ? '내 한 판 최고 코인 1,234을 랭킹에 올릴까요?' : 'Post your best throw, 1,234 coins, to the ranking?')) bad.push(`coin form ${JSON.stringify(v)}`);
   await panel('coin form');
   await submit();
   v = await look();
