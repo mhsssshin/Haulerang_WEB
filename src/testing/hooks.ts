@@ -55,8 +55,8 @@ export function installHooks(b: BootInfo): void {
       /** the lazy ranking chunk has arrived */
       get loaded(): boolean { return b.ranking() !== null; },
       get online(): boolean { return b.leaderboard()?.online ?? false; },
-      /** 'ask' | 'sending' | 'sent' | 'failed' | 'skipped' | 'none' for the summary on screen */
-      get post(): string { const s = b.game.summary, r = b.ranking(); return s && r ? r.postState(s) : 'none'; },
+      /** per record of the summary on screen: 'ask' | 'sending' | 'sent' | 'failed' | 'skipped' | 'none' */
+      get post(): { dist: string; throw: string } { const s = b.game.summary, r = b.ranking(); return s && r ? r.postState(s) : { dist: 'none', throw: 'none' }; },
     },
     ads: {
       get state(): string { return b.adFlow.state; },

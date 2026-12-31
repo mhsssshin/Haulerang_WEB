@@ -2,7 +2,7 @@
 // shape (slug, mode, wave, headers, query), and at most one post per run.
 import { test, eq, assert } from './lib/t';
 import {
-  BestPosts, Leaderboard, PostLedger, boardFor, boardKey, formatScore, isOwnSite, cleanNickname, cleanScore, parseRows, topQuery,
+  Leaderboard, PostLedger, boardFor, boardKey, formatScore, isOwnSite, cleanNickname, cleanScore, parseRows, runRecords, topQuery,
   DIST_ALL, THROW_ALL, GAME_SLUG, LEADERBOARD_URL, LEADERBOARD_KEY, LB_TIMEOUT_MS, type LbHost,
 } from '../src/leaderboard';
 
@@ -187,23 +187,38 @@ test('leaderboard: metres carry their unit, coins are the bare number', () => {
   eq([formatScore('dist', -3), formatScore('throw', Number.NaN)], ['0 m', '0']);
 });
 
-test('leaderboard: the post lock is per board and score: a posted distance leaves the coin and daily boards open', () => {
-  const locks = new BestPosts();
-  const daily = boardFor('dist', 20813);
-  assert(locks.claim(DIST_ALL, 1728));
-  eq(locks.state(DIST_ALL, 1728), 'sending');
-  assert(!locks.claim(DIST_ALL, 1728), 'not twice while sending');
-  locks.finish(DIST_ALL, 1728, true);
-  eq(locks.state(DIST_ALL, 1728), 'sent');
-  assert(!locks.claim(DIST_ALL, 1728), 'not again');
-  locks.finish(DIST_ALL, 1728, false);
-  eq(locks.state(DIST_ALL, 1728), 'sent', 'finish only from sending');
-  eq([locks.state(THROW_ALL, 1234), locks.state(THROW_ALL, 1728), locks.state(daily, 1728)], ['open', 'open', 'open']);
-  eq(locks.state(DIST_ALL, 1800), 'open', 'a higher record opens again');
-  assert(locks.claim(THROW_ALL, 1234));
-  locks.finish(THROW_ALL, 1234, false);
-  eq(locks.state(THROW_ALL, 1234), 'open', 'a failure can be retried');
-  assert(locks.claim(daily, 1728));
-  locks.finish(daily, 1728, true);
-  eq([locks.state(daily, 1728), locks.state(DIST_ALL, 1800)], ['sent', 'open']);
+test('leaderboard: a finished run offers only its own single-throw records: best throw (m) and best coin throw', () => {
+  // the run's own values, rounded like cleanScore: never a saved best
+  eq(runRecords({ runBestM: 237.6, bestThrowCoins: 456.4 }), [
+    { metric: 'dist', score: 238, board: DIST_ALL },
+    { metric: 'throw', score: 456, board: THROW_ALL },
+  ]);
+  // a Daily Run's throw goes to that day's board; its coins still have only the all-time coin board
+  eq(runRecords({ runBestM: 120, bestThrowCoins: 30, daily: { day: 20813 } }), [
+    { metric: 'dist', score: 120, board: boardFor('dist', 20813) },
+    { metric: 'throw', score: 30, board: THROW_ALL },
+  ]);
+  // nothing caught: no coin record to offer; nothing thrown: nothing at all
+  eq(runRecords({ runBestM: 80, bestThrowCoins: 0 }), [{ metric: 'dist', score: 80, board: DIST_ALL }]);
+  eq(runRecords({ runBestM: 0, bestThrowCoins: 0 }), []);
+  eq(runRecords({ runBestM: -5, bestThrowCoins: Number.NaN }), []);
+});
+
+test('leaderboard: each record of a run has its own one-shot ledger; a new run starts fresh', () => {
+  const dist = new PostLedger<object>(), coins = new PostLedger<object>();
+  const run1 = {}, run2 = {};
+  dist.state(run1, true, 'Pip'); coins.state(run1, true, 'Pip');
+  // posting the run's distance leaves its coin record open (and the other way round)
+  assert(dist.claim(run1), 'distance goes out once');
+  assert(!dist.claim(run1), 'a second press on the same record is ignored');
+  eq(coins.peek(run1)?.kind, 'ask', 'the coin record of the same run is still open');
+  dist.finish(run1, { kind: 'sent', rank: 3 });
+  assert(!dist.claim(run1), 'nothing more after it was sent');
+  assert(coins.claim(run1), 'coins post after the distance');
+  coins.finish(run1, { kind: 'failed' });
+  assert(!coins.claim(run1), 'a failed post is not retried');
+  // coming back to the same Summary object finds the same state; the next run asks anew
+  eq([dist.peek(run1)?.kind, coins.peek(run1)?.kind], ['sent', 'failed']);
+  eq([dist.state(run2, true, 'Pip').kind, coins.state(run2, true, 'Pip').kind], ['ask', 'ask']);
+  assert(dist.claim(run2));
 });

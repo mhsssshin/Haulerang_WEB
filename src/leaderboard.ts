@@ -184,28 +184,20 @@ export function storeNick(n: string): void {
   try { window.localStorage.setItem(NICK_KEY, n); } catch { /* private mode: just not remembered */ }
 }
 
-export type LockState = 'open' | 'sending' | 'sent';
-
+/** a finished run's own single-throw record: only what this run did, never a saved best */
+export interface RunRecord { metric: Metric; score: number; board: Board }
 /**
- * What this session has sent, per board and score, so one record is never posted twice from two places. Boards are
- * independent: posting a distance never locks the coin board (or the daily one). A failed post opens again.
+ * What a finished run may post: its longest single throw in whole metres (the Daily Run's day board when it was one)
+ * and the most coins one caught throw of the run banked (only when it caught one). The values come from the run's
+ * Summary alone, so the saved all-time bests can never be sent.
  */
-export class BestPosts {
-  private readonly m = new Map<string, 'sending' | 'sent'>();
-  private key(board: Board, score: number): string { return `${boardKey(board)}:${score}`; }
-  state(board: Board, score: number): LockState { return this.m.get(this.key(board, score)) ?? 'open'; }
-  /** open → sending; false if it is on its way or there already */
-  claim(board: Board, score: number): boolean {
-    if (this.state(board, score) !== 'open') return false;
-    this.m.set(this.key(board, score), 'sending');
-    return true;
-  }
-  /** sending → sent, or back to open when the post failed */
-  finish(board: Board, score: number, ok: boolean): void {
-    const k = this.key(board, score);
-    if (this.m.get(k) !== 'sending') return;
-    if (ok) this.m.set(k, 'sent'); else this.m.delete(k);
-  }
+export function runRecords(run: { runBestM: number; bestThrowCoins: number; daily?: { day: number } | null }): RunRecord[] {
+  const out: RunRecord[] = [];
+  const dist = cleanScore(run.runBestM);
+  if (dist > 0) out.push({ metric: 'dist', score: dist, board: boardFor('dist', run.daily?.day ?? null) });
+  const coins = cleanScore(run.bestThrowCoins);
+  if (coins > 0) out.push({ metric: 'throw', score: coins, board: THROW_ALL });
+  return out;
 }
 
 /** a run's place in the post flow; only 'ask' can still send anything */

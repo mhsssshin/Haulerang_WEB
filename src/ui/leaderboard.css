@@ -8,10 +8,41 @@
 /* the summary's Post: the one thing on that line that sends, so it is the big orange one */
 .hr-btn.hr-lbbtn.hr-lbmain { font-size: 2.1em; height: 2.1em; min-width: 5.2em; border-width: 0.18em; }
 .hr-lbstrip.ask { margin-top: 0.45em; padding-top: 0.1em; padding-bottom: 0.25em; }
-.hr-btn.hr-lbmain, .hr-btn.hr-lbpost { color: #fff; background-color: #ee6c22; background-image: linear-gradient(180deg, #ff9d3c 0%, #ee6c22 52%, #c9500f 100%); text-shadow: 0 0.07em 0 #7a3410, 0 0 0.14em #7a3410; }
-/* the panel opened from READY: post the best run, beside Back */
-.hr-rankfoot .hr-btn.hr-lbpost { flex: 1; min-width: 0; max-width: 14em; margin-left: auto; white-space: nowrap; border-width: 0.18em; }
-.hr-rankfoot .hr-btn.hr-lbpost:disabled { cursor: default; color: #5d5666; background-color: #d9d4cb; background-image: linear-gradient(180deg, #ece7de, #d2ccc1); text-shadow: none; }
+.hr-btn.hr-lbmain { color: #fff; background-color: #ee6c22; background-image: linear-gradient(180deg, #ff9d3c 0%, #ee6c22 52%, #c9500f 100%); text-shadow: 0 0.07em 0 #7a3410, 0 0 0.14em #7a3410; }
+/* the panel opened from a Run Summary: this run's records, each with its own one-shot Post */
+.hr-lbrun { display: flex; flex-direction: column; gap: 0.35em; padding: 0.55em 0.9em 0.6em; border-radius: 1.3em; background: linear-gradient(#fff8dc, #ffecb0); border: 0.2em solid #e2b54a; text-align: left; }
+/* the summary with the strip is one row fuller: its height comes out of the gaps around it so 720p still has no scroll */
+.hr-sum:has(#lbStrip) .hr-hook { margin-bottom: 0.25em; }
+.hr-sum:has(#lbStrip) .hr-btnrow { margin-top: 0.5em; }
+/* short screens (800×450, phone landscape): the English summary needs a little less air to fit without a scroll */
+@media (max-height: 460px) {
+  .hr-sum:has(#lbStrip.ask) .hr-hook { margin-bottom: 0.05em; }
+  .hr-sum:has(#lbStrip.ask) .hr-why, .hr-sum:has(#lbStrip.ask) .hr-goalbox { margin-top: 0.25em; }
+  .hr-sum:has(#lbStrip.ask) .hr-chips { margin-top: 0.25em; }
+  .hr-sum:has(#lbStrip.ask) .hr-offer { margin-top: 0.6em; }
+  .hr-sum:has(#lbStrip.ask) .hr-btnrow { margin-top: 0.35em; }
+  .hr-sum:has(#lbStrip.ask) .hr-lbstrip.ask { margin-top: 0.3em; }
+  .hr-sum.hr-panel:has(#lbStrip.ask) { padding-bottom: 0.8em; }
+  #ui.hr-mobile .hr-sum:has(#lbStrip.ask) .hr-why, #ui.hr-mobile .hr-sum:has(#lbStrip.ask) .hr-goalbox { margin-top: 0.2em; padding-top: 0.25em; padding-bottom: 0.25em; }
+  #ui.hr-mobile .hr-sum:has(#lbStrip.ask) .hr-offer { margin-top: 0.4em; }
+  #ui.hr-mobile .hr-sum:has(#lbStrip.ask) .hr-btnrow { margin-top: 0.35em; }
+  #ui.hr-mobile .hr-sum:has(#lbStrip.ask) .hr-hook { margin-bottom: 0.05em; }
+}
+.hr-lbrunhead { display: flex; align-items: center; gap: 0.5em; font-size: 1.8em; font-weight: 700; color: #7a4a10; }
+.hr-lbrunhead .hr-ico { width: 1.6em; height: 1.6em; flex: none; }
+.hr-lbrunrow { display: flex; align-items: center; gap: 0.7em; padding: 0 0 0 0.2em; font-size: 1.9em; font-weight: 600; color: #3b2a48; }
+.hr-lbrunlabel { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hr-lbrunscore { flex: none; font-weight: 700; color: #a86400; white-space: nowrap; } .hr-lbrunscore .hr-coin { width: 0.9em; height: 0.9em; vertical-align: -0.1em; }
+.hr-btn.hr-lbrunpost { font-size: 1em; width: auto; min-width: 3.6em; height: 2em; padding: 0 0.7em; white-space: nowrap; flex: none; color: #fff; background-color: #ee6c22; background-image: linear-gradient(180deg, #ff9d3c 0%, #ee6c22 52%, #c9500f 100%); text-shadow: 0 0.07em 0 #7a3410; }
+.hr-lbrunrow .hr-lbrunstate { flex: none; font-weight: 700; color: #7a4a10; }
+.hr-lbrunrow .hr-lbrunstate.done { color: #2f7d1f; display: flex; align-items: center; gap: 0.35em; }
+.hr-lbrunrow .hr-lbrunstate.done::before { content: ''; width: 0.3em; height: 0.6em; border: solid currentColor; border-width: 0 0.18em 0.18em 0; transform: translateY(-0.08em) rotate(45deg); }
+.hr-lbrunrow .hr-lbrunstate.failed { color: #b5331f; max-width: 22em; white-space: normal; }
+.hr-rank.posting #lbRun { display: none; }
+/* touch + the run card: the run's own records come first, so the board tabs step aside to keep the panel inside a phone */
+.hr-mobile .hr-rank:has(#lbRun) .hr-rankmetrics, .hr-mobile .hr-rank:has(#lbRun) .hr-ranktabs { display: none; }
+.hr-mobile .hr-rank:has(#lbRun) .hr-rankhead { margin-bottom: 0.2em; }
+.hr-mobile .hr-lbrun { padding: 0.4em 0.9em 0.45em; gap: 0.2em; }
 .hr-lbform { display: flex; flex-direction: column; gap: 0.8em; padding: 1.1em 1.3em; border-radius: 1.4em; background: linear-gradient(#fff8dc, #ffecb0); border: 0.2em solid #e2b54a; text-align: left; justify-content: center; }
 .hr-lbhead { display: flex; align-items: center; gap: 0.7em; } .hr-lbhead .hr-ico { width: 3.4em; height: 3.4em; flex: none; }
 .hr-lbask { font-size: 2.3em; font-weight: 700; color: #7a4a10; line-height: 1.2; }
@@ -22,11 +53,11 @@
 .hr-lbform .hr-lbmsg { font-size: 2em; }
 .hr-rank { width: 78em; }
 .hr-ranksub { font-size: 1.9em; font-weight: 600; color: #7a5c42; margin-bottom: 0.5em; }
-.hr-rankbody { display: grid; grid-template-columns: 1fr; gap: 1.4em; } .hr-rank.posting .hr-rankbody { grid-template-columns: 1fr 1fr; }
-.hr-rankwrap { min-height: 12em; display: flex; flex-direction: column; justify-content: center; } .hr-rank.posting .hr-ranktable { grid-template-columns: 1fr; }
+.hr-rankbody { display: grid; grid-template-columns: 1fr; gap: 1.4em; } .hr-rankbody > * { min-width: 0; } .hr-rank.posting .hr-rankbody { grid-template-columns: 1fr 1fr; }
+.hr-rankwrap { min-height: 12em; display: flex; flex-direction: column; justify-content: center; min-width: 0; } .hr-rank.posting .hr-ranktable { grid-template-columns: 1fr; }
 .hr-rankmsg { font-size: 2.2em; font-weight: 700; color: #7a5c42; padding: 1em 0; } .hr-rankmsg.off { color: #b5331f; }
-.hr-ranktable { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.6em; }
-.hr-rankcol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.25em; }
+.hr-ranktable { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.6em; min-width: 0; }
+.hr-rankcol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.25em; min-width: 0; }
 .hr-rankrow { display: flex; align-items: center; gap: 0.6em; padding: 0.12em 0.8em; border-radius: 0.9em; background: #fffdf6; border: 0.15em solid #ecd9b8; font-size: 1.85em; font-weight: 600; color: #3b2a48; min-width: 0; }
 .hr-rankno { width: 1.8em; flex: none; text-align: center; font-weight: 700; color: #8d7c66; }
 .hr-rankname { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -75,13 +106,6 @@
 #ui > .hr-rankcard { position: absolute; right: 1.2%; bottom: calc(2.4% + clamp(36px, 6.7vmin, 64px) + 12px); width: 17em; box-sizing: border-box; padding: 0.15em 0.5em 0.2em; border-radius: 0.8em; background: rgba(47,35,56,0.72); font-size: max(11.5px, 0.95em); line-height: 1.1; font-weight: 600; pointer-events: none; }
 .hr-rcardhead { display: block; width: 100%; font: inherit; font-weight: 700; color: #ffe066; background: rgba(255,255,255,0.14); border: 0; border-radius: 0.5em; padding: 0.15em 0; cursor: pointer; pointer-events: auto; white-space: nowrap; }
 .hr-rcardhead:hover { background: rgba(255,255,255,0.26); }
-.hr-rcardpost { display: block; width: 100%; min-height: 38px; margin-top: 0.15em; font: inherit; font-size: 1.1em; font-weight: 700; color: #fff; background: linear-gradient(180deg, #ff9d3c 0%, #ee6c22 52%, #c9500f 100%); border: 2px solid #ffe066; border-radius: 0.6em; text-shadow: 0 1px 0 #7a3410; cursor: pointer; pointer-events: auto; white-space: nowrap; }
-.hr-rcardpost:hover:not(:disabled) { filter: brightness(1.1); }
-.hr-rcardpost:disabled { cursor: default; background: rgba(255,255,255,0.16); border-color: transparent; color: #e6def0; text-shadow: none; }
-.hr-mobile .hr-rcardpost { min-height: 44px; }
-.hr-rcarddone { display: flex; justify-content: center; align-items: center; gap: 0.4em; color: #9cf08a; font-weight: 700; white-space: nowrap; }
-/* a drawn check: the font subsets have no such glyph */
-.hr-rcarddone::before { content: ''; width: 0.3em; height: 0.6em; border: solid currentColor; border-width: 0 0.18em 0.18em 0; transform: translateY(-0.08em) rotate(45deg); }
 .hr-rcardlist { list-style: none; margin: 0; padding: 0; }
 .hr-rcardrow { display: flex; align-items: center; gap: 0.45em; padding: 0 0.25em; border-radius: 0.4em; }
 .hr-rcardrow.me { background: #ee6c22; }
@@ -102,5 +126,4 @@
   .hr-panel.hr-rank { max-height: none; }
   #ui > .hr-rankcard, #ui:has(.hr-nudge, .hr-readybar .hr-say) > .hr-rankcard, #ui.hr-mobile > .hr-rankcard, #ui.hr-mobile:has(.hr-nudge, .hr-readybar .hr-say) > .hr-rankcard { right: auto; bottom: auto; left: 50%; top: calc(100% + 52px); transform: translateX(-50%); width: min(300px, 92vw); font-size: 14px; line-height: 1.5; }
   .hr-rcardhead { min-height: 40px; }
-  .hr-rcardpost { min-height: 44px; }
 }

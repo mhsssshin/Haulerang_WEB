@@ -18,7 +18,7 @@ const NO_SHOTS = flag(process.env.NO_SHOTS);
 const SAVE = !NO_SHOTS && (flag(process.env.SHOTS_ON) || flag(process.env.SAVE_SHOTS) || !!process.env.SHOTS);
 const FAILS = 'tests/e2e-fail';
 const WORKERS = Math.max(1, Math.floor(Number(process.env.WORKERS)) || 4);
-/** boot, first throw, catch, persistence, run summary, upgrades, ranking (READY TOP 5 + post), language, mobile, basket */
+/** boot, first throw, catch, persistence, run summary, upgrades, ranking (READY TOP 5 lookup + summary post), language, mobile, basket */
 const SMOKE = ['E00', 'E01', 'E02', 'E02c', 'E22', 'E17', 'E36', 'E29', 'E11', 'E13', 'E16', 'E59_390x844m'];
 const TIER = process.argv.includes('--smoke') ? 'smoke' : process.env.TIER || 'full';
 /** frame-time budgets, load times and audio-gain sampling read the wall clock: nothing else may run beside them */
@@ -535,24 +535,39 @@ export const cases = {
       if (vw !== 390) { // the post + tabs flow (portrait letterboxes to a 390×219 stage where panels scroll, E29)
         await throwAnd(p, 'catch'); await throwAnd(p, 'far'); await step(p, 2);
         const sum = await p.evaluate(() => ({ state: window.__hr.game.state, daily: window.__hr.game.summary?.daily, best: Math.round(window.__hr.game.summary?.runBestM ?? 0), msg: document.getElementById('lbMsg')?.textContent }));
-        if (sum.state !== 'RUN_SUMMARY' || sum.daily?.day !== DAYNO || !/today's Daily Run/.test(sum.msg ?? '')) bad.push(`summary ${JSON.stringify(sum)}`);
+        if (sum.state !== 'RUN_SUMMARY' || sum.daily?.day !== DAYNO || sum.msg !== "Post this run's records to the ranking?") bad.push(`summary ${JSON.stringify(sum)}`);
         await p.click('#lbPostOpen'); await step(p, 1); await sleep(p, 200);
-        const tabsHidden = await p.evaluate(() => getComputedStyle(document.getElementById('rankTabs')).display === 'none');
+        const runAsk = await p.evaluate(() => ({ dist: document.getElementById('lbRunDist')?.textContent ?? '', throwRow: !!document.getElementById('lbRunThrow') }));
+        await p.click('#lbPostDist'); await step(p, 1); await sleep(p, 200);
+        const formAsk = await p.evaluate(() => ({ ask: document.querySelector('#lbForm .hr-lbask')?.textContent ?? '', tabsHidden: getComputedStyle(document.getElementById('rankTabs')).display === 'none' }));
         await p.fill('#lbNick', 'Daily Pip'); await p.click('#lbPost'); await sleep(p, 400); await step(p, 1);
         const b = posts[0] ?? {};
         const after = await p.evaluate(() => ({ me: document.querySelector('#rankTable .hr-rankrow.me .hr-rankname')?.textContent, today: document.getElementById('rankTabToday')?.classList.contains('on'), tabs: getComputedStyle(document.getElementById('rankTabs')).display }));
-        if (!tabsHidden || posts.length !== 1 || b.mode !== 'haulerang_dist_daily' || b.wave !== DAYNO || b.game_slug !== 'haulerang' || !(sum.best > 0) || b.score !== sum.best ||!after.me?.startsWith('Daily Pip') || !after.today || after.tabs === 'none') bad.push(`post ${JSON.stringify({ tabsHidden, posts, after })}`);
+        if (!formAsk.tabsHidden || !/today's Daily Run/.test(formAsk.ask) || !runAsk.dist.includes(`${sum.best.toLocaleString('en-US')} m`) || posts.length !== 1 || b.mode !== 'haulerang_dist_daily' || b.wave !== DAYNO || b.game_slug !== 'haulerang' || !(sum.best > 0) || b.score !== sum.best || !after.me?.startsWith('Daily Pip') || !after.today || (after.tabs === 'none' && vw !== 844)) bad.push(`post ${JSON.stringify({ runAsk, formAsk, posts, after })}`);
         if (!gets.some((u) => u.includes('mode=eq.haulerang_dist_daily') && u.includes(`wave=eq.${DAYNO}`))) bad.push('no daily GET');
         await snap(p, `c3_rank_today_${vw}x${vh}.png`);
         const fitT = vw === 844 ? [] : await modalCheck(p, 'RANK today', '#rankPanel', vw, vh);
         bad.push(...fitT);
-        await p.click('#rankTabAll'); await sleep(p, 300); await step(p, 1);
-        const all = await p.evaluate(() => ({ all: document.getElementById('rankTabAll')?.classList.contains('on'), sub: document.getElementById('rankSub')?.textContent }));
-        if (!all.all || !gets.some((u) => /mode=eq\.haulerang_dist(&|$)/.test(u) && !u.includes('wave=')) ||!/all players/.test(all.sub ?? '')) bad.push(`all tab ${JSON.stringify(all)}`);
-        await p.click('#rankBack'); await step(p, 1);
-        await p.click('#btnAgain'); await step(p, 2);
-        const again = await p.evaluate(() => ({ offered: window.__hr.game.dailyOffered, btn: getComputedStyle(document.getElementById('dailyBtn')).display }));
-        if (again.offered || again.btn !== 'none') bad.push(`again ${JSON.stringify(again)}`);
+        if (after.tabs === 'none') {   // touch: the run card keeps the board tabs out of the way while it is open — Back to READY, then the lookup panel has them
+          await p.click('#rankBack'); await step(p, 1);
+          await p.click('#btnAgain'); await step(p, 2);
+          const again = await p.evaluate(() => ({ offered: window.__hr.game.dailyOffered, btn: getComputedStyle(document.getElementById('dailyBtn')).display }));
+          if (again.offered || again.btn !== 'none') bad.push(`again ${JSON.stringify(again)}`);
+          await p.click('#rankCardOpen'); await step(p, 1); await sleep(p, 250);
+          const tabsLook = await p.evaluate(() => ({ tabs: getComputedStyle(document.getElementById('rankTabs')).display, all: document.getElementById('rankTabAll')?.classList.contains('on') }));
+          await p.click('#rankTabAll'); await sleep(p, 300); await step(p, 1);
+          const all = await p.evaluate(() => ({ all: document.getElementById('rankTabAll')?.classList.contains('on'), sub: document.getElementById('rankSub')?.textContent }));
+          if (tabsLook.tabs === 'none' || !tabsLook.all || !all.all || !gets.some((u) => /mode=eq\.haulerang_dist(&|$)/.test(u) && !u.includes('wave=')) || !/all players/.test(all.sub ?? '')) bad.push(`lookup tabs ${JSON.stringify({ tabsLook, all, gets })}`);
+          await p.click('#rankBack'); await step(p, 1);
+        } else {
+          await p.click('#rankTabAll'); await sleep(p, 300); await step(p, 1);
+          const all = await p.evaluate(() => ({ all: document.getElementById('rankTabAll')?.classList.contains('on'), sub: document.getElementById('rankSub')?.textContent }));
+          if (!all.all || !gets.some((u) => /mode=eq\.haulerang_dist(&|$)/.test(u) && !u.includes('wave=')) || !/all players/.test(all.sub ?? '')) bad.push(`all tab ${JSON.stringify(all)}`);
+          await p.click('#rankBack'); await step(p, 1);
+          await p.click('#btnAgain'); await step(p, 2);
+          const again = await p.evaluate(() => ({ offered: window.__hr.game.dailyOffered, btn: getComputedStyle(document.getElementById('dailyBtn')).display }));
+          if (again.offered || again.btn !== 'none') bad.push(`again ${JSON.stringify(again)}`);
+        }
       }
       out.push(bad.length ? `${vw}x${vh}: ${bad.join(',')}` : `${vw}x${vh} ok`);
       errs.push(...p.errs); await p.ctx.close();
@@ -1436,11 +1451,11 @@ export const cases = {
     const ok = sizes.every((x) => x === 'ok') && tip === true && dot && inWorkshop === 0 && locked && bought.coins === 200 && bought.m.equipped === 'frog' && bought.m.owned.length === 2 && hop.state === 'FLIGHT' && hop.tip === false && hop.hopped === 1 && re === 'frog' && errs.length === 0;
     return [ok, `fit ${sizes.join(' ')} tip=${tip} dot=${dot} modelsInWorkshop=${inWorkshop} locked=${locked} bought=${JSON.stringify(bought)} hop=${JSON.stringify(hop)} reload=${re} errors=${errs.join('|')}`];
   },
-  async E29() { // optional online ranking (ADR 0004): offline = no request + local best; online (mocked) = Skip sends nothing, one POST per run, failures fall back quietly; fits
+  async E29() { // optional online ranking (ADR 0004): offline = no request + local best; online (mocked) = only the Run Summary posts this run's own record, once; Skip sends nothing, failures fall back quietly; fits
     const LB = 'https://waevdbksckdgdnazmtkl.supabase.co/rest/v1/leaderboards';
     const board = Array.from({ length: 20 }, (_, i) => ({ nickname: `Pilot${i + 1}`, score: 400 - i * 15, wave: 0, created_at: `2026-12-1${i % 9}T00:00:00Z` }));
     const out = [], errs = [];
-    const toSummary = async (p) => { await throwAnd(p, 'catch'); await throwAnd(p, 'catch'); await throwAnd(p, 'far'); await step(p, 2); return p.evaluate(() => ({ state: window.__hr.game.state, bank: window.__hr.game.summary?.runBank ?? 0, best: Math.round(window.__hr.game.summary?.runBestM ?? 0), post: window.__hr.lb.post })); };
+    const toSummary = async (p) => { await throwAnd(p, 'catch'); await throwAnd(p, 'catch'); await throwAnd(p, 'far'); await step(p, 2); return p.evaluate(() => ({ state: window.__hr.game.state, bank: window.__hr.game.summary?.runBank ?? 0, best: Math.round(window.__hr.game.summary?.runBestM ?? 0), coins: window.__hr.game.summary?.bestThrowCoins ?? 0, post: window.__hr.lb.post })); };
     const strip = (p) => p.evaluate(() => { const e = document.getElementById('lbStrip'); return e ? { cls: e.className, msg: document.getElementById('lbMsg')?.textContent, btns: [...e.querySelectorAll('button')].map((b) => b.id) } : null; });
     // 1) offline (?nosdk=1, the default): no request at all, the strip and the panel show the local best only
     {
@@ -1454,15 +1469,15 @@ export const cases = {
       const back = await p.evaluate(() => ({ playing: window.__hr.sdk.calls.filter((c) => c.startsWith('gameplay')).pop(), panel: !!document.getElementById('rankPanel') }));
       const s = await toSummary(p);
       const st = await strip(p);
-      const ok = panel.off && /777 m/.test(panel.best) &&panel.playing === 'gameplayStop' && fit.length === 0 && back.playing === 'gameplayStart' && !back.panel
-        && s.state === 'RUN_SUMMARY' && s.bank > 0 && s.post === 'skipped' && st && /777 m/.test(st.msg) &&st.btns.length === 0 && reqs.length === 0;
+      const ok = panel.off && /777 m/.test(panel.best) && panel.playing === 'gameplayStop' && fit.length === 0 && back.playing === 'gameplayStart' && !back.panel
+        && s.state === 'RUN_SUMMARY' && s.bank > 0 && s.post.dist === 'skipped' && s.post.throw === 'skipped' && st && /777 m/.test(st.msg) && st.btns.length === 0 && reqs.length === 0;
       out.push(ok ? 'offline ok' : `offline ${JSON.stringify({ panel, fit, back, s, st, reqs })}`);
       errs.push(...p.errs); await p.ctx.close();
     }
-    // 2) online against a mock: Skip sends nothing; the next run posts once from the form; typing never throws
+    // 2) online against a mock: Skip sends nothing; the next run's panel shows its own records and posts its best throw once; typing never throws
     {
       const posts = [], gets = [];
-      const p = await open({ init: adSave(), query: DEFAULT_QUERY + '&lb=on' });
+      const p = await open({ init: adSave({ bestM: 9999, stats: { catches: 20, bestThrowCoins: 8888 } }), query: DEFAULT_QUERY + '&lb=on' });
       await p.ctx.route(`${LB}**`, (r) => {
         if (r.request().method() === 'POST') { const b = JSON.parse(r.request().postData()); posts.push({ b, h: r.request().headers() }); board.push({ ...b, created_at: '2026-12-18T00:00:00Z' }); board.sort((a, c) => c.score - a.score); return r.fulfill({ status: 201, body: '' }); }
         gets.push(r.request().url()); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(board.slice(0, 20)) });
@@ -1476,7 +1491,9 @@ export const cases = {
       await p.click('#btnAgain'); await step(p, 2);
       const s2 = await toSummary(p);
       await p.click('#lbPostOpen'); await step(p, 1); await sleep(p, 200);
-      const form = await p.evaluate(() => ({ disabled: document.getElementById('lbPost').disabled, focus: document.activeElement?.id, rows: document.querySelectorAll('#rankTable .hr-rankrow').length, note: document.getElementById('lbNotice')?.textContent }));
+      const runCard = await p.evaluate(() => ({ title: document.getElementById('lbRunTitle')?.textContent, rows: [...document.querySelectorAll('#lbRun .hr-lbrunrow')].map((e) => e.textContent), btns: [...document.querySelectorAll('#lbRun button')].map((b) => b.id), cta: !!document.getElementById('lbPostBest') }));
+      await p.click('#lbPostDist'); await step(p, 1); await sleep(p, 200);
+      const form = await p.evaluate(() => ({ ask: document.querySelector('#lbForm .hr-lbask')?.textContent, disabled: document.getElementById('lbPost').disabled, focus: document.activeElement?.id, rows: document.querySelectorAll('#rankTable .hr-rankrow').length, note: document.getElementById('lbNotice')?.textContent }));
       const fitForm = await modalCheck(p, 'RANK form', '#rankPanel', 1280, 720);
       await p.fill('#lbNick', '   '); const blank = await p.evaluate(() => document.getElementById('lbPost').disabled);
       await p.fill('#lbNick', ''); await p.focus('#lbNick');
@@ -1484,41 +1501,44 @@ export const cases = {
       const typed = await p.evaluate(() => ({ v: document.getElementById('lbNick').value, state: window.__hr.game.state, queue: window.__hr.tickLog?.length }));
       await p.keyboard.press('Enter'); await sleep(p, 400); await step(p, 1);
       await p.click('#lbPost', { timeout: 1000 }).catch(() => undefined); await sleep(p, 150);   // a second press: nothing more is sent (the form is usually gone: don't wait 30 s for it)
-      const done = await p.evaluate(() => ({ me: document.querySelector('#rankTable .hr-rankrow.me .hr-rankname')?.textContent, sub: document.getElementById('rankSub')?.textContent, form: !!document.getElementById('lbForm'), rows: document.querySelectorAll('#rankTable .hr-rankrow').length, nick: localStorage.getItem('haulerang.lb.nick') }));
+      const done = await p.evaluate(() => ({ me: document.querySelector('#rankTable .hr-rankrow.me .hr-rankname')?.textContent, sub: document.getElementById('rankSub')?.textContent, form: !!document.getElementById('lbForm'), rows: document.querySelectorAll('#rankTable .hr-rankrow').length, nick: localStorage.getItem('haulerang.lb.nick'), distDone: document.getElementById('lbDoneDist')?.textContent ?? null, throwBtn: !!document.getElementById('lbPostThrow') }));
       const fitTable = await modalCheck(p, 'RANK table', '#rankPanel', 1280, 720);
       await p.click('#rankBack'); await step(p, 1);
       const after = { st: await strip(p), post: await p.evaluate(() => window.__hr.lb.post), summaryShown: await p.evaluate(() => getComputedStyle(document.getElementById('summary')).display !== 'none') };
       const b = posts[0]?.b ?? {}, h = posts[0]?.h ?? {};
-      const ok = s1.bank > 0 && s1.best > 0 && ask && ask.msg.includes(`${s1.best.toLocaleString('en-US')} m`) && ask.btns.join() === 'lbPostOpen,lbSkip' &&fitSum.length === 0 && skipped.post === 'skipped' && skipped.posts === 0 && skipped.st.btns.join() === 'lbView'
-        && s2.post === 'ask' && form.disabled && form.focus === 'lbNick' && form.rows === 10 && form.note && blank && fitForm.length === 0
+      const ok = s1.bank > 0 && s1.best > 0 && s1.coins > 0 && ask && ask.msg === "Post this run's records to the ranking?" && ask.btns.join() === 'lbPostOpen,lbSkip' && fitSum.length === 0 && skipped.post.dist === 'skipped' && skipped.post.throw === 'skipped' && skipped.posts === 0 && skipped.st.btns.join() === 'lbView'
+        && s2.post.dist === 'ask' && s2.post.throw === 'ask' && runCard.title === 'THIS RUN' && runCard.rows.length === 2 && runCard.btns.join() === 'lbPostDist,lbPostThrow' && !runCard.cta
+        && form.ask === `Post this run's best throw, ${s2.best.toLocaleString('en-US')} m, to the ranking?` && form.disabled && form.focus === 'lbNick' && form.rows === 10 && form.note && blank && fitForm.length === 0
         && typed.v === 'Ace Pilot ' && typed.state === 'RUN_SUMMARY'
-        && posts.length === 1 && b.game_slug === 'haulerang' && b.mode === 'haulerang_dist' && b.wave === 0 && b.nickname === 'Ace Pilot' && b.score === s2.best &&h['prefer'] === 'return=minimal' && /^Bearer sb_publishable_/.test(h['authorization'] ?? '')
-        && done.me?.startsWith('Ace Pilot') && !done.form && done.rows === 20 && /#\d+|\d+위/.test(done.sub) && done.nick === 'Ace Pilot' && fitTable.length === 0
-        && after.post === 'sent' && after.st.btns.join() === 'lbView' && after.summaryShown && gets.every((u) => u.includes('game_slug=eq.haulerang'));
-      out.push(ok ? 'online ok' : `online ${JSON.stringify({ s1, ask, fitSum, skipped, s2, form, fitForm, blank, typed, posts, done, fitTable, after })}`);
+        && posts.length === 1 && b.game_slug === 'haulerang' && b.mode === 'haulerang_dist' && b.wave === 0 && b.nickname === 'Ace Pilot' && b.score === s2.best && b.score !== 9999 && h['prefer'] === 'return=minimal' && /^Bearer sb_publishable_/.test(h['authorization'] ?? '')
+        && done.me?.startsWith('Ace Pilot') && !done.form && done.rows === 10 && /#\d+|20위/.test(done.sub) && done.nick === 'Ace Pilot' && fitTable.length === 0 && done.distDone === 'Posted!' && done.throwBtn
+        && after.post.dist === 'sent' && after.post.throw === 'ask' && after.st.btns.join() === 'lbPostOpen,lbSkip' && after.summaryShown && gets.every((u) => u.includes('game_slug=eq.haulerang'));
+      out.push(ok ? 'online ok' : `online ${JSON.stringify({ s1, ask, fitSum, skipped, s2, runCard, form, fitForm, blank, typed, posts, done, fitTable, after })}`);
       errs.push(...p.errs); await p.ctx.close();
     }
     // 3) online but failing: the table falls back to the local best, the post says so, nothing throws or blocks
     {
       const p = await open({ init: adSave({ bestM: 55 }), query: DEFAULT_QUERY + '&lb=on' });
-      await p.ctx.route(`${LB}**`, (r) => (r.request().method() === 'POST' ?r.fulfill({ status: 500, body: 'no' }) : r.abort()));
+      await p.ctx.route(`${LB}**`, (r) => (r.request().method() === 'POST' ? r.fulfill({ status: 500, body: 'no' }) : r.abort()));
       await hookReady(p); await step(p, 2);
       await p.click('#rankBtn'); await step(p, 1); await sleep(p, 300);
       const off = await p.evaluate(() => !!document.getElementById('rankOffline'));
       await p.click('#rankBack'); await step(p, 1);
       await toSummary(p);
       await p.click('#lbPostOpen'); await step(p, 1);
+      await p.click('#lbPostDist'); await step(p, 1);
       await p.fill('#lbNick', 'Pip'); await p.click('#lbPost'); await sleep(p, 400); await step(p, 1);
       const failed = await p.evaluate(() => ({ msg: document.getElementById('lbFormMsg')?.textContent, post: window.__hr.lb.post }));
       await p.click('#rankBack'); await step(p, 1);
+      await p.click('#lbSkip'); await step(p, 1);   // the coin record is skipped too: only the failed distance is left
       const st = await strip(p);
       await p.click('#btnAgain'); await step(p, 2);
       const g = await p.evaluate(() => window.__hr.game.state);
-      const ok = off && failed.post === 'failed' && !!failed.msg && st.cls.includes('failed') && g === 'READY';
+      const ok = off && failed.post.dist === 'failed' && failed.post.throw === 'ask' && !!failed.msg && st.cls.includes('failed') && g === 'READY';
       out.push(ok ? 'failing ok' : `failing ${JSON.stringify({ off, failed, st, g })}`);
       errs.push(...p.errs.filter((e) => !/supabase|Failed to load resource/.test(e))); await p.ctx.close();
     }
-    // 4) small and touch screens: the summary line, the form and the table fit without scrolling. A landscape phone
+    // 4) small and touch screens: the summary line, the run card, the form and the table fit without scrolling. A landscape phone
     // (844×390) letterboxes the 16:9 stage, so every panel shrinks with it: there fit and no scrolling are checked.
     // (Portrait is letterboxed to a 390×219 stage for the whole game, where the existing 48 px touch buttons already scroll.)
     const phoneFit = async (p, label, sel, vw, vh) => {
@@ -1540,9 +1560,12 @@ export const cases = {
       const f2 = await fitCheck(p, `SUMMARY ${vw}x${vh}${extra}`, '#summary', vw, vh);
       await snap(p, `qa/summary_ranking_${vw}x${vh}${extra ? '_m' : ''}.jpg`, { type: 'jpeg', quality: 72 });
       await p.click('#lbPostOpen'); await step(p, 1); await sleep(p, 150);
-      const f3 = await fitCheck(p, `FORM ${vw}x${vh}${extra}`, '#rankPanel', vw, vh);
+      const f3 = await fitCheck(p, `RUN ${vw}x${vh}${extra}`, '#rankPanel', vw, vh);
+      await snap(p, `qa/ranking_run_${vw}x${vh}${extra ? '_m' : ''}.jpg`, { type: 'jpeg', quality: 72 });
+      await p.click('#lbPostDist'); await step(p, 1); await sleep(p, 150);
+      const f4 = await fitCheck(p, `FORM ${vw}x${vh}${extra}`, '#rankPanel', vw, vh);
       await snap(p, `qa/ranking_form_${vw}x${vh}${extra ? '_m' : ''}.jpg`, { type: 'jpeg', quality: 72 });
-      const bad = [...f1, ...f2, ...f3, ...(bar ? [] : ['ready bar overlap'])];
+      const bad = [...f1, ...f2, ...f3, ...f4, ...(bar ? [] : ['ready bar overlap'])];
       out.push(bad.length ? bad.join(';') : `fit ${vw}x${vh}${extra}`);
       errs.push(...p.errs); await p.ctx.close();
     }
@@ -1607,7 +1630,7 @@ export const cases = {
       errs.push(...p.errs); await p.ctx.close();
       out.push(bad.length ? `${tag}: ${bad.join(' ')}` : `${tag} ok ${c.box.join(',')}`);
     }
-    // the card's button: the form, then one POST of the longest throw to the all-time distance board
+    // READY is a lookup only: no post control on the card or in the panel opened from it (posting lives in the Run Summary)
     {
       const posts = [];
       const p = await open({ init: adSave({ bestM: 1728.4 }) + nick, query: DEFAULT_QUERY + '&lb=on' });
@@ -1617,11 +1640,13 @@ export const cases = {
         return r.fulfill({ status: 201, body: '' });
       });
       await hookReady(p); await step(p, 2);
-      await p.click('#rankCardPost'); await step(p, 1); await sleep(p, 200);
-      await p.click('#lbPost'); await sleep(p, 500); await step(p, 1);
-      const sent = posts[0] ?? {};
-      const ok = posts.length === 1 && sent.mode === 'haulerang_dist' && sent.score === 1728 && sent.wave === 0 && sent.nickname === 'Pip';
-      out.push(ok ? 'post ok' : `post ${JSON.stringify(posts)}`);
+      const card = await p.evaluate(() => ({ post: !!document.getElementById('rankCardPost'), done: !!document.getElementById('rankCardDone'), btns: [...document.querySelectorAll('#rankCard button')].map((b) => b.id).join() }));
+      await p.click('#rankCardOpen'); await step(p, 1); await sleep(p, 150);
+      const panel = await p.evaluate(() => ({ cta: !!document.getElementById('lbPostBest'), run: !!document.getElementById('lbRun'), form: !!document.getElementById('lbForm'), postIds: [...document.querySelectorAll('#rankPanel button')].map((b) => b.id).filter((id) => id.startsWith('lbPost')) }));
+      await snap(p, 'e36_rank_panel_lookup.png');
+      await p.click('#rankBack'); await step(p, 1);
+      const ok = card.btns === 'rankCardOpen' && !card.post && !card.done && !panel.cta && !panel.run && !panel.form && panel.postIds.length === 0 && posts.length === 0;
+      out.push(ok ? 'lookup ok' : `lookup ${JSON.stringify({ card, panel, posts })}`);
       errs.push(...p.errs); await p.ctx.close();
     }
     // offline (no lb=on): no request, no error text, only the local best
@@ -2614,15 +2639,19 @@ cases['E64_1280x720'] = e64(1280, 720, false, 'en-US');
 cases['E64_907x510'] = e64(907, 510, false, 'en-US');
 cases['E64_844x390m'] = e64(844, 390, true, 'ko-KR');
 cases['E64_390x844m'] = e64(390, 844, true, 'ko-KR');
-// the big "post to ranking" buttons: the READY card, the ranking panel and the summary line — size, fit, one POST a score
+// the ranking in two halves: READY is lookup only (card + panel), the Run Summary posts this run's own distance and coin
+// throw — size, fit, one POST per record, and only this run's values (never the saved best)
 const e65 = (vw, vh, mobile, locale) => async () => {
   const LB = 'https://waevdbksckdgdnazmtkl.supabase.co/rest/v1/leaderboards';
   const tag = `${vw}x${vh}`, bad = [], sizes = {}, errs = [];
-  const ko = locale.startsWith('ko'), text = ko ? { score: '랭킹 등록', best: '랭킹 등록', posted: '등록 완료' } : { score: 'Post Score', best: 'Post to Ranking', posted: 'Posted!' };
+  const ko = locale.startsWith('ko');
+  const text = ko
+    ? { askRun: '이번 판 기록을 랭킹에 등록할까요?', askDist: (n) => `이번 판 최고 거리 ${n}를 랭킹에 올릴까요?`, askThrow: (n) => `한 판 최고 코인 ${n}을 랭킹에 올릴까요?`, posted: '등록 완료', sent: '랭킹에 등록했어요!', runTitle: '이번 판 기록' }
+    : { askRun: "Post this run's records to the ranking?", askDist: (n) => `Post this run's best throw, ${n}, to the ranking?`, askThrow: (n) => `Post this run's best coin throw, ${n} coins, to the ranking?`, posted: 'Posted!', sent: 'Posted to the ranking!', runTitle: 'THIS RUN' };
   const view = { viewport: { width: vw, height: vh }, locale };
   const query = DEFAULT_QUERY + (mobile ? '&device=mobile' : '');
-  // the longest throw starts low, so the 'far' throws below set a new record
-  const save = adSave({ bestM: 55, stats: { catches: 20, bestThrowCoins: 1234 } });
+  // the saved bests are high, so a run's own record never equals them: a post that sent them is caught here
+  const save = adSave({ bestM: 4321, stats: { catches: 20, bestThrowCoins: 2222 } });
   const online = async (init, status = () => 201) => {
     const board = Array.from({ length: 20 }, (_, i) => ({ nickname: `Boomerang Player ${i + 1}`, score: 3000 - i * 100, wave: 0, created_at: 't' }));
     const posts = [];
@@ -2630,7 +2659,7 @@ const e65 = (vw, vh, mobile, locale) => async () => {
     await p.ctx.route(`${LB}**`, (r) => {
       if (r.request().method() !== 'POST') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(board.slice(0, 20)) });
       const b = JSON.parse(r.request().postData()), s = status(posts.push(b));
-      if (s < 300) { board.push({ ...b, created_at: 't' }); board.sort((a, c) => c.score - a.score); board.splice(19, 0, ...board.splice(board.findIndex((e) => e.nickname === b.nickname), 1)); } // ranked last of the Top 20
+      if (s < 300) { const i = board.findIndex((e) => e.nickname === b.nickname); if (i >= 0) board.splice(i, 1); board.push({ ...b, created_at: 't' }); board.sort((a, c) => c.score - a.score); board.splice(19, 0, ...board.splice(board.findIndex((e) => e.nickname === b.nickname), 1)); } // ranked last of the Top 20
       return r.fulfill({ status: s, body: '' });
     });
     await hookReady(p); await step(p, 2);
@@ -2645,12 +2674,6 @@ const e65 = (vw, vh, mobile, locale) => async () => {
     const r = e.getBoundingClientRect();
     return { w: Math.round(r.width), h: Math.round(r.height * 10) / 10, text: e.textContent, disabled: e.disabled, top: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === e };
   }, id);
-  /** the card's "posted" line: its text, whether it is a button or takes presses (null: not shown) */
-  const doneLine = (p) => p.evaluate(() => {
-    const e = document.getElementById('rankCardDone');
-    if (!e || !e.getBoundingClientRect().width || getComputedStyle(e).visibility === 'hidden') return null;
-    return { text: e.textContent, button: e.tagName === 'BUTTON' || !!e.querySelector('button'), live: getComputedStyle(e).pointerEvents !== 'none' };
-  });
   /** inside the viewport and nothing in it scrolls (the panels shrink with a phone's letterboxed stage, as in E29) */
   const fit = async (p, label, sel) => {
     const r = await p.evaluate((q) => { const m = document.querySelector(q), b = m.getBoundingClientRect();
@@ -2678,65 +2701,34 @@ const e65 = (vw, vh, mobile, locale) => async () => {
   };
   const panel = async (p, label) => {
     await fit(p, label, '#rankPanel');
-    const hit = await overlapping(p, '#rankPanel .hr-rankhead, #rankPanel #lbForm, #rankPanel #rankBody, #rankPanel #rankBest, #rankPanel .hr-rankfoot button');
+    const hit = await overlapping(p, '#rankPanel .hr-rankhead, #rankPanel #lbRun, #rankPanel #lbForm, #rankPanel #rankBody, #rankPanel #rankBest, #rankPanel .hr-rankfoot button');
     if (hit.length) bad.push(`${label} overlap ${hit}`);
   };
   const lastCall = async (p) => (await calls(p)).filter((c) => c.startsWith('gameplay')).pop();
   const state = (p) => p.evaluate(() => ({ state: window.__hr.game.state, panel: !!document.getElementById('rankPanel'), form: !!document.getElementById('lbForm') }));
-  /** press a disabled button the way a player would: nothing may happen */
-  const press = async (p, id) => { await p.click(`#${id}`, { force: true }); await step(p, 1); await sleep(p, 150); };
 
-  // 1) READY card → form → one POST → locked; the panel's CTA; a higher best opens both again
+  // 1) READY is a lookup only; the Run Summary's panel shows this run's two records and posts each once, its own values
   {
     const { p, posts } = await online(save);
-    const c0 = await btn(p, 'rankCardPost');
-    if (!c0 || c0.h < (mobile ? 44 : 38) || c0.disabled || !c0.top || c0.text !== text.score) bad.push(`card button ${JSON.stringify(c0)}`);
-    sizes.card = c0?.h; sizes.cardBox = (await card(p, 'READY')).join(',');
+    const c0 = await p.evaluate(() => ({ post: !!document.getElementById('rankCardPost'), done: !!document.getElementById('rankCardDone'), btns: [...document.querySelectorAll('#rankCard button')].map((b) => b.id).join() }));
+    if (c0.post || c0.done || c0.btns !== 'rankCardOpen') bad.push(`card controls ${JSON.stringify(c0)}`);
+    sizes.cardBox = (await card(p, 'READY')).join(',');
     await snap(p, `E65-ready_${tag}.png`);
-    // the panel from the READY button and from the card's title: the big CTA, then the form on demand
+    // the panel from the READY bar button and from the card's title: lookup only — no CTA, no run card, no form
     for (const from of ['rankBtn', 'rankCardOpen']) {
       await p.click(`#${from}`); await step(p, 1); await sleep(p, 200);
-      const cta = await btn(p, 'lbPostBest');
-      if (!cta || cta.h < (vw === 1280 ? 44 : 0) || cta.disabled || !cta.top || cta.text !== text.best || (await state(p)).form) bad.push(`${from} CTA ${JSON.stringify(cta)}`);
-      sizes.cta = cta?.h;
+      const look = await p.evaluate(() => ({ cta: !!document.getElementById('lbPostBest'), run: !!document.getElementById('lbRun'), form: !!document.getElementById('lbForm'), post: [...document.querySelectorAll('#rankPanel button')].map((b) => b.id).filter((id) => id.startsWith('lbPost')) }));
+      if (look.cta || look.run || look.form || look.post.length) bad.push(`${from} lookup ${JSON.stringify(look)}`);
       await panel(p, `${from} table`);
       if (from === 'rankBtn') await snap(p, `E65-panel_${tag}.png`);
-      await p.click('#lbPostBest'); await step(p, 1); await sleep(p, 200);
-      if (!(await state(p)).form || (await btn(p, 'lbPostBest'))) bad.push(`${from}: CTA did not turn into the form`);
-      await panel(p, `${from} form`);
       await p.click('#rankBack'); await step(p, 1);
     }
-    await p.click('#rankCardPost'); await step(p, 1); await sleep(p, 200);
-    const form = await p.evaluate(() => ({ ask: document.querySelector('#lbForm .hr-lbask')?.textContent, nick: !!document.getElementById('lbNick'), post: !!document.getElementById('lbPost'), skip: !!document.getElementById('lbSkipForm'), notice: !!document.getElementById('lbNotice'), focus: document.activeElement?.id ?? '', rows: document.querySelectorAll('#rankTable .hr-rankrow').length }));
-    if (form.ask !== (ko ? '내 최고 거리 55 m를 랭킹에 올릴까요?' : 'Post your longest throw, 55 m, to the ranking?') || !form.nick || !form.post || !form.skip || !form.notice || (form.focus === 'lbNick') === mobile || form.rows !== 10 || (await lastCall(p)) !== 'gameplayStop') bad.push(`card form ${JSON.stringify(form)} ${await lastCall(p)}`);
-    await panel(p, 'card form');
-    await snap(p, `E65-form_${tag}.png`);
-    await p.fill('#lbNick', 'Ace Pilot');
-    if (mobile) await p.click('#lbPost'); else await p.press('#lbNick', 'Enter');
-    await sleep(p, 500); await step(p, 1);
-    const sent = posts[0] ?? {};
-    if (posts.length !== 1 || Object.keys(sent).sort().join() !== 'game_slug,mode,nickname,score,wave' || sent.game_slug !== 'haulerang' || sent.mode !== 'haulerang_dist' || sent.wave !== 0 || sent.nickname !== 'Ace Pilot' || sent.score !== 55) bad.push(`posts ${JSON.stringify(posts)}`);
-    const done = await p.evaluate(() => ({ me: document.querySelector('#rankTable .hr-rankrow.me .hr-rankname')?.textContent, sub: document.getElementById('rankSub')?.textContent, form: !!document.getElementById('lbForm') }));
-    const doneCta = await btn(p, 'lbPostBest');
-    if (!done.me?.startsWith('Ace Pilot') || done.form || !/#20|20위/.test(done.sub) || !doneCta?.disabled || doneCta.text !== text.posted) bad.push(`after post ${JSON.stringify({ done, doneCta })}`);
-    await press(p, 'lbPostBest');
-    await panel(p, 'posted');
-    await snap(p, `E65-posted_${tag}.png`);
-    await p.click('#rankBack'); await step(p, 1);
-    const locked = await doneLine(p);
-    if (!locked || locked.button || locked.live || locked.text !== text.posted || (await btn(p, 'rankCardPost')) || (await state(p)).state !== 'READY' || (await lastCall(p)) !== 'gameplayStart') bad.push(`card after post ${JSON.stringify({ locked, s: await state(p) })}`);
-    const slim = (await card(p, 'posted'));
-    sizes.cardPosted = slim[3];
-    if (!(slim[3] < Number(sizes.cardBox.split(',')[3]) - 10)) bad.push(`posted card not slimmer: ${slim[3]} vs ${sizes.cardBox}`);
-    await p.click('#rankBtn'); await step(p, 1); await sleep(p, 150);
-    await press(p, 'lbPostBest');
-    if ((await state(p)).form || posts.length !== 1) bad.push(`posted twice? posts=${posts.length}`);
-    await p.click('#rankBack'); await step(p, 1);
-    // the summary's Post is the big one, and a higher best opens the READY buttons again
+    // end the run: both of its records are on offer (two catches, then a far miss)
     await throwAnd(p, 'catch'); await throwAnd(p, 'catch'); await throwAnd(p, 'far'); await step(p, 2);
-    const far = await p.evaluate(() => Math.round(window.__hr.game.summary?.runBestM ?? 0));
-    const ask = await p.evaluate(() => document.getElementById('lbMsg')?.textContent);
-    if (!ask?.includes(`${far.toLocaleString('en-US')} m`) || !ask.includes(ko ? '이번 판 최고 거리' : "this run's best throw")) bad.push(`summary ask ${ask}`);
+    const sum = await p.evaluate(() => { const s = window.__hr.game.summary; return { far: Math.round(s.runBestM), coins: s.bestThrowCoins, state: window.__hr.game.state, post: window.__hr.lb.post }; });
+    if (!(sum.state === 'RUN_SUMMARY' && sum.far > 0 && sum.coins > 0 && sum.far !== 4321 && sum.coins !== 2222) || sum.post.dist !== 'ask' || sum.post.throw !== 'ask') bad.push(`run ${JSON.stringify(sum)}`);
+    const askMsg = await p.evaluate(() => document.getElementById('lbMsg')?.textContent);
+    if (askMsg !== text.askRun) bad.push(`summary ask ${askMsg}`);
     const strip = await btn(p, 'lbPostOpen');
     if (!strip || strip.h < (vw === 1280 || mobile ? 42 : 0) || !strip.top) bad.push(`summary button ${JSON.stringify(strip)}`);
     sizes.summary = strip?.h;
@@ -2744,62 +2736,115 @@ const e65 = (vw, vh, mobile, locale) => async () => {
     const hit = await overlapping(p, '#summary h2, #summary .hr-why, #summary .hr-goalbox, #summary .hr-quest, #summary .hr-chips, #summary .hr-offer, #summary .hr-btnrow, #summary #lbStrip, #summary #lbMsg, #summary #lbPostOpen, #summary #lbSkip');
     if (hit.length) bad.push(`summary overlap ${hit}`);
     await snap(p, `E65-summary_${tag}.png`);
-    if (!(far > 55)) bad.push(`run best ${far} m is not a new record`);
-    await p.click('#lbSkip'); await step(p, 1);
+    // the run card: this run's own distance and coin throw, each with its own Post
+    await p.click('#lbPostOpen'); await step(p, 1); await sleep(p, 200);
+    const run1 = await p.evaluate(() => ({
+      title: document.getElementById('lbRunTitle')?.textContent, dist: document.getElementById('lbRunDist')?.textContent ?? '', coin: document.getElementById('lbRunThrow')?.textContent ?? '',
+      btns: [...document.querySelectorAll('#lbRun button')].map((b) => b.id).join(), cta: !!document.getElementById('lbPostBest'),
+    }));
+    if (run1.title !== text.runTitle || !run1.dist.includes(`${sum.far.toLocaleString('en-US')} m`) || run1.dist.includes('4,321') || !run1.coin.includes(sum.coins.toLocaleString('en-US')) || run1.coin.includes('2,222') || run1.btns !== 'lbPostDist,lbPostThrow' || run1.cta) bad.push(`run card ${JSON.stringify(run1)}`);
+    await panel(p, 'run card');
+    await snap(p, `E65-run_${tag}.png`);
+    // distance: the form asks for this run's best throw → one POST → only that side says Posted!
+    await p.click('#lbPostDist'); await step(p, 1); await sleep(p, 200);
+    const form = await p.evaluate(() => ({ ask: document.querySelector('#lbForm .hr-lbask')?.textContent, nick: !!document.getElementById('lbNick'), post: !!document.getElementById('lbPost'), skip: !!document.getElementById('lbSkipForm'), notice: !!document.getElementById('lbNotice'), focus: document.activeElement?.id ?? '', rows: document.querySelectorAll('#rankTable .hr-rankrow').length, runShown: document.getElementById('lbRun').getBoundingClientRect().width > 0 }));
+    if (form.ask !== text.askDist(`${sum.far.toLocaleString('en-US')} m`) || !form.nick || !form.post || !form.skip || !form.notice || (form.focus === 'lbNick') === mobile || form.rows !== 10 || form.runShown || (await lastCall(p)) !== 'gameplayStop') bad.push(`dist form ${JSON.stringify(form)} ${await lastCall(p)}`);
+    await panel(p, 'dist form');
+    await snap(p, `E65-form_${tag}.png`);
+    await p.fill('#lbNick', 'Ace Pilot');
+    if (mobile) await p.click('#lbPost'); else await p.press('#lbNick', 'Enter');
+    await sleep(p, 500); await step(p, 1);
+    const sent1 = posts[0] ?? {};
+    if (posts.length !== 1 || Object.keys(sent1).sort().join() !== 'game_slug,mode,nickname,score,wave' || sent1.game_slug !== 'haulerang' || sent1.mode !== 'haulerang_dist' || sent1.wave !== 0 || sent1.nickname !== 'Ace Pilot' || sent1.score !== sum.far) bad.push(`dist posts ${JSON.stringify(posts)} far=${sum.far}`);
+    const done = await p.evaluate(() => ({ me: document.querySelector('#rankTable .hr-rankrow.me .hr-rankname')?.textContent ?? null, sub: document.getElementById('rankSub')?.textContent, form: !!document.getElementById('lbForm'), distDone: document.getElementById('lbDoneDist')?.textContent ?? null, distBtn: !!document.getElementById('lbPostDist'), throwBtn: !!document.getElementById('lbPostThrow'), throwDone: !!document.getElementById('lbDoneThrow') }));
+    if (done.form || !/#20|20위/.test(done.sub ?? '') || done.distDone !== text.posted || done.distBtn || !done.throwBtn || done.throwDone) bad.push(`after dist ${JSON.stringify(done)}`);
+    await panel(p, 'dist posted');
+    await snap(p, `E65-runposted_${tag}.png`);
+    // coin throw: its own form, its own POST of bestThrowCoins
+    await p.click('#lbPostThrow'); await step(p, 1); await sleep(p, 200);
+    const form2 = await p.evaluate(() => ({ ask: document.querySelector('#lbForm .hr-lbask')?.textContent, focus: document.activeElement?.id ?? '' }));
+    if (form2.ask !== text.askThrow(sum.coins.toLocaleString('en-US')) || (form2.focus === 'lbNick') === mobile) bad.push(`coin form ${JSON.stringify(form2)}`);
+    await panel(p, 'coin form');
+    await p.fill('#lbNick', 'Ace Pilot');
+    if (mobile) await p.click('#lbPost'); else await p.press('#lbNick', 'Enter');
+    await sleep(p, 500); await step(p, 1);
+    const sent2 = posts[1] ?? {};
+    if (posts.length !== 2 || sent2.game_slug !== 'haulerang' || sent2.mode !== 'haulerang_throw' || sent2.wave !== 0 || sent2.nickname !== 'Ace Pilot' || sent2.score !== sum.coins) bad.push(`coin posts ${JSON.stringify(posts)} coins=${sum.coins}`);
+    const both = await p.evaluate(() => ({ distDone: document.getElementById('lbDoneDist')?.textContent ?? null, throwDone: document.getElementById('lbDoneThrow')?.textContent ?? null, btns: document.querySelectorAll('#lbRun button').length, sub: document.getElementById('rankSub')?.textContent }));
+    if (both.distDone !== text.posted || both.throwDone !== text.posted || both.btns !== 0 || !/#20|20위/.test(both.sub ?? '')) bad.push(`both posted ${JSON.stringify(both)}`);
+    await panel(p, 'both posted');
+    await snap(p, `E65-runboth_${tag}.png`);
+    await p.click('#rankBack'); await step(p, 1);
+    const after = await p.evaluate(() => ({ post: window.__hr.lb.post, msg: document.getElementById('lbMsg')?.textContent, btns: [...document.getElementById('lbStrip').querySelectorAll('button')].map((b) => b.id).join(), shown: getComputedStyle(document.getElementById('summary')).display !== 'none', state: window.__hr.game.state }));
+    if (after.post.dist !== 'sent' || after.post.throw !== 'sent' || after.msg !== text.sent || after.btns !== 'lbView' || !after.shown || after.state !== 'RUN_SUMMARY' || (await lastCall(p)) !== 'gameplayStop') bad.push(`after ${JSON.stringify(after)}`);
+    await snap(p, `E65-summaryposted_${tag}.png`);
+    // no way to send again: the summary offers the lookup only, and the next READY is still lookup only
+    await p.click('#lbView'); await step(p, 1); await sleep(p, 200);
+    if (await p.evaluate(() => !!document.getElementById('lbRun') || !!document.getElementById('lbForm') || [...document.querySelectorAll('#rankPanel button')].some((b) => b.id.startsWith('lbPost')))) bad.push('the summary lookup after posting still offers a post');
+    await p.click('#rankBack'); await step(p, 1);
     await p.click('#btnAgain'); await step(p, 2);
-    const again = await btn(p, 'rankCardPost');
-    if (!again || again.disabled || again.text !== text.score) bad.push(`card after a new best ${JSON.stringify(again)}`);
-    await p.click('#rankCardPost'); await step(p, 1); await sleep(p, 200);
-    await p.click('#lbPost'); await sleep(p, 500); await step(p, 1);
-    if (posts.length !== 2 || posts[1]?.score !== far || posts[1]?.mode !== 'haulerang_dist') bad.push(`new best post ${JSON.stringify(posts)} far=${far}`);
+    const ready = await p.evaluate(() => ({ state: window.__hr.game.state, post: !!document.getElementById('rankCardPost'), done: !!document.getElementById('rankCardDone'), btns: [...document.querySelectorAll('#rankCard button')].map((b) => b.id).join() }));
+    if (ready.state !== 'READY' || ready.post || ready.done || ready.btns !== 'rankCardOpen') bad.push(`ready after post ${JSON.stringify(ready)}`);
+    await card(p, 'after');
+    if (posts.length !== 2) bad.push(`extra posts ${posts.length}`);
     errs.push(...p.errs); await p.ctx.close();
   }
-  // 2) a score posted from the summary is not offered again on READY; a failed post can be tried again
+  // 2) post the distance, leave the coin record: only the posted side says Posted!, the other stays on offer; Skip skips it
   {
-    const { p, posts } = await online(adSave({ bestM: 1 }));
+    const { p, posts } = await online(save);
     await throwAnd(p, 'catch'); await throwAnd(p, 'catch'); await throwAnd(p, 'far'); await step(p, 2);
+    const sum = await p.evaluate(() => { const s = window.__hr.game.summary; return { far: Math.round(s.runBestM), coins: s.bestThrowCoins }; });
     await p.click('#lbPostOpen'); await step(p, 1);
+    await p.click('#lbPostDist'); await step(p, 1);
     await p.fill('#lbNick', 'Pip'); await p.click('#lbPost'); await sleep(p, 500); await step(p, 1);
-    if (await btn(p, 'lbPostBest')) bad.push('the summary panel has the READY CTA');
-    await p.click('#rankBack'); await step(p, 1); await p.click('#btnAgain'); await step(p, 2);
-    const locked = await doneLine(p);
-    if (!locked || locked.text !== text.posted || (await btn(p, 'rankCardPost')) || posts.length !== 1 || posts[0]?.mode !== 'haulerang_dist') bad.push(`card after a summary post ${JSON.stringify({ locked, posts })}`);
-    // the coin board is not locked by that distance post
-    await p.click('#rankBtn'); await step(p, 1); await p.click('#rankMetricThrow'); await step(p, 1); await sleep(p, 150);
-    const coins = await btn(p, 'lbPostBest');
-    if (!coins || coins.disabled || coins.text !== text.best) bad.push(`coin CTA after a distance post ${JSON.stringify(coins)}`);
+    if (posts.length !== 1 || posts[0]?.mode !== 'haulerang_dist' || posts[0]?.score !== sum.far) bad.push(`partial post ${JSON.stringify(posts)}`);
+    await p.click('#rankBack'); await step(p, 1);
+    const part = await p.evaluate(() => ({ post: window.__hr.lb.post, msg: document.getElementById('lbMsg')?.textContent, cls: document.getElementById('lbStrip').className, btns: [...document.getElementById('lbStrip').querySelectorAll('button')].map((b) => b.id).join() }));
+    if (part.post.dist !== 'sent' || part.post.throw !== 'ask' || !part.cls.includes('ask') || part.btns !== 'lbPostOpen,lbSkip' || part.msg !== text.askThrow(sum.coins.toLocaleString('en-US'))) bad.push(`partial strip ${JSON.stringify(part)}`);
+    await p.click('#lbPostOpen'); await step(p, 1); await sleep(p, 150);
+    const again = await p.evaluate(() => ({ distDone: document.getElementById('lbDoneDist')?.textContent ?? null, distBtn: !!document.getElementById('lbPostDist'), throwBtn: !!document.getElementById('lbPostThrow') }));
+    if (again.distDone !== text.posted || again.distBtn || !again.throwBtn) bad.push(`partial card ${JSON.stringify(again)}`);
+    await p.click('#rankBack'); await step(p, 1);
+    await p.click('#lbSkip'); await step(p, 1);
+    const end = await p.evaluate(() => ({ post: window.__hr.lb.post, btns: [...document.getElementById('lbStrip').querySelectorAll('button')].map((b) => b.id).join() }));
+    if (end.post.dist !== 'sent' || end.post.throw !== 'skipped' || end.btns !== 'lbView' || posts.length !== 1) bad.push(`partial skip ${JSON.stringify(end)}`);
     errs.push(...p.errs); await p.ctx.close();
   }
+  // 3) a failed post: the form says so, the record is spent (no retry), the other record can still be skipped
   {
     const { p, posts } = await online(save, (n) => (n === 1 ? 500 : 201));
-    await p.click('#rankCardPost'); await step(p, 1);
+    await throwAnd(p, 'catch'); await throwAnd(p, 'catch'); await throwAnd(p, 'far'); await step(p, 2);
+    await p.click('#lbPostOpen'); await step(p, 1);
+    await p.click('#lbPostDist'); await step(p, 1);
     await p.fill('#lbNick', 'Pip'); await p.click('#lbPost'); await sleep(p, 500); await step(p, 1);
-    const failed = await p.evaluate(() => document.getElementById('lbFormMsg')?.textContent);
-    const retry = await btn(p, 'lbPostBest');
-    if (!failed || !retry || retry.disabled) bad.push(`failed post ${JSON.stringify({ failed, retry })}`);
+    const failed = await p.evaluate(() => ({ msg: document.getElementById('lbFormMsg')?.textContent, post: window.__hr.lb.post }));
+    if (!failed.msg || failed.post.dist !== 'failed' || failed.post.throw !== 'ask') bad.push(`failed post ${JSON.stringify(failed)}`);
     await panel(p, 'failed');
-    await p.click('#lbPostBest'); await step(p, 1);
-    await p.click('#lbPost'); await sleep(p, 500); await step(p, 1);
-    const sent = await btn(p, 'lbPostBest');
-    if (posts.length !== 2 || !sent?.disabled) bad.push(`retry ${JSON.stringify({ posts, sent })}`);
+    await p.click('#rankBack'); await step(p, 1);
+    await p.click('#lbSkip'); await step(p, 1);
+    const st = await p.evaluate(() => ({ post: window.__hr.lb.post, cls: document.getElementById('lbStrip').className, btns: [...document.getElementById('lbStrip').querySelectorAll('button')].map((b) => b.id).join(), msg: document.getElementById('lbMsg')?.textContent }));
+    if (!st.cls.includes('failed') || st.post.dist !== 'failed' || st.post.throw !== 'skipped' || st.btns !== 'lbView' || !st.msg) bad.push(`failed strip ${JSON.stringify(st)}`);
+    await p.click('#btnAgain'); await step(p, 2);
+    if ((await p.evaluate(() => window.__hr.game.state)) !== 'READY' || posts.length !== 1) bad.push(`failed → ready ${posts.length}`);
     errs.push(...p.errs.filter((e) => !/supabase|Failed to load resource/.test(e))); await p.ctx.close();
   }
-  // 3) with the first-upgrade tag above the Workshop the taller card still stands clear
+  // 4) with the first-upgrade tag above the Workshop the card still stands clear
   {
     const fresh = `if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', ${JSON.stringify(JSON.stringify({ v: 1, coins: 120, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'], bestM: 55, stats: { catches: 20 } }))}); }`;
     const { p } = await online(fresh);
-    if (!(await p.evaluate(() => !!document.querySelector('.hr-nudge'))) || !(await btn(p, 'rankCardPost'))) bad.push('nudge state not set up');
+    if (!(await p.evaluate(() => !!document.querySelector('.hr-nudge')))) bad.push('nudge state not set up');
     sizes.nudgeBox = (await card(p, 'nudge')).join(',');
     await snap(p, `E65-nudge_${tag}.png`);
     errs.push(...p.errs); await p.ctx.close();
   }
-  // 4) offline: neither button
+  // 5) offline: no post control anywhere on READY
   {
     const p = await open({ ...view, init: save, query });
     await hookReady(p); await step(p, 2);
-    const c = await btn(p, 'rankCardPost');
+    const c = await p.evaluate(() => ({ post: !!document.getElementById('rankCardPost'), done: !!document.getElementById('rankCardDone') }));
     await p.click('#rankBtn'); await step(p, 1); await sleep(p, 150);
-    if (c || (await p.evaluate(() => !!document.getElementById('lbPostBest')))) bad.push('offline shows a post button');
+    const panelOff = await p.evaluate(() => [...document.querySelectorAll('#rankPanel button')].some((b) => b.id.startsWith('lbPost')));
+    if (c.post || c.done || panelOff) bad.push('offline shows a post control');
     errs.push(...p.errs); await p.ctx.close();
   }
   if (errs.length) bad.push(`errors=${errs.join('|')}`);
@@ -2809,8 +2854,8 @@ cases['E65_1280x720'] = e65(1280, 720, false, 'en-US');
 cases['E65_907x510'] = e65(907, 510, false, 'en-US');
 cases['E65_844x390m'] = e65(844, 390, true, 'ko-KR');
 cases['E65_390x844m'] = e65(390, 844, true, 'ko-KR');
-// the fullest READY screen (Lv 8, mid-journey): every source of READY clutter at once, with the ranking both open to post
-// and posted — no two boxes overlap, the centre stays clear, the goals and the forecast are one tap away
+// the fullest READY screen (Lv 8, mid-journey): every source of READY clutter at once, with the ranking card as a slim
+// lookup only (no post button) — no two boxes overlap, the centre stays clear, the goals and the forecast are one tap away
 const e66 = (vw, vh, mobile) => async () => {
   const LB = 'https://waevdbksckdgdnazmtkl.supabase.co/rest/v1/leaderboards';
   const tag = `${vw}x${vh}`, bad = [], heights = {};
@@ -2870,23 +2915,22 @@ const e66 = (vw, vh, mobile) => async () => {
     await p.click('#windBadge'); await step(p, 1);
     bad.push(...panelFaults(await goalsPanel(p, `e66_overloaded_${state}_goals_${tag}.png`)).map((f) => `${state} ${f}`));
   };
-  const postBtn = await p.evaluate(() => { const e = document.getElementById('rankCardPost'); return { h: e.getBoundingClientRect().height, text: e.textContent, disabled: e.disabled }; });
-  if (postBtn.text !== '랭킹 등록' || postBtn.disabled || postBtn.h < (mobile ? 44 : 38)) bad.push(`post button ${JSON.stringify(postBtn)}`);
+  const ctrl = await p.evaluate(() => ({ post: !!document.getElementById('rankCardPost'), done: !!document.getElementById('rankCardDone'), btns: [...document.querySelectorAll('#rankCard button')].map((b) => b.id).join() }));
+  if (ctrl.post || ctrl.done || ctrl.btns !== 'rankCardOpen') bad.push(`card controls ${JSON.stringify(ctrl)}`);
   await check('open');
-  await p.click('#rankCardPost'); await step(p, 1); await sleep(p, 200);
-  await p.click('#lbPost'); await sleep(p, 500); await step(p, 1);
+  // the title opens the lookup panel: no post control, no run card, no form — and READY sends nothing
+  await p.click('#rankCardOpen'); await step(p, 1); await sleep(p, 200);
+  const look = await p.evaluate(() => ({ panel: !!document.getElementById('rankPanel'), cta: !!document.getElementById('lbPostBest'), run: !!document.getElementById('lbRun'), form: !!document.getElementById('lbForm'), post: [...document.querySelectorAll('#rankPanel button')].some((b) => b.id.startsWith('lbPost')) }));
+  if (!look.panel || look.cta || look.run || look.form || look.post) bad.push(`lookup panel ${JSON.stringify(look)}`);
   await p.click('#rankBack'); await step(p, 3); await sleep(p, 200);
-  const sent = await p.evaluate(() => ({ button: document.getElementById('rankCardPost').getBoundingClientRect().width, done: document.getElementById('rankCardDone').textContent, shown: document.getElementById('rankCardDone').getBoundingClientRect().width > 0 }));
-  if (posts.length !== 1 || posts[0]?.mode !== 'haulerang_dist' || posts[0]?.score !== 2600 || sent.button !== 0 || !sent.shown || sent.done !== '등록 완료') bad.push(`posted ${JSON.stringify({ sent, posts: posts.length })}`);
-  await check('sent');
-  if (!(heights.sent < heights.open - 10)) bad.push(`heights ${JSON.stringify(heights)}`);
+  if (posts.length !== 0) bad.push(`READY sent ${posts.length} POSTs`);
   // a tap off the popover closes it (the tap itself goes on to the game)
   await p.click('#windBadge'); await step(p, 1);
   await p.mouse.click(vw / 2, vh / 2); await step(p, 2);
   if (await popLook(p)) bad.push('an outside tap left the popover open');
   if (p.errs.length) bad.push(`errors=${p.errs.join('|')}`);
   await p.ctx.close();
-  return [bad.length === 0, `${tag} card heights ${JSON.stringify(heights)}${bad.length ? ` BAD ${bad.join('; ')}` : ' no overlap'}`];
+  return [bad.length === 0, `${tag} card ${JSON.stringify(heights)}${bad.length ? ` BAD ${bad.join('; ')}` : ' no overlap'}`];
 };
 cases['E66_1280x720'] = e66(1280, 720, false);
 cases['E66_907x510'] = e66(907, 510, false);
@@ -2928,21 +2972,27 @@ const e67 = (vw, vh, mobile) => async () => {
 };
 cases['E67_1280x720'] = e67(1280, 720, false);
 cases['E67_844x390m'] = e67(844, 390, true);
-// the two single-throw rankings: the card and the panel read metres, the coin tab reads coins, and each board locks alone
+// the two single-throw rankings: the card and the READY panel read metres, the coin tab reads coins; only the Run
+// Summary posts — its own distance to the distance board and its own best coin throw to the coin board, each alone
 const e68 = (vw, vh, mobile, locale) => async () => {
   const LB = 'https://waevdbksckdgdnazmtkl.supabase.co/rest/v1/leaderboards';
   const tag = `${vw}x${vh}`, bad = [];
   const ko = locale.startsWith('ko');
   const text = ko
-    ? { head: '거리 (m)', mine: '내 최고 기록: 1,728 m', sub: '한 판 최고 코인', cta: '랭킹 등록', posted: '등록 완료' }
-    : { head: 'DISTANCE (m)', mine: 'My longest throw: 1,728 m', sub: 'single throw', cta: 'Post to Ranking', posted: 'Posted!' };
+    ? { head: '거리 (m)', mine: '내 최고 기록: 1,728 m', sub: '한 판 최고 코인', posted: '등록 완료', askDist: (n) => `이번 판 최고 거리 ${n}를 랭킹에 올릴까요?`, askThrow: (n) => `한 판 최고 코인 ${n}을 랭킹에 올릴까요?` }
+    : { head: 'DISTANCE (m)', mine: 'My longest throw: 1,728 m', sub: 'single throw', posted: 'Posted!', askDist: (n) => `Post this run's best throw, ${n}, to the ranking?`, askThrow: (n) => `Post this run's best coin throw, ${n} coins, to the ranking?` };
   const dist = Array.from({ length: 20 }, (_, i) => ({ nickname: `Far${i + 1}`, score: 2000 - i * 50, wave: 0, created_at: 't' }));
   const coins = Array.from({ length: 20 }, (_, i) => ({ nickname: `Rich${i + 1}`, score: 5000 - i * 200, wave: 0, created_at: 't' }));
   const posts = [], gets = [];
   const init = `${adSave({ bestM: 1728, stats: { catches: 20, bestThrowCoins: 1234 } })}\nlocalStorage.setItem('haulerang.lb.nick', 'Pip');`;
   const p = await open({ viewport: { width: vw, height: vh }, locale, init, query: DEFAULT_QUERY + '&lb=on' + (mobile ? '&device=mobile' : '') });
   await p.ctx.route(`${LB}**`, (r) => {
-    if (r.request().method() === 'POST') { posts.push(JSON.parse(r.request().postData())); return r.fulfill({ status: 201, body: '' }); }
+    if (r.request().method() === 'POST') {
+      const b = JSON.parse(r.request().postData()); posts.push(b);
+      const rows = b.mode === 'haulerang_throw' ? coins : dist;
+      rows.push({ ...b, created_at: 't' }); rows.sort((a, c) => c.score - a.score);
+      return r.fulfill({ status: 201, body: '' });
+    }
     const mode = new URL(r.request().url()).searchParams.get('mode');
     gets.push(mode);
     return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(mode === 'eq.haulerang_throw' ? coins : dist) });
@@ -2967,7 +3017,7 @@ const e68 = (vw, vh, mobile, locale) => async () => {
     const r = await p.evaluate(() => {
       const m = document.getElementById('rankPanel'), b = m.getBoundingClientRect();
       const scroll = [m, ...m.querySelectorAll('*')].filter((e) => (e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1) && ['auto', 'scroll'].includes(getComputedStyle(e).overflowY)).map((e) => e.id || e.className);
-      const els = [...m.querySelectorAll('.hr-rankhead, #lbForm, #rankBody, #rankBest, .hr-rankfoot button')].filter((e) => e.getBoundingClientRect().width > 0);
+      const els = [...m.querySelectorAll('.hr-rankhead, #lbRun, #lbForm, #rankBody, #rankBest, .hr-rankfoot button')].filter((e) => e.getBoundingClientRect().width > 0);
       const over = [];
       for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {
         const a = els[i].getBoundingClientRect(), c = els[j].getBoundingClientRect();
@@ -2988,22 +3038,24 @@ const e68 = (vw, vh, mobile, locale) => async () => {
       scores: [...document.querySelectorAll('#rankTable .hr-rankscore')].map((e) => e.textContent.trim()),
       icons: document.querySelectorAll('#rankTable .hr-rankscore .hr-coin').length,
       cta: b ? { text: b.textContent, disabled: b.disabled } : null,
-      form: shown('lbForm'), ask: document.querySelector('#lbForm .hr-lbask')?.textContent ?? null,
+      run: shown('lbRun'), form: shown('lbForm'), ask: document.querySelector('#lbForm .hr-lbask')?.textContent ?? null,
+      btns: [...document.querySelectorAll('#lbRun button')].map((e) => e.id).join(),
+      distDone: document.getElementById('lbDoneDist')?.textContent ?? null, throwDone: document.getElementById('lbDoneThrow')?.textContent ?? null,
     };
   });
   const settle = async () => { await step(p, 1); await sleep(p, 250); };
   const submit = async () => { await p.fill('#lbNick', 'Pip'); if (mobile) await p.click('#lbPost'); else await p.press('#lbNick', 'Enter'); await sleep(p, 500); await step(p, 1); };
 
-  // the READY card: metres
-  const card = await p.evaluate(() => ({ rows: document.querySelectorAll('#rankCard .hr-rcardrow').length, first: document.querySelector('#rankCard .hr-rcardscore')?.textContent, mine: document.querySelector('#rankCard .hr-rcardmine')?.textContent, head: document.getElementById('rankCardOpen').textContent }));
-  if (card.rows !== 5 || !/^[\d,]+ m$/.test(card.first ?? '') || card.first !== '2,000 m' || !card.mine?.includes(text.mine) || !card.head.includes(text.head)) bad.push(`card ${JSON.stringify(card)}`);
+  // the READY card: metres, lookup only (no post button, no posted line)
+  const card = await p.evaluate(() => ({ rows: document.querySelectorAll('#rankCard .hr-rcardrow').length, first: document.querySelector('#rankCard .hr-rcardscore')?.textContent, mine: document.querySelector('#rankCard .hr-rcardmine')?.textContent, head: document.getElementById('rankCardOpen').textContent, post: !!document.getElementById('rankCardPost'), done: !!document.getElementById('rankCardDone') }));
+  if (card.rows !== 5 || !/^[\d,]+ m$/.test(card.first ?? '') || card.first !== '2,000 m' || !card.mine?.includes(text.mine) || !card.head.includes(text.head) || card.post || card.done) bad.push(`card ${JSON.stringify(card)}`);
   await clash('READY');
   await snap(p, `E68-ready_${tag}.png`);
 
-  // the panel: distance first, with the Today / All time tabs
+  // the READY panel is a lookup only: distance first, with the Today / All time tabs
   await p.click('#rankCardOpen'); await settle();
   let v = await look();
-  if (!v.dist || v.throw || !v.periods || !v.all || v.scores.length !== 20 || !v.scores.every((s) => s.endsWith(' m')) || v.icons !== 0 || !v.best?.includes('1,728 m') || !v.cta || v.cta.disabled) bad.push(`distance ${JSON.stringify(v)}`);
+  if (!v.dist || v.throw || !v.periods || !v.all || v.scores.length !== 20 || !v.scores.every((s) => s.endsWith(' m')) || v.icons !== 0 || !v.best?.includes('1,728 m') || v.cta || v.run || v.form) bad.push(`distance ${JSON.stringify(v)}`);
   await panel('distance');
   await snap(p, `E68-dist_${tag}.png`);
   await p.click('#rankTabToday'); await settle();
@@ -3016,34 +3068,44 @@ const e68 = (vw, vh, mobile, locale) => async () => {
   // the coin tab: bare numbers with the coin, no period tabs
   await p.click('#rankMetricThrow'); await settle();
   v = await look();
-  if (!v.throw || v.dist || v.periods || !v.sub?.includes(text.sub) || v.scores.length !== 20 || !v.scores.every((s) => /^[\d,]+$/.test(s)) || v.icons !== 20 || !v.best?.includes('1,234') || v.cta?.text !== text.cta || v.cta.disabled) bad.push(`coins ${JSON.stringify(v)}`);
+  if (!v.throw || v.dist || v.periods || !v.sub?.includes(text.sub) || v.scores.length !== 20 || !v.scores.every((s) => /^[\d,]+$/.test(s)) || v.icons !== 20 || !v.best?.includes('1,234') || v.cta || v.run || v.form) bad.push(`coins ${JSON.stringify(v)}`);
   await panel('coins');
   await snap(p, `E68-throw_${tag}.png`);
+  await p.click('#rankBack'); await step(p, 1);
 
-  // posting the distance leaves the coin board open
-  await p.click('#rankMetricDist'); await settle();
-  await p.click('#lbPostBest'); await settle();
+  // the Run Summary posts this run's own records: its distance to the all-time distance board, its coin throw to the coin board
+  await throwAnd(p, 'catch'); await throwAnd(p, 'catch'); await throwAnd(p, 'far'); await step(p, 2);
+  const sum = await p.evaluate(() => { const s = window.__hr.game.summary; return { far: Math.round(s.runBestM), coins: s.bestThrowCoins, post: window.__hr.lb.post }; });
+  if (!(sum.far > 0 && sum.coins > 0 && sum.far !== 1728 && sum.coins !== 1234) || sum.post.dist !== 'ask' || sum.post.throw !== 'ask') bad.push(`run ${JSON.stringify(sum)}`);
+  await p.click('#lbPostOpen'); await settle();
   v = await look();
-  if (!v.form || v.metrics || v.periods || v.cta || v.ask !== (ko ? '내 최고 거리 1,728 m를 랭킹에 올릴까요?' : 'Post your longest throw, 1,728 m, to the ranking?')) bad.push(`distance form ${JSON.stringify(v)}`);
+  if (!v.run || v.form || v.cta || v.btns !== 'lbPostDist,lbPostThrow') bad.push(`run card ${JSON.stringify(v)}`);
+  const runTexts = await p.evaluate(() => ({ dist: document.getElementById('lbRunDist')?.textContent ?? '', coin: document.getElementById('lbRunThrow')?.textContent ?? '' }));
+  if (!runTexts.dist.includes(`${sum.far.toLocaleString('en-US')} m`) || runTexts.dist.includes('1,728') || !runTexts.coin.includes(sum.coins.toLocaleString('en-US')) || runTexts.coin.includes('1,234')) bad.push(`run texts ${JSON.stringify({ runTexts, sum })}`);
+  await panel('run card');
+  await snap(p, `E68-run_${tag}.png`);
+  await p.click('#lbPostDist'); await settle();
+  v = await look();
+  if (!v.form || v.metrics || v.periods || v.run || v.ask !== text.askDist(`${sum.far.toLocaleString('en-US')} m`)) bad.push(`distance form ${JSON.stringify(v)}`);
   await panel('distance form');
   await submit();
   v = await look();
-  if (posts.length !== 1 || JSON.stringify(posts[0]) !== JSON.stringify({ game_slug: 'haulerang', mode: 'haulerang_dist', nickname: 'Pip', score: 1728, wave: 0 }) || v.cta?.text !== text.posted || !v.cta.disabled || !v.metrics) bad.push(`distance post ${JSON.stringify({ posts, v })}`);
+  if (posts.length !== 1 || JSON.stringify(posts[0]) !== JSON.stringify({ game_slug: 'haulerang', mode: 'haulerang_dist', nickname: 'Pip', score: sum.far, wave: 0 }) || v.distDone !== text.posted || v.btns !== 'lbPostThrow' || (!mobile && !v.metrics)) bad.push(`distance post ${JSON.stringify({ posts, v, sum })}`);
   await panel('distance posted');
-  await p.click('#rankMetricThrow'); await settle();
+  await p.click('#lbPostThrow'); await settle();
   v = await look();
-  if (v.cta?.text !== text.cta || v.cta.disabled) bad.push(`coin CTA locked ${JSON.stringify(v.cta)}`);
-  await p.click('#lbPostBest'); await settle();
-  v = await look();
-  if (!v.form || v.metrics || v.periods || v.cta || v.ask !== (ko ? '내 한 판 최고 코인 1,234을 랭킹에 올릴까요?' : 'Post your best throw, 1,234 coins, to the ranking?')) bad.push(`coin form ${JSON.stringify(v)}`);
+  if (!v.form || v.metrics || v.periods || v.run || v.ask !== text.askThrow(sum.coins.toLocaleString('en-US'))) bad.push(`coin form ${JSON.stringify(v)}`);
   await panel('coin form');
   await submit();
   v = await look();
-  if (posts.length !== 2 || JSON.stringify(posts[1]) !== JSON.stringify({ game_slug: 'haulerang', mode: 'haulerang_throw', nickname: 'Pip', score: 1234, wave: 0 }) || v.cta?.text !== text.posted || !v.cta.disabled || !v.throw) bad.push(`coin post ${JSON.stringify({ posts, v })}`);
+  if (posts.length !== 2 || JSON.stringify(posts[1]) !== JSON.stringify({ game_slug: 'haulerang', mode: 'haulerang_throw', nickname: 'Pip', score: sum.coins, wave: 0 }) || v.throwDone !== text.posted || v.btns !== '' || !v.throw) bad.push(`coin post ${JSON.stringify({ posts, v, sum })}`);
   await panel('coin posted');
   await snap(p, `E68-throw-posted_${tag}.png`);
   await p.click('#rankBack'); await step(p, 1);
-  await clash('posted');
+  const after = await p.evaluate(() => ({ post: window.__hr.lb.post, btns: [...document.getElementById('lbStrip').querySelectorAll('button')].map((b) => b.id).join(), state: window.__hr.game.state }));
+  if (after.post.dist !== 'sent' || after.post.throw !== 'sent' || after.btns !== 'lbView' || after.state !== 'RUN_SUMMARY') bad.push(`strip ${JSON.stringify(after)}`);
+  await p.click('#btnAgain'); await step(p, 2);
+  await clash('READY again');
   if (p.errs.length) bad.push(`errors=${p.errs.join('|')}`);
   await p.ctx.close();
   return [bad.length === 0, `${tag} posts=${posts.map((x) => `${x.mode}:${x.score}`).join(',')}${bad.length ? ` BAD ${bad.join('; ')}` : ' no overlap, no scroll'}`];

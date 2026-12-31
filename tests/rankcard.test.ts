@@ -20,7 +20,7 @@ const ROWS = Array.from({ length: 8 }, (_, i) => ({ nickname: `P${i + 1}`, score
 const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
 function setup(o: { offline?: boolean; status?: number; rows?: unknown; nick?: string; best?: number; locale?: LocaleId; hang?: boolean } = {}) {
-  const state = { offline: o.offline === true, status: o.status ?? 200, now: 0, sent: [] as string[], opened: 0, postBest: false, best: 'open' as 'open' | 'sending' | 'sent' };
+  const state = { offline: o.offline === true, status: o.status ?? 200, now: 0, sent: [] as string[], opened: 0 };
   const lbHost: LbHost = {
     fetch: (url, init) => {
       state.sent.push(`${init.method ?? 'GET'} ${url}`);
@@ -42,8 +42,7 @@ function setup(o: { offline?: boolean; status?: number; rows?: unknown; nick?: s
     button: ((cls: string, label: string, id: string, fn: () => void) => { const e = new El(); e.className = cls; e.textContent = label; e.id = id; e.click = fn; return e; }) as unknown as RankingCardHost['button'],
     myBest: (metric) => (metric === 'dist' ? o.best ?? 55 : 999),
     loadNick: () => o.nick ?? '',
-    openRanking: (postBest) => { state.opened++; state.postBest = postBest === true; },
-    bestState: () => state.best,
+    openRanking: () => { state.opened++; },
     now: () => state.now,
   };
   const card = new RankingCard(host);
@@ -123,27 +122,16 @@ test('rank card: one request while it is pending or cached; a hidden card is not
   eq(s.state.sent.length, 1, 'cached');
 });
 
-test('rank card: the post button shows online with a best run, opens the form, and gives way to one done line once posted', async () => {
-  const s = setup();
-  const btn = (): El => s.box.all('hr-rcardpost')[0] as El;
-  const done = (): El => s.box.all('hr-rcarddone')[0] as El;
-  s.card.show(true); await flush();
-  eq([btn().style['display'], btn().textContent, btn().disabled], ['', 'Post Score', false]);
-  eq(done().style['display'], 'none');
-  btn().click();
-  eq([s.state.opened, s.state.postBest], [1, true]);
-  s.state.best = 'sending'; s.card.redraw();
-  eq([btn().style['display'], btn().disabled, done().style['display']], ['', true, 'none'], 'sending: the button stays, locked');
-  s.state.best = 'sent'; s.card.redraw();
-  eq([btn().style['display'], btn().disabled], ['none', true], 'no big dead button');
-  eq([done().id, done().style['display'], done().textContent], ['rankCardDone', '', 'Posted!']);
-  s.state.best = 'open'; s.card.redraw();
-  eq([btn().style['display'], btn().disabled, done().style['display']], ['', false, 'none'], 'a new best opens it again');
-  for (const o of [{ offline: true }, { best: 0 }]) {
-    const none = setup(o);
-    none.state.best = 'sent';
-    none.card.show(true); await flush();
-    eq((none.box.all('hr-rcardpost')[0] as El).style['display'], 'none', JSON.stringify(o));
-    eq((none.box.all('hr-rcarddone')[0] as El).style['display'], 'none', JSON.stringify(o));
+test('rank card: a lookup only — no post button, no posted line; there is nothing on READY that sends a saved best', async () => {
+  for (const o of [{}, { nick: 'P2', best: 1728 }, { offline: true }, { best: 0 }]) {
+    const s = setup(o);
+    s.card.show(true); await flush();
+    eq(s.box.all('hr-rcardpost').length, 0, 'no post button');
+    eq(s.box.all('hr-rcarddone').length, 0, 'no posted line');
+    eq(s.text('hr-rcardhead').length, 1, 'title + list + my best only');
+    eq(s.box.children.map((c) => c.className), ['hr-rcardhead', 'hr-rcardbody'], 'the title is the only control');
+    (s.box.all('hr-rcardhead')[0] as El).click();
+    eq(s.state.opened, 1, 'opens the lookup panel');
+    eq(s.state.sent.filter((x) => x.startsWith('POST')).length, 0, 'READY sends nothing');
   }
 });
