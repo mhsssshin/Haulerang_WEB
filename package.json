@@ -12,6 +12,7 @@
     "test": "node tests/run_sim_tests.mjs",
     "bench": "node tests/bench.mjs",
     "test:e2e": "node tests/e2e.mjs",
+    "test:e2e:smoke": "node tests/e2e.mjs --smoke",
     "balance": "node tests/balance.mjs",
     "release": "npm run build && node scripts/zip_release.mjs",
     "art": "python scripts/art/build.py",

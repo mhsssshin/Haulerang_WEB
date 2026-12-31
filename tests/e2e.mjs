@@ -1,25 +1,51 @@
-// npm run test:e2e — Playwright Chromium against the built dist/ (run `npm run build` first).
+// npm run test:e2e — Playwright Chromium against the built dist/ (run `npm run build` first; E26 needs `npm run release`).
+// npm run test:e2e:smoke — the SMOKE list below only (same as TIER=smoke): the everyday check.
+// WORKERS=<n> cases run at once (default 4; 1 = one after another in file order). The SERIAL cases always run alone.
 // ONLY=<regex> picks cases by id (e.g. ONLY='^E0'); REPORT=<path> overrides tests/e2e-report.json (chunked runs merge
-// into the same file). CHROME=<path> uses an installed Chrome instead of Playwright's Chromium.
+// into the same file, written once at the end). CHROME=<path> uses an installed Chrome instead of Playwright's Chromium.
+// Screenshots: by default only a failed case is captured, to tests/e2e-fail/<id>.png. SHOTS_ON=1 (or SAVE_SHOTS=1)
+// saves every shot to docs/screens/; SHOTS=<dir> does the same into <dir>. NO_SHOTS=1 captures nothing at all.
 import { chromium } from 'playwright';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { serve } from './serve.mjs';
 
 const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null;
 const REPORT = process.env.REPORT || 'tests/e2e-report.json';
 const SHOTS = process.env.SHOTS || 'docs/screens'; // SHOTS=<dir> keeps a check run from repainting the committed evidence
-mkdirSync(SHOTS, { recursive: true });
+const flag = (v) => !!v && v !== '0';
+const NO_SHOTS = flag(process.env.NO_SHOTS);
+const SAVE = !NO_SHOTS && (flag(process.env.SHOTS_ON) || flag(process.env.SAVE_SHOTS) || !!process.env.SHOTS);
+const FAILS = 'tests/e2e-fail';
+const WORKERS = Math.max(1, Math.floor(Number(process.env.WORKERS)) || 4);
+/** boot, first throw, catch, persistence, run summary, upgrades, ranking (READY TOP 5 + post), language, mobile, basket */
+const SMOKE = ['E00', 'E01', 'E02', 'E02c', 'E22', 'E17', 'E36', 'E29', 'E11', 'E13', 'E16', 'E59_390x844m'];
+const TIER = process.argv.includes('--smoke') ? 'smoke' : process.env.TIER || 'full';
+/** frame-time budgets, load times and audio-gain sampling read the wall clock: nothing else may run beside them */
+const SERIAL = /^(E24|E21b$|E25$|E27$|E10$|E12$|E20$)/;
+if (SAVE) mkdirSync(SHOTS, { recursive: true });
 if (!existsSync('dist/index.html')) { console.error('dist/ missing: run `npm run build` first'); process.exit(1); }
 
-const srv = await serve('dist', 0);
+const srv = await serve('dist', 0); // read-only static files: safe to share between workers
 const BASE = `http://127.0.0.1:${srv.port}/index.html`;
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
-const report = existsSync(REPORT) ? JSON.parse(readFileSync(REPORT, 'utf8')) : {};
+
+/** an evidence screenshot: skipped unless SHOTS_ON */
+const snap = async (p, name, opts = {}) => { if (SAVE) await p.screenshot({ path: `${SHOTS}/${name}`, ...opts }); };
+
+/** the running case's contexts. A case's close() waits until its result is known, so a failure can still be captured */
+const running = new AsyncLocalStorage();
+async function newContext(opts) {
+  const ctx = await browser.newContext(opts);
+  const own = running.getStore();
+  if (own) { own.push({ ctx, close: ctx.close.bind(ctx) }); ctx.close = async () => {}; }
+  return ctx;
+}
 
 /** TEST_PLAN §3 default flags; `sdk: 'real'` loads the real SDK script (network), anything else blocks it */
 export const DEFAULT_QUERY = 'nosdk=1&test=1&manual=1&adfast=1&seed=7&day=2026-12-12';
 async function open({ query = DEFAULT_QUERY, viewport = { width: 1280, height: 720 }, sdk = 'blocked', locale = 'en-US', init } = {}) {
-  const ctx = await browser.newContext({ viewport, locale, deviceScaleFactor: 1 });
+  const ctx = await newContext({ viewport, locale, deviceScaleFactor: 1 });
   if (sdk !== 'real') await ctx.route('https://sdk.crazygames.com/**', (r) => r.abort());
   if (init) await ctx.addInitScript(init);
   const page = await ctx.newPage();
@@ -103,7 +129,7 @@ async function modalCheck(p, label, sel, vw, vh) {
 }
 function e14(vw, vh) {
   return async () => {
-    const tag = `${vw}x${vh}`, shot = async (p, st) => p.screenshot({ path: `${SHOTS}/qa/${st}_${tag}.jpg`, type: 'jpeg', quality: 72 });
+    const tag = `${vw}x${vh}`, shot = async (p, st) => snap(p, `qa/${st}_${tag}.jpg`, { type: 'jpeg', quality: 72 });
     const bad = [];
     const p = await open({ viewport: { width: vw, height: vh }, init: adSave() });
     await hookReady(p); await step(p, 2);
@@ -196,7 +222,7 @@ export const cases = {
     await p.waitForTimeout(300);
     const canvas = await p.evaluate(() => { const c = document.getElementById('stage'); return c ? { w: c.width, h: c.height, tag: c.tagName } : null; });
     const px = await p.evaluate(() => { const c = document.getElementById('stage'); const d = c.getContext('2d').getImageData(640, 60, 1, 1).data; return [d[0], d[1], d[2]]; });
-    await p.screenshot({ path: `${SHOTS}/boot_1280x720.png` });
+    await snap(p, `boot_1280x720.png`);
     await p.ctx.close();
     const ok = canvas?.tag === 'CANVAS' && px.some((v) => v > 0) && p.errs.length === 0 && p.warns.length === 0;
     return [ok, `canvas=${JSON.stringify(canvas)} pixel=${px} errors=${p.errs.length} warnings=${p.warns.length} ${p.errs.concat(p.warns).join(' | ')}`];
@@ -206,20 +232,20 @@ export const cases = {
     await hookReady(p); await step(p, 2);
     const ready = await G(p);
     const calls = await p.evaluate(() => window.__hr.sdk.calls);
-    await p.screenshot({ path: `${SHOTS}/m1_ready_1280x720.png` });
+    await snap(p, `m1_ready_1280x720.png`);
     await p.keyboard.down('Space'); await step(p, 12); // E13: mid-spin (the slot launches itself on tick 24)
     const wind = await G(p);
-    await p.screenshot({ path: `${SHOTS}/m1_windup_1280x720.png` });
+    await snap(p, `m1_windup_1280x720.png`);
     await p.keyboard.up('Space'); await step(p, 50);
     const out = await G(p);
-    await p.screenshot({ path: `${SHOTS}/m1_out_1280x720.png` });
+    await snap(p, `m1_out_1280x720.png`);
     await p.ctx.close();
     const ok = ready.state === 'READY' && ready.hint === 'TAP TO THROW' && calls.at(-1) === 'gameplayStart' && wind.state === 'WINDUP'
       && out.state === 'FLIGHT' && out.phase === 'OUT' && out.x > 50 && !out.ghostDrawn && p.errs.length === 0;
     return [ok, `ready=${ready.state} hint="${ready.hint}" lastCall=${calls.at(-1)} windup=${wind.state} hint2="${wind.hint}" after release=${out.state}/${out.phase} x=${out.x?.toFixed(0)} ghostInOut=${out.ghostDrawn} errors=${p.errs.join('|')}`];
   },
   async E25() { // (T18) cold load under 4× CPU throttle + "Fast 3G"-class network: first gameplayStart ≤ 3 s (AGENTS §5)
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+    const ctx = await newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
     await ctx.route('https://sdk.crazygames.com/**', (r) => r.abort());
     const page = await ctx.newPage();
     const cdp = await ctx.newCDPSession(page);
@@ -237,7 +263,7 @@ export const cases = {
     return [ok, `firstGameplayStart=${startMs} ms (4× CPU, 1.6 Mbps/150 ms) domContentLoaded=${nav.dcl} load=${nav.load} transferred=${(nav.bytes / 1024).toFixed(1)} KB errors=${errs.join('|')}`];
   },
   async E27() { // boot screen: up before the game script has arrived, its bar never stands still, gone once the game runs
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+    const ctx = await newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
     await ctx.route('https://sdk.crazygames.com/**', () => undefined); // a hanging SDK request must not hold back the first paint
     await ctx.route('**/assets/index-*.js', async (r) => { await new Promise((ok) => setTimeout(ok, 2500)); await r.continue(); });
     const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
@@ -250,8 +276,10 @@ export const cases = {
     });
     const early = await p.evaluate(() => ({ game: !!window.__hr, imgs: [...document.querySelectorAll('#boot img')].every((i) => i.complete && i.naturalWidth > 0) }));
     // (page.screenshot would wait for the hanging request)
-    const cdp = await ctx.newCDPSession(p);
-    writeFileSync(`${SHOTS}/boot_loading_1280x720.png`, Buffer.from((await cdp.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+    if (SAVE) {
+      const cdp = await ctx.newCDPSession(p);
+      writeFileSync(`${SHOTS}/boot_loading_1280x720.png`, Buffer.from((await cdp.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+    }
     await p.waitForFunction(() => window.__hr && window.__hr.sdk.calls.includes('gameplayStart') && !document.getElementById('boot'), null, { timeout: 10000 });
     await ctx.close();
     const moving = xs.every((x, i) => i === 0 || x > xs[i - 1]);
@@ -260,7 +288,7 @@ export const cases = {
   async E26() { // (T18) the single-file release/index.html (npm run release) boots alone, reaches READY and throws
     if (!existsSync('release/index.html')) return [false, 'release/index.html missing: run npm run release'];
     const rs = await serve('release', 0);
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+    const ctx = await newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
     await ctx.route('https://sdk.crazygames.com/**', (r) => r.abort());
     const p = await ctx.newPage(); p.errs = []; p.ctx = ctx;
     const reqs = []; p.on('request', (r) => reqs.push(r.url().replace(/\?.*$/, '')));
@@ -282,15 +310,15 @@ export const cases = {
     for (let i = 0; i < 3; i++) {
       await holdSpace(p, 36);
       const hints = new Set(); let g = await G(p), n = 0;
-      while (g.state === 'FLIGHT' && n++ < 400) { await step(p, 3); g = await G(p); if (g.phase === 'RETURN' && g.hint) hints.add(g.hint); if (i === 0 && g.phase === 'RETURN' && g.ttH !== null && g.ttH < 60 && !per.shot) { per.shot = true; await p.screenshot({ path: `${SHOTS}/m1_return_ghost_1280x720.png` }); } }
-      if (i === 0) await p.screenshot({ path: `${SHOTS}/m1_caught_1280x720.png` });
+      while (g.state === 'FLIGHT' && n++ < 400) { await step(p, 3); g = await G(p); if (g.phase === 'RETURN' && g.hint) hints.add(g.hint); if (i === 0 && g.phase === 'RETURN' && g.ttH !== null && g.ttH < 60 && !per.shot) { per.shot = true; await snap(p, `m1_return_ghost_1280x720.png`); } }
+      if (i === 0) await snap(p, `m1_caught_1280x720.png`);
       const coins = await p.evaluate(() => window.__hr.game.coins);
       per.push({ state: g.state, reason: g.result?.endReason, hints: [...hints], streak: g.streak, coins });
       await step(p, 40); // + a PERFECT catch's slow-mo: wait for READY before the next press
       for (let k = 0; k < 60 && (await G(p)).state !== 'READY'; k++) await step(p, 2);
       if (i === 0) { // A1: back in READY after the first catch, the Workshop is affordable and pulses under its tag
         per.nudge = await p.evaluate(() => { const b = document.getElementById('workshopBtn'); const r = b?.getBoundingClientRect(); return { on: !!b?.classList.contains('hr-nudge'), dot: !!b?.classList.contains('hr-dot'), tag: b?.dataset.nudge ?? '', visible: !!r && r.width > 0 && getComputedStyle(document.getElementById('readyBar')).display !== 'none' }; });
-        await p.screenshot({ path: `${SHOTS}/a1_first_upgrade_nudge_1280x720.png` });
+        await snap(p, `a1_first_upgrade_nudge_1280x720.png`);
       }
     }
     const save = await p.evaluate(() => { window.__hr.save.flush(); return window.__hr.save.data; });
@@ -318,7 +346,7 @@ export const cases = {
         bad.push(...overlaps(r.bs).map((o) => `hud ${o}`));
         for (const d of r.dom) if (hit(r.g, d)) bad.push(`goals×${d.id}`);
       }
-      await p.screenshot({ path: `${SHOTS}/a2_ready_goals_${vw}x${vh}.png` });
+      await snap(p, `a2_ready_goals_${vw}x${vh}.png`);
       out.push(bad.length ? `${vw}x${vh}: ${bad.join(',')}` : `${vw}x${vh} ok`);
       errs.push(...p.errs); await p.ctx.close();
     }
@@ -341,7 +369,7 @@ export const cases = {
         const tm = document.getElementById('sumTomorrow');
         return { goal: document.getElementById('sumGoal')?.textContent ?? '', tomorrow: tm?.textContent ?? '', tmFits: !!tm && tm.scrollWidth <= tm.clientWidth + 1, sc, inside: b.left >= -0.5 && b.top >= -0.5 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5 };
       });
-      await p.screenshot({ path: `${SHOTS}/b1c2_summary_${vw}x${vh}.png` });
+      await snap(p, `b1c2_summary_${vw}x${vh}.png`);
       const bad = [];
       if (ready !== 'READY') bad.push(`ready card: ${ready}`);
       if (!r) bad.push('no summary');
@@ -366,7 +394,7 @@ export const cases = {
         const sc = [m, ...m.querySelectorAll('*')].filter((e) => e.scrollHeight > e.clientHeight + 1 && getComputedStyle(e).overflowY !== 'visible').map((e) => e.id || e.className);
         return { g3: g3?.dataset.gift ?? null, g7: g7?.dataset.gift ?? null, today: !!g3?.classList.contains('today'), sc, inside: b.left >= -0.5 && b.top >= -0.5 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5 };
       });
-      await p.screenshot({ path: `${SHOTS}/c2_basket_gift_${vw}x${vh}.png` });
+      await snap(p, `c2_basket_gift_${vw}x${vh}.png`);
       if (vw === 1280) {
         await p.click('#basketClaim'); await step(p, 2);
         claim = await p.evaluate(() => ({ owned: window.__hr.save.data.trails.owned, toast: document.getElementById('toast')?.textContent ?? '' }));
@@ -395,7 +423,7 @@ export const cases = {
         const sc = [m, ...m.querySelectorAll('*')].filter((e) => e.scrollHeight > e.clientHeight + 1 && getComputedStyle(e).overflowY !== 'visible').map((e) => e.id || e.className);
         return { sc, inside: b.left >= -0.5 && b.top >= -0.5 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5 };
       });
-      await p.screenshot({ path: `${SHOTS}/c1_orders_day1_${vw}x${vh}.png` });
+      await snap(p, `c1_orders_day1_${vw}x${vh}.png`);
       const bad = [];
       if (ids.length !== 3 || ids.some((id) => late.test(id)) || !ids.some((id) => ['catches10', 'dist200', 'runBank300'].includes(id))) bad.push(`orders ${ids}`);
       if (!fit || fit.sc.length || !fit.inside) bad.push(`fit ${JSON.stringify(fit)}`);
@@ -440,13 +468,13 @@ export const cases = {
       const r0 = await layout();
       const bad = fit(r0, true);
       if (!r0.offered || !r0.goals.some((t) => /Today's wind: catch 5 0\/5 \(\+\d+\)/.test(t))) bad.push(`ready ${JSON.stringify(r0.goals)} offered=${r0.offered}`);
-      await p.screenshot({ path: `${SHOTS}/c3_daily_offer_${vw}x${vh}.png` });
+      await snap(p, `c3_daily_offer_${vw}x${vh}.png`);
       await p.click('#dailyBtn'); await step(p, 2);
       const r1 = await layout();
       bad.push(...fit(r1, false));
       const saved = await p.evaluate(() => window.__hr.save.data.daily.dailyRunDay);
       if (r1.btn || r1.daily !== '2026-12-12' || saved !== '2026-12-12' || !/^DAILY RUN/.test(r1.goals[0] ?? '')) bad.push(`started ${JSON.stringify({ btn: r1.btn, daily: r1.daily, saved, goals: r1.goals })}`);
-      await p.screenshot({ path: `${SHOTS}/c3_daily_on_${vw}x${vh}.png` });
+      await snap(p, `c3_daily_on_${vw}x${vh}.png`);
       if (vw !== 390) { // the post + tabs flow (portrait letterboxes to a 390×219 stage where panels scroll, E29)
         await throwAnd(p, 'catch'); await throwAnd(p, 'far'); await step(p, 2);
         const sum = await p.evaluate(() => ({ state: window.__hr.game.state, daily: window.__hr.game.summary?.daily, bank: window.__hr.game.summary?.runBank, msg: document.getElementById('lbMsg')?.textContent }));
@@ -458,7 +486,7 @@ export const cases = {
         const after = await p.evaluate(() => ({ me: document.querySelector('#rankTable .hr-rankrow.me .hr-rankname')?.textContent, today: document.getElementById('rankTabToday')?.classList.contains('on'), tabs: getComputedStyle(document.getElementById('rankTabs')).display }));
         if (!tabsHidden || posts.length !== 1 || b.mode !== 'daily' || b.wave !== DAYNO || b.game_slug !== 'haulerang' || b.score !== sum.bank || !after.me?.startsWith('Daily Pip') || !after.today || after.tabs === 'none') bad.push(`post ${JSON.stringify({ tabsHidden, posts, after })}`);
         if (!gets.some((u) => u.includes('mode=eq.daily') && u.includes(`wave=eq.${DAYNO}`))) bad.push('no daily GET');
-        await p.screenshot({ path: `${SHOTS}/c3_rank_today_${vw}x${vh}.png` });
+        await snap(p, `c3_rank_today_${vw}x${vh}.png`);
         const fitT = vw === 844 ? [] : await modalCheck(p, 'RANK today', '#rankPanel', vw, vh);
         bad.push(...fitT);
         await p.click('#rankTabAll'); await sleep(p, 300); await step(p, 1);
@@ -488,7 +516,7 @@ export const cases = {
         await step(p, 6);
         const x = await p.evaluate(() => window.__hr.game.x);
         if (x === null) break;
-        if (x / 10 >= want.m - 25) { await p.screenshot({ path: `${SHOTS}/e9_world_goal_${want.m}m_1280x720.png` }); shot = true; }
+        if (x / 10 >= want.m - 25) { await snap(p, `e9_world_goal_${want.m}m_1280x720.png`); shot = true; }
       }
       out.push(ok && shot ? `${want.m} ok` : `${want.m}: ${JSON.stringify({ w, shot })}`);
       errs.push(...p.errs); await p.ctx.close();
@@ -508,9 +536,9 @@ export const cases = {
       samples.push(s);
       if (x0 === null) { x0 = s.x; y0 = s.cam.ay; }
       if (climb === null && s.x - x0 > 250) climb = { dx: s.x - x0, dy: s.cam.ay - y0 };   // drawn world px: the camera's own climb does not count
-      if (!shots.out && s.x > 900) { shots.out = 1; await p.screenshot({ path: `${SHOTS}/e1_climb_1280x720.png` }); }
-      if (!shots.apex && prevPhase === 'OUT' && s.ph === 'RETURN') { shots.apex = 1; await step(p, 4); await p.screenshot({ path: `${SHOTS}/e1_apex_1280x720.png` }); }
-      if (!shots.dive && s.ph === 'RETURN' && s.x < 700) { shots.dive = 1; await p.screenshot({ path: `${SHOTS}/e1_dive_1280x720.png` }); }
+      if (!shots.out && s.x > 900) { shots.out = 1; await snap(p, `e1_climb_1280x720.png`); }
+      if (!shots.apex && prevPhase === 'OUT' && s.ph === 'RETURN') { shots.apex = 1; await step(p, 4); await snap(p, `e1_apex_1280x720.png`); }
+      if (!shots.dive && s.ph === 'RETURN' && s.x < 700) { shots.dive = 1; await snap(p, `e1_dive_1280x720.png`); }
       prevPhase = s.ph;
     }
     const camYs = samples.map((s) => s.cam.y), zs = samples.map((s) => s.cam.z);
@@ -529,16 +557,16 @@ export const cases = {
       await p.evaluate(() => window.__hr.render.stage({ m: 60, mass: 99, haul: ['melon', 'melon', 'gem'] }));
       await step(p, 4);
       const heavy = await p.evaluate(() => window.__hr.render.vfx);
-      await p.screenshot({ path: `${SHOTS}/e3_overload_${vw}x${vh}.png` });
+      await snap(p, `e3_overload_${vw}x${vh}.png`);
       await p.evaluate(() => window.__hr.render.stage({ m: 60, mass: 0 }));
       await step(p, 2);
       await p.evaluate(() => { for (let i = 0; i < 5; i++) window.__hr.render.inject([{ type: 'snag', kind: 'apple', id: 900 + i, coins: 3 }]); });
       await step(p, 3);
       const combo = await p.evaluate(() => window.__hr.render.vfx);
-      await p.screenshot({ path: `${SHOTS}/e3_combo_${vw}x${vh}.png` });
+      await snap(p, `e3_combo_${vw}x${vh}.png`);
       await p.evaluate(() => { window.__hr.render.inject([{ type: 'throw', perfect: true, p: 1, v0: 1000 }]); window.__hr.render.inject([{ type: 'caught', quality: 'perfect', clutch: false, ticksToHand: 0 }]); });
       await step(p, 4);
-      await p.screenshot({ path: `${SHOTS}/e3_perfect_${vw}x${vh}.png` });
+      await snap(p, `e3_perfect_${vw}x${vh}.png`);
       // a storm: everything at once never passes the particle cap
       let maxFx = 0;
       for (let k = 0; k < 4; k++) {
@@ -559,14 +587,14 @@ export const cases = {
       const res = {};
       for (const [name, vx] of [['smash', 2600], ['block', 160]]) {
         await p.evaluate((v) => window.__hr.render.stage({ m: 97, vx: v }), vx);
-        await p.screenshot({ path: `${SHOTS}/e8_wall_before_${vw}x${vh}.png` });
+        await snap(p, `e8_wall_before_${vw}x${vh}.png`);
         let seen = null;
         for (let i = 0; i < 120 && !seen; i++) {
           await step(p, 1);
           const v = await p.evaluate(() => ({ ...window.__hr.render.vfx, x: window.__hr.game.x }));
           if ((name === 'smash' ? /SMASH/ : /speed/).test(v.callout ?? '')) seen = v;
         }
-        if (seen) { await step(p, 6); await p.screenshot({ path: `${SHOTS}/e8_wall_${name}_${vw}x${vh}.png` }); }
+        if (seen) { await step(p, 6); await snap(p, `e8_wall_${name}_${vw}x${vh}.png`); }
         res[name] = seen;
       }
       const ok = res.smash?.walls === 1 && /SMASH/.test(res.smash.callout) && res.block?.walls === 0 && /Need \+\d+% speed/.test(res.block.callout) && res.block.x <= 1000 && p.errs.length === 0;
@@ -588,7 +616,7 @@ export const cases = {
         let seen = null;
         for (let i = 0; i < 20 && !seen; i++) { await step(p, 1); const v = await p.evaluate(() => ({ ...window.__hr.render.vfx, state: window.__hr.game.state })); if (/BOING/.test(v.callout ?? '')) seen = v; }
         await step(p, 8);
-        await p.screenshot({ path: `${SHOTS}/e10_pad_${pad.kind}_${vw}x${vh}.png` });
+        await snap(p, `e10_pad_${pad.kind}_${vw}x${vh}.png`);
         const after = await p.evaluate(() => window.__hr.game.state + ':' + (window.__hr.game.lastResult?.reason ?? '') + ':' + window.__hr.game.x);
         res = { ...res, kind: pad.kind, seen: !!seen, state: seen?.state, after };
       }
@@ -618,7 +646,7 @@ export const cases = {
           for (const b of v.boxes) if (b !== cam && hit(cam, b)) clashes.push(`${name}:${b.id}`);
           if (cam.x < v.L.x - 0.5 || cam.y < v.L.y - 0.5 || cam.x + cam.w > v.L.x + v.L.w + 0.5 || cam.y + cam.h > v.L.y + v.L.h + 0.5) outside++;
         }
-        await p.screenshot({ path: `${SHOTS}/e19_cutin_${name}_${vw}x${vh}.png` });
+        await snap(p, `e19_cutin_${name}_${vw}x${vh}.png`);
       };
       await mood('fly');
       await p.evaluate(() => { for (let i = 0; i < 2; i++) window.__hr.render.inject([{ type: 'snag', kind: 'apple', coins: 3, leg: 'out' }]); }); await step(p, 8); await mood('combo');
@@ -634,7 +662,7 @@ export const cases = {
       await p.evaluate(() => window.__hr.render.stage({ m: 260, mass: 0.2, returning: true })); await step(p, 20);
       const ret = await p.evaluate(() => ({ s: window.__hr.render.vfx.pipScale, a: window.__hr.render.vfx.pipAlpha }));
       await homeClash('return');
-      await p.screenshot({ path: `${SHOTS}/e19_cutin_return_${vw}x${vh}.png` });
+      await snap(p, `e19_cutin_return_${vw}x${vh}.png`);
       await p.evaluate(() => window.__hr.render.stage({ m: 4, mass: 0.2, returning: true, vx: -300 })); await step(p, 12);
       const near = await p.evaluate(() => ({ s: window.__hr.render.vfx.pipScale, a: window.__hr.render.vfx.pipAlpha, ttH: window.__hr.game.ticksToHand }));
       await homeClash('catch');
@@ -659,11 +687,11 @@ export const cases = {
       for (let i = 0; i < 30 && !entry; i++) { await step(p, 1); const v = await p.evaluate(() => window.__hr.render.vfx); if (/SPACE/.test(v.callout ?? '')) entry = v; }
       await step(p, 20);
       const sky = await p.evaluate(() => window.__hr.render.vfx.space);
-      await p.screenshot({ path: `${SHOTS}/e5_space_${vw}x${vh}.png` });
+      await snap(p, `e5_space_${vw}x${vh}.png`);
       await p.evaluate(() => window.__hr.render.stage({ m: 460, returning: true }));
       let reentry = null;
       for (let i = 0; i < 400 && !reentry; i++) { await step(p, 1); const v = await p.evaluate(() => ({ ...window.__hr.render.vfx, state: window.__hr.game.state })); if (/Re-entry/.test(v.callout ?? '')) reentry = v; if (v.state !== 'FLIGHT') break; }
-      if (reentry) { await step(p, 8); await p.screenshot({ path: `${SHOTS}/e5_reentry_${vw}x${vh}.png` }); }
+      if (reentry) { await step(p, 8); await snap(p, `e5_reentry_${vw}x${vh}.png`); }
       const ok = entry?.inSpace === true && entry?.pip === 'cheer' && sky > 0.3 && reentry && p.errs.length === 0;
       out.push(`${vw}x${vh} ${ok ? 'ok' : 'BAD'} entry=${!!entry} pip=${entry?.pip} sky=${sky?.toFixed(2)} reentry=${!!reentry}`);
       errs.push(...p.errs); await p.ctx.close();
@@ -686,9 +714,9 @@ export const cases = {
       const pocket = boxes.find((b) => b.id === 'pocket');
       const clash = pocket ? boxes.filter((b) => b !== pocket && hit(pocket, b)).map((b) => b.id) : ['missing'];
       const inside = pocket && pocket.x >= 0 && pocket.y >= 0 && pocket.x + pocket.w <= vw && pocket.y + pocket.h <= vh;
-      await p.screenshot({ path: `${SHOTS}/e12_pocket_${vw}x${vh}.png` });
+      await snap(p, `e12_pocket_${vw}x${vh}.png`);
       await p.evaluate(() => window.__hr.game.forceEnd('ground')); await step(p, 10);
-      await p.screenshot({ path: `${SHOTS}/e12_spill_${vw}x${vh}.png` });
+      await snap(p, `e12_spill_${vw}x${vh}.png`);
       const fx = await p.evaluate(() => window.__hr.render.particles);
       const ok = v.pocket && clash.length === 0 && inside && fx > 0 && p.errs.length === 0;
       out.push(`${vw}x${vh} ${ok ? 'ok' : 'BAD'} pocket=${v.pocket} clash=${clash.join(',')} box=${pocket ? [pocket.x, pocket.y, pocket.w, pocket.h].map(Math.round).join(',') : '-'} fx=${fx}`);
@@ -710,11 +738,11 @@ export const cases = {
       const q = boxes.find((b) => b.id === 'itemQueue');
       const clash = q ? boxes.filter((b) => b !== q && hit(q, b)).map((b) => b.id) : ['missing'];
       const inside = q && q.x >= 0 && q.y >= 0 && q.x + q.w <= 1280 && q.y + q.h <= 720;
-      await p.screenshot({ path: `${SHOTS}/e7_queue_${vw}x${vh}.png` });
+      await snap(p, `e7_queue_${vw}x${vh}.png`);
       // Space on the way out: the front fires, the rest move up
       await p.keyboard.down('Space'); await step(p, 1); await p.keyboard.up('Space'); await step(p, 4);
       const v1 = await p.evaluate(() => window.__hr.render.vfx);
-      await p.screenshot({ path: `${SHOTS}/e7_use_${vw}x${vh}.png` });
+      await snap(p, `e7_use_${vw}x${vh}.png`);
       // on the way home: Space never spends the item; a tap on the front slot does
       await p.evaluate(() => window.__hr.render.stage({ m: 30, returning: true, queue: ['feather', 'midas'] }));
       await step(p, 2);
@@ -742,12 +770,12 @@ export const cases = {
       await p.evaluate(() => window.__hr.game.forceReels(['seven', 'seven', 'seven'])); // force the line (the seed picks it in play)
       await step(p, 9);
       const mid = await p.evaluate(() => ({ s: window.__hr.game.state, w: window.__hr.game.windTicks, box: window.__hr.render.slotBox }));
-      await p.screenshot({ path: `${SHOTS}/e13_spin_${vw}x${vh}.png` });
+      await snap(p, `e13_spin_${vw}x${vh}.png`);
       let n = 10, s = mid.s;
       while (s === 'WINDUP' && n < 40) { await step(p, 1); n++; s = await p.evaluate(() => window.__hr.game.state); }
       await step(p, 4);
       const v = await p.evaluate(() => window.__hr.render.vfx);
-      await p.screenshot({ path: `${SHOTS}/e13_fever_${vw}x${vh}.png` });
+      await snap(p, `e13_fever_${vw}x${vh}.png`);
       const ok = mid.s === 'WINDUP' && s === 'FLIGHT' && n <= 25 && /7 7 7|피버/.test(v.callout ?? '') && v.queue.join() === 'rocket,midas' && mid.box && mid.box.x >= 0 && mid.box.x + mid.box.w <= 1280 && p.errs.length === 0;
       out.push(`${vw}x${vh} ${ok ? "ok" : "BAD"} mid=${mid.s}/${mid.w} s=${s} errs=${p.errs.length} launchTick=${n} callout="${v.callout}" queue=${v.queue.join('+')} box=${mid.box ? [mid.box.x, mid.box.y, mid.box.w].map(Math.round).join(',') : '-'}`);
       errs.push(...p.errs); await p.ctx.close();
@@ -764,14 +792,14 @@ export const cases = {
       const p = await open({ init: save(20, ['apple', 'star']), viewport: { width: vw, height: vh } });
       await hookReady(p); await step(p, 2);
       const vis = await p.evaluate(() => { const b = document.getElementById('codexBtn'); return !!b && getComputedStyle(b).display !== 'none'; });
-      await p.screenshot({ path: `${SHOTS}/e11_ready_${vw}x${vh}.png` });
+      await snap(p, `e11_ready_${vw}x${vh}.png`);
       await p.click('#codexBtn'); await step(p, 2);
       const v = await p.evaluate(() => {
         const pn = document.getElementById('codexPanel'); if (!pn) return null; const r = pn.getBoundingClientRect();
         return { cards: pn.querySelectorAll('.hr-cxcard').length, found: [...pn.querySelectorAll('.hr-cxcard.found')].map((e) => e.id.slice(6)), title: pn.querySelector('h2')?.textContent,
           inside: r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1, scroll: pn.scrollHeight > pn.clientHeight + 2, calls: window.__hr.sdk.calls.slice(-1) };
       });
-      await sleep(p, 450); await p.screenshot({ path: `${SHOTS}/e11_codex_${vw}x${vh}.png` }); // after the panel's fade-in
+      if (SAVE) await sleep(p, 450); await snap(p, `e11_codex_${vw}x${vh}.png`); // after the panel's fade-in
       await p.click('#btnCodexBack'); await step(p, 2);
       const back = await p.evaluate(() => !document.getElementById('codexPanel') && window.__hr.game.state === 'READY');
       const ok = vis && v && v.cards === 14 && v.found.join() === 'apple,star,kite' && v.inside && !v.scroll && v.calls[0] === 'gameplayStop' && back && p.errs.length === 0;
@@ -799,7 +827,7 @@ export const cases = {
       await p.click('#buySwap'); await step(p, 1);
       await p.click('#item_feather'); await step(p, 1);
       const g1 = await geo();
-      await sleep(p, 450); await p.screenshot({ path: `${SHOTS}/e7_pad_${vw}x${vh}.png` });
+      if (SAVE) await sleep(p, 450); await snap(p, `e7_pad_${vw}x${vh}.png`);
       const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('haulerang_save_v1')).items);
       await p.click('#btnPadBack'); await step(p, 1); await p.click('#btnBack'); await step(p, 2);
       // the next throw rides out with the equipped item at the front; restage a full queue with Swap on
@@ -808,7 +836,7 @@ export const cases = {
       await step(p, 15);
       await p.evaluate(() => window.__hr.render.stage({ m: 40, vx: 900, queue: ['feather', 'rocket', 'midas'], canSwap: true }));
       await step(p, 3);
-      await p.screenshot({ path: `${SHOTS}/e7_swap_${vw}x${vh}.png` });
+      await snap(p, `e7_swap_${vw}x${vh}.png`);
       await p.keyboard.down('KeyS'); await step(p, 1); await p.keyboard.up('KeyS'); await step(p, 2);
       const afterKey = await p.evaluate(() => window.__hr.render.vfx.queue);
       const r = await p.evaluate(() => { const c = document.querySelector('canvas').getBoundingClientRect(); return { x: c.left + ((92 + 54 + 22 + 30) / 1280) * c.width, y: c.top + ((720 - 104 + 54 - 30) / 720) * c.height }; });
@@ -832,7 +860,7 @@ export const cases = {
       await step(p, 2);
       await p.keyboard.down('Space'); await step(p, 1); await p.keyboard.up('Space'); await step(p, 40);
       const burn = await p.evaluate(() => window.__hr.render.vfx);
-      await p.screenshot({ path: `${SHOTS}/e14_burn_${vw}x${vh}.png` });
+      await snap(p, `e14_burn_${vw}x${vh}.png`);
       await p.evaluate(() => window.__hr.render.stage({ m: 40, vx: 900, queue: ['autoreel', 'feather'], buffs: { magnetTicks: 300, trisplitTicks: 300, midasTicks: 120 } })); // E24: clones + shield
       await step(p, 3);
       const v = await p.evaluate(() => window.__hr.render.vfx);
@@ -840,7 +868,7 @@ export const cases = {
       const q = boxes.find((b) => b.id === 'itemQueue');
       const clash = q ? boxes.filter((b) => b !== q && hit(q, b)).map((b) => b.id) : ['missing'];
       const inside = q && q.x >= 0 && q.y >= 0 && q.x + q.w <= 1280 && q.y + q.h <= 720;
-      await p.screenshot({ path: `${SHOTS}/e14_gauges_${vw}x${vh}.png` });
+      await snap(p, `e14_gauges_${vw}x${vh}.png`);
       const ok = burn.rocketTicks > 0 && burn.buffs >= 1 && burn.queue.join() === 'magnet' && v.buffs === 3 && clash.length === 0 && inside && p.errs.length === 0;
       out.push(`${vw}x${vh} ${ok ? 'ok' : 'BAD'} burnTicks=${burn.rocketTicks} burnGauges=${burn.buffs} queue=${burn.queue.join('+')} gauges=${v.buffs} clash=${clash.join(',')} inside=${inside}`);
       errs.push(...p.errs); await p.ctx.close();
@@ -860,7 +888,7 @@ export const cases = {
         const v = await p.evaluate(() => ({ ...window.__hr.render.vfx, state: window.__hr.game.state }));
         if (v.state !== 'FLIGHT') break;
         best = { combo: Math.max(best.combo, v.combo), haul: Math.max(best.haul, v.haul), maxActive: Math.max(best.maxActive, v.maxActive) };
-        if (!shot && v.combo >= 5) { shot = true; await p.screenshot({ path: `${SHOTS}/e15_cluster_${vw}x${vh}.png` }); }
+        if (!shot && v.combo >= 5) { shot = true; await snap(p, `e15_cluster_${vw}x${vh}.png`); }
       }
       const ok = best.combo >= 5 && shot && best.haul >= 10 && best.maxActive > 0 && best.maxActive <= 120 && p.errs.length === 0;
       out.push(`${vw}x${vh} ${ok ? 'ok' : 'BAD'} combo=${best.combo} haul=${best.haul} maxActive=${best.maxActive}`);
@@ -873,11 +901,11 @@ export const cases = {
     for (const [vw, vh, mob] of [[1280, 720, false], [844, 390, true]]) {
       const p = await open({ init: seasonedSave, viewport: { width: vw, height: vh }, query: DEFAULT_QUERY + (mob ? '&device=mobile' : '') });
       await hookReady(p); await step(p, 2);
-      await p.screenshot({ path: `${SHOTS}/e16_glove_${vw}x${vh}.png` });
+      await snap(p, `e16_glove_${vw}x${vh}.png`);
       await holdSpace(p, 36); await step(p, 20);
       await p.evaluate(() => window.__hr.render.stage({ m: 260, vx: 900 })); await step(p, 3);
       const far = await p.evaluate(() => window.__hr.render.vfx.bladeR);
-      await p.screenshot({ path: `${SHOTS}/e16_blade_${vw}x${vh}.png` });
+      await snap(p, `e16_blade_${vw}x${vh}.png`);
       const ok = far >= 40 && p.errs.length === 0;
       out.push(`${vw}x${vh} ${ok ? 'ok' : 'BAD'} far=${far.toFixed(1)}`);
       errs.push(...p.errs); await p.ctx.close();
@@ -890,26 +918,26 @@ export const cases = {
     for (const [vw, vh, mob] of [[1280, 720, false], [844, 390, true]]) {
       const p = await open({ init: () => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 120, throwsTotal: 20, bestTier: 5, bestM: 420, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'], stats: { catches: 20 } })); } }, viewport: { width: vw, height: vh }, query: DEFAULT_QUERY + (mob ? '&device=mobile' : '') });
       await hookReady(p); await step(p, 2);
-      await p.screenshot({ path: `${SHOTS}/e17_ready_best_${vw}x${vh}.png` });
+      await snap(p, `e17_ready_best_${vw}x${vh}.png`);
       await holdSpace(p, 30); await step(p, 20);
       const pos = [];
       for (let k = 0; k < 9; k++) {
         await p.evaluate(([m, a]) => window.__hr.render.stage({ m, mass: 0.2, alt: a }), [MS[k], ALTS[k]]); await step(p, 4);
         pos.push(await p.evaluate(() => window.__hr.render.vfx.tierPos));
-        await p.screenshot({ path: `${SHOTS}/e17_tier${k + 1}_${NAMES[k]}_${vw}x${vh}.png` });
+        await snap(p, `e17_tier${k + 1}_${NAMES[k]}_${vw}x${vh}.png`);
       }
       const tiersOk = pos.every((v, k) => k === 0 ? v < 1 : Math.floor(v) === k || Math.abs(v - k) < 0.35);
       await p.evaluate(() => window.__hr.render.stage({ m: 300, mass: 0.2, alt: 2750 })); await step(p, 2);
       await p.evaluate(() => window.__hr.render.inject([{ type: 'tier', tier: 7 }])); await step(p, 8);
       const toast = await p.evaluate(() => ({ t: window.__hr.render.vfx.tierToast, pip: window.__hr.render.vfx.pip, boxes: window.__hr.render.hudBoxes }));
-      await p.screenshot({ path: `${SHOTS}/e17_toast_${vw}x${vh}.png` });
+      await snap(p, `e17_toast_${vw}x${vh}.png`);
       const tb = toast.boxes.find((b) => b.id === 'tier'), clash = tb ? toast.boxes.filter((b) => b.id !== 'tier' && b.x < tb.x + tb.w && tb.x < b.x + b.w && b.y < tb.y + tb.h && tb.y < b.y + b.h).map((b) => b.id) : ['none'];
       await step(p, 160);
       const gone = await p.evaluate(() => window.__hr.render.vfx.tierToast);
       // a real throw ending in a miss: the summary line names the run's tier and the saved best (Mars)
       await p.evaluate(() => window.__hr.game.forceEnd('ground')); await step(p, 90);
       const sum = await p.evaluate(() => { const pn = document.getElementById('summary'); return { state: window.__hr.game.state, line: document.getElementById('sumTier')?.textContent ?? null, scroll: pn ? pn.scrollHeight - pn.clientHeight : -1 }; });
-      await p.screenshot({ path: `${SHOTS}/e17_summary_${vw}x${vh}.png` });
+      await snap(p, `e17_summary_${vw}x${vh}.png`);
       const ok = tiersOk && /7\/9|8\/9/.test(toast.t ?? '') && toast.pip === 'cheer' && clash.length === 0 && gone === null && /Mars/.test(sum.line ?? '') && sum.scroll <= 1 && p.errs.length === 0;
       out.push(`${vw}x${vh} ${ok ? 'ok' : 'BAD'} pos=${pos.map((v) => v.toFixed(2)).join(',')} toast=${toast.t} pip=${toast.pip} clash=${clash.join('+')} gone=${gone === null} sum=${sum.state}:${sum.line} scroll=${sum.scroll}`);
       errs.push(...p.errs); await p.ctx.close();
@@ -937,7 +965,7 @@ export const cases = {
           prev = [g.x, c.ay];
           bottom = Math.min(bottom, c.ay);
           if (c.by !== null && (c.by < -40 || c.by > 760)) offscreen++;
-          if (!shot && g.x <= 1500) { await p.screenshot({ path: `${SHOTS}/e21_return_game_${vw}x${vh}.png` }); shot = true; }
+          if (!shot && g.x <= 1500) { await snap(p, `e21_return_game_${vw}x${vh}.png`); shot = true; }
           if (!caughtTry && g.ttH !== null && g.ttH <= 4) { caughtTry = true; await p.keyboard.press('Space'); }
         }
         await step(p, 2); g = await G(p);
@@ -957,7 +985,7 @@ export const cases = {
           d.innerHTML = `<svg width="1280" height="720"><rect x="40" y="60" width="1200" height="600" rx="16" fill="rgba(12,20,40,0.88)"/><line x1="90" y1="620" x2="1210" y2="620" stroke="#8a93a8" stroke-width="2"/>${line(up, '#9aa4bd', 3, '8 8')}${line(down, '#ff3b30', 6, '')}<g fill="#fff" font-family="sans-serif" font-size="20"><text x="70" y="96">E21 measured drawn path (world scale 1:1)</text><text x="70" y="124" fill="#9aa4bd">dashed: out · red: return home (hand on the left)</text></g></svg>`;
           document.body.appendChild(d);
         }, { up: out21, down: ret21 });
-        await p.screenshot({ path: `${SHOTS}/e21_return_exp_1280x720.png` });
+        await snap(p, `e21_return_exp_1280x720.png`);
         await p.evaluate(() => document.getElementById('e21trace').remove());
       }
       const ok = rise <= 2 && convex && bottom >= 90 && shot && offscreen === 0 && v.r && v.r.endReason === 'caught' && p.errs.length === 0;
@@ -982,7 +1010,7 @@ export const cases = {
       const coins = await p.evaluate(() => window.__hr.game.coins);
       const ready = await chip();
       if (!ready || ready.dom.length) bad.push(`${tag} chip ${JSON.stringify(ready)}`);
-      bad.push(...await hudCheck(p, `${tag} READY`, w, h)); await p.screenshot({ path: `${SHOTS}/b2_ready_${tag}.png` });
+      bad.push(...await hudCheck(p, `${tag} READY`, w, h)); await snap(p, `b2_ready_${tag}.png`);
       const miss = async () => {
         await holdSpace(p, 36);
         let n = 0; while ((await G(p)).state === 'FLIGHT' && n++ < 1500) await step(p, 2);
@@ -990,7 +1018,7 @@ export const cases = {
         return p.evaluate(() => ({ state: window.__hr.game.state, save: window.__hr.game.save, callout: window.__hr.render.vfx.callout, pip: window.__hr.render.vfx.pipLabel, coins: window.__hr.game.coins }));
       };
       const first = await miss();
-      bad.push(...await hudCheck(p, `${tag} SAVED`, w, h)); await p.screenshot({ path: `${SHOTS}/b2_saved_${tag}.png` });
+      bad.push(...await hudCheck(p, `${tag} SAVED`, w, h)); await snap(p, `b2_saved_${tag}.png`);
       await step(p, 80);
       const after = await p.evaluate(() => ({ state: window.__hr.game.state, summary: !!document.getElementById('summary') }));
       const gone = (await chip()) === null;
@@ -1022,7 +1050,7 @@ export const cases = {
       const underBasket = await pill();
       await p.click('#basketClaim'); await step(p, 2);
       const ready = await pill();
-      await p.screenshot({ path: `${SHOTS}/offline_${tag}.png` });
+      await snap(p, `offline_${tag}.png`);
       const coins = await p.evaluate(() => window.__hr.game.coins);
       if (ready) { await p.click('#offlineBtn'); await step(p, 2); }
       const after = await p.evaluate(() => ({ coins: window.__hr.game.coins, state: window.__hr.game.state, toast: document.getElementById('toast')?.textContent ?? '' }));
@@ -1060,12 +1088,12 @@ export const cases = {
       });
       const ready = async (label) => { const v = await look(); bad.push(...await hudCheck(p, `${tag} ${label}`, w, h)); if (!v.box || v.over.length) bad.push(`${tag} ${label} chip ${JSON.stringify(v)}`); return v; };
       const first = await ready('countdown');
-      await p.screenshot({ path: `${SHOTS}/session_next_${tag}.png` });
+      await snap(p, `session_next_${tag}.png`);
       await p.evaluate(() => window.__hr.ads.age(121)); await step(p, 2);
       const two = await look();
       await p.evaluate(() => window.__hr.ads.age(180)); await step(p, 2);
       const five = await ready('5 min');
-      await p.screenshot({ path: `${SHOTS}/session_paid_${tag}.png` });
+      await snap(p, `session_paid_${tag}.png`);
       await step(p, 30);
       const still = await look();
       // the 8- and 10-minute marks pass in flight: paid when the summary opens, told in its title bar
@@ -1085,7 +1113,7 @@ export const cases = {
         return { text: n.textContent, grown, out: r.left < panel.left || r.right > panel.right || panel.left < 0 || panel.right > innerWidth || panel.top < 0 || panel.bottom > innerHeight, coins: window.__hr.game.coins };
       });
       await sleep(p, 250);
-      await p.screenshot({ path: `${SHOTS}/session_summary_${tag}.png` });
+      await snap(p, `session_summary_${tag}.png`);
       await p.click('#btnAgain'); await step(p, 2);
       await p.evaluate(() => window.__hr.ads.age(121)); await step(p, 2);
       await sleep(p, 6200); await step(p, 2);
@@ -1126,7 +1154,7 @@ export const cases = {
         return { text: row.textContent, inside: r.left >= b.left && r.right <= b.right && b.top >= 0 && b.bottom <= innerHeight + 0.5 && b.left >= 0 && b.right <= innerWidth + 0.5, scroll: panel.scrollHeight - panel.clientHeight,
           font: Math.min(...[...row.children].map((e) => parseFloat(getComputedStyle(e).fontSize))) };
       });
-      await p.screenshot({ path: `${SHOTS}/retry_summary_${tag}.png` });
+      await snap(p, `retry_summary_${tag}.png`);
       // the widest hook rows (three carried items; one item + the hint) stay on one line inside the panel
       const wide = await p.evaluate((ko) => {
         const row = document.getElementById('sumHook'), kept = [...row.childNodes];
@@ -1173,7 +1201,7 @@ export const cases = {
       const low = await p.evaluate(() => window.__hr.render.vfx.blackHole);
       await p.evaluate(() => window.__hr.render.stage({ m: 900, mass: 0.2, alt: 9600 })); await step(p, 30); // E17: beyond the galaxy tier
       const deep = await p.evaluate(() => ({ bh: window.__hr.render.vfx.blackHole, space: window.__hr.render.vfx.space }));
-      await p.screenshot({ path: `${SHOTS}/e6_blackhole_${vw}x${vh}.png` });
+      await snap(p, `e6_blackhole_${vw}x${vh}.png`);
       const ok = low === 0 && deep.bh > 0.5 && p.errs.length === 0;
       out.push(`${vw}x${vh} ${ok ? 'ok' : 'BAD'} low=${low} deep=${deep.bh.toFixed(2)} space=${deep.space.toFixed(2)}`);
       errs.push(...p.errs); await p.ctx.close();
@@ -1226,7 +1254,7 @@ export const cases = {
           const ok = s.state === 'RUN_SUMMARY' && inside(L.panel) && inside(L.again) && inside(L.ws) && Math.abs(L.again.w - L.ws.w) < 0.5 && Math.abs(L.again.h - L.ws.h) < 0.5
             && L.again.x + L.again.w <= L.ws.x && L.cause.fs >= 12 && L.again.fs >= 12 && L.scroll <= 1;
           out.push(`${vp.width}x${vp.height}:${ok ? 'ok' : 'BAD ' + JSON.stringify(L)}`);
-          await p.screenshot({ path: `${SHOTS}/summary_${vp.width}x${vp.height}.png` });
+          await snap(p, `summary_${vp.width}x${vp.height}.png`);
         }
         await p.click('#btnAgain'); await step(p, 2);
       }
@@ -1238,7 +1266,7 @@ export const cases = {
         const c0 = await p.evaluate(() => ({ coins: window.__hr.game.coins, streak: window.__hr.game.streak }));
         await p.click('#workshopBtn'); await step(p, 2);
         const inWs = await p.evaluate(() => ({ state: window.__hr.game.state, coins: window.__hr.game.coins, streak: window.__hr.game.streak, calls: window.__hr.sdk.calls.slice(-3) }));
-        await p.screenshot({ path: `${SHOTS}/workshop_from_ready_1280x720.png` });
+        await snap(p, `workshop_from_ready_1280x720.png`);
         await p.click('#btnBack'); await step(p, 2);
         const back = await p.evaluate(() => ({ state: window.__hr.game.state, calls: window.__hr.sdk.calls.slice(-2) }));
         wsCheck = { caught, c0, inWs, back };
@@ -1267,7 +1295,7 @@ export const cases = {
       const f = await fit(p);
       const twEq = same(await box(p, 'buyTailwind'), await box(p, 'tailwindAd'));   // T14: ad twin = coin button (±1 px, font, colour)
       sizes.push(`${vp.width}x${vp.height}:${f && f.scroll <= 1 && f.over.length === 0 && f.tiny === 0 && f.inside && twEq ? 'ok' : 'BAD ' + JSON.stringify(f) + ' tailwindEqual=' + twEq}`);
-      await p.screenshot({ path: `${SHOTS}/workshop_${vp.width}x${vp.height}.png` });
+      await snap(p, `workshop_${vp.width}x${vp.height}.png`);
       errs.push(...p.errs); await p.ctx.close();
     }
     // buy, equip, tailwind; saved immediately (no debounce wait); reload keeps it
@@ -1288,7 +1316,7 @@ export const cases = {
     }
     await p.click('#buyTailwind');
     const st = await p.evaluate(() => ({ stored: JSON.parse(localStorage.getItem('haulerang_save_v1')), tw: document.getElementById('buyTailwind').textContent, lockedDisabled: document.getElementById('trail_rainbow').disabled }));
-    await p.screenshot({ path: `${SHOTS}/workshop_bought_1280x720.png` });
+    await snap(p, `workshop_bought_1280x720.png`);
     await p.reload(); await hookReady(p);
     await p.click('#workshopBtn'); await step(p, 1);
     const re = await p.evaluate(() => ({ lv: document.querySelector('#card_arm .hr-lv').textContent, coins: window.__hr.game.coins, eq: window.__hr.save.data.models.equipped, tw: window.__hr.save.data.tailwindThrowsLeft }));
@@ -1380,7 +1408,7 @@ export const cases = {
       await p.keyboard.type('Ace Pilot'); await p.keyboard.press('Space'); await step(p, 3);
       const typed = await p.evaluate(() => ({ v: document.getElementById('lbNick').value, state: window.__hr.game.state, queue: window.__hr.tickLog?.length }));
       await p.keyboard.press('Enter'); await sleep(p, 400); await step(p, 1);
-      await p.click('#lbPost').catch(() => undefined); await sleep(p, 150);   // a second press: nothing more is sent
+      await p.click('#lbPost', { timeout: 1000 }).catch(() => undefined); await sleep(p, 150);   // a second press: nothing more is sent (the form is usually gone: don't wait 30 s for it)
       const done = await p.evaluate(() => ({ me: document.querySelector('#rankTable .hr-rankrow.me .hr-rankname')?.textContent, sub: document.getElementById('rankSub')?.textContent, form: !!document.getElementById('lbForm'), rows: document.querySelectorAll('#rankTable .hr-rankrow').length, nick: localStorage.getItem('haulerang.lb.nick') }));
       const fitTable = await modalCheck(p, 'RANK table', '#rankPanel', 1280, 720);
       await p.click('#rankBack'); await step(p, 1);
@@ -1435,10 +1463,10 @@ export const cases = {
       await p.click('#rankBack'); await step(p, 1);
       await toSummary(p);
       const f2 = await fitCheck(p, `SUMMARY ${vw}x${vh}${extra}`, '#summary', vw, vh);
-      await p.screenshot({ path: `${SHOTS}/qa/summary_ranking_${vw}x${vh}${extra ? '_m' : ''}.jpg`, type: 'jpeg', quality: 72 });
+      await snap(p, `qa/summary_ranking_${vw}x${vh}${extra ? '_m' : ''}.jpg`, { type: 'jpeg', quality: 72 });
       await p.click('#lbPostOpen'); await step(p, 1); await sleep(p, 150);
       const f3 = await fitCheck(p, `FORM ${vw}x${vh}${extra}`, '#rankPanel', vw, vh);
-      await p.screenshot({ path: `${SHOTS}/qa/ranking_form_${vw}x${vh}${extra ? '_m' : ''}.jpg`, type: 'jpeg', quality: 72 });
+      await snap(p, `qa/ranking_form_${vw}x${vh}${extra ? '_m' : ''}.jpg`, { type: 'jpeg', quality: 72 });
       const bad = [...f1, ...f2, ...f3, ...(bar ? [] : ['ready bar overlap'])];
       out.push(bad.length ? bad.join(';') : `fit ${vw}x${vh}${extra}`);
       errs.push(...p.errs); await p.ctx.close();
@@ -1492,7 +1520,7 @@ export const cases = {
       const bad = [];
       const c = await clash(p);
       if (c.hit.length || !c.inside) bad.push(`layout ${JSON.stringify(c)}`);
-      await p.screenshot({ path: `${SHOTS}/e36_rank_card_${vw}x${vh}${init ? '' : '_first'}.png` });
+      await snap(p, `e36_rank_card_${vw}x${vh}${init ? '' : '_first'}.png`);
       if (vw === 390) {
         // portrait: the card sits under the letterboxed stage; a press on the stage still throws
         const s = await p.evaluate(() => { const r = document.getElementById('stage').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, bottom: r.bottom }; });
@@ -1575,16 +1603,16 @@ export const cases = {
       const st = document.getElementById('stage').getBoundingClientRect();
       return { mobile: document.getElementById('ui').classList.contains('hr-mobile'), mute: r('muteBtn'), pause: r('pauseBtn'), ws: r('workshopBtn'), stage: { x: st.x, y: st.y, w: st.width, h: st.height } };
     });
-    const ctxD = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1, hasTouch: true });
+    const ctxD = await newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1, hasTouch: true });
     await ctxD.route('https://sdk.crazygames.com/**', (r) => r.abort()); await ctxD.addInitScript(seed);
     const d = await ctxD.newPage(); await d.goto(`${BASE}?${DEFAULT_QUERY}`); await hookReady(d); await step(d, 2);
     const desk = await rects(d); await ctxD.close();
-    const ctxM = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
+    const ctxM = await newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
     await ctxM.route('https://sdk.crazygames.com/**', (r) => r.abort()); await ctxM.addInitScript(seed);
     const m = await ctxM.newPage(); const errs = []; m.on('pageerror', (e) => errs.push(e.message));
     await m.goto(`${BASE}?${DEFAULT_QUERY}&device=mobile`); await hookReady(m); await step(m, 2);
     const mob = await rects(m);
-    await m.screenshot({ path: `${SHOTS}/mobile_ready_844x390.png` });
+    await snap(m, `mobile_ready_844x390.png`);
     await ctxM.close();
     const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
     const S = mob.stage;
@@ -1635,7 +1663,7 @@ export const cases = {
     await throwAnd(p, 'near');
     const run1 = await p.evaluate(() => window.__hr.game.summary);
     const ad = await box(p, 'offerAd'), cont = await box(p, 'offerSkip');
-    await p.screenshot({ path: `${SHOTS}/offer_double_1280x720.png` });
+    await snap(p, `offer_double_1280x720.png`);
     const c0 = await p.evaluate(() => window.__hr.game.coins);
     await p.click('#offerAd');
     const during = await p.evaluate(() => ({ coins: window.__hr.game.coins, spinner: !!document.getElementById('adSpinner'), flow: window.__hr.ads.state }));
@@ -1656,7 +1684,7 @@ export const cases = {
     await throwAnd(p, 'far', 160);
     const sm = await p.evaluate(() => window.__hr.game.summary);
     const a = await box(p, 'offerAd'), c = await box(p, 'offerCoins'), l = await box(p, 'offerSkip');
-    await p.screenshot({ path: `${SHOTS}/offer_fetch_1280x720.png` });
+    await snap(p, `offer_fetch_1280x720.png`);
     const c0 = await p.evaluate(() => window.__hr.game.coins);
     await p.click('#offerAd'); await sleep(p, 700);
     const paid = await p.evaluate(() => ({ coins: window.__hr.game.coins, toast: document.getElementById('toast')?.textContent }));
@@ -1666,7 +1694,7 @@ export const cases = {
     const sm2 = await p.evaluate(() => window.__hr.game.summary);
     await sleep(p, 1100);
     const timer = await box(p, 'offerAd');
-    await p.screenshot({ path: `${SHOTS}/offer_fetch_cooldown_1280x720.png` });
+    await snap(p, `offer_fetch_cooldown_1280x720.png`);
     const c1 = await p.evaluate(() => window.__hr.game.coins);
     const price = Number((await box(p, 'offerCoins')).text.match(/\d+/)[0]);
     await p.click('#offerCoins');
@@ -1729,7 +1757,7 @@ export const cases = {
       await p.click('#btnWorkshop'); await step(p, 1);
       const tw = await box(p, 'tailwindAd'), twNote = await p.evaluate(() => document.getElementById('adNote')?.textContent);
       await p.click('#buyTailwind'); const twOn = await p.evaluate(() => window.__hr.save.data.tailwindThrowsLeft);
-      await p.screenshot({ path: `${SHOTS}/ads_off_workshop_${flag}.png` });
+      await snap(p, `ads_off_workshop_${flag}.png`);
       await p.click('#btnBack'); await step(p, 1);
       let runs = 0, clickableAds = 0;
       for (let k = 0; k < 10; k++) {
@@ -1783,7 +1811,7 @@ export const cases = {
     const open1 = await p.evaluate(() => ({ basket: !!document.getElementById('basketPanel'), calls: window.__hr.sdk.calls.slice(), bar: getComputedStyle(document.getElementById('readyBar')).display }));
     const s1 = await strip();
     const claim = await box(p, 'basketClaim'), ad = await box(p, 'basketAd');
-    await p.screenshot({ path: `${SHOTS}/basket_1280x720.png` });
+    await snap(p, `basket_1280x720.png`);
     // the press on the canvas does nothing while the basket is open
     await p.keyboard.down('Space'); await step(p, 10); await p.keyboard.up('Space'); await step(p, 2);
     const blocked = await p.evaluate(() => window.__hr.game.state);
@@ -1819,7 +1847,7 @@ export const cases = {
     const st = await p.evaluate(() => ({ toast: document.getElementById('toast')?.textContent ?? null, coins: window.__hr.game.coins, bank: window.__hr.game.lastBank?.bank ?? 0, stored: JSON.parse(localStorage.getItem('haulerang_save_v1')).orders.active[0], btn: document.getElementById('ordersBtn').textContent }));
     await p.click('#ordersBtn'); await step(p, 1);
     const panel = await p.evaluate(() => ({ rows: document.querySelectorAll('#ordersPanel .hr-order').length, done: document.querySelectorAll('#ordersPanel .hr-order.done').length, calls: window.__hr.sdk.calls.slice(-1) }));
-    await p.screenshot({ path: `${SHOTS}/orders_1280x720.png` });
+    await snap(p, `orders_1280x720.png`);
     const fit = await modalCheck(p, 'ORDERS', '#ordersPanel', 1280, 720);
     await p.click('#btnReroll'); await step(p, 1);
     const rr = await p.evaluate(() => ({ ids: window.__hr.save.data.orders.active.map((a) => a.id), used: document.getElementById('btnReroll').disabled }));
@@ -1854,12 +1882,12 @@ export const cases = {
     const p = await open({ viewport: { width: 821, height: 462 } });
     await hookReady(p); await step(p, 2);
     const px = await p.evaluate(() => window.__hr.render.hudPx);
-    await p.screenshot({ path: `${SHOTS}/m1_ready_821x462.png` });
+    await snap(p, `m1_ready_821x462.png`);
     await holdSpace(p, 36); await step(p, 120);
-    await p.screenshot({ path: `${SHOTS}/m1_flight_821x462.png` });
+    await snap(p, `m1_flight_821x462.png`);
     const big = await open({ viewport: { width: 1920, height: 1080 } });
     await hookReady(big); await step(big, 2); await holdSpace(big, 36); await step(big, 160);
-    await big.screenshot({ path: `${SHOTS}/m1_flight_1920x1080.png` });
+    await snap(big, `m1_flight_1920x1080.png`);
     await p.ctx.close(); await big.ctx.close();
     const ok = px.number >= 24 && px.body >= 18 && p.errs.length === 0 && big.errs.length === 0;
     return [ok, `821x462: number ${px.number.toFixed(1)} px, body ${px.body.toFixed(1)} px errors=${p.errs.concat(big.errs).join('|')}`];
@@ -1895,7 +1923,7 @@ export const cases = {
     await p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); document.dispatchEvent(new Event('visibilitychange')); });
     await step(p, 3);
     const r2 = await p.evaluate(() => window.__hr.render.cacheRebuilds);
-    await p.screenshot({ path: `${SHOTS}/e21_after_restore_1280x720.png` });
+    await snap(p, `e21_after_restore_1280x720.png`);
     await p.ctx.close();
     const orchardTop = [0x1f, 0x86, 0xea];
     const close = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 6);
@@ -1912,7 +1940,7 @@ export const cases = {
       await hookReady(p); await step(p, 2);
       for (const [name, m] of scenes) {
         await p.evaluate(([mm, h]) => window.__hr.render.stage({ m: mm, haul: h, trail: 'rainbow' }), [m, haul]);
-        await p.screenshot({ path: `${SHOTS}/${name}_${vp.width}x${vp.height}.png` });
+        await snap(p, `${name}_${vp.width}x${vp.height}.png`);
         out.push(`${name}@${vp.width}`);
       }
       if (vp.width === 1920) {
@@ -1957,7 +1985,7 @@ export const cases = {
     await q.click('#muteBtn'); await settle(q);
     await q.reload(); await hookReady(q);
     const reloaded = await A(q);
-    await q.screenshot({ path: `${SHOTS}/e12_muted_1280x720.png` });
+    await snap(q, `e12_muted_1280x720.png`);
     await q.ctx.close();
     const ok = sdk1.muted && sdk1.src.sdk && !sdk1.src.user && sdk1.gain !== null && sdk1.gain < 0.01 && sdk1.btn === '1'
       && sdk2.muted && sdk2.gain < 0.01 && sdk2.btn === '1' && st === 'READY'
@@ -1967,7 +1995,7 @@ export const cases = {
     return [ok, `sdk-muted: ${JSON.stringify(sdk1)} → after button ${JSON.stringify(sdk2)} state=${st} · toggle: off gain=${off.gain?.toFixed(3)} on gain=${on.gain?.toFixed(3)} · ad=${JSON.stringify(adLog)} mid=${mid.map(Number).join('')} after gain=${after.gain?.toFixed(3)} · reload user=${reloaded.src.user} errors=${p.errs.concat(q.errs).join('|')}`];
   },
   async E12b() { // (T10) iOS-like user agent: a suspended AudioContext resumes on touchend
-    const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' });
+    const ctx = await newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' });
     await ctx.route('https://sdk.crazygames.com/**', (r) => r.abort());
     const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
     await p.goto(`${BASE}?${DEFAULT_QUERY}&device=mobile`);
@@ -2010,7 +2038,7 @@ export const cases = {
     await p.keyboard.press('KeyP');
     const pausedTicks = await p.evaluate(() => { window.__hr.step(10); return window.__hr.ticks; });
     const calls = await p.evaluate(() => window.__hr.sdk.calls);
-    await p.screenshot({ path: `${SHOTS}/input_e03_1280x720.png` });
+    await snap(p, `input_e03_1280x720.png`);
     await p.ctx.close();
     const pressedIdx = log.indexOf('101'), heldRun = (log.match(/001/g) || []).length, released = log.includes('010');
     const ok = scroll1.every((v) => v === 0) && scroll0.every((v) => v === 0) && prevented.space && prevented.down && !prevented.escape && prevented.ctxMenu
@@ -2086,7 +2114,7 @@ function e28(vw, vh, mobile) {
           const boxes = await p.evaluate(() => window.__hr.render.hudBoxes.map((b) => b.id));
           if (!boxes.includes('event')) bad.push(`${locale} ${label} ${id}: no banner (${boxes})`);
           bad.push(...await hudCheck(p, `${locale} ${label} ${id}`, vw, vh));
-          await p.screenshot({ path: `${SHOTS}/qa/event_${id}_${locale}_${label}_${tag}.jpg`, type: 'jpeg', quality: 72 });
+          await snap(p, `qa/event_${id}_${locale}_${label}_${tag}.jpg`, { type: 'jpeg', quality: 72 });
         }
       };
       await check('ready');
@@ -2101,7 +2129,7 @@ function e28(vw, vh, mobile) {
       if (flown !== 'gold') bad.push(`${locale} throw event ${flown}`);
       bad.push(...await hudCheck(p, `${locale} OUT gold`, vw, vh));
       await p.evaluate(() => window.__hr.render.stage({ m: 90 }));
-      await p.screenshot({ path: `${SHOTS}/qa/event_flight_${locale}_${tag}.jpg`, type: 'jpeg', quality: 72 });
+      await snap(p, `qa/event_flight_${locale}_${tag}.jpg`, { type: 'jpeg', quality: 72 });
       if (p.errs.length) bad.push(`errors=${p.errs.join('|')}`);
       await p.ctx.close();
     }
@@ -2129,7 +2157,7 @@ const e57 = (vw, vh, mobile, locale) => async () => {
   await p.click('#workshopBtn'); await step(p, 2);
   const after = await tags();
   if (after.join() !== 'card_arm,card_twist') bad.push(`newly affordable: ${after}`);
-  await p.screenshot({ path: `${SHOTS}/e57_cue_${tag}.png` });
+  await snap(p, `e57_cue_${tag}.png`);
   await p.click('#buy_twist'); await p.waitForSelector('#buyQuip', { timeout: 2000 });
   const pop = await p.evaluate(() => ({ quip: document.getElementById('buyQuip').textContent, burst: !!document.querySelector('#card_twist .hr-burst') }));
   if (!pop.burst || !pop.quip.startsWith('Pip')) bad.push(`purchase ${JSON.stringify(pop)}`);
@@ -2170,11 +2198,11 @@ const e58 = (vw, vh, mobile, locale) => async () => {
   if (up.cats.join() !== 'throw,throw,catch,catch,haul,haul' || up.colours !== 3) bad.push(`colours ${up.cats} ${up.colours}`);
   if (!up.lines[0].includes('→') || !(locale.startsWith('ko') ? /최대/ : /MAX/).test(up.lines[4])) bad.push(`preview ${JSON.stringify(up.lines)}`);
   await p.waitForTimeout(250); // past the panel's fade-in
-  await p.screenshot({ path: `${SHOTS}/e58_upgrades_${tag}.png` });
+  await snap(p, `e58_upgrades_${tag}.png`);
   await p.click('#tab_perks'); await step(p, 1);
   const perks = await look(); fits(perks, 'perks');
   if (perks.colours !== 3 || !perks.lines.every((l) => /x\d\.\d\d → x\d\.\d\d/.test(l))) bad.push(`perks ${perks.colours} ${JSON.stringify(perks.lines)}`);
-  await p.screenshot({ path: `${SHOTS}/e58_perks_${tag}.png` });
+  await snap(p, `e58_perks_${tag}.png`);
   if (p.errs.length) bad.push(`errors=${p.errs.join('|')}`);
   await p.ctx.close();
   return [bad.length === 0, bad.length ? bad.join('; ') : `three colours, now → next, no scroll (${tag})`];
@@ -2192,7 +2220,7 @@ const e59 = (vw, vh, mobile, locale) => async () => {
   bad.push(...await hudCheck(p, 'first frame', vw, vh));
   const ids = await p.evaluate(() => window.__hr.render.hudBoxes.map((r) => r.id));
   if (!ids.includes('best')) bad.push(`no BEST on the first frame: ${ids}`);
-  await p.screenshot({ path: `${SHOTS}/e59_ready_${tag}.png` });
+  await snap(p, `e59_ready_${tag}.png`);
   const title = () => p.evaluate(() => {
     const h = document.querySelector('#summary h2'), panel = document.getElementById('summary'), r = panel.getBoundingClientRect();
     return { first: document.getElementById('sumFirst')?.textContent ?? null, way: document.getElementById('sumWay')?.textContent ?? null,
@@ -2213,7 +2241,7 @@ const e59 = (vw, vh, mobile, locale) => async () => {
     await p.waitForTimeout(250);
     const a = await title();
     if (!a.first || !/\d+\.\d%/.test(a.way ?? '') || a.over || a.scroll > 1 || !a.inside || a.covered || a.hits.length) bad.push(`first summary ${JSON.stringify(a)}`);
-    await p.screenshot({ path: `${SHOTS}/e59_summary_${tag}.png` });
+    await snap(p, `e59_summary_${tag}.png`);
   }
   if (p.errs.length) bad.push(`errors=${p.errs.join('|')}`);
   await p.ctx.close();
@@ -2225,18 +2253,42 @@ cases['E59_844x390m'] = e59(844, 390, true, 'ko-KR');
 cases['E59_390x844m'] = e59(390, 844, true, 'ko-KR');
 export { open, hookReady };
 
-const t0 = Date.now();
-let failed = 0;
-for (const [id, fn] of Object.entries(cases)) {
-  if (ONLY && !ONLY.test(id)) continue;
-  const s = Date.now();
+/** run one case: an exception is a FAIL; a failed case's pages are captured before its contexts close */
+async function runCase(id) {
+  const s = Date.now(), own = [];
   let r;
-  try { r = await fn(); } catch (e) { r = [false, 'EXCEPTION ' + String(e && e.stack || e).split('\n').slice(0, 3).join(' ')]; }
-  report[id] = { pass: !!r[0], detail: r[1], ms: Date.now() - s, at: new Date().toISOString() };
-  if (!r[0]) failed++;
-  console.log(`${r[0] ? 'PASS' : 'FAIL'} ${id} (${Date.now() - s} ms) ${r[1]}`);
+  try { r = await running.run(own, cases[id]); } catch (e) { r = [false, 'EXCEPTION ' + String(e && e.stack || e).split('\n').slice(0, 3).join(' ')]; }
+  const res = { pass: !!r[0], detail: r[1], ms: Date.now() - s, at: new Date().toISOString() };
+  if (!res.pass && !NO_SHOTS) {
+    let n = 0;
+    for (const page of own.flatMap((o) => o.ctx.pages())) {
+      n++;
+      await page.screenshot({ path: `${FAILS}/${id}${n > 1 ? `_${n}` : ''}.png`, timeout: 5000 }).catch(() => undefined);
+    }
+  }
+  for (const o of own) await o.close().catch(() => undefined);
+  console.log(`${res.pass ? 'PASS' : 'FAIL'} ${id} (${res.ms} ms) ${String(res.detail).replace(/\s*\n\s*/g, ' ')}`); // one line per case
+  return res;
 }
+
+const unknown = SMOKE.filter((id) => !cases[id]);
+if (unknown.length) throw new Error(`SMOKE names no such case: ${unknown}`);
+const ids = Object.keys(cases).filter((id) => (TIER !== 'smoke' || SMOKE.includes(id)) && (!ONLY || ONLY.test(id)));
+const t0 = Date.now();
+const results = new Map();
+const queue = WORKERS > 1 ? ids.filter((id) => !SERIAL.test(id)) : ids.slice();
+const alone = WORKERS > 1 ? ids.filter((id) => SERIAL.test(id)) : [];
+console.log(`${ids.length} cases (${TIER}), WORKERS=${WORKERS}, ${alone.length} run alone at the end, screenshots ${SAVE ? `-> ${SHOTS}` : NO_SHOTS ? 'off' : `on failure -> ${FAILS}`}`);
+await Promise.all(Array.from({ length: WORKERS }, async () => {
+  for (let id = queue.shift(); id !== undefined; id = queue.shift()) results.set(id, await runCase(id));
+}));
+for (const id of alone) results.set(id, await runCase(id));
+
+// one write, after every worker is done, in case order; merged over what earlier chunked runs left
+const report = existsSync(REPORT) ? JSON.parse(readFileSync(REPORT, 'utf8')) : {};
+for (const id of ids) report[id] = results.get(id);
 writeFileSync(REPORT, JSON.stringify(report, null, 1));
 await browser.close(); srv.close();
-console.log(`${failed ? 'FAILED' : 'ALL PASSED'} in ${Date.now() - t0} ms -> ${REPORT}`);
-process.exit(failed ? 1 : 0);
+const failed = ids.filter((id) => !results.get(id).pass);
+console.log(`${failed.length ? `FAILED ${failed.length}/${ids.length}: ${failed.join(' ')}` : `ALL PASSED ${ids.length}/${ids.length}`} in ${Date.now() - t0} ms -> ${REPORT}`);
+process.exit(failed.length ? 1 : 0);

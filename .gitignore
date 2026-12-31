@@ -6,6 +6,7 @@ release/
 *.zip
 # test / tooling output (reports that matter are committed explicitly)
 tests/*-report.json
+tests/e2e-fail/
 test-results/
 playwright-report/
 coverage/
