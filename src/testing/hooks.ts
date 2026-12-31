@@ -171,9 +171,10 @@ export function installHooks(b: BootInfo): void {
       get hudBoxes(): Array<{ id: string; x: number; y: number; w: number; h: number }> {
         const L = b.stage.layout, k = L.h / LOGICAL_H;
         const out = hudRects.map((r) => ({ id: r.id, x: L.x + r.x * k, y: L.y + r.y * k, w: r.w * k, h: r.h * k }));
-        for (const el of Array.from(document.querySelectorAll<HTMLElement>('.hr-round'))) {
+        // the round buttons, and the bottom-left wind badge (DOM; keeps its old id)
+        for (const el of Array.from(document.querySelectorAll<HTMLElement>('.hr-round, .hr-windbadge'))) {
           const r = el.getBoundingClientRect();
-          if (r.width > 0 && getComputedStyle(el).display !== 'none') out.push({ id: el.id || 'round', x: r.left, y: r.top, w: r.width, h: r.height });
+          if (r.width > 0 && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden') out.push({ id: el.id === 'windBadge' ? 'footer' : el.id || 'round', x: r.left, y: r.top, w: r.width, h: r.height });
         }
         return out;
       },
@@ -181,7 +182,9 @@ export function installHooks(b: BootInfo): void {
       get particles(): number { return b.renderer.fx.live; },
       /** 1-B: the route card's marks and the obstacles drawn last frame */
       get forecast(): unknown { return JSON.parse(JSON.stringify(b.renderer.forecast)); },
-      /** B3: the session milestone line on READY */
+      /** what the wind drew in the world last frame */
+      get wind(): { ribbons: number; tail: number; head: number; columns: number; chevrons: number } { return { ...b.renderer.windDrawn }; },
+      /** B3: the session milestone line (orders panel) */
       get sessionChip(): { text: string; done: boolean } | null { return b.renderer.sessionChip ? { ...b.renderer.sessionChip } : null; },
       /** E3: snag combo and overload tell as the renderer sees them */
       get vfx(): { combo: number; overload: number; callout: string | null; walls: number; pip: string | null; space: number; inSpace: boolean; pocket: boolean; load: number; queue: string[]; queueShown: boolean; blackHole: number; buffs: number; rocketTicks: number; maxActive: number; haul: number; bladeR: number; tierPos: number; viewAlt: number; tierShown: number; tierToast: string | null; bestTier: number; pipScale: number; pipAlpha: number; pipLabel: string | null; pipBox: { x: number; y: number; w: number; h: number } | null } { return { combo: b.renderer.combo, overload: b.renderer.overload, callout: b.renderer.calloutText, walls: b.game.st?.wallsBroken ?? 0, pip: b.renderer.pipMood, space: b.renderer.world.space, inSpace: b.renderer.inSpace, pocket: b.renderer.pocketShown, load: b.renderer.load, queue: [...(b.game.st?.queue ?? [])], queueShown: b.renderer.queueShown, blackHole: b.renderer.world.blackHole, buffs: b.renderer.buffsShown, rocketTicks: b.game.st?.rocketTicks ?? 0, maxActive: b.game.st?.maxActiveObjects ?? 0, haul: b.game.st?.haul.length ?? 0, bladeR: b.renderer.bladeR, tierPos: b.renderer.world.tierPos, viewAlt: b.renderer.world.viewAlt, tierShown: b.renderer.tierShown, tierToast: b.renderer.tierToastText, bestTier: b.game.save.bestTier, pipScale: b.renderer.pipView.scale, pipAlpha: b.renderer.pipView.alpha, pipLabel: b.renderer.pipView.label, pipBox: b.renderer.pipView.box }; },

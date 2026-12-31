@@ -1,9 +1,10 @@
-// Drawing of the forecast (read-only): wind arrows, the bird and the branch in the world with their warnings, and the
-// route card shown before the throw. Canvas only, no new images (bundle budget).
+// Drawing of the forecast (read-only): the wind streams, the bird and the branch in the world with their warnings, and
+// the little icons of the forecast popover (ui/WindBadge). Canvas only, no new images (bundle budget).
 import { FONT } from '../core/fonts';
 import { LOGICAL_W as W, LOGICAL_H as H } from '../config';
 import { TUNING } from '../game/data/tuning';
-import { windAxAt, updraftColumnX, SEA_BAND_PX } from '../game/sim/Wind';
+import { updraftColumnX, UPDRAFT_COLUMN_HALF_PX } from '../game/sim/Wind';
+import { drawSeaStreams, drawColumnStreams, windStats } from './WindStreams';
 import { obstacleY, type Obstacle } from '../game/sim/Obstacles';
 import { OBSTACLE } from '../game/data/obstacles';
 import type { DayWind, RouteMark } from '../game/sim/Forecast';
@@ -13,13 +14,9 @@ import type { Camera } from './Camera';
 type Ctx = CanvasRenderingContext2D;
 type Dir = 'right' | 'left' | 'up';
 const OUT = '#2f2338';
-/** the route card sits between the hint pill (ends 174) and the pull tip over Pip (starts 273) */
-export const CARD = { x: 330, y: 176, w: 466, h: 94 } as const;
-/** its left edge: moved over only when a long goal card reaches that far (and never past the Daily Run button) */
-export function cardX(goalsLeft: number): number { return Math.max(186, Math.min(CARD.x, goalsLeft - CARD.w - 10)); }
-
 /** `n` chevrons in a row pointing `dir`, centred at (x, y), each of half-size s: dark edge under a bright core */
 export function chevrons(c: Ctx, x: number, y: number, dir: Dir, n: number, s: number, color = '#fff'): void {
+  windStats.chevrons++;
   c.save(); c.translate(x, y);
   if (dir === 'left') c.rotate(Math.PI); else if (dir === 'up') c.rotate(-Math.PI / 2);
   c.lineCap = 'round'; c.lineJoin = 'round';
@@ -85,23 +82,15 @@ function label(c: Ctx, text: string, x: number, y: number, fill = '#fff', px = 2
   c.lineWidth = 6; c.strokeStyle = OUT; c.strokeText(text, x, y); c.fillStyle = fill; c.fillText(text, x, y);
 }
 
-/** arrows of the sea-wind bands on screen, and (before the throw) of the updraft columns */
+/** the sea-wind streams on screen, and (before the throw) those of the updraft columns */
 export function drawWindArrows(c: Ctx, cam: Camera, seed: number, columns: boolean, t: number): void {
+  drawSeaStreams(c, cam, seed, t);
+  if (!columns) return;
   const left = cam.x - W / 2 / cam.z, right = cam.x + W / 2 / cam.z;
-  c.save(); c.globalAlpha = 0.8;
-  for (let b = Math.max(0, Math.floor(left / SEA_BAND_PX)); b * SEA_BAND_PX <= right; b++) {
-    const ax = windAxAt(seed, b * SEA_BAND_PX);
-    if (ax === 0) continue;
-    const x = cam.sx((b + 0.5) * SEA_BAND_PX) + Math.sin(t * 3 + b) * 6 * Math.sign(ax);
-    chevrons(c, x, H * 0.47, ax > 0 ? 'right' : 'left', 3, 24, ax > 0 ? '#c9f6ff' : '#ffc9b8');
+  for (let i = Math.max(0, Math.floor(left / TUNING.chunkLengthPx)); i * TUNING.chunkLengthPx <= right; i++) {
+    const col = updraftColumnX(seed, i);
+    if (col !== null) drawColumnStreams(c, cam.sx(col), Math.max(38, UPDRAFT_COLUMN_HALF_PX * cam.z), 1, t, '#c9f6ff', 0.4);
   }
-  if (columns) {
-    for (let i = Math.max(0, Math.floor(left / TUNING.chunkLengthPx)); i * TUNING.chunkLengthPx <= right; i++) {
-      const col = updraftColumnX(seed, i);
-      if (col !== null) chevrons(c, cam.sx(col), H * 0.47 - Math.abs(Math.sin(t * 3)) * 10, 'up', 2, 26, '#c9f6ff');
-    }
-  }
-  c.restore();
 }
 
 /** the obstacles themselves, each flagged while it is still ahead of the blade */
@@ -116,7 +105,7 @@ export function drawObstacles(c: Ctx, cam: Camera, obs: readonly Obstacle[], fli
       const top = cam.sy(altY(o.x, o.y + swing)) - half, bottom = cam.sy(altY(o.x, o.y - swing)) + half;
       c.save(); c.setLineDash([12, 9]); c.lineWidth = 4; c.strokeStyle = 'rgba(255,210,63,0.9)';
       c.beginPath(); c.moveTo(x, top); c.lineTo(x, bottom); c.stroke(); c.restore();
-      const wy = Math.max(H * 0.64, Math.min(H * 0.72, top - 26)); // under the READY goal card, over the ground
+      const wy = Math.max(H * 0.64, Math.min(H * 0.72, top - 26)); // low in the sky, over the ground
       warnSign(c, x, wy, 18);
       label(c, `${Math.round(o.x / TUNING.pxPerM)} m`, x, wy + 34, '#ffe066');
     }
@@ -135,22 +124,15 @@ export function drawEdgeWarning(c: Ctx, cam: Camera, o: Obstacle, bladeX: number
   label(c, `${Math.max(1, Math.round((o.x - bladeX) / TUNING.pxPerM))} m`, x, y + 24, '#ffe066');
 }
 
-function icon(c: Ctx, type: RouteMark['type'], x: number, y: number, r: number, t: number, dir: 1 | -1 = 1): void {
+/** a mark of the forecast popover */
+export function icon(c: Ctx, type: RouteMark['type'], x: number, y: number, r: number, t: number, dir: 1 | -1 = 1): void {
   if (type === 'bird') drawBird(c, x, y, r * 0.75, t);
   else if (type === 'branch') drawBranch(c, x - r * 0.2, y, r, y + r * 1.1);
   else if (type === 'sea') chevrons(c, x, y, dir > 0 ? 'right' : 'left', 2, r * 0.7, dir > 0 ? '#c9f6ff' : '#ffc9b8');
   else chevrons(c, x, y, 'up', type === 'gust' ? 3 : 2, r * 0.65, '#c9f6ff');
 }
 
-export interface CardView {
-  title: string; effect: string; wind: DayWind;
-  marks: readonly RouteMark[];
-  /** the line under the marks: what to do about them */
-  tip: string;
-  t: number;
-}
-
-/** today's wind arrow + text */
+/** today's wind arrow (a flat bar when it gives no push) */
 function windArrow(c: Ctx, w: DayWind, x: number, y: number, s: number): void {
   if (w.dir === 'none') {
     c.save(); c.lineCap = 'round';
@@ -159,28 +141,5 @@ function windArrow(c: Ctx, w: DayWind, x: number, y: number, s: number): void {
   } else chevrons(c, x, y, w.dir === 'forward' ? 'right' : 'up', w.level, s, '#9ff0ff');
 }
 
-export function drawForecastCard(c: Ctx, v: CardView, x: number, y: number): void {
-  const { w, h } = CARD;
-  c.save();
-  c.fillStyle = 'rgba(47,35,56,0.8)'; c.beginPath(); c.roundRect(x, y, w, h, 22); c.fill();
-  c.textBaseline = 'middle'; c.textAlign = 'left';
-  windArrow(c, v.wind, x + 42, y + 20, 14);
-  c.font = `800 26px ${FONT}`; c.fillStyle = '#e8f6ff';
-  const tw = Math.min(230, c.measureText(v.title).width);
-  c.fillText(v.title, x + 80, y + 21, 230);
-  c.font = `700 24px ${FONT}`; c.fillStyle = '#9ff0ff';
-  c.fillText(v.effect, x + 80 + tw + 14, y + 21, w - 80 - tw - 28);
-  const cell = (w - 16) / 4;
-  v.marks.forEach((m, i) => {
-    const cx = x + 8 + i * cell;
-    icon(c, m.type, cx + 28, y + 50, 16, v.t, m.type === 'sea' ? m.dir : 1);
-    c.font = `800 24px ${FONT}`; c.fillStyle = '#ffe066'; c.textAlign = 'left';
-    c.fillText(`${Math.round(m.x / TUNING.pxPerM)} m`, cx + 55, y + 51, cell - 57);
-  });
-  c.font = `700 22px ${FONT}`; c.fillStyle = '#ffffff'; c.textAlign = 'center';
-  c.fillText(v.tip, x + w / 2, y + 78, w - 24);
-  c.restore();
-}
-
-/** the arrow chip appended to the bottom-left wind line (shown on every READY, coached throws included) */
+/** today's wind arrow, on the bottom-left wind badge (ui/WindBadge) */
 export function drawFooterArrow(c: Ctx, w: DayWind, x: number, y: number): void { windArrow(c, w, x, y, 13); }

@@ -122,18 +122,27 @@ test('rank card: one request while it is pending or cached; a hidden card is not
   eq(s.state.sent.length, 1, 'cached');
 });
 
-test('rank card: the post button shows online with a best run, opens the form, and locks once that best is posted', async () => {
+test('rank card: the post button shows online with a best run, opens the form, and gives way to one done line once posted', async () => {
   const s = setup();
   const btn = (): El => s.box.all('hr-rcardpost')[0] as El;
+  const done = (): El => s.box.all('hr-rcarddone')[0] as El;
   s.card.show(true); await flush();
   eq([btn().style['display'], btn().textContent, btn().disabled], ['', 'Post Score', false]);
+  eq(done().style['display'], 'none');
   btn().click();
   eq([s.state.opened, s.state.postBest], [1, true]);
+  s.state.best = 'sending'; s.card.redraw();
+  eq([btn().style['display'], btn().disabled, done().style['display']], ['', true, 'none'], 'sending: the button stays, locked');
   s.state.best = 'sent'; s.card.redraw();
-  eq([btn().textContent, btn().disabled], ['Posted!', true]);
+  eq([btn().style['display'], btn().disabled], ['none', true], 'no big dead button');
+  eq([done().id, done().style['display'], done().textContent], ['rankCardDone', '', 'Posted!']);
+  s.state.best = 'open'; s.card.redraw();
+  eq([btn().style['display'], btn().disabled, done().style['display']], ['', false, 'none'], 'a new best opens it again');
   for (const o of [{ offline: true }, { best: 0 }]) {
     const none = setup(o);
+    none.state.best = 'sent';
     none.card.show(true); await flush();
     eq((none.box.all('hr-rcardpost')[0] as El).style['display'], 'none', JSON.stringify(o));
+    eq((none.box.all('hr-rcarddone')[0] as El).style['display'], 'none', JSON.stringify(o));
   }
 });

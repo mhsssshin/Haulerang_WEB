@@ -79,6 +79,29 @@
     .hr-obar { height: 0.9em; border-radius: 0.45em; background: #e4dfd2; margin: 0.45em 0; overflow: hidden; }
     .hr-ofill { height: 100%; background: #7ed957; }
     .hr-ometa { display: flex; justify-content: space-between; font-size: 1.75em; color: #4b4254; }
+    /* the orders panel holds today's goals beside the orders (moved off the READY screen) */
+    .hr-panel.hr-orders { width: 100em; }
+    .hr-ocols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1.6em; align-items: start; }
+    .hr-today { text-align: left; margin: 1.2em 0; }
+    .hr-ghead { font-size: 2.1em; font-weight: 700; color: #7a5c42; margin-bottom: 0.3em; }
+    .hr-goalrow { margin-bottom: 0.6em; }
+    .hr-gtext { font-size: 1.8em; font-weight: 600; line-height: 1.2; }
+    .hr-goalrow.done .hr-gtext { color: #2f7d1f; }
+    .hr-goalrow .hr-obar { height: 0.7em; margin: 0.2em 0 0; }
+    .hr-session { font-size: 1.8em; font-weight: 700; color: #24506b; background: #e9f7ff; border: 0.12em solid #9fd2ee; border-radius: 0.8em; padding: 0.25em 0.8em; }
+    .hr-session.done { color: #8a5a00; background: #fff3c4; border-color: #e2b54a; }
+    /* 1-B: the wind badge (bottom left, READY only) and the forecast it opens */
+    .hr-windbadge { position: absolute; left: 1.9%; bottom: 2.8%; display: flex; align-items: center; gap: 0.3em; white-space: nowrap; font: inherit; font-size: max(11.5px, 1.75em); font-weight: 700; line-height: 1; height: 1.7em; padding: 0 0.6em; border-radius: 1em; border: 0; background: rgba(47,35,56,0.7); color: #e8f6ff; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
+    .hr-windbadge canvas { width: 1.9em; height: 1.24em; display: block; }
+    .hr-mobile .hr-windbadge { left: 10px; bottom: 10px; height: 2.6em; }
+    /* an upright phone's stage is a thin strip full of buttons: the badge goes under it, the ranking card below the badge */
+    @media (max-aspect-ratio: 4/5) { #ui > .hr-windbadge, #ui.hr-mobile > .hr-windbadge { bottom: auto; top: calc(100% + 10px); left: calc(50% - min(150px, 46vw)); height: 34px; font-size: 13px; } }
+    #ui:has(.hr-panel, .hr-ws) .hr-windbadge, #ui:has(.hr-panel, .hr-ws) .hr-windpop { visibility: hidden; }
+    .hr-windpop { position: absolute; z-index: 6; box-sizing: border-box; width: max-content; max-width: 96%; padding: 0.5em 0.8em; border-radius: 1em; background: rgba(47,35,56,0.94); color: #fff; font-size: max(11.5px, 1.5em); font-weight: 700; line-height: 1.25; text-align: left; box-shadow: 0 0.2em 0.6em rgba(20,10,20,0.4); }
+    .hr-windpop .hr-wtitle { color: #e8f6ff; } .hr-windpop .hr-weffect { color: #9ff0ff; }
+    .hr-windpop .hr-wmarks { display: flex; gap: 0.6em; margin: 0.2em 0; }
+    .hr-windpop .hr-wmark { display: flex; align-items: center; gap: 0.2em; color: #ffe066; white-space: nowrap; }
+    .hr-windpop canvas { width: 2.2em; height: 2.2em; display: block; }
     /* E11 codex: 7 × 2 cards, silhouettes for what is still to find */
     .hr-codex { width: 74em; }
     .hr-cxgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.7em; width: 100%; margin: 0.4em 0 0.8em; }

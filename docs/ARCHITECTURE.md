@@ -72,6 +72,7 @@ src/
     PipCam.ts                   E4 Pip's live reaction cam (bottom right, canvas-drawn, 6 moods: fly/boost/combo/heavy/cheer/miss)
     Altitude.ts                 E1 display altitude: altY(x, y) = y + liftPx(x)·clamp(y / hand.y) — a 45° launch, a high swing, a dive home;
                                 the sim's glide line is untouched (balance, Predict, determinism), boomerang and loot share the mapping
+    Forecast.ts WindStreams.ts  today's wind and the route ahead (badge popover data, footer arrow); soft flowing streams for the sea wind and columns
     Fx.ts                       pooled particles ≤ 300: snag pops, catch ring, coin burst, dropped-haul scatter
     Hud.ts                      distance, haul (grey, locked) vs wallet (gold), spin ring, streak badge, relic bar, arrival ghost + reach band
   ui/
@@ -80,6 +81,7 @@ src/
     Overlay.ts                  DOM modal host, focus/keyboard nav, equal-size button rows (shared CSS class)
     RunSummary.ts Workshop.ts LaunchPad.ts (E7 ①⑤: start item + Swap, from the Workshop) BoomerangShop.ts (buy / equip + relic powers, own READY button) Pause.ts Settings.ts DailyBasket.ts Orders.ts Toasts.ts Spinner.ts
     Codex.ts (E11 silhouette codex panel: found in colour, the rest silhouettes, the mystery locked; READY button from 3 throws)
+    WindBadge.ts                READY bottom left: today's-wind badge and its popover (effect, route marks, tip); goals and session time sit in Orders.ts
     Leaderboard.ts              ranking (ADR 0004): Run Summary line "Post +N? [Post] [Skip]", Top 20 panel (READY button), nickname form beside the Top 10
     rankingEntry.ts leaderboard.css  lazy chunk loaded after the first frame: creates Leaderboard + RankingUi, injects the CSS (no runtime imports from the entry)
   leaderboard.ts                optional Supabase leaderboard: GET Top 20 / POST one row, 3.5 s abort, never throws; nickname/score cleaning; PostLedger (once per run)

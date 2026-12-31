@@ -46,9 +46,10 @@ import { altY, returnMix, throwAltY, turnFactor } from './Altitude';
 import { windGoalView } from '../game/meta/WindGoal';
 import { drawObjects, drawWindColumn, WIND_UP, WIND_DOWN } from './ObjectRenderer';
 import { updraftColumnX, UPDRAFT_COLUMN_HALF_PX } from '../game/sim/Wind';
-import { dayWind, routeAhead, pickMarks, type RouteMark } from '../game/sim/Forecast';
+import { dayWind, routeAhead, pickMarks, type RouteMark, type DayWind } from '../game/sim/Forecast';
 import { obstaclesBetween, type Obstacle } from '../game/sim/Obstacles';
-import { drawWindArrows, drawObstacles, drawEdgeWarning, drawForecastCard, cardX, CARD } from './Forecast';
+import { drawWindArrows, drawObstacles, drawEdgeWarning } from './Forecast';
+import { resetWindStats, windStats } from './WindStreams';
 import { OBJECTS } from '../game/data/objects';
 /** E16: the blade resting in the glove stays in proportion to Pip's hand (the flying blade is the big one) */
 const GLOVE_BLADE_MUL = 0.72;
@@ -86,11 +87,11 @@ const GUST_TRAIL_VY = 350;
 
 /** E13: the slot panel lingers this long after the launch, fading */
 const SLOT_LINGER_SEC = 0.7;
-/** the route card looks at least this far; the off-screen warning this far ahead of the blade */
+/** what the wind badge and its popover say before a throw */
+export interface WindView { title: string; effect: string; tip: string; wind: DayWind; marks: readonly RouteMark[] }
+/** the forecast looks at least this far; the off-screen warning this far ahead of the blade */
 const FORECAST_MIN_M = 150;
 const EDGE_WARN_PX = 700;
-/** right of the pull tip (ends ≈ 528 on desktop), under the level pill (ends 180), over the slot (starts 289) */
-const CARD_WINDUP = { x: 560, y: 184 } as const;
 
 export class Renderer {
   readonly cam = new Camera();
@@ -124,9 +125,13 @@ export class Renderer {
   /** a DOM modal (Summary, Workshop, Orders, Basket, Pause, Settings) is open: the canvas HUD is not drawn, so its
    *  wallet/haul numbers never show through or beside the card (set by main each frame) */
   modalOpen = false;
-  /** the DOM Claim pill is waiting: on READY the route card (canvas) makes way for it (set by main each frame) */
-  claimUp = false;
-  /** B3: the session milestone line for READY, set by the shell each frame */
+  /** the wind popover is open: the pull tip waits, so the two never cover each other (set by main each frame) */
+  quietTip = false;
+  /** 1-B: the forecast for the next throw (READY / WINDUP), shown by the DOM wind badge */
+  windView: WindView | null = null;
+  /** what the wind drew in the world last frame (test hook) */
+  windDrawn = { ...windStats };
+  /** B3: the session milestone line for the orders panel, set by the shell each frame */
   sessionChip: { text: string; done: boolean } | null = null;
   private readyFrames = 0;
   /** gusts that just fired, still drawn while they fade */
@@ -441,12 +446,15 @@ export class Renderer {
     // idle on READY: prepare the biomes this player can reach, one every 8th frame, so flights never stall on a bake
     if (g.state === 'READY' && this.readyFrames++ % 8 === 7) this.world.warm(c, biomeAtM(g.save.bestM).id + 1);
     this.worldGoal(g);
+    resetWindStats();
     this.world.draw(c, this.cam, g.save.bestM, g.save.relics.length, this.time);
     if (st && (g.state === 'FLIGHT' || g.state === 'MISSED')) drawObjects(c, this.cam, activeObjects(st, this.cam.x), this.time, st.stats.pickupRadiusPx > 0 && MODELS[g.save.models.equipped].mods.pickupMul ? { x: bx, y: returnMix(st) > 0 ? ay : by, r: st.stats.pickupRadiusPx, drawn: returnMix(st) > 0 } : null, altY, t(this.locale, 'treasure.label')); // loot stays put: the return curve is the blade's alone
     if (st && g.state !== 'READY') { if (this.padHit) this.padHit.age += dtSec; drawBouncers(c, this.cam, st.seed, this.padHit); } // E10
     drawWalls(c, this.cam, st && (g.state === 'FLIGHT' || g.state === 'MISSED' || g.state === 'CAUGHT') ? st.wallsBroken : 0, this.time); // E8
     this.wind(c, g, bx, ay, dtSec);
     this.route(c, g, bx);
+    this.windDrawn = { ...windStats };
+    this.forecastData(g);
     this.trail(c, g, bx, ay, dtSec);
 
     // Pip
@@ -562,16 +570,11 @@ export class Renderer {
       hint: coach ? null : this.hintText ?? (this.toast ? this.toast.text : null), callout: this.callout,
       banner: this.banner, tierToast: this.tierToast,
       bestTail: g.save.bestTier > 0 && !coach ? t(this.locale, TIERS[g.save.bestTier]?.nameKey as LocaleKey) : null,
-      footer: g.state === 'READY' ? t(this.locale, 'hud.wind', { name: t(this.locale, WIND_OF_DAY[g.windOfDay].nameKey as LocaleKey) }) : null, paused: null, // the PAUSED overlay is DOM (ui/Pause.ts)
-      footerWind: dayWind(g.windOfDay, g.save.tailwindThrowsLeft > 0),
-      // while the coach is still teaching, the card holds only today's distance record
-      goals: g.state === 'READY' && g.save.throwsTotal > 0 ? (coach ? this.todayRows(g) : this.goalLines(g)) : null,
+      paused: null, // the PAUSED overlay is DOM (ui/Pause.ts)
       // B2: shown while armed (a streak to protect), once the auto-catch throws are over
       save: g.state === 'READY' && g.saveReady && g.save.throwsTotal >= TUNING.assist.autoCatchThrows ? t(this.locale, 'save.ready') : null,
-      session: g.state === 'READY' && g.save.throwsTotal > 0 && !coach ? this.sessionChip : null,
-      event: g.state === 'READY' && !coach ? this.eventBanner(g) : null,
+      event: g.state === 'READY' && !coach ? this.eventLine(g) : null,
     });
-    this.forecastCard(c, g, coach !== null);
     this.journey(c, g);
     hudRects.push({ id: 'journey', ...JOURNEY_BOX });
     if (coach) { const b = drawCoach(c, coach, this.time); hudRects.push({ id: 'coach', ...b }); }
@@ -597,7 +600,21 @@ export class Renderer {
     drawJourney(c, { fill: best.pct / 100, now: at ? at.pct / 100 : null, label: this.journeyLabel });
   }
 
-  /** today's distance record, a goal-card row: what today reached, and what there is to beat now or tomorrow */
+  /** the event in one short line for the top row; the full two-part banner text stays in eventBanner */
+  private eventLine(g: Game): string | null {
+    const b = this.eventBanner(g), e = g.events.current;
+    if (!b || !e) return null;
+    const fx = t(this.locale, `event.${e.id}.short` as LocaleKey, { n: e.id === 'chain' ? chainCoins(g.save) : EVENT.gold.coinMul });
+    return `${b.title}${e.id === 'gold' ? ' ' : ' · '}${fx} · ${t(this.locale, 'event.left', { n: e.left })}`;
+  }
+
+  /** the orders panel's "today's goals": the four lines, or only today's record while the coach is still teaching */
+  panelGoals(g: Game): { text: string; frac: number; done: boolean }[] {
+    return g.save.throwsTotal > 0 ? (this.coached(g) ? this.todayRows(g) : this.goalLines(g)) : [];
+  }
+  coached(g: Game): boolean { return this.coachView(g) !== null; }
+
+  /** today's distance record, a goal row: what today reached, and what there is to beat now or tomorrow */
   todayRows(g: Game): { text: string; frac: number; done: boolean }[] {
     const v = distanceView(g.save.daily.distance, g.day);
     if (v.todayM <= 0 && v.prevM <= 0) return [];
@@ -627,7 +644,7 @@ export class Renderer {
     };
   }
 
-  /** A2: the READY goal card — next relic (metres) and next Arm Power level (coins) */
+  /** A2: today's goals — next relic (metres) and next Arm Power level (coins) */
   goalLines(g: Game): { text: string; frac: number; done: boolean }[] {
     const tr = (k: LocaleKey, p?: Record<string, string | number>): string => t(this.locale, k, p), r = readyGoals(g.save), out = [];
     if (g.dailyRun !== null) out.push({ text: tr('goal.daily', { n: g.run.bank }), frac: 1, done: true }); // C3: this run is the Daily Run
@@ -649,7 +666,7 @@ export class Renderer {
 
   /** "pull back and let go" beside Pip: first thing a player sees, gold when the gauge is in the PERFECT zone */
   private pullTip(c: CanvasRenderingContext2D, g: Game, dt: number): void {
-    if (!g.pullTip || this.banner) { this.tip.text = ''; return; }
+    if (!g.pullTip || this.banner || this.quietTip) { this.tip.text = ''; return; }
     const tr = (k: LocaleKey): string => t(this.locale, k), p = g.state === 'WINDUP' && g.st ? windP(g.st.windTicks) : null, hot = p !== null && !g.st?.reels && p >= TUNING.perfectThreshold; // E13: the slot has no gold zone
     const title = tr(p === null ? 'coach.pull' : hot ? 'hint.releaseToThrow' : 'coach.keepHolding');
     const sub = tr(p !== null ? 'coach.releaseSub' : this.mobile ? 'coach.holdSub.mobile' : 'coach.holdSub.desktop');
@@ -733,24 +750,20 @@ export class Renderer {
   }
 
   /** before the throw: today's wind and what waits along the way, up to a bit past the best distance */
-  private forecastCard(c: CanvasRenderingContext2D, g: Game, coached: boolean): void {
-    if (coached || (g.state !== 'READY' && g.state !== 'WINDUP')) return;
-    if (g.state === 'READY' && this.claimUp) return; // the Claim pill has this spot until it is taken or a throw starts
+  private forecastData(g: Game): void {
+    this.windView = null;
+    if (g.state !== 'READY' && g.state !== 'WINDUP') return;
     const st = g.st, wind = dayWind(g.windOfDay, g.save.tailwindThrowsLeft > 0);
     const reach = Math.max(FORECAST_MIN_M, g.save.bestM * 1.2) * TUNING.pxPerM;
     const marks = pickMarks(routeAhead({ seed: st?.seed ?? g.nextSeed, throwIndex: st?.throwIndex ?? g.save.throwsTotal, relicsRetrieved: g.save.relics.length, event: st ? st.event : g.loadout().event }, 0, reach));
-    this.forecast.marks = marks;
-    const risky = marks.some((m) => m.type === 'bird' || m.type === 'branch');
-    // winding up with the pull tip still out (a session's first throw): its bubble is wide, and no goal card is in the way
-    const aside = g.state === 'WINDUP' && g.pullTip;
-    const x = aside ? CARD_WINDUP.x : cardX(hudRects.find((r) => r.id === 'goals')?.x ?? LOGICAL_W), y = aside ? CARD_WINDUP.y : CARD.y;
-    drawForecastCard(c, {
-      title: t(this.locale, 'forecast.today', { name: t(this.locale, WIND_OF_DAY[g.windOfDay].nameKey as LocaleKey) }),
+    if (!this.coached(g)) this.forecast.marks = marks;
+    const name = t(this.locale, WIND_OF_DAY[g.windOfDay].nameKey as LocaleKey);
+    this.windView = {
+      title: t(this.locale, 'forecast.today', { name }),
       effect: t(this.locale, `forecast.${wind.dir}` as LocaleKey, { n: wind.pct }),
-      wind, marks, t: this.time,
-      tip: t(this.locale, risky ? 'forecast.hold' : 'forecast.clear'),
-    }, x, y);
-    hudRects.push({ id: 'forecast', ...CARD, x, y });
+      tip: t(this.locale, marks.some((m) => m.type === 'bird' || m.type === 'branch') ? 'forecast.hold' : 'forecast.clear'),
+      wind, marks,
+    };
   }
 
   /** equipped trail (PRD §14): petals / sparkle particles, rainbow ribbon from recent positions */

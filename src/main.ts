@@ -12,7 +12,7 @@ import { Stage } from './core/Stage';
 import { InputManager, type TickInput, type UiAction } from './core/InputManager';
 import { Game } from './game/Game';
 import { pickLocale } from './game/data/locales';
-import { windOfDayFor } from './game/data/windOfDay';
+import { windOfDayFor, WIND_OF_DAY } from './game/data/windOfDay';
 import { TUNING } from './game/data/tuning';
 import { onQueueFront, onQueueNext } from './render/ItemQueueHud';
 import { Renderer, windP } from './render/Renderer';
@@ -28,6 +28,7 @@ import { quipFor, type QuipFamily } from './game/data/quips';
 import { Pause } from './ui/Pause';
 import { AdUi } from './ui/AdUi';
 import { OrdersPanel } from './ui/Orders';
+import { WindBadge } from './ui/WindBadge';
 import { DailyBasket } from './ui/DailyBasket';
 import { visitDay, basketClaimable, claimBasketGift, dayNumber } from './game/meta/Daily';
 import { basketCoins } from './game/meta/Economy';
@@ -252,8 +253,10 @@ async function boot(): Promise<void> {
         if (hitStopLeft > 0) { scale = 0; hitStopLeft -= dt; }
         engine.renderTickScale = scale;
         renderer.modalOpen = !!uiRoot?.querySelector('.hr-panel, .hr-ws');
-        renderer.claimUp = !!panels && panels.offlineBtn.style.display !== 'none';
+        renderer.quietTip = !!windBadge?.isOpen;
         renderer.draw(stage.begin('#000'), game, alpha, dt, scale, paused);
+        windBadge?.update(game.state === 'READY' && !renderer.modalOpen && overlay === null ? renderer.windView : null, t(renderer.locale, 'hud.wind', { name: t(renderer.locale, WIND_OF_DAY[game.windOfDay].nameKey as LocaleKey) }));
+        ordersPanel?.update();
         for (const q of renderer.takeCues()) sfx?.cue(q); // E5: space entry / re-entry
         if (sfx) {
           const st = game.st, flying = game.state === 'FLIGHT' && st && st.phase !== 'WINDUP';
@@ -315,6 +318,7 @@ async function boot(): Promise<void> {
 
   // ── ads (T14, PRD §12): one rewarded offer per summary, midgame only on summary enter, spinner + frozen sim ──
   const adUi = uiRoot ? new AdUi(uiRoot) : null;
+  const windBadge = uiRoot ? new WindBadge(uiRoot) : null;
   const adFlow = new AdFlow(sdk, audio, {
     busy: (on) => {
       adUi?.setBusy(on);
@@ -556,6 +560,7 @@ async function boot(): Promise<void> {
     ordersPanel = new OrdersPanel(uiRoot, renderer.locale, game.save, {
       reroll: () => { if (rerollOrders(game.save.orders, day, progressOf(game.save))) { save.flush(); ordersPanel?.remove(); ordersPanel = null; overlay = null; showOrders(); } },
       back: () => { ordersPanel?.remove(); ordersPanel = null; setOverlay(null); },
+      today: () => ({ goals: renderer.panelGoals(game), session: renderer.coached(game) ? null : renderer.sessionChip }),
     });
     setOverlay('orders');
   };

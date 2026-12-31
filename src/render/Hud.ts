@@ -4,8 +4,6 @@
 import { FONT } from '../core/fonts';
 import { LOGICAL_W as W, LOGICAL_H as H } from '../config';
 import type { Camera } from './Camera';
-import { drawFooterArrow } from './Forecast';
-import type { DayWind } from '../game/sim/Forecast';
 
 export const HUD_NUMBER_PX = 46;
 export const HUD_BODY_PX = 30;
@@ -24,20 +22,12 @@ export interface HudData {
   tierToast?: { text: string; tag: string | null; color: string; age: number } | null;
   /** E17 ⑤: the best altitude tier, after the best distance ("· Moon") */
   bestTail?: string | null;
-  /** small line bottom-left (wind of the day on READY) */
-  footer: string | null;
-  /** the arrow after that line: which way today's wind helps */
-  footerWind?: DayWind | null;
-  /** B2: the free save is still there — a small shield chip at the top centre */
+  /** B2: the free save is still there — a small shield chip in the row under the journey bar */
   save?: string | null;
-  /** E28: this run's event on READY — the top banner under the free-save chip */
-  event?: { title: string; sub: string } | null;
-  /** B3: the next session milestone, or what was just paid (done = gold with a check) */
-  session?: { text: string; done: boolean } | null;
-  /** level, XP fill (0–1) and gems: a small pill between the haul and the goal card */
+  /** E28: this run's event on READY — the chip beside it, one line */
+  event?: string | null;
+  /** level, XP fill (0–1) and gems: a small pill under the haul */
   growth?: { label: string; frac: number; gems: number } | null;
-  /** A2: READY goal card under the wallet — two lines with a progress bar each (frac 0–1, done = gold) */
-  goals?: readonly { text: string; frac: number; done: boolean }[] | null;
 }
 
 /** logical-px boxes of the persistent HUD elements drawn last frame (T15 pairwise overlap check; transient callouts excluded) */
@@ -127,7 +117,6 @@ export function drawHud(c: CanvasRenderingContext2D, d: HudData): void {
   lockIcon(c, W - 40 - hw - 26, ry + 50, 1);
   box('haul', W - 40 - hw - 40, ry + 52 - (HUD_BODY_PX + 8) / 2, hw + 40, HUD_BODY_PX + 8);
   if (d.growth) drawGrowth(c, d.growth);
-  if (d.goals && d.goals.length > 0) drawGoals(c, d.goals);
   // hint
   if (d.hint) {
     c.font = `800 ${HUD_BODY_PX + 6}px ${FONT}`; c.textAlign = 'center';
@@ -136,16 +125,7 @@ export function drawHud(c: CanvasRenderingContext2D, d: HudData): void {
     c.fillStyle = '#fff'; c.fillText(d.hint, W / 2, y + 2);
   }
   if (d.tierToast) drawTierToast(c, d.tierToast);
-  if (d.footer) {
-    c.font = `700 ${HUD_BODY_PX}px ${FONT}`; c.textAlign = 'left';
-    const tw = c.measureText(d.footer).width, w = tw + 40 + (d.footerWind ? 58 : 0);
-    pill(c, 24, H - 66, w, 46, 'rgba(47,35,56,0.6)'); box('footer', 24, H - 66, w, 46);
-    c.fillStyle = '#e8f6ff'; c.fillText(d.footer, 44, H - 42);
-    if (d.footerWind) drawFooterArrow(c, d.footerWind, 44 + tw + 34, H - 43);
-  }
-  if (d.save) drawSaveChip(c, d.save);
-  if (d.event && !d.hint) drawEventBanner(c, d.event);
-  if (d.session) drawSessionChip(c, d.session, d.goals?.length ?? 0);
+  drawTopRow(c, d.save ?? null, d.event && !d.hint ? d.event : null);
   if (d.callout) {
     const a = d.callout.age, s = 1 + Math.max(0, 0.25 - a) * 1.6;
     c.save(); c.translate(W / 2, H * 0.36); c.scale(s, s);
@@ -203,45 +183,32 @@ export function drawJourney(c: CanvasRenderingContext2D, d: { fill: number; now:
   c.fillStyle = '#fff'; c.fillText(d.label, x + w - 12, y + h / 2 + 1);
 }
 
-/** B2: shield + label at the top centre — the one free row on READY (the DOM button bar fills the bottom; the coach and
- *  the hint pill start lower; the tier toast is in flight only) */
-function drawSaveChip(c: CanvasRenderingContext2D, text: string): void {
-  c.font = `800 ${HUD_BODY_PX}px ${FONT}`; c.textAlign = 'left'; c.textBaseline = 'middle';
-  const w = c.measureText(text).width + 66, x = W / 2 - w / 2, y = 37;
-  pill(c, x, y, w, 46, 'rgba(47,35,56,0.6)'); box('freeSave', x, y, w, 46);
-  const sx = x + 28, sy = y + 23;
-  c.beginPath(); c.moveTo(sx, sy - 14); c.lineTo(sx + 12, sy - 9); c.quadraticCurveTo(sx + 11, sy + 8, sx, sy + 15); c.quadraticCurveTo(sx - 11, sy + 8, sx - 12, sy - 9); c.closePath();
-  c.fillStyle = '#9cf08a'; c.strokeStyle = OUT; c.lineWidth = 3; c.lineJoin = 'round'; c.fill(); c.stroke();
-  c.fillStyle = '#eaffe4'; c.fillText(text, x + 48, y + 24);
-}
-
-/** E28: two centred lines between the free-save chip and the goal card (y 92–166), narrow enough to clear both corners */
-function drawEventBanner(c: CanvasRenderingContext2D, d: { title: string; sub: string }): void {
-  c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.font = `800 ${HUD_BODY_PX}px ${FONT}`;
-  const tw = c.measureText(d.title).width;
-  c.font = `700 ${HUD_BODY_PX - 4}px ${FONT}`;
-  const w = Math.min(400, Math.max(tw, c.measureText(d.sub).width) + 40), x = W / 2 - w / 2, y = 92;
-  c.fillStyle = 'rgba(47,35,56,0.82)'; c.beginPath(); c.roundRect(x, y, w, 74, 22); c.fill();
-  c.strokeStyle = '#ffd23f'; c.lineWidth = 3; c.stroke(); box('event', x, y, w, 74);
-  c.fillStyle = '#e8f6ff'; c.fillText(d.sub, W / 2, y + 53, w - 28);
-  c.font = `800 ${HUD_BODY_PX}px ${FONT}`;
-  c.fillStyle = '#ffe066'; c.fillText(d.title, W / 2, y + 22, w - 28);
-}
-
-/** B3: right column, right under the goal card (or in its place) — the left one has the Daily Run button and Pip's tip */
-function drawSessionChip(c: CanvasRenderingContext2D, d: { text: string; done: boolean }, goalRows: number): void {
-  c.font = `700 ${HUD_BODY_PX}px ${FONT}`; c.textAlign = 'left'; c.textBaseline = 'middle';
-  const w = c.measureText(d.text).width + (d.done ? 72 : 40), x = W - 24 - w, y = goalRows > 0 ? GOALS_TOP + goalsHeight(goalRows) + 10 : GOALS_TOP;
-  pill(c, x, y, w, 46, 'rgba(47,35,56,0.6)'); box('session', x, y, w, 46);
-  if (d.done) { // check mark, drawn: the font subsets have no such glyph
-    c.strokeStyle = '#ffd23f'; c.lineWidth = 6; c.lineCap = 'round'; c.lineJoin = 'round';
-    c.beginPath(); c.moveTo(x + 20, y + 24); c.lineTo(x + 29, y + 33); c.lineTo(x + 45, y + 14); c.stroke(); c.lineCap = 'butt';
+/** B2 + E28: one compact line right under the journey bar — the free-save chip and this run's event, centred together.
+ *  Narrow enough to clear the distance and wallet corners; a long event line is squeezed, never cut */
+const ROW = { y: 34, h: 32, px: 21, gap: 10, maxW: 640, shield: 30, pad: 14 } as const;
+function drawTopRow(c: CanvasRenderingContext2D, save: string | null, event: string | null): void {
+  if (!save && !event) return;
+  const { y, h, px, gap, maxW, shield, pad } = ROW;
+  c.font = `800 ${px}px ${FONT}`; c.textAlign = 'left'; c.textBaseline = 'middle';
+  const sw = save ? c.measureText(save).width + shield + pad * 2 : 0;
+  const ew = event ? Math.min(c.measureText(event).width + pad * 2, maxW - (sw ? sw + gap : 0)) : 0;
+  let x = W / 2 - (sw + ew + (sw && ew ? gap : 0)) / 2;
+  if (save) {
+    pill(c, x, y, sw, h, 'rgba(47,35,56,0.7)'); box('freeSave', x, y, sw, h);
+    const sx = x + pad + 9, sy = y + h / 2;
+    c.beginPath(); c.moveTo(sx, sy - 11); c.lineTo(sx + 9, sy - 7); c.quadraticCurveTo(sx + 8, sy + 6, sx, sy + 11); c.quadraticCurveTo(sx - 8, sy + 6, sx - 9, sy - 7); c.closePath();
+    c.fillStyle = '#9cf08a'; c.strokeStyle = OUT; c.lineWidth = 2.5; c.lineJoin = 'round'; c.fill(); c.stroke();
+    c.fillStyle = '#eaffe4'; c.fillText(save, x + pad + shield, sy + 1);
+    x += sw + gap;
   }
-  c.fillStyle = d.done ? '#ffe066' : '#ffffff'; c.fillText(d.text, x + (d.done ? 54 : 20), y + 24);
+  if (event) {
+    pill(c, x, y, ew, h, 'rgba(47,35,56,0.82)'); box('event', x, y, ew, h);
+    c.strokeStyle = '#ffd23f'; c.lineWidth = 2; c.beginPath(); c.roundRect(x + 1, y + 1, ew - 2, h - 2, (h - 2) / 2); c.stroke();
+    c.fillStyle = '#ffe066'; c.fillText(event, x + pad, y + h / 2 + 1, ew - pad * 2);
+  }
 }
 
-/** "Lv 3 ▮▮▯ ◆ 5", right-aligned in the gap under the haul (y 140–180; the goal card starts at 184) */
+/** "Lv 3 ▮▮▯ ◆ 5", right-aligned in the gap under the haul (y 140–180) */
 function drawGrowth(c: CanvasRenderingContext2D, d: { label: string; frac: number; gems: number }): void {
   c.font = `800 ${HUD_BODY_PX}px ${FONT}`; c.textAlign = 'left'; c.textBaseline = 'middle';
   const lw = c.measureText(d.label).width, gw = c.measureText(`${d.gems}`).width, barW = 96;
@@ -255,26 +222,6 @@ function drawGrowth(c: CanvasRenderingContext2D, d: { label: string; frac: numbe
   c.beginPath(); c.moveTo(gx - 8, cy - 11); c.lineTo(gx + 8, cy - 11); c.lineTo(gx + 13, cy - 3); c.lineTo(gx, cy + 12); c.lineTo(gx - 13, cy - 3); c.closePath();
   c.fillStyle = '#5cd6ff'; c.strokeStyle = OUT; c.lineWidth = 3; c.lineJoin = 'round'; c.fill(); c.stroke();
   c.fillStyle = '#ffffff'; c.fillText(`${d.gems}`, gx + 21, cy);
-}
-
-const GOALS_TOP = 184;
-const goalsHeight = (rows: number): number => rows * (HUD_BODY_PX + 26) + 18;
-/** A2: right-aligned card below the haul (y ≥ 184: clear of the coach chips and the top-centre hint pill) */
-function drawGoals(c: CanvasRenderingContext2D, goals: readonly { text: string; frac: number; done: boolean }[]): void {
-  const fs = HUD_BODY_PX, padX = 22, rowH = fs + 26, top = GOALS_TOP;
-  c.font = `700 ${fs}px ${FONT}`;
-  const w = Math.min(560, Math.max(260, ...goals.map((g) => c.measureText(g.text).width)) + padX * 2);
-  const x = W - 24 - w, h = goalsHeight(goals.length);
-  c.fillStyle = 'rgba(47,35,56,0.66)'; c.beginPath(); c.roundRect(x, top, w, h, 22); c.fill();
-  box('goals', x, top, w, h);
-  c.textAlign = 'left'; c.textBaseline = 'middle';
-  goals.forEach((g, i) => {
-    const y = top + 12 + i * rowH;
-    c.fillStyle = g.done ? '#ffe066' : '#ffffff'; c.fillText(g.text, x + padX, y + fs / 2 + 2, w - padX * 2);
-    const by = y + fs + 6, bw = w - padX * 2;
-    c.fillStyle = 'rgba(255,255,255,0.22)'; c.beginPath(); c.roundRect(x + padX, by, bw, 9, 4.5); c.fill();
-    c.fillStyle = g.done ? '#ffd23f' : '#7ee0ff'; c.beginPath(); c.roundRect(x + padX, by, Math.max(9, bw * Math.max(0, Math.min(1, g.frac))), 9, 4.5); c.fill();
-  });
 }
 
 /** IMPROVEMENTS E17 ③: the tier toast — drops in at the top centre, holds, fades (2.2 s); above the hint pill's row */

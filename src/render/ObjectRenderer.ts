@@ -5,6 +5,7 @@ import { LOGICAL_W as W, LOGICAL_H as H } from '../config';
 import type { Spawn } from '../game/sim/ChunkSpawner';
 import type { Camera } from './Camera';
 import { drawItem, halo } from './Items';
+import { drawColumnStreams } from './WindStreams';
 import { OBJECTS } from '../game/data/objects';
 
 const UPDRAFT = '#7ec8ff', KITE = '#ff8fb1';
@@ -12,7 +13,7 @@ const UPDRAFT = '#7ec8ff', KITE = '#ff8fb1';
 export const WIND_UP = '#8fefff', WIND_DOWN = '#8a63e0';
 const WIND_RGB = { up: '110,225,255', down: '84,52,170' } as const;
 
-/** A column of moving air: soft-edged body, fast streaks and big arrows. `power` 1 = waiting, up to 2 while it fires. */
+/** A column of moving air: soft-edged body, fine streaks and thin flowing streams. `power` 1 = waiting, up to 2 while it fires. */
 export function drawWindColumn(c: CanvasRenderingContext2D, x: number, halfPx: number, sign: 1 | -1, t: number, alpha = 1, power = 1): void {
   const up = sign > 0, rgb = up ? WIND_RGB.up : WIND_RGB.down, w = Math.max(38, halfPx) * (0.8 + 0.2 * power);
   if (x < -w || x > W + w) return;
@@ -26,18 +27,11 @@ export function drawWindColumn(c: CanvasRenderingContext2D, x: number, halfPx: n
     const len = 70 + (i * 37) % 90, span = H + len * 2, speed = (520 + (i * 97) % 380) * power;
     const run = (i * 211 + t * speed) % span, y = up ? H + len - run : run - len;
     const sx = x + (((i * 53) % 100) / 50 - 1) * w * 0.72;
-    c.strokeStyle = up || i % 3 === 0 ? 'rgba(255,255,255,0.6)' : 'rgba(200,180,255,0.6)'; c.lineWidth = 2 + i % 3;
+    c.strokeStyle = up || i % 3 === 0 ? 'rgba(255,255,255,0.6)' : 'rgba(200,180,255,0.6)'; c.lineWidth = 1.5 + i % 2;
     c.beginPath(); c.moveTo(sx, y); c.lineTo(sx, y + (up ? len : -len)); c.stroke();
   }
-  const aw = Math.min(30, w * 0.55), gap = 170;
-  c.lineJoin = 'round';
-  for (let i = -1; i <= H / gap + 1; i++) {
-    const y = up ? H - ((i * gap + t * 260 * power) % (H + gap * 2)) + gap : ((i * gap + t * 260 * power) % (H + gap * 2)) - gap, d = up ? -aw * 0.6 : aw * 0.6;
-    c.beginPath(); c.moveTo(x - aw, y - d); c.lineTo(x, y + d); c.lineTo(x + aw, y - d);
-    c.strokeStyle = up ? 'rgba(20,90,140,0.55)' : 'rgba(40,18,90,0.75)'; c.lineWidth = 13; c.stroke();
-    c.strokeStyle = '#fff'; c.lineWidth = 7; c.stroke();
-  }
   c.restore();
+  drawColumnStreams(c, x, w * 0.8, sign, t * power, up ? WIND_UP : WIND_DOWN, alpha * Math.min(0.75, 0.45 * power));
 }
 
 /** E25: the mark of sky lane loot — a dark disc (reads on a light sky) inside a gold ring (reads on dusk and space),

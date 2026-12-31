@@ -115,16 +115,54 @@ const cardClash = (p) => p.evaluate(() => {
     const r = e.getBoundingClientRect();
     if (r.width > 0 && !e.closest('#rankCard')) others.push({ id: e.id, left: r.left, top: r.top, right: r.right, bottom: r.bottom });
   }
-  const n = document.querySelector('.hr-nudge');
-  if (n && n.getBoundingClientRect().width > 0) {
-    const r = n.getBoundingClientRect(), s = getComputedStyle(n, '::before'), f = parseFloat(s.fontSize);
+  // the tags above the bar's buttons (pseudo-elements): the first-upgrade one and "tap to evolve"
+  for (const [sel, id] of [['.hr-nudge', 'nudgeTag'], ['#readyBar .hr-say', 'sayTag']]) for (const n of document.querySelectorAll(sel)) {
+    const r = n.getBoundingClientRect();
+    if (r.width <= 0) continue;
+    const s = getComputedStyle(n, '::before'), f = parseFloat(s.fontSize);
     const h = parseFloat(s.height) + 0.6 * f + 0.28 * f, w = parseFloat(s.width) + 1.4 * f + 0.28 * f, bottom = r.top - 0.55 * f;
-    others.push({ id: 'nudgeTag', left: r.right - w, top: bottom - h, right: r.right, bottom });
+    others.push({ id, left: r.right - w, top: bottom - h, right: r.right, bottom });
   }
   const hit = others.filter((b) => card.left < b.right - 0.5 && b.left < card.right - 0.5 && card.top < b.bottom - 0.5 && b.top < card.bottom - 0.5).map((b) => b.id);
   const inside = card.left >= -0.5 && card.top >= -0.5 && card.right <= innerWidth + 0.5 && card.bottom <= innerHeight + 0.5;
   return { hit, inside, box: [card.left, card.top, card.width, card.height].map(Math.round) };
 });
+
+/** READY keeps its centre clear: these three are not drawn there any more (they live in the Orders panel and the badge) */
+const offReady = async (p) => (await p.evaluate(() => window.__hr.render.hudBoxes.map((b) => b.id))).filter((id) => ['goals', 'session', 'forecast'].includes(id));
+/** what the wind badge overlaps among the DOM buttons and the ranking card, and whether it is inside the viewport */
+const badgeClash = (p) => p.evaluate(() => {
+  const r = document.getElementById('windBadge').getBoundingClientRect();
+  const over = [...document.querySelectorAll('#ui button, #rankCard')].filter((e) => e.id !== 'windBadge' && getComputedStyle(e).visibility !== 'hidden').filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && r.left < b.right - 0.5 && b.left < r.right - 0.5 && r.top < b.bottom - 0.5 && b.top < r.bottom - 0.5; }).map((e) => e.id);
+  return { over, inside: r.width > 0 && r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5 };
+});
+/** today's goals and the session line, read from the Orders panel (opened and closed again): text, bars and fit */
+async function goalsPanel(p, shotName) {
+  await p.click('#ordersBtn'); await step(p, 1); await sleep(p, 220); await step(p, 1);
+  const r = await p.evaluate(() => {
+    const m = document.getElementById('ordersPanel'); if (!m) return null;
+    const b = m.getBoundingClientRect(), line = document.getElementById('sessionLine');
+    const scroll = [m, ...m.querySelectorAll('*')].filter((e) => e.scrollHeight > e.clientHeight + 1 && getComputedStyle(e).overflowY !== 'visible').map((e) => e.id || e.className);
+    const out = [...m.querySelectorAll('#todayGoals > *')].filter((e) => { const q = e.getBoundingClientRect(); return q.left < b.left - 0.5 || q.right > b.right + 0.5; }).length;
+    return {
+      rows: [...m.querySelectorAll('#todayGoals .hr-gtext')].map((e) => e.textContent),
+      bars: [...m.querySelectorAll('#todayGoals .hr-goalrow .hr-ofill')].filter((e) => /%$/.test(e.style.width)).length,
+      done: m.querySelectorAll('#todayGoals .hr-goalrow.done').length,
+      session: line?.textContent ?? null, paid: !!line?.classList.contains('done'),
+      scroll, out, inside: b.left >= -0.5 && b.top >= -0.5 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5,
+      goals: window.__hr.game.goals, chip: window.__hr.render.sessionChip,
+    };
+  });
+  if (shotName) await snap(p, shotName);
+  if (r) { await p.click('#btnOrdersBack'); await step(p, 1); }
+  return r;
+}
+/** what is wrong with the panel as a home for the goals (null list = nothing): all lines of game.goals, a bar each, fits */
+const panelFaults = (r) => !r ? ['no orders panel'] : [
+  ...(JSON.stringify(r.rows) === JSON.stringify(r.goals) && r.rows.length > 0 ? [] : [`rows ${JSON.stringify(r.rows)} != ${JSON.stringify(r.goals)}`]),
+  ...(r.bars === r.rows.length ? [] : [`bars ${r.bars}/${r.rows.length}`]),
+  ...(r.scroll.length || r.out || !r.inside ? [`panel fit ${JSON.stringify({ scroll: r.scroll, out: r.out, inside: r.inside })}`] : []),
+];
 
 // ── T15: responsive QA pass (E14) — every state at one CrazyGames QA size; HUD boxes pairwise, modal fit, text sizes ──
 const QA_SIZES = [[821, 462], [907, 510], [1920, 1080], [800, 450], [1216, 684], [1080, 607], [1366, 768], [1280, 720]];
@@ -353,25 +391,19 @@ export const cases = {
       && save.throwsTotal === 3 && save.hintsSeen.includes('tapToCatch') && save.stats.catches === 3 && p.errs.length === 0;
     return [ok, `nudge=${JSON.stringify(per.nudge)} throws=${JSON.stringify(per)} saved throws=${save.throwsTotal} catches=${save.stats.catches} hints=${save.hintsSeen} errors=${p.errs.join('|')}`];
   },
-  async E30() { // A2: READY shows the goal card (next relic m to go + Arm Power coins to go) — inside, no overlap with the HUD, DOM bar or buttons
+  async E30() { // A2: today's goals (next relic m to go + Arm Power coins to go) — off the READY screen, in the Orders panel, fitting; no HUD overlap
     const out = [], errs = [];
     for (const [vw, vh, extra] of [[1280, 720, ''], [844, 390, '&device=mobile'], [390, 844, '&device=mobile']]) {
       const p = await open({ viewport: { width: vw, height: vh }, init: seasonedSave, query: DEFAULT_QUERY + extra });
       await hookReady(p); await step(p, 3);
-      const r = await p.evaluate(() => {
-        const bs = window.__hr.render.hudBoxes, g = bs.find((b) => b.id === 'goals');
-        const dom = ['readyBar', 'pauseBtn', 'muteBtn'].map((id) => { const e = document.getElementById(id); if (!e || getComputedStyle(e).display === 'none') return null; const b = e.getBoundingClientRect(); return b.width > 0 ? { id, x: b.left, y: b.top, w: b.width, h: b.height } : null; }).filter(Boolean);
-        return { g, bs, dom, state: window.__hr.game.state };
-      });
-      const hit = (a, b) => a.x < b.x + b.w - 0.5 && b.x < a.x + a.w - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5;
-      const bad = [];
-      if (r.state !== 'READY' || !r.g) bad.push(`no goal card (state ${r.state})`);
-      else {
-        if (r.g.x < -0.5 || r.g.y < -0.5 || r.g.x + r.g.w > vw + 0.5 || r.g.y + r.g.h > vh + 0.5) bad.push('goal card outside');
-        bad.push(...overlaps(r.bs).map((o) => `hud ${o}`));
-        for (const d of r.dom) if (hit(r.g, d)) bad.push(`goals×${d.id}`);
-      }
-      await snap(p, `a2_ready_goals_${vw}x${vh}.png`);
+      const bad = [], gone = await offReady(p);
+      if (gone.length) bad.push(`still on READY: ${gone}`);
+      bad.push(...await hudCheck(p, 'READY', vw, vh));
+      const badge = await badgeClash(p); // EN labels: the bar is at its widest
+      if (badge.over.length || !badge.inside) bad.push(`badge ${JSON.stringify(badge)}`);
+      const r = await goalsPanel(p, `a2_ready_goals_${vw}x${vh}.png`);
+      bad.push(...panelFaults(r));
+      if (r && !(r.rows.some((s) => /to go/.test(s)) && r.rows.some((s) => /coins to go|ready to buy/.test(s)))) bad.push(`goals ${JSON.stringify(r.rows)}`);
       out.push(bad.length ? `${vw}x${vh}: ${bad.join(',')}` : `${vw}x${vh} ok`);
       errs.push(...p.errs); await p.ctx.close();
     }
@@ -384,7 +416,8 @@ export const cases = {
     for (const [vw, vh, extra] of [[1280, 720, ''], [844, 390, '&device=mobile'], [390, 844, '&device=mobile']]) {
       const p = await open({ viewport: { width: vw, height: vh }, init, query: DEFAULT_QUERY + extra });
       await hookReady(p); await step(p, 3);
-      const ready = await p.evaluate(() => window.__hr.render.hudBoxes.find((b) => b.id === 'goals') ? window.__hr.game.state : 'no goals');
+      const panel = await goalsPanel(p);
+      const ready = !panelFaults(panel).length && panel.rows.some((s) => /150 m marker/.test(s)) && !(await offReady(p)).length ? await p.evaluate(() => window.__hr.game.state) : JSON.stringify(panel);
       await throwAnd(p, 'near');
       for (let i = 0; i < 20 && !(await p.$('#summary')); i++) await step(p, 10);
       const r = await p.evaluate(() => {
@@ -484,15 +517,14 @@ export const cases = {
             for (const b of [...r.bs, ...r.dom]) if (hit(r.btn, b)) bad.push(`dailyBtn×${b.id} ${JSON.stringify([r.btn, b])}`);
           }
         }
-        const g = r.bs.find((b) => b.id === 'goals');
-        if (!g || g.y + g.h > vh + 0.5) bad.push('goal card');
-        else for (const d of r.dom) if (hit(g, d)) bad.push(`goals×${d.id}`);
+        if (r.bs.some((b) => ['goals', 'session', 'forecast'].includes(b.id))) bad.push('the READY centre is not clear');
         bad.push(...overlaps(r.bs).map((o) => `hud ${o}`));
         return bad;
       };
       const r0 = await layout();
       const bad = fit(r0, true);
       if (!r0.offered || !r0.goals.some((t) => /Today's wind: catch 5 0\/5 \(\+\d+\)/.test(t))) bad.push(`ready ${JSON.stringify(r0.goals)} offered=${r0.offered}`);
+      bad.push(...panelFaults(await goalsPanel(p)));
       await snap(p, `c3_daily_offer_${vw}x${vh}.png`);
       await p.click('#dailyBtn'); await step(p, 2);
       const r1 = await layout();
@@ -1028,13 +1060,14 @@ export const cases = {
       const chip = () => p.evaluate(() => {
         const b = window.__hr.render.hudBoxes.find((x) => x.id === 'freeSave'); if (!b) return null;
         const dom = Array.from(document.querySelectorAll('#ui button')).filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.left < b.x + b.w && b.x < r.right && r.top < b.y + b.h && b.y < r.bottom; }).map((e) => e.id);
-        return { dom };
+        const k = document.getElementById('stage').getBoundingClientRect().height / 720;
+        return { dom, top: Math.round((b.y - document.getElementById('stage').getBoundingClientRect().top) / k), h: Math.round(b.h / k) };
       });
       if ((await chip()) !== null) bad.push(`${tag} chip with no streak`);
       await throwAnd(p, 'catch'); await step(p, 40);
       const coins = await p.evaluate(() => window.__hr.game.coins);
       const ready = await chip();
-      if (!ready || ready.dom.length) bad.push(`${tag} chip ${JSON.stringify(ready)}`);
+      if (!ready || ready.dom.length || ready.h > 34 || ready.top < 28 || ready.top + ready.h > 70) bad.push(`${tag} chip ${JSON.stringify(ready)}`);
       bad.push(...await hudCheck(p, `${tag} READY`, w, h)); await snap(p, `b2_ready_${tag}.png`);
       const miss = async () => {
         await holdSpace(p, 36);
@@ -1061,7 +1094,7 @@ export const cases = {
     const bad = [], seen = [];
     for (const [w, h, mob, locale] of [[1280, 720, false, 'en-US'], [844, 390, true, 'ko-KR'], [390, 844, true, 'en-US']]) {
       const tag = `${w}x${h}`;
-      const init = `if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 50, throwsTotal: 20, lastVisitMs: Date.now() - 13 * 3600000, daily: { lastBasketDay: '2026-12-11', loginStreak: 1, lastSeenDay: '2026-12-11' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'], stats: { catches: 20 } })); }`;
+      const init = `if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', JSON.stringify({ v: 1, coins: 50, throwsTotal: 20, bestM: 300, lastVisitMs: Date.now() - 13 * 3600000, daily: { lastBasketDay: '2026-12-11', loginStreak: 1, lastSeenDay: '2026-12-11' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'], stats: { catches: 20 } })); }`;
       const p = await open({ viewport: { width: w, height: h }, locale, query: DEFAULT_QUERY + (mob ? '&device=mobile' : ''), init });
       await hookReady(p); await step(p, 2);
       const pill = () => p.evaluate(() => {
@@ -1080,8 +1113,12 @@ export const cases = {
       if (ready) { await p.click('#offlineBtn'); await step(p, 2); }
       const after = await p.evaluate(() => ({ coins: window.__hr.game.coins, state: window.__hr.game.state, toast: document.getElementById('toast')?.textContent ?? '' }));
       const gone = (await pill()) === null;
-      // the route card waits while the pill does, and is there once the coins are taken
-      if (!(await p.evaluate(() => window.__hr.render.hudBoxes.some((b) => b.id === 'forecast')))) bad.push(`${tag} no route card after the claim`);
+      // the forecast lives on the wind badge: it is there once the coins are taken, and opens with the marks
+      if (!(await p.evaluate(() => window.__hr.render.hudBoxes.some((b) => b.id === 'footer')))) bad.push(`${tag} no wind badge after the claim`);
+      await p.click('#windBadge'); await step(p, 2);
+      const marks = await p.evaluate(() => ({ want: window.__hr.render.forecast.marks.map((m) => `${Math.round(m.x / 10)} m`), got: [...document.querySelectorAll('#windPopover .hr-wmark')].map((e) => e.textContent) }));
+      if (!marks.want.length || JSON.stringify(marks.want) !== JSON.stringify(marks.got)) bad.push(`${tag} popover marks ${JSON.stringify(marks)}`);
+      await p.click('#windBadge'); await step(p, 1);
       await p.reload(); await hookReady(p); await step(p, 2);
       const again = { pill: await pill(), coins: await p.evaluate(() => window.__hr.game.coins) };
       const ok = underBasket === null && ready && ready.over.length === 0 && !ready.out && after.coins === coins + 22 && after.state === 'READY' && gone
@@ -1109,18 +1146,29 @@ export const cases = {
       const p = await open({ viewport: { width: w, height: h }, locale, query: DEFAULT_QUERY + (mob ? '&device=mobile' : ''), init });
       await hookReady(p); await step(p, 2);
       const look = () => p.evaluate(() => {
-        const c = window.__hr.render.sessionChip, b = window.__hr.render.hudBoxes.find((x) => x.id === 'session');
-        const over = !b ? [] : Array.from(document.querySelectorAll('#ui button')).filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && getComputedStyle(e).visibility !== 'hidden' && r.left < b.x + b.w - 0.5 && b.x < r.right - 0.5 && r.top < b.y + b.h - 0.5 && b.y < r.bottom - 0.5; }).map((e) => e.id);
-        return { text: c?.text ?? null, done: c?.done ?? null, box: !!b, over, coins: window.__hr.game.coins };
+        const c = window.__hr.render.sessionChip;
+        return { text: c?.text ?? null, done: c?.done ?? null, box: window.__hr.render.hudBoxes.some((x) => x.id === 'session'), coins: window.__hr.game.coins };
       });
-      const ready = async (label) => { const v = await look(); bad.push(...await hudCheck(p, `${tag} ${label}`, w, h)); if (!v.box || v.over.length) bad.push(`${tag} ${label} chip ${JSON.stringify(v)}`); return v; };
-      const first = await ready('countdown');
-      await snap(p, `session_next_${tag}.png`);
+      // the line is not on the READY screen any more: it is read in the Orders panel
+      const ready = async (label, shotName) => {
+        const v = await look(); bad.push(...await hudCheck(p, `${tag} ${label}`, w, h));
+        const panel = await goalsPanel(p, shotName);
+        if (v.box || !panel || panel.session !== panel.chip?.text || panel.paid !== panel.chip?.done || panelFaults(panel).length) bad.push(`${tag} ${label} line ${JSON.stringify({ v, panel, faults: panelFaults(panel) })}`);
+        return v;
+      };
+      const first = await ready('countdown', `session_next_${tag}.png`);
       await p.evaluate(() => window.__hr.ads.age(121)); await step(p, 2);
       const two = await look();
       await p.evaluate(() => window.__hr.ads.age(180)); await step(p, 2);
-      const five = await ready('5 min');
-      await snap(p, `session_paid_${tag}.png`);
+      const five = await ready('5 min', `session_paid_${tag}.png`);
+      // the countdown keeps running while the panel stays open
+      await p.click('#ordersBtn'); await step(p, 1);
+      await p.evaluate(() => window.__hr.ads.age(1)); await step(p, 1);
+      const open5 = await p.evaluate(() => document.getElementById('sessionLine')?.textContent);
+      await sleep(p, 6300); await step(p, 2);
+      const ticked = await p.evaluate(() => ({ line: document.getElementById('sessionLine')?.textContent, chip: window.__hr.render.sessionChip?.text }));
+      if (!open5 || ticked.line === open5 || ticked.line !== ticked.chip) bad.push(`${tag} open panel not refreshed ${JSON.stringify({ open5, ticked })}`);
+      await p.click('#btnOrdersBack'); await step(p, 1);
       await step(p, 30);
       const still = await look();
       // the 8- and 10-minute marks pass in flight: paid when the summary opens, told in its title bar
@@ -2111,16 +2159,26 @@ function e28(vw, vh, mobile) {
   return async () => {
     const tag = `${vw}x${vh}`, bad = [];
     const query = DEFAULT_QUERY + (mobile ? '&device=mobile' : '');
+    // every canvas string, so the compact chip's words can be checked
+    const spy = `window.__txt = new Set(); { const o = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (s, ...a) { window.__txt.add(String(s)); return o.call(this, s, ...a); }; }`;
     for (const locale of ['en', 'ko']) {
-      const p = await open({ query, viewport: { width: vw, height: vh }, init: adSave({ runsTotal: 2, settings: { locale } }) });
+      const p = await open({ query, viewport: { width: vw, height: vh }, init: `${adSave({ runsTotal: 2, settings: { locale } })}\n${spy}` });
       await hookReady(p); await step(p, 2);
       const armed = await p.evaluate(() => window.__hr.game.event);
       if (armed?.id !== 'gold' || armed.left !== 3) bad.push(`${locale} third run not armed: ${JSON.stringify(armed)}`);
       const check = async (label) => {
         for (const id of ['gold', 'wind', 'chain']) {
-          await p.evaluate((i) => { window.__hr.game.setEvent(i); window.__hr.step(1); }, id);
+          await p.evaluate((i) => { window.__hr.game.setEvent(i); window.__txt.clear(); window.__hr.step(1); }, id);
           const boxes = await p.evaluate(() => window.__hr.render.hudBoxes.map((b) => b.id));
           if (!boxes.includes('event')) bad.push(`${locale} ${label} ${id}: no banner (${boxes})`);
+          // one compact line: the event's name, its effect and the throws left, under the journey bar
+          const line = await p.evaluate(() => {
+            const b = window.__hr.render.hudBoxes.find((x) => x.id === 'event'), k = document.getElementById('stage').getBoundingClientRect().height / 720;
+            const banner = window.__hr.game.eventBanner, left = window.__hr.game.event.left;
+            return { title: banner.title, text: [...window.__txt].find((s) => s.startsWith(banner.title)) ?? null, left: String(left), h: b ? Math.round(b.h / k) : null };
+          });
+          const fx = { gold: /×2/, wind: /more rings|고리·별 증가/, chain: /\+\d+/ }[id];
+          if (!line.text || !fx.test(line.text) || !new RegExp(`${line.left} left|${line.left}번 남음`).test(line.text) || line.h > 34) bad.push(`${locale} ${label} ${id}: chip ${JSON.stringify(line)}`);
           bad.push(...await hudCheck(p, `${locale} ${label} ${id}`, vw, vh));
           await snap(p, `qa/event_${id}_${locale}_${label}_${tag}.jpg`, { type: 'jpeg', quality: 72 });
         }
@@ -2312,34 +2370,58 @@ cases['E60_1280x720'] = e60(1280, 720, false, 'en-US');
 cases['E60_907x510'] = e60(907, 510, false, 'en-US');
 cases['E60_844x390m'] = e60(844, 390, true, 'ko-KR');
 cases['E60_390x844m'] = e60(390, 844, true, 'ko-KR');
-// 1-B: wind arrows and bird / branch warnings before the throw — the route card clears the HUD and the DOM buttons on
-// READY and WINDUP, lists what the flight then shows, and stays away during the coached throws
-const e61 = (vw, vh, mobile, locale) => async () => {
+// 1-B: the forecast and bird / branch warnings before the throw — one wind badge bottom left (no card over the middle);
+// its popover clears the HUD and the DOM buttons and lists what the flight then shows
+/** the open popover: its text, its marks, what it overlaps and whether it is inside the viewport */
+const popLook = (p) => p.evaluate(() => {
+  const pop = document.getElementById('windPopover'), r = pop.getBoundingClientRect();
+  if (!r.width || getComputedStyle(pop).visibility === 'hidden') return null;
+  const others = window.__hr.render.hudBoxes.map((b) => ({ id: b.id, left: b.x, top: b.y, right: b.x + b.w, bottom: b.y + b.h }));
+  for (const e of document.querySelectorAll('#ui button, #rankCard')) { const q = e.getBoundingClientRect(); if (q.width > 0 && getComputedStyle(e).visibility !== 'hidden') others.push({ id: e.id, left: q.left, top: q.top, right: q.right, bottom: q.bottom }); }
+  const badge = document.getElementById('windBadge').getBoundingClientRect();
+  return {
+    title: pop.querySelector('.hr-wtitle')?.textContent ?? '', effect: pop.querySelector('.hr-weffect')?.textContent ?? '', tip: pop.querySelector('.hr-wtip')?.textContent ?? '',
+    marks: [...pop.querySelectorAll('.hr-wmark')].map((e) => e.textContent), want: window.__hr.render.forecast.marks.map((m) => `${Math.round(m.x / 10)} m`),
+    over: others.filter((b) => r.left < b.right - 0.5 && b.left < r.right - 0.5 && r.top < b.bottom - 0.5 && b.top < r.bottom - 0.5).map((b) => b.id),
+    inside: r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5,
+    above: r.bottom <= badge.top + 0.5, font: parseFloat(getComputedStyle(pop).fontSize),
+  };
+});
+const popFaults = (v) => !v ? ['no popover'] : [
+  ...(v.title && v.effect && v.tip ? [] : ['popover lines missing']),
+  ...(v.marks.length && JSON.stringify(v.marks) === JSON.stringify(v.want) ? [] : [`popover marks ${v.marks} != ${v.want}`]),
+  ...(v.over.length ? [`popover over ${v.over}`] : []),
+  ...(v.inside && v.above && v.font >= 11.5 ? [] : [`popover ${JSON.stringify({ inside: v.inside, above: v.above, font: v.font })}`]),
+];
+const e61 =(vw, vh, mobile, locale) => async () => {
   const bad = [], tag = `${vw}x${vh}`, extra = mobile ? '&device=mobile' : '';
   const init = adSave({ bestM: 300, throwsTotal: 48 }); // lifetime throw 48 with seed 7: a branch at 69 m
   const p = await open({ viewport: { width: vw, height: vh }, locale, query: DEFAULT_QUERY + extra, init });
   await hookReady(p); await step(p, 2);
   const look = () => p.evaluate(() => {
-    const r = window.__hr.render, boxes = r.hudBoxes, card = boxes.find((b) => b.id === 'forecast') ?? null;
-    const covered = !card ? [] : [...document.querySelectorAll('button')].filter((e) => {
-      const b = e.getBoundingClientRect();
-      return b.width > 0 && getComputedStyle(e).visibility !== 'hidden' && b.left < card.x + card.w && card.x < b.right && b.top < card.y + card.h && card.y < b.bottom;
-    }).map((e) => e.id || e.textContent);
-    return { card, covered, footer: boxes.some((b) => b.id === 'footer'), forecast: r.forecast };
+    const r = window.__hr.render, boxes = r.hudBoxes, shown = (id) => { const e = document.getElementById(id); return !!e && e.getBoundingClientRect().width > 0; };
+    return { card: boxes.some((b) => b.id === 'forecast'), footer: boxes.some((b) => b.id === 'footer'), badge: shown('windBadge'), pop: shown('windPopover'), forecast: r.forecast, state: window.__hr.game.state };
   });
   const ready = await look();
-  if (!ready.card) bad.push('no route card on READY');
-  if (!ready.footer) bad.push('no wind line');
-  if (ready.covered.length) bad.push(`buttons on the card: ${ready.covered}`);
+  if (ready.card) bad.push('the route card is still on READY');
+  if (!ready.footer || !ready.badge || ready.pop) bad.push(`wind badge ${JSON.stringify({ footer: ready.footer, badge: ready.badge, pop: ready.pop })}`);
   const risks = ready.forecast.marks.filter((m) => m.type === 'bird' || m.type === 'branch');
   if (risks.length === 0) bad.push(`no bird or branch listed: ${JSON.stringify(ready.forecast.marks)}`);
   bad.push(...await hudCheck(p, 'READY', vw, vh));
   await snap(p, `e61_ready_${tag}.png`);
+  // a tap opens it and never throws; a second tap closes it
+  await p.click('#windBadge'); await step(p, 12);
+  bad.push(...popFaults(await popLook(p)));
+  if ((await look()).state !== 'READY') bad.push('the badge tap started a throw');
+  await snap(p, `e61_popover_${tag}.png`);
+  await p.click('#windBadge'); await step(p, 1);
+  if ((await look()).pop) bad.push('a second tap left the popover open');
+  await p.click('#windBadge'); await step(p, 1);
   await p.keyboard.press('Space'); await step(p, 8);
   const wind = await look();
-  if (!wind.card || JSON.stringify(wind.forecast.marks) !== JSON.stringify(ready.forecast.marks)) bad.push('the WINDUP forecast differs from READY');
-  const overlap = await hudCheck(p, 'WINDUP', vw, vh);
-  if (overlap.length) bad.push(...overlap, JSON.stringify(await p.evaluate(() => window.__hr.render.hudBoxes.filter((b) => b.id === 'pullTip' || b.id === 'forecast'))));
+  if (wind.card || wind.badge || wind.pop) bad.push(`WINDUP still shows ${JSON.stringify({ card: wind.card, badge: wind.badge, pop: wind.pop })}`);
+  if (JSON.stringify(wind.forecast.marks) !== JSON.stringify(ready.forecast.marks)) bad.push('the WINDUP forecast differs from READY');
+  bad.push(...await hudCheck(p, 'WINDUP', vw, vh));
   await snap(p, `e61_windup_${tag}.png`);
   // fly up to the first one: it is drawn in the world where the card said
   const first = risks[0];
@@ -2349,13 +2431,13 @@ const e61 = (vw, vh, mobile, locale) => async () => {
     const v = await look();
     seen = v.forecast.obstacles.some((o) => Math.abs(o.x - first.x) < 1e-6);
     if (!seen) bad.push(`obstacle at ${first.x} not drawn (blade at ${g.x})`);
-    if (v.card) bad.push('the card is still up in flight');
+    if (v.card || v.badge || v.pop) bad.push('the forecast is still up in flight');
     bad.push(...await hudCheck(p, 'FLIGHT', vw, vh));
     await snap(p, `e61_flight_${tag}.png`);
   }
   if (p.errs.length) bad.push(`errors=${p.errs.join('|')}`);
   await p.ctx.close();
-  // a new player: the coached throws keep the screen clean
+  // a new player: the coached throws keep the screen clean (the badge is there, closed)
   const q = await open({ viewport: { width: vw, height: vh }, locale, query: DEFAULT_QUERY + extra });
   await hookReady(q); await step(q, 2);
   const fresh = await q.evaluate(() => ({ card: window.__hr.render.hudBoxes.some((b) => b.id === 'forecast'), obstacles: window.__hr.render.forecast.obstacles.length }));
@@ -2394,7 +2476,11 @@ const e62 = (vw, vh, mobile) => async () => {
   if (!said.includes('TREASURE SNATCHED!') || !said.includes('TREASURE BANKED!')) bad.push(`callouts ${said}`);
   await step(p, 80);
   const ready = await p.evaluate(() => ({ state: window.__hr.game.state, run: window.__hr.game.run, boxes: window.__hr.render.hudBoxes.map((b) => b.id), goals: window.__hr.game.goals, lang: document.documentElement.lang }));
-  if (ready.state !== 'READY' || !ready.run.treasure || !ready.boxes.includes('goals') || !ready.goals.some((s) => /^TODAY \d+ m · Beat it again tomorrow!$/.test(s)) || ready.lang !== 'en') bad.push(`after the catch ${JSON.stringify(ready)}`);
+  if (ready.state !== 'READY' || !ready.run.treasure || ready.boxes.includes('goals') || !ready.goals.some((s) => /^TODAY \d+ m · Beat it again tomorrow!$/.test(s)) || ready.lang !== 'en') bad.push(`after the catch ${JSON.stringify(ready)}`);
+  // still coached (throw 2 of 5): the panel holds today's record only, as the READY card did
+  const coached = await goalsPanel(p);
+  if (!coached || JSON.stringify(coached.rows) !== JSON.stringify(ready.goals.filter((s) => s.startsWith('TODAY '))) || coached.scroll.length || !coached.inside) bad.push(`coached panel ${JSON.stringify(coached)}`);
+  bad.push(...await hangulIn(p, 'panel'));
   bad.push(...await hudCheck(p, 'READY first', vw, vh), ...await hangulIn(p, 'READY'));
   await snap(p, `e62_ready_${tag}.png`);
   for (const [open_, close] of [['#workshopBtn', '#btnBack'], ['#boomerangBtn', '#btnBoomBack'], ['#pauseBtn', null]]) {
@@ -2410,7 +2496,8 @@ const e62 = (vw, vh, mobile) => async () => {
   const q = await open({ ...view, init: `${adSave({ daily: { lastBasketDay: '2026-12-12', loginStreak: 2, lastSeenDay: '2026-12-12', distance: { day: '2026-12-11', bestM: 400, prevDay: null, prevM: 0 } } })}\n${hangulSpy}` });
   await hookReady(q); await step(q, 2);
   const day2 = await q.evaluate(() => ({ goals: window.__hr.game.goals, card: window.__hr.render.hudBoxes.some((b) => b.id === 'goals'), daily: (document.querySelector('.hr-dailybtn')?.getBoundingClientRect().width ?? 0) > 0 }));
-  if (!day2.card || !day2.daily || !day2.goals.includes('TODAY 0 m · 400 m to beat yesterday')) bad.push(`day two READY ${JSON.stringify(day2)}`);
+  const panel2 = await goalsPanel(q);
+  if (day2.card || !day2.daily || !day2.goals.includes('TODAY 0 m · 400 m to beat yesterday') || panelFaults(panel2).length) bad.push(`day two READY ${JSON.stringify({ day2, panel2 })}`);
   bad.push(...await hudCheck(q, 'READY day two', vw, vh), ...await hangulIn(q, 'READY day two'));
   await snap(q, `e62_day2_ready_${tag}.png`);
   await holdSpace(q, 14); await step(q, 20); await q.evaluate(() => window.__hr.game.forceEnd('stall')); await step(q, 70);
@@ -2537,6 +2624,12 @@ const e65 = (vw, vh, mobile, locale) => async () => {
     const r = e.getBoundingClientRect();
     return { w: Math.round(r.width), h: Math.round(r.height * 10) / 10, text: e.textContent, disabled: e.disabled, top: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === e };
   }, id);
+  /** the card's "posted" line: its text, whether it is a button or takes presses (null: not shown) */
+  const doneLine = (p) => p.evaluate(() => {
+    const e = document.getElementById('rankCardDone');
+    if (!e || !e.getBoundingClientRect().width || getComputedStyle(e).visibility === 'hidden') return null;
+    return { text: e.textContent, button: e.tagName === 'BUTTON' || !!e.querySelector('button'), live: getComputedStyle(e).pointerEvents !== 'none' };
+  });
   /** inside the viewport and nothing in it scrolls (the panels shrink with a phone's letterboxed stage, as in E29) */
   const fit = async (p, label, sel) => {
     const r = await p.evaluate((q) => { const m = document.querySelector(q), b = m.getBoundingClientRect();
@@ -2556,7 +2649,9 @@ const e65 = (vw, vh, mobile, locale) => async () => {
   }, sel);
   const card = async (p, label) => {
     const c = await cardClash(p), inner = await overlapping(p, '#rankCard > *');
-    if (c.hit.length || !c.inside || inner.length) bad.push(`${label} card ${JSON.stringify({ c, inner })}`);
+    // nothing squeezed: the card is as tall as what it holds
+    const squeezed = await p.evaluate(() => { const e = document.getElementById('rankCard'); return e.scrollHeight - e.clientHeight; });
+    if (c.hit.length || !c.inside || inner.length || squeezed > 1) bad.push(`${label} card ${JSON.stringify({ c, inner, squeezed })}`);
     if (vh > vw) { const bottom = await p.evaluate(() => document.getElementById('stage').getBoundingClientRect().bottom); if (c.box[1] < bottom) bad.push(`${label} card covers the stage`); }
     return c.box;
   };
@@ -2607,11 +2702,11 @@ const e65 = (vw, vh, mobile, locale) => async () => {
     await panel(p, 'posted');
     await snap(p, `E65-posted_${tag}.png`);
     await p.click('#rankBack'); await step(p, 1);
-    const locked = await btn(p, 'rankCardPost');
-    if (!locked?.disabled || locked.text !== text.posted || (await state(p)).state !== 'READY' || (await lastCall(p)) !== 'gameplayStart') bad.push(`card after post ${JSON.stringify({ locked, s: await state(p) })}`);
-    await card(p, 'posted');
-    await press(p, 'rankCardPost');
-    if ((await state(p)).panel) bad.push('the locked card button opened the panel');
+    const locked = await doneLine(p);
+    if (!locked || locked.button || locked.live || locked.text !== text.posted || (await btn(p, 'rankCardPost')) || (await state(p)).state !== 'READY' || (await lastCall(p)) !== 'gameplayStart') bad.push(`card after post ${JSON.stringify({ locked, s: await state(p) })}`);
+    const slim = (await card(p, 'posted'));
+    sizes.cardPosted = slim[3];
+    if (!(slim[3] < Number(sizes.cardBox.split(',')[3]) - 10)) bad.push(`posted card not slimmer: ${slim[3]} vs ${sizes.cardBox}`);
     await p.click('#rankBtn'); await step(p, 1); await sleep(p, 150);
     await press(p, 'lbPostBest');
     if ((await state(p)).form || posts.length !== 1) bad.push(`posted twice? posts=${posts.length}`);
@@ -2644,8 +2739,8 @@ const e65 = (vw, vh, mobile, locale) => async () => {
     await p.fill('#lbNick', 'Pip'); await p.click('#lbPost'); await sleep(p, 500); await step(p, 1);
     if (await btn(p, 'lbPostBest')) bad.push('the summary panel has the READY CTA');
     await p.click('#rankBack'); await step(p, 1); await p.click('#btnAgain'); await step(p, 2);
-    const locked = await btn(p, 'rankCardPost');
-    if (!locked?.disabled || locked.text !== text.posted || posts.length !== 1) bad.push(`card after a summary post ${JSON.stringify({ locked, posts })}`);
+    const locked = await doneLine(p);
+    if (!locked || locked.text !== text.posted || (await btn(p, 'rankCardPost')) || posts.length !== 1) bad.push(`card after a summary post ${JSON.stringify({ locked, posts })}`);
     errs.push(...p.errs); await p.ctx.close();
   }
   {
@@ -2687,6 +2782,125 @@ cases['E65_1280x720'] = e65(1280, 720, false, 'en-US');
 cases['E65_907x510'] = e65(907, 510, false, 'en-US');
 cases['E65_844x390m'] = e65(844, 390, true, 'ko-KR');
 cases['E65_390x844m'] = e65(390, 844, true, 'ko-KR');
+// the fullest READY screen (Lv 8, mid-journey): every source of READY clutter at once, with the ranking both open to post
+// and posted — no two boxes overlap, the centre stays clear, the goals and the forecast are one tap away
+const e66 = (vw, vh, mobile) => async () => {
+  const LB = 'https://waevdbksckdgdnazmtkl.supabase.co/rest/v1/leaderboards';
+  const tag = `${vw}x${vh}`, bad = [], heights = {};
+  const save = adSave({ coins: 40, throwsTotal: 48, bestM: 2600, relics: ['kite', 'weathervane'], upgrades: { arm: 8, twist: 7, grip: 8, aerofoil: 8, counterweight: 8 }, growth: { level: 8, xp: 900, gems: 9 },
+    stats: { catches: 20, bestRunBank: 55 }, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12', windGoal: { day: '2026-12-12', progress: 4, done: true }, distance: { day: '2026-12-12', bestM: 2600, prevDay: null, prevM: 0 } } });
+  const board = Array.from({ length: 20 }, (_, i) => ({ nickname: `Boomerang Player ${i + 1}`, score: 98000 - i * 1000, wave: 0, created_at: 't' }));
+  const posts = [];
+  const p = await open({ viewport: { width: vw, height: vh }, locale: 'ko-KR', query: DEFAULT_QUERY + '&lb=on' + (mobile ? '&device=mobile' : ''), init: `${save}\nlocalStorage.setItem('haulerang.lb.nick', 'Pip');` });
+  await p.ctx.route(`${LB}**`, (r) => {
+    if (r.request().method() !== 'POST') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(board.slice(0, 20)) });
+    posts.push(JSON.parse(r.request().postData()));
+    return r.fulfill({ status: 201, body: '' });
+  });
+  await bootReady(p); await step(p, 2); // not hookReady: the free save stays, its chip is part of the load
+  await throwAnd(p, 'catch'); await step(p, 40); // a streak arms the free save
+  // 188 s in: the 2-minute bonus is paid, then its 6 s notice passes and the 5-minute countdown shows
+  await p.evaluate(() => window.__hr.ads.age(121)); await step(p, 2);
+  await sleep(p, 6200);
+  await p.evaluate(() => { window.__hr.ads.age(67); window.__hr.game.setEvent('gold'); }); await step(p, 3);
+  await p.waitForFunction(() => document.querySelectorAll('#rankCard .hr-rcardrow').length === 5, null, { timeout: 5000 });
+  await sleep(p, 200); await step(p, 90); // toasts and callouts of the catch are gone
+  await sleep(p, 3200); await step(p, 90);
+  const setup = await p.evaluate(() => ({ state: window.__hr.game.state, save: window.__hr.game.save.ready, event: window.__hr.game.event, marks: window.__hr.render.forecast.marks.length, goals: window.__hr.game.goals, chip: window.__hr.render.sessionChip, boxes: window.__hr.render.hudBoxes.map((b) => b.id) }));
+  if (setup.state !== 'READY' || !setup.save || setup.event?.id !== 'gold' || setup.event.left !== 3 || setup.marks !== 4 || !['freeSave', 'event', 'journey', 'growth', 'footer'].every((id) => setup.boxes.includes(id))) bad.push(`setup ${JSON.stringify(setup)}`);
+  const g = setup.goals;
+  if (g.length !== 4 || !/m$|\)$/.test(g[0]) || !/Lv9/.test(g[1]) || !/오늘의 바람: .*완료!/.test(g[2]) || g[3] !== '오늘 2600 m · 내일 다시 도전!') bad.push(`goals ${JSON.stringify(g)}`);
+  if (!/^5분 보상까지 1:\d\d \(\+\d+\)$/.test(setup.chip?.text ?? '')) bad.push(`countdown ${JSON.stringify(setup.chip)}`);
+  const journey = await p.evaluate(() => { const seen = []; const o = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (s, ...a) { seen.push(String(s)); return o.call(this, s, ...a); }; window.__hr.step(1); CanvasRenderingContext2D.prototype.fillText = o; return seen.find((s) => s.includes('9/9')) ?? null; });
+  if (journey !== '9/9 · 100.0%') bad.push(`journey ${journey}`);
+
+  const overlapping = () => p.evaluate(() => {
+    const els = [...document.querySelectorAll('#rankCard > *')].filter((e) => e.getBoundingClientRect().width > 0);
+    const out = [];
+    for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {
+      const a = els[i].getBoundingClientRect(), b = els[j].getBoundingClientRect();
+      if (a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5) out.push(`${els[i].id || els[i].className}×${els[j].id || els[j].className}`);
+    }
+    return out;
+  });
+  const check = async (state) => {
+    bad.push(...await hudCheck(p, state, vw, vh));
+    const gone = await offReady(p);
+    if (gone.length) bad.push(`${state} still on READY: ${gone}`);
+    const c = await cardClash(p), inner = await overlapping();
+    if (c.hit.length || !c.inside || inner.length) bad.push(`${state} card ${JSON.stringify({ c, inner })}`);
+    if (vh > vw) { const bottom = await p.evaluate(() => document.getElementById('stage').getBoundingClientRect().bottom); if (c.box[1] < bottom) bad.push(`${state} card covers the stage`); }
+    heights[state] = c.box[3];
+    // the badge (hud box 'footer') against every button, the card included
+    const badge = await badgeClash(p);
+    if (badge.over.length || !badge.inside) bad.push(`${state} badge ${JSON.stringify(badge)}`);
+    await snap(p, `e66_overloaded_${state}_${tag}.png`);
+    await p.click('#windBadge'); await step(p, 1);
+    const pop = await popLook(p);
+    bad.push(...popFaults(pop).map((f) => `${state} ${f}`));
+    if (pop && (pop.marks.length !== 4 || !pop.marks.every((m) => / m$/.test(m)))) bad.push(`${state} popover marks ${pop.marks}`);
+    await snap(p, `e66_overloaded_${state}_popover_${tag}.png`);
+    await p.click('#windBadge'); await step(p, 1);
+    bad.push(...panelFaults(await goalsPanel(p, `e66_overloaded_${state}_goals_${tag}.png`)).map((f) => `${state} ${f}`));
+  };
+  const postBtn = await p.evaluate(() => { const e = document.getElementById('rankCardPost'); return { h: e.getBoundingClientRect().height, text: e.textContent, disabled: e.disabled }; });
+  if (postBtn.text !== '랭킹 등록' || postBtn.disabled || postBtn.h < (mobile ? 44 : 38)) bad.push(`post button ${JSON.stringify(postBtn)}`);
+  await check('open');
+  await p.click('#rankCardPost'); await step(p, 1); await sleep(p, 200);
+  await p.click('#lbPost'); await sleep(p, 500); await step(p, 1);
+  await p.click('#rankBack'); await step(p, 3); await sleep(p, 200);
+  const sent = await p.evaluate(() => ({ button: document.getElementById('rankCardPost').getBoundingClientRect().width, done: document.getElementById('rankCardDone').textContent, shown: document.getElementById('rankCardDone').getBoundingClientRect().width > 0 }));
+  if (posts.length !== 1 || sent.button !== 0 || !sent.shown || sent.done !== '등록 완료') bad.push(`posted ${JSON.stringify({ sent, posts: posts.length })}`);
+  await check('sent');
+  if (!(heights.sent < heights.open - 10)) bad.push(`heights ${JSON.stringify(heights)}`);
+  // a tap off the popover closes it (the tap itself goes on to the game)
+  await p.click('#windBadge'); await step(p, 1);
+  await p.mouse.click(vw / 2, vh / 2); await step(p, 2);
+  if (await popLook(p)) bad.push('an outside tap left the popover open');
+  if (p.errs.length) bad.push(`errors=${p.errs.join('|')}`);
+  await p.ctx.close();
+  return [bad.length === 0, `${tag} card heights ${JSON.stringify(heights)}${bad.length ? ` BAD ${bad.join('; ')}` : ' no overlap'}`];
+};
+cases['E66_1280x720'] = e66(1280, 720, false);
+cases['E66_907x510'] = e66(907, 510, false);
+cases['E66_844x390m'] = e66(844, 390, true);
+cases['E66_390x844m'] = e66(390, 844, true);
+// the wind in the world is soft flowing streams, never the old heavy <<< >>> ^ marks: the Cliffs' tail- and headwind
+// bands in flight, and the Canyon's updraft column
+const e67 = (vw, vh, mobile) => async () => {
+  const tag = `${vw}x${vh}`, bad = [], found = {};
+  const p = await open({ viewport: { width: vw, height: vh }, query: DEFAULT_QUERY + (mobile ? '&device=mobile' : ''), init: adSave({ bestM: 1500, upgrades: { arm: 16, twist: 12, grip: 8, aerofoil: 8, counterweight: 8 } }) });
+  await hookReady(p); await step(p, 2);
+  // a real throw, watched all the way out: every frame on the coast has streams and no chevrons; the frames with the
+  // most tailwind and the most headwind on screen are the evidence shots, then the first updraft column of the canyon
+  await holdSpace(p, 36);
+  const best = { tail: -99, head: -99 };
+  let coast = 0, column = null, g = await G(p);
+  for (let i = 0; i < 700 && g.state === 'FLIGHT' && g.phase === 'OUT' && !column; i++) {
+    await step(p, 3); g = await G(p);
+    const m = g.x / 10, v = await p.evaluate(() => window.__hr.render.wind);
+    if (v.chevrons !== 0) { bad.push(`chevrons at ${Math.round(m)} m`); break; }
+    if (m >= 340 && m <= 660) {
+      coast++;
+      if (v.ribbons === 0 || v.ribbons !== v.tail + v.head) bad.push(`streams at ${Math.round(m)} m ${JSON.stringify(v)}`);
+      for (const [dir, other] of [['tail', 'head'], ['head', 'tail']]) {
+        if (!(v[dir] > 0 && v[dir] - v[other] > best[dir])) continue;
+        best[dir] = v[dir] - v[other]; found[dir] = `${Math.round(m)}m ${v[dir]}/${v.ribbons}`;
+        await snap(p, `e67_wind_ribbons_${dir}_${tag}.png`);
+      }
+    }
+    if (m >= 850 && v.columns > 0) column = { m: Math.round(m), ...v };
+  }
+  if (!coast || !found.tail || !found.head) bad.push(`coast frames ${coast} ${JSON.stringify(found)}`);
+  if (!column) bad.push(`no updraft column (flight ended at ${Math.round(g.x / 10)} m, ${g.state} ${g.phase})`);
+  else await snap(p, `e67_updraft_column_${tag}.png`);
+  bad.push(...await hudCheck(p, 'FLIGHT', vw, vh));
+  if (p.errs.length) bad.push(`errors=${p.errs.join('|')}`);
+  await p.ctx.close();
+  return [bad.length === 0, `${tag} ${JSON.stringify(found)} coast frames ${coast}, column ${JSON.stringify(column)}${bad.length ? ` BAD ${bad.slice(0, 6).join('; ')}` : ''}`];
+};
+cases['E67_1280x720'] = e67(1280, 720, false);
+cases['E67_844x390m'] = e67(844, 390, true);
 export { open, hookReady };
 
 /** run one case: an exception is a FAIL; a failed case's pages are captured before its contexts close */

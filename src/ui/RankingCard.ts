@@ -4,7 +4,8 @@
 // failed load leaves the local best alone.
 // Only the title and the big "Post Score" button under the list take presses. The card and its rows are
 // pointer-events: none (leaderboard.css), so a press or a pull-back that starts on them still reaches the canvas and
-// throws. The button shows online once there is a best run, and opens the panel with the nickname form up.
+// throws. The button shows online once there is a best run, and opens the panel with the nickname form up; once that
+// best is posted a small "posted" line replaces it.
 import type { domButton, domEl } from './dom';
 import type { LocaleKey } from '../game/data/locales';
 import type { BestState } from './Leaderboard';
@@ -32,6 +33,7 @@ export class RankingCard {
   private readonly head: HTMLButtonElement;
   private readonly body: HTMLElement;
   private readonly post: HTMLButtonElement;
+  private readonly done: HTMLElement;
   private visible = false;
   private pending = false;
   /** the last good reply (null: none yet, or the last load failed) */
@@ -45,7 +47,10 @@ export class RankingCard {
     // outside the body: the body's text is the card's content, the button is an action
     this.post = h.button('hr-rcardpost', '', 'rankCardPost', () => h.openRanking(true));
     this.post.style.display = 'none';
-    this.box.appendChild(this.head); this.box.appendChild(this.body); this.box.appendChild(this.post);
+    // once the best is posted there is nothing to press: one small line takes the button's place
+    this.done = h.el('div', 'hr-rcarddone'); this.done.id = 'rankCardDone';
+    this.done.style.display = 'none';
+    this.box.appendChild(this.head); this.box.appendChild(this.body); this.box.appendChild(this.post); this.box.appendChild(this.done);
     h.root.appendChild(this.box);
   }
 
@@ -103,8 +108,10 @@ export class RankingCard {
     if (mine >= 0) best.appendChild(this.h.el('b', undefined, this.h.tr('lb.place', { r: mine + 1 })));
     this.body.appendChild(best);
     const can = online && cleanScore(this.h.myBest()) > 0, st = this.h.bestState();
-    this.post.style.display = can ? '' : 'none';
-    this.post.textContent = this.h.tr(st === 'sent' ? 'lb.posted' : st === 'sending' ? 'lb.sending' : 'lb.postScore');
+    this.post.style.display = can && st !== 'sent' ? '' : 'none';
+    this.post.textContent = this.h.tr(st === 'sending' ? 'lb.sending' : 'lb.postScore');
     this.post.disabled = st !== 'open';
+    this.done.style.display = can && st === 'sent' ? '' : 'none';
+    this.done.textContent = this.h.tr('lb.posted');
   }
 }
