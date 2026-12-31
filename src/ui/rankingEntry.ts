@@ -6,7 +6,7 @@ import { RankingUi, type RankingHost } from './Leaderboard';
 import { RankingCard, type RankingCardHost } from './RankingCard';
 import css from './leaderboard.css?raw';
 
-export interface RankingBoot extends Omit<RankingHost, 'lb' | 'loadNick' | 'storeNick'>, Pick<RankingCardHost, 'openRanking'> {
+export interface RankingBoot extends Omit<RankingHost, 'lb' | 'loadNick' | 'storeNick' | 'bestChanged'>, Pick<RankingCardHost, 'openRanking'> {
   sdk: { env: string; offline: boolean };
   /** `?test=1&lb=on`: online paths against a mocked endpoint */
   force: boolean;
@@ -16,8 +16,9 @@ function createRanking(b: RankingBoot): { ui: RankingUi; lb: Leaderboard; card: 
   const style = document.createElement('style'); style.id = 'rankCss'; style.textContent = css;
   document.head.appendChild(style);
   const lb = new Leaderboard(browserLbHost(b.sdk, b.force));
-  const ui = new RankingUi({ ...b, lb, loadNick, storeNick });
-  const card = new RankingCard({ ...b, lb, loadNick, now: () => performance.now() });
+  let card: RankingCard | null = null;
+  const ui = new RankingUi({ ...b, lb, loadNick, storeNick, bestChanged: () => card?.redraw() });
+  card = new RankingCard({ ...b, lb, loadNick, now: () => performance.now(), bestState: () => ui.bestState() });
   return { ui, lb, card };
 }
 export default createRanking;

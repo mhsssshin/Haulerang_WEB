@@ -105,6 +105,27 @@ const same = (a, b) => a && b && Math.abs(a.w - b.w) <= 1 && Math.abs(a.h - b.h)
 const calls = (p) => p.evaluate(() => window.__hr.sdk.calls.slice());
 const sleep = (p, ms) => p.waitForTimeout(ms);
 
+/** what the READY ranking card overlaps among the HUD boxes, the DOM buttons outside it and the first-upgrade tag */
+const cardClash = (p) => p.evaluate(() => {
+  const card = document.getElementById('rankCard').getBoundingClientRect();
+  // the pull tip's box adds its pointer's height (26 logical px) over the whole width; only the body counts here
+  const tail = 26 * (document.getElementById('stage').getBoundingClientRect().height / 720);
+  const others = window.__hr.render.hudBoxes.map((b) => ({ id: b.id, left: b.x, top: b.y, right: b.x + b.w, bottom: b.y + b.h - (b.id === 'pullTip' ? tail : 0) }));
+  for (const e of document.querySelectorAll('#ui button')) {
+    const r = e.getBoundingClientRect();
+    if (r.width > 0 && !e.closest('#rankCard')) others.push({ id: e.id, left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+  }
+  const n = document.querySelector('.hr-nudge');
+  if (n && n.getBoundingClientRect().width > 0) {
+    const r = n.getBoundingClientRect(), s = getComputedStyle(n, '::before'), f = parseFloat(s.fontSize);
+    const h = parseFloat(s.height) + 0.6 * f + 0.28 * f, w = parseFloat(s.width) + 1.4 * f + 0.28 * f, bottom = r.top - 0.55 * f;
+    others.push({ id: 'nudgeTag', left: r.right - w, top: bottom - h, right: r.right, bottom });
+  }
+  const hit = others.filter((b) => card.left < b.right - 0.5 && b.left < card.right - 0.5 && card.top < b.bottom - 0.5 && b.top < card.bottom - 0.5).map((b) => b.id);
+  const inside = card.left >= -0.5 && card.top >= -0.5 && card.right <= innerWidth + 0.5 && card.bottom <= innerHeight + 0.5;
+  return { hit, inside, box: [card.left, card.top, card.width, card.height].map(Math.round) };
+});
+
 // ── T15: responsive QA pass (E14) — every state at one CrazyGames QA size; HUD boxes pairwise, modal fit, text sizes ──
 const QA_SIZES = [[821, 462], [907, 510], [1920, 1080], [800, 450], [1216, 684], [1080, 607], [1366, 768], [1280, 720]];
 const overlaps = (bs) => { const o = []; for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) { const a = bs[i], b = bs[j]; if (a.x < b.x + b.w - 0.5 && b.x < a.x + a.w - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5) o.push(`${a.id}×${b.id}`); } return o; };
@@ -1486,26 +1507,7 @@ export const cases = {
     const nick = `localStorage.setItem('haulerang.lb.nick', 'Pip');`;
     const firstUpgrade = `if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); (${seasonedSave})(); }`;
     const out = [], errs = [];
-    /** what the card overlaps among the HUD boxes, the DOM buttons and the first-upgrade tag above the Workshop */
-    const clash = (p) => p.evaluate(() => {
-      const card = document.getElementById('rankCard').getBoundingClientRect();
-      // the pull tip's box adds its pointer's height (26 logical px) over the whole width; only the body counts here
-      const tail = 26 * (document.getElementById('stage').getBoundingClientRect().height / 720);
-      const others = window.__hr.render.hudBoxes.map((b) => ({ id: b.id, left: b.x, top: b.y, right: b.x + b.w, bottom: b.y + b.h - (b.id === 'pullTip' ? tail : 0) }));
-      for (const e of document.querySelectorAll('#ui button:not(#rankCardOpen)')) {
-        const r = e.getBoundingClientRect();
-        if (r.width > 0) others.push({ id: e.id, left: r.left, top: r.top, right: r.right, bottom: r.bottom });
-      }
-      const n = document.querySelector('.hr-nudge');
-      if (n && n.getBoundingClientRect().width > 0) {
-        const r = n.getBoundingClientRect(), s = getComputedStyle(n, '::before'), f = parseFloat(s.fontSize);
-        const h = parseFloat(s.height) + 0.6 * f + 0.28 * f, w = parseFloat(s.width) + 1.4 * f + 0.28 * f, bottom = r.top - 0.55 * f;
-        others.push({ id: 'nudgeTag', left: r.right - w, top: bottom - h, right: r.right, bottom });
-      }
-      const hit = others.filter((b) => card.left < b.right - 0.5 && b.left < card.right - 0.5 && card.top < b.bottom - 0.5 && b.top < card.bottom - 0.5).map((b) => b.id);
-      const inside = card.left >= -0.5 && card.top >= -0.5 && card.right <= innerWidth + 0.5 && card.bottom <= innerHeight + 0.5;
-      return { hit, inside, box: [card.left, card.top, card.width, card.height].map(Math.round) };
-    });
+    const clash = cardClash;
     const shown = (p) => p.evaluate(() => { const c = document.getElementById('rankCard'); return !!c && c.getBoundingClientRect().width > 0 && getComputedStyle(c).visibility !== 'hidden'; });
     const cases36 = [
       [1280, 720, '', 'en-US', adSave({ stats: { catches: 20, bestRunBank: 55 } }) + nick],
@@ -2505,6 +2507,186 @@ cases['E64_1280x720'] = e64(1280, 720, false, 'en-US');
 cases['E64_907x510'] = e64(907, 510, false, 'en-US');
 cases['E64_844x390m'] = e64(844, 390, true, 'ko-KR');
 cases['E64_390x844m'] = e64(390, 844, true, 'ko-KR');
+// the big "post to ranking" buttons: the READY card, the ranking panel and the summary line — size, fit, one POST a score
+const e65 = (vw, vh, mobile, locale) => async () => {
+  const LB = 'https://waevdbksckdgdnazmtkl.supabase.co/rest/v1/leaderboards';
+  const tag = `${vw}x${vh}`, bad = [], sizes = {}, errs = [];
+  const ko = locale.startsWith('ko'), text = ko ? { score: '랭킹 등록', best: '랭킹 등록', posted: '등록 완료' } : { score: 'Post Score', best: 'Post to Ranking', posted: 'Posted!' };
+  const view = { viewport: { width: vw, height: vh }, locale };
+  const query = DEFAULT_QUERY + (mobile ? '&device=mobile' : '');
+  const save = adSave({ stats: { catches: 20, bestRunBank: 55 } });
+  const online = async (init, status = () => 201) => {
+    const board = Array.from({ length: 20 }, (_, i) => ({ nickname: `Boomerang Player ${i + 1}`, score: 98000 - i * 1000, wave: 0, created_at: 't' }));
+    const posts = [];
+    const p = await open({ ...view, init, query: query + '&lb=on' });
+    await p.ctx.route(`${LB}**`, (r) => {
+      if (r.request().method() !== 'POST') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(board.slice(0, 20)) });
+      const b = JSON.parse(r.request().postData()), s = status(posts.push(b));
+      if (s < 300) { board.push({ ...b, created_at: 't' }); board.sort((a, c) => c.score - a.score); board.splice(19, 0, ...board.splice(board.findIndex((e) => e.nickname === b.nickname), 1)); } // ranked last of the Top 20
+      return r.fulfill({ status: s, body: '' });
+    });
+    await hookReady(p); await step(p, 2);
+    await p.waitForFunction(() => document.querySelectorAll('#rankCard .hr-rcardrow').length === 5, null, { timeout: 5000 });
+    await sleep(p, 200); await step(p, 30);
+    return { p, posts };
+  };
+  /** a visible element's size and state, and whether it is what lies on top at its own centre (null: not shown) */
+  const btn = (p, id) => p.evaluate((i) => {
+    const e = document.getElementById(i);
+    if (!e || !e.getBoundingClientRect().width || getComputedStyle(e).visibility === 'hidden') return null;
+    const r = e.getBoundingClientRect();
+    return { w: Math.round(r.width), h: Math.round(r.height * 10) / 10, text: e.textContent, disabled: e.disabled, top: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === e };
+  }, id);
+  /** inside the viewport and nothing in it scrolls (the panels shrink with a phone's letterboxed stage, as in E29) */
+  const fit = async (p, label, sel) => {
+    const r = await p.evaluate((q) => { const m = document.querySelector(q), b = m.getBoundingClientRect();
+      const sc = [m, ...m.querySelectorAll('*')].filter((e) => (e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1) && ['auto', 'scroll'].includes(getComputedStyle(e).overflowY)).map((e) => e.id || e.className);
+      return { sc, inside: b.left >= -0.5 && b.top >= -0.5 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5 }; }, sel);
+    if (r.sc.length || !r.inside) bad.push(`${label} ${JSON.stringify(r)}`);
+  };
+  /** pairs among these elements that overlap */
+  const overlapping = (p, sel) => p.evaluate((q) => {
+    const els = [...document.querySelectorAll(q)].filter((e) => e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== 'hidden');
+    const out = [];
+    for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {
+      const a = els[i].getBoundingClientRect(), b = els[j].getBoundingClientRect();
+      if (!els[i].contains(els[j]) && !els[j].contains(els[i]) && a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5) out.push(`${els[i].id || els[i].className}×${els[j].id || els[j].className}`);
+    }
+    return out;
+  }, sel);
+  const card = async (p, label) => {
+    const c = await cardClash(p), inner = await overlapping(p, '#rankCard > *');
+    if (c.hit.length || !c.inside || inner.length) bad.push(`${label} card ${JSON.stringify({ c, inner })}`);
+    if (vh > vw) { const bottom = await p.evaluate(() => document.getElementById('stage').getBoundingClientRect().bottom); if (c.box[1] < bottom) bad.push(`${label} card covers the stage`); }
+    return c.box;
+  };
+  const panel = async (p, label) => {
+    await fit(p, label, '#rankPanel');
+    const hit = await overlapping(p, '#rankPanel .hr-rankhead, #rankPanel #lbForm, #rankPanel #rankBody, #rankPanel #rankBest, #rankPanel .hr-rankfoot button');
+    if (hit.length) bad.push(`${label} overlap ${hit}`);
+  };
+  const lastCall = async (p) => (await calls(p)).filter((c) => c.startsWith('gameplay')).pop();
+  const state = (p) => p.evaluate(() => ({ state: window.__hr.game.state, panel: !!document.getElementById('rankPanel'), form: !!document.getElementById('lbForm') }));
+  /** press a disabled button the way a player would: nothing may happen */
+  const press = async (p, id) => { await p.click(`#${id}`, { force: true }); await step(p, 1); await sleep(p, 150); };
+
+  // 1) READY card → form → one POST → locked; the panel's CTA; a higher best opens both again
+  {
+    const { p, posts } = await online(save);
+    const c0 = await btn(p, 'rankCardPost');
+    if (!c0 || c0.h < (mobile ? 44 : 38) || c0.disabled || !c0.top || c0.text !== text.score) bad.push(`card button ${JSON.stringify(c0)}`);
+    sizes.card = c0?.h; sizes.cardBox = (await card(p, 'READY')).join(',');
+    await snap(p, `E65-ready_${tag}.png`);
+    // the panel from the READY button and from the card's title: the big CTA, then the form on demand
+    for (const from of ['rankBtn', 'rankCardOpen']) {
+      await p.click(`#${from}`); await step(p, 1); await sleep(p, 200);
+      const cta = await btn(p, 'lbPostBest');
+      if (!cta || cta.h < (vw === 1280 ? 44 : 0) || cta.disabled || !cta.top || cta.text !== text.best || (await state(p)).form) bad.push(`${from} CTA ${JSON.stringify(cta)}`);
+      sizes.cta = cta?.h;
+      await panel(p, `${from} table`);
+      if (from === 'rankBtn') await snap(p, `E65-panel_${tag}.png`);
+      await p.click('#lbPostBest'); await step(p, 1); await sleep(p, 200);
+      if (!(await state(p)).form || (await btn(p, 'lbPostBest'))) bad.push(`${from}: CTA did not turn into the form`);
+      await panel(p, `${from} form`);
+      await p.click('#rankBack'); await step(p, 1);
+    }
+    await p.click('#rankCardPost'); await step(p, 1); await sleep(p, 200);
+    const form = await p.evaluate(() => ({ ask: document.querySelector('#lbForm .hr-lbask')?.textContent, nick: !!document.getElementById('lbNick'), post: !!document.getElementById('lbPost'), skip: !!document.getElementById('lbSkipForm'), notice: !!document.getElementById('lbNotice'), focus: document.activeElement?.id ?? '', rows: document.querySelectorAll('#rankTable .hr-rankrow').length }));
+    if (!form.ask?.includes('55') || !form.nick || !form.post || !form.skip || !form.notice || (form.focus === 'lbNick') === mobile || form.rows !== 10 || (await lastCall(p)) !== 'gameplayStop') bad.push(`card form ${JSON.stringify(form)} ${await lastCall(p)}`);
+    await panel(p, 'card form');
+    await snap(p, `E65-form_${tag}.png`);
+    await p.fill('#lbNick', 'Ace Pilot');
+    if (mobile) await p.click('#lbPost'); else await p.press('#lbNick', 'Enter');
+    await sleep(p, 500); await step(p, 1);
+    const sent = posts[0] ?? {};
+    if (posts.length !== 1 || Object.keys(sent).sort().join() !== 'game_slug,mode,nickname,score,wave' || sent.game_slug !== 'haulerang' || sent.mode !== 'default' || sent.wave !== 0 || sent.nickname !== 'Ace Pilot' || sent.score !== 55) bad.push(`posts ${JSON.stringify(posts)}`);
+    const done = await p.evaluate(() => ({ me: document.querySelector('#rankTable .hr-rankrow.me .hr-rankname')?.textContent, sub: document.getElementById('rankSub')?.textContent, form: !!document.getElementById('lbForm') }));
+    const doneCta = await btn(p, 'lbPostBest');
+    if (!done.me?.startsWith('Ace Pilot') || done.form || !/#20|20위/.test(done.sub) || !doneCta?.disabled || doneCta.text !== text.posted) bad.push(`after post ${JSON.stringify({ done, doneCta })}`);
+    await press(p, 'lbPostBest');
+    await panel(p, 'posted');
+    await snap(p, `E65-posted_${tag}.png`);
+    await p.click('#rankBack'); await step(p, 1);
+    const locked = await btn(p, 'rankCardPost');
+    if (!locked?.disabled || locked.text !== text.posted || (await state(p)).state !== 'READY' || (await lastCall(p)) !== 'gameplayStart') bad.push(`card after post ${JSON.stringify({ locked, s: await state(p) })}`);
+    await card(p, 'posted');
+    await press(p, 'rankCardPost');
+    if ((await state(p)).panel) bad.push('the locked card button opened the panel');
+    await p.click('#rankBtn'); await step(p, 1); await sleep(p, 150);
+    await press(p, 'lbPostBest');
+    if ((await state(p)).form || posts.length !== 1) bad.push(`posted twice? posts=${posts.length}`);
+    await p.click('#rankBack'); await step(p, 1);
+    // the summary's Post is the big one, and a higher best opens the READY buttons again
+    await throwAnd(p, 'catch'); await throwAnd(p, 'catch'); await throwAnd(p, 'far'); await step(p, 2);
+    const bank = await p.evaluate(() => window.__hr.game.summary?.runBank ?? 0);
+    const strip = await btn(p, 'lbPostOpen');
+    if (!strip || strip.h < (vw === 1280 || mobile ? 42 : 0) || !strip.top) bad.push(`summary button ${JSON.stringify(strip)}`);
+    sizes.summary = strip?.h;
+    await fit(p, 'SUMMARY', '#summary');
+    const hit = await overlapping(p, '#summary h2, #summary .hr-why, #summary .hr-goalbox, #summary .hr-quest, #summary .hr-chips, #summary .hr-offer, #summary .hr-btnrow, #summary #lbStrip, #summary #lbMsg, #summary #lbPostOpen, #summary #lbSkip');
+    if (hit.length) bad.push(`summary overlap ${hit}`);
+    await snap(p, `E65-summary_${tag}.png`);
+    if (!(bank > 55)) bad.push(`run bank ${bank} is not a new best`);
+    await p.click('#lbSkip'); await step(p, 1);
+    await p.click('#btnAgain'); await step(p, 2);
+    const again = await btn(p, 'rankCardPost');
+    if (!again || again.disabled || again.text !== text.score) bad.push(`card after a new best ${JSON.stringify(again)}`);
+    await p.click('#rankCardPost'); await step(p, 1); await sleep(p, 200);
+    await p.click('#lbPost'); await sleep(p, 500); await step(p, 1);
+    if (posts.length !== 2 || posts[1]?.score !== bank) bad.push(`new best post ${JSON.stringify(posts)} bank=${bank}`);
+    errs.push(...p.errs); await p.ctx.close();
+  }
+  // 2) a score posted from the summary is not offered again on READY; a failed post can be tried again
+  {
+    const { p, posts } = await online(adSave({ stats: { catches: 20, bestRunBank: 1 } }));
+    await throwAnd(p, 'catch'); await throwAnd(p, 'catch'); await throwAnd(p, 'far'); await step(p, 2);
+    await p.click('#lbPostOpen'); await step(p, 1);
+    await p.fill('#lbNick', 'Pip'); await p.click('#lbPost'); await sleep(p, 500); await step(p, 1);
+    if (await btn(p, 'lbPostBest')) bad.push('the summary panel has the READY CTA');
+    await p.click('#rankBack'); await step(p, 1); await p.click('#btnAgain'); await step(p, 2);
+    const locked = await btn(p, 'rankCardPost');
+    if (!locked?.disabled || locked.text !== text.posted || posts.length !== 1) bad.push(`card after a summary post ${JSON.stringify({ locked, posts })}`);
+    errs.push(...p.errs); await p.ctx.close();
+  }
+  {
+    const { p, posts } = await online(save, (n) => (n === 1 ? 500 : 201));
+    await p.click('#rankCardPost'); await step(p, 1);
+    await p.fill('#lbNick', 'Pip'); await p.click('#lbPost'); await sleep(p, 500); await step(p, 1);
+    const failed = await p.evaluate(() => document.getElementById('lbFormMsg')?.textContent);
+    const retry = await btn(p, 'lbPostBest');
+    if (!failed || !retry || retry.disabled) bad.push(`failed post ${JSON.stringify({ failed, retry })}`);
+    await panel(p, 'failed');
+    await p.click('#lbPostBest'); await step(p, 1);
+    await p.click('#lbPost'); await sleep(p, 500); await step(p, 1);
+    const sent = await btn(p, 'lbPostBest');
+    if (posts.length !== 2 || !sent?.disabled) bad.push(`retry ${JSON.stringify({ posts, sent })}`);
+    errs.push(...p.errs.filter((e) => !/supabase|Failed to load resource/.test(e))); await p.ctx.close();
+  }
+  // 3) with the first-upgrade tag above the Workshop the taller card still stands clear
+  {
+    const fresh = `if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('haulerang_save_v1', ${JSON.stringify(JSON.stringify({ v: 1, coins: 120, throwsTotal: 20, daily: { lastBasketDay: '2026-12-12', loginStreak: 1, lastSeenDay: '2026-12-12' }, hintsSeen: ['holdToWind', 'releaseToThrow', 'tapToCatch'], stats: { catches: 20, bestRunBank: 55 } }))}); }`;
+    const { p } = await online(fresh);
+    if (!(await p.evaluate(() => !!document.querySelector('.hr-nudge'))) || !(await btn(p, 'rankCardPost'))) bad.push('nudge state not set up');
+    sizes.nudgeBox = (await card(p, 'nudge')).join(',');
+    await snap(p, `E65-nudge_${tag}.png`);
+    errs.push(...p.errs); await p.ctx.close();
+  }
+  // 4) offline: neither button
+  {
+    const p = await open({ ...view, init: save, query });
+    await hookReady(p); await step(p, 2);
+    const c = await btn(p, 'rankCardPost');
+    await p.click('#rankBtn'); await step(p, 1); await sleep(p, 150);
+    if (c || (await p.evaluate(() => !!document.getElementById('lbPostBest')))) bad.push('offline shows a post button');
+    errs.push(...p.errs); await p.ctx.close();
+  }
+  if (errs.length) bad.push(`errors=${errs.join('|')}`);
+  return [bad.length === 0, `${tag} ${JSON.stringify(sizes)}${bad.length ? ` BAD ${bad.join('; ')}` : ' no overlap, no scroll'}`];
+};
+cases['E65_1280x720'] = e65(1280, 720, false, 'en-US');
+cases['E65_907x510'] = e65(907, 510, false, 'en-US');
+cases['E65_844x390m'] = e65(844, 390, true, 'ko-KR');
+cases['E65_390x844m'] = e65(390, 844, true, 'ko-KR');
 export { open, hookReady };
 
 /** run one case: an exception is a FAIL; a failed case's pages are captured before its contexts close */

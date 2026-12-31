@@ -62,6 +62,13 @@ request except the SDK script.
 - Only the card's title is a button (it opens the panel). The rest is `pointer-events: none`, so a press on it throws.
 - Tests: `tests/rankcard.test.ts`, e2e E36.
 
+## Amendment 2026-12-31 — post the best run from READY (owner request)
+- The READY card and the panel opened from READY have a big post button (online, best run > 0). It opens the same
+  nickname form and posts `save.stats.bestRunBank` to the all-time board; still only after a typed nickname and Post.
+- A score already posted to that board this session (from a summary or from READY) is not sent again. A failed
+  best-run post can be retried. The card therefore has a second pressable element; the rest still lets presses through.
+- Tests: `tests/rankcard.test.ts`, e2e E65.
+
 ## Amendment 2026-12-26 — Daily Run board (IMPROVEMENTS C3)
 - A second board for the **Daily Run**: one run a day (READY "Daily Run" button after the coach, `save.daily.dailyRunDay`)
   whose throw seeds are `hash32('dailyRun', day, throwInRun)`, the same for every player that day.

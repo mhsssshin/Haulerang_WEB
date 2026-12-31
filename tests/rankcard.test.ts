@@ -9,6 +9,7 @@ import type { LocaleId } from '../src/game/data/ids';
 class El {
   id = ''; className = ''; type = ''; style: Record<string, string> = {}; children: El[] = []; own = '';
   click: () => void = () => undefined;
+  disabled = false;
   appendChild(c: El): El { this.children.push(c); return c; }
   set textContent(v: string) { this.own = v; this.children = []; }
   get textContent(): string { return this.own + this.children.map((c) => c.textContent).join(''); }
@@ -19,7 +20,7 @@ const ROWS = Array.from({ length: 8 }, (_, i) => ({ nickname: `P${i + 1}`, score
 const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
 function setup(o: { offline?: boolean; status?: number; rows?: unknown; nick?: string; best?: number; locale?: LocaleId; hang?: boolean } = {}) {
-  const state = { offline: o.offline === true, status: o.status ?? 200, now: 0, sent: [] as string[], opened: 0 };
+  const state = { offline: o.offline === true, status: o.status ?? 200, now: 0, sent: [] as string[], opened: 0, postBest: false, best: 'open' as 'open' | 'sending' | 'sent' };
   const lbHost: LbHost = {
     fetch: (url, init) => {
       state.sent.push(`${init.method ?? 'GET'} ${url}`);
@@ -41,7 +42,8 @@ function setup(o: { offline?: boolean; status?: number; rows?: unknown; nick?: s
     button: ((cls: string, label: string, id: string, fn: () => void) => { const e = new El(); e.className = cls; e.textContent = label; e.id = id; e.click = fn; return e; }) as unknown as RankingCardHost['button'],
     myBest: () => o.best ?? 55,
     loadNick: () => o.nick ?? '',
-    openRanking: () => { state.opened++; },
+    openRanking: (postBest) => { state.opened++; state.postBest = postBest === true; },
+    bestState: () => state.best,
     now: () => state.now,
   };
   const card = new RankingCard(host);
@@ -118,4 +120,20 @@ test('rank card: one request while it is pending or cached; a hidden card is not
   s.card.show(true); await flush();
   eq(s.box.all('hr-rcardrow').length, CARD_TOP);
   eq(s.state.sent.length, 1, 'cached');
+});
+
+test('rank card: the post button shows online with a best run, opens the form, and locks once that best is posted', async () => {
+  const s = setup();
+  const btn = (): El => s.box.all('hr-rcardpost')[0] as El;
+  s.card.show(true); await flush();
+  eq([btn().style['display'], btn().textContent, btn().disabled], ['', 'Post Score', false]);
+  btn().click();
+  eq([s.state.opened, s.state.postBest], [1, true]);
+  s.state.best = 'sent'; s.card.redraw();
+  eq([btn().textContent, btn().disabled], ['Posted!', true]);
+  for (const o of [{ offline: true }, { best: 0 }]) {
+    const none = setup(o);
+    none.card.show(true); await flush();
+    eq((none.box.all('hr-rcardpost')[0] as El).style['display'], 'none', JSON.stringify(o));
+  }
 });

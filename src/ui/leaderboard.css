@@ -5,6 +5,13 @@
 .hr-lbmsg { flex: 1; min-width: 0; font-size: 1.95em; font-weight: 700; color: #7a4a10; }
 .hr-lbstrip.sent .hr-lbmsg, .hr-ranksub.sent { color: #2f7d1f; } .hr-lbstrip.failed .hr-lbmsg, .hr-lbmsg.failed { color: #b5331f; font-size: 1.85em; }
 .hr-btn.hr-lbbtn { font-size: 1.9em; width: auto; min-width: 4.6em; height: 1.95em; padding: 0 0.8em; white-space: nowrap; flex: none; }
+/* the summary's Post: the one thing on that line that sends, so it is the big orange one */
+.hr-btn.hr-lbbtn.hr-lbmain { font-size: 2.1em; height: 2.1em; min-width: 5.2em; border-width: 0.18em; }
+.hr-lbstrip.ask { margin-top: 0.45em; padding-top: 0.1em; padding-bottom: 0.25em; }
+.hr-btn.hr-lbmain, .hr-btn.hr-lbpost { color: #fff; background-color: #ee6c22; background-image: linear-gradient(180deg, #ff9d3c 0%, #ee6c22 52%, #c9500f 100%); text-shadow: 0 0.07em 0 #7a3410, 0 0 0.14em #7a3410; }
+/* the panel opened from READY: post the best run, beside Back */
+.hr-rankfoot .hr-btn.hr-lbpost { flex: 1; min-width: 0; max-width: 14em; margin-left: auto; white-space: nowrap; border-width: 0.18em; }
+.hr-rankfoot .hr-btn.hr-lbpost:disabled { cursor: default; color: #5d5666; background-color: #d9d4cb; background-image: linear-gradient(180deg, #ece7de, #d2ccc1); text-shadow: none; }
 .hr-lbform { display: flex; flex-direction: column; gap: 0.8em; padding: 1.1em 1.3em; border-radius: 1.4em; background: linear-gradient(#fff8dc, #ffecb0); border: 0.2em solid #e2b54a; text-align: left; justify-content: center; }
 .hr-lbhead { display: flex; align-items: center; gap: 0.7em; } .hr-lbhead .hr-ico { width: 3.4em; height: 3.4em; flex: none; }
 .hr-lbask { font-size: 2.3em; font-weight: 700; color: #7a4a10; line-height: 1.2; }
@@ -51,11 +58,15 @@
 .hr-ranktab { width: auto; height: 1.9em; font-size: 1.9em; padding: 0 0.8em; opacity: 0.75; }
 .hr-ranktab.on { opacity: 1; background: #ffd23f; }
 .hr-rank.posting .hr-ranktabs { display: none; }
-/* "current ranking" card on READY (ui/RankingCard.ts): the open meadow above the button bar, left of the goal column. Only the title
-   takes presses; everything else lets them through to the canvas, so it never gets in the way of a throw. */
-#ui > .hr-rankcard { position: absolute; right: 30%; bottom: 17%; width: 17em; box-sizing: border-box; padding: 0.25em 0.6em 0.35em; border-radius: 0.8em; background: rgba(47,35,56,0.72); font-size: max(11.5px, 0.95em); line-height: 1.25; font-weight: 600; pointer-events: none; }
+/* "current ranking" card on READY (ui/RankingCard.ts): the open meadow above the button bar, left of the goal column. Only the title and
+   the post button take presses; everything else lets them through to the canvas, so it never gets in the way of a throw. */
+#ui > .hr-rankcard { position: absolute; right: 31%; bottom: 11.5%; width: 17em; box-sizing: border-box; padding: 0.2em 0.6em 0.3em; border-radius: 0.8em; background: rgba(47,35,56,0.72); font-size: max(11.5px, 0.95em); line-height: 1.15; font-weight: 600; pointer-events: none; }
 .hr-rcardhead { display: block; width: 100%; font: inherit; font-weight: 700; color: #ffe066; background: rgba(255,255,255,0.14); border: 0; border-radius: 0.5em; padding: 0.15em 0; cursor: pointer; pointer-events: auto; white-space: nowrap; }
 .hr-rcardhead:hover { background: rgba(255,255,255,0.26); }
+.hr-rcardpost { display: block; width: 100%; min-height: 40px; margin-top: 0.25em; font: inherit; font-size: 1.15em; font-weight: 700; color: #fff; background: linear-gradient(180deg, #ff9d3c 0%, #ee6c22 52%, #c9500f 100%); border: 2px solid #ffe066; border-radius: 0.6em; text-shadow: 0 1px 0 #7a3410; cursor: pointer; pointer-events: auto; white-space: nowrap; }
+.hr-rcardpost:hover:not(:disabled) { filter: brightness(1.1); }
+.hr-rcardpost:disabled { cursor: default; background: rgba(255,255,255,0.16); border-color: transparent; color: #e6def0; text-shadow: none; }
+.hr-mobile .hr-rcardpost { min-height: 44px; }
 .hr-rcardlist { list-style: none; margin: 0; padding: 0; }
 .hr-rcardrow { display: flex; align-items: center; gap: 0.45em; padding: 0 0.25em; border-radius: 0.4em; }
 .hr-rcardrow.me { background: #ee6c22; }
@@ -65,10 +76,16 @@
 .hr-rcardmsg { text-align: center; color: #e8f6ff; }
 .hr-rcardmine { display: flex; justify-content: center; gap: 0.6em; white-space: nowrap; color: #fff3c4; } .hr-rcardmine b { color: #ffe066; }
 #ui:has(.hr-panel, .hr-ws) .hr-rankcard { visibility: hidden; }
+/* touch: the button bar is a fixed 56 px high, so the card stands on it in px */
+#ui.hr-mobile > .hr-rankcard { right: 35%; bottom: 72px; }
 /* the first-upgrade tag stands above the Workshop button: the card moves up and a little left, clear of it */
-#ui:has(.hr-nudge) > .hr-rankcard { right: 34.5%; bottom: 23.5%; }
+#ui:has(.hr-nudge) > .hr-rankcard { right: 34.5%; bottom: 16%; }
+#ui.hr-mobile:has(.hr-nudge) > .hr-rankcard { right: 35%; bottom: 23.5%; }
 /* portrait letterboxes the stage to a narrow band: the card takes the empty space under it, at a readable size */
 @media (max-aspect-ratio: 4/5) {
-  #ui > .hr-rankcard, #ui:has(.hr-nudge) > .hr-rankcard { right: auto; bottom: auto; left: 50%; top: calc(100% + 12px); transform: translateX(-50%); width: min(300px, 92vw); font-size: 14px; line-height: 1.5; }
+  /* the ranking panel may use the space above and below the narrow stage, so its button never needs a scroll */
+  .hr-panel.hr-rank { max-height: none; }
+  #ui > .hr-rankcard, #ui:has(.hr-nudge) > .hr-rankcard, #ui.hr-mobile > .hr-rankcard, #ui.hr-mobile:has(.hr-nudge) > .hr-rankcard { right: auto; bottom: auto; left: 50%; top: calc(100% + 12px); transform: translateX(-50%); width: min(300px, 92vw); font-size: 14px; line-height: 1.5; }
   .hr-rcardhead { min-height: 40px; }
+  .hr-rcardpost { min-height: 44px; }
 }

@@ -2,11 +2,13 @@
 // visible before every throw. Part of the lazy ranking chunk, so like ui/Leaderboard.ts it imports nothing at runtime
 // from the entry chunk. It only reads (the same cached Top 20 GET as the panel) and never shows an error: offline or a
 // failed load leaves the local best alone.
-// Only the title is a button. The card and its rows are pointer-events: none (leaderboard.css), so a press or a
-// pull-back that starts on them still reaches the canvas and throws.
+// Only the title and the big "Post Score" button under the list take presses. The card and its rows are
+// pointer-events: none (leaderboard.css), so a press or a pull-back that starts on them still reaches the canvas and
+// throws. The button shows online once there is a best run, and opens the panel with the nickname form up.
 import type { domButton, domEl } from './dom';
 import type { LocaleKey } from '../game/data/locales';
-import { ALL_TIME, LB_CACHE_MS, type Leaderboard, type LbEntry } from '../leaderboard';
+import type { BestState } from './Leaderboard';
+import { ALL_TIME, cleanScore, LB_CACHE_MS, type Leaderboard, type LbEntry } from '../leaderboard';
 
 export const CARD_TOP = 5;
 
@@ -18,8 +20,10 @@ export interface RankingCardHost {
   button: typeof domButton;
   myBest(): number;
   loadNick(): string;
-  /** the full ranking panel, under the same rules as the READY button */
-  openRanking(): void;
+  /** the full ranking panel, under the same rules as the READY button; `postBest` opens it on the nickname form */
+  openRanking(postBest?: boolean): void;
+  /** has this session posted (or is it posting) the current best run? */
+  bestState(): BestState;
   now(): number;
 }
 
@@ -27,6 +31,7 @@ export class RankingCard {
   private readonly box: HTMLElement;
   private readonly head: HTMLButtonElement;
   private readonly body: HTMLElement;
+  private readonly post: HTMLButtonElement;
   private visible = false;
   private pending = false;
   /** the last good reply (null: none yet, or the last load failed) */
@@ -37,7 +42,10 @@ export class RankingCard {
     this.box = h.el('div', 'hr-rankcard'); this.box.id = 'rankCard'; this.box.style.display = 'none';
     this.head = h.button('hr-rcardhead', '', 'rankCardOpen', () => h.openRanking());
     this.body = h.el('div', 'hr-rcardbody');
-    this.box.appendChild(this.head); this.box.appendChild(this.body);
+    // outside the body: the body's text is the card's content, the button is an action
+    this.post = h.button('hr-rcardpost', '', 'rankCardPost', () => h.openRanking(true));
+    this.post.style.display = 'none';
+    this.box.appendChild(this.head); this.box.appendChild(this.body); this.box.appendChild(this.post);
     h.root.appendChild(this.box);
   }
 
@@ -49,6 +57,9 @@ export class RankingCard {
     void this.load();
     this.draw();
   }
+
+  /** a post started or finished while the card is up */
+  redraw(): void { if (this.visible) this.draw(); }
 
   /** one request at a time; after a failure nothing is asked again for the cache period */
   private async load(): Promise<void> {
@@ -91,5 +102,9 @@ export class RankingCard {
     best.appendChild(this.h.el('span', undefined, this.h.tr('lb.myBest', { n: this.h.myBest() })));
     if (mine >= 0) best.appendChild(this.h.el('b', undefined, this.h.tr('lb.place', { r: mine + 1 })));
     this.body.appendChild(best);
+    const can = online && cleanScore(this.h.myBest()) > 0, st = this.h.bestState();
+    this.post.style.display = can ? '' : 'none';
+    this.post.textContent = this.h.tr(st === 'sent' ? 'lb.posted' : st === 'sending' ? 'lb.sending' : 'lb.postScore');
+    this.post.disabled = st !== 'open';
   }
 }

@@ -272,7 +272,7 @@ async function boot(): Promise<void> {
   let overlay: 'orders' | 'basket' | 'boomerangs' | 'ranking' | 'codex' | null = null;
   /** gameplay is live (AGENTS §6: gameplayStart/Stop only on these changes) */
   const live = (s: AppState): boolean => !paused && !inMenu(s) && overlay === null;
-  let ordersOpen: () => void = () => undefined, boomOpen: () => void = () => undefined, rankOpen: () => void = () => undefined, codexOpen: () => void = () => undefined;
+  let ordersOpen: () => void = () => undefined, boomOpen: () => void = () => undefined, rankOpen: (postBest?: boolean) => void = () => undefined, codexOpen: () => void = () => undefined;
   // optional online ranking (ADR 0004), a lazy chunk loaded after boot (below); requests only on CrazyGames proper
   let ranking: RankingUi | null = null, leaderboard: Leaderboard | null = null, rankCard: RankingCard | null = null;
   /** UPU 2: Skip puts the goal bar away until the next visit */
@@ -581,9 +581,9 @@ async function boot(): Promise<void> {
     setOverlay('boomerangs');
   };
   // ranking from READY: a menu like the orders panel (gameplayStop while open)
-  rankOpen = (): void => {
+  rankOpen = (postBest = false): void => {
     if (!ranking || game.state !== 'READY' || overlay) return;
-    ranking.open(() => setOverlay(null));
+    ranking.open(() => setOverlay(null), undefined, postBest);
     setOverlay('ranking');
   };
   const showBasket = (): void => {
@@ -615,7 +615,7 @@ async function boot(): Promise<void> {
       const r = m.default({
         root: uiRoot, tr: (k, p) => t(renderer.locale, k, p), el: domEl, button: domButton,
         myBest: () => game.save.stats.bestRunBank, isCurrent: (s) => game.summary === s && game.state === 'RUN_SUMMARY', today: () => dayNumber(day),
-        sdk, force: test && host.query.get('lb') === 'on', openRanking: () => rankOpen(),
+        sdk, force: test && host.query.get('lb') === 'on', openRanking: (postBest) => rankOpen(postBest),
       });
       ranking = r.ui; leaderboard = r.lb; rankCard = r.card;
       panels.rankBtn.style.display = '';
