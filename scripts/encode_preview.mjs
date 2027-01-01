@@ -10,7 +10,7 @@ import { existsSync, readdirSync, statSync, renameSync } from 'node:fs';
 
 const OUT = 'store_assets';
 const FR = `${OUT}/.frames`;
-const SEGS = ['hook', 'catch', 'rescue', 'relic', 'workshop'];
+const SEGS = ['hook', 'catch', 'workshop', 'miss', 'relic'];
 const XF = 0.3;            // default cross-fade between segments (s)
 const CUT_XF = 0.1;        // the previews cut fast: a 3-frame dissolve
 const GAMEPLAY_MAX = 18;   // s; the cover is a single frame on top (CrazyGames: 15–20 s)
@@ -103,7 +103,8 @@ if (process.argv[1] && process.argv[1].endsWith('encode_preview.mjs')) {
   for (const s of SEGS) if (!existsSync(`${FR}/${s}/f0000.jpg`)) { console.error(`missing frames for ${s}: node scripts/record_store.mjs video ${s}`); process.exit(1); }
   const ff = findFfmpeg();
   const fails = [];
-  for (const mode of ['landscape', 'portrait']) {
+  const only = process.argv[2]; // `landscape` or `portrait`: that one alone, so the two can encode at the same time
+  for (const mode of ['landscape', 'portrait'].filter((m) => !only || m === only)) {
     const { out, cover } = encode(ff, mode);
     const p = probe(ff, out);
     const mb = statSync(out).size / 1024 / 1024;
